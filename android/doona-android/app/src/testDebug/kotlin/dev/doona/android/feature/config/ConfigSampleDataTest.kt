@@ -20,9 +20,9 @@ class ConfigSampleDataTest {
      */
     @Test
     fun theTreesFilesHaveTheOverviewsLineCounts() {
-        val files = RvSampleConfig.files(RvSampleConfig.texts()).filter { it.path != "dns.dae" }
-        assertEquals(listOf(36, 12, 8, 21, 9), files.map { it.lines })
-        assertEquals(RvConfigData.files.filter { it.path != "dns.dae" }.map { it.path to it.lines }, files.map { it.path to it.lines })
+        val files = RvSampleConfig.texts().filterKeys { it != "dns.dae" }.mapValues { it.value.lines().size }
+        assertEquals(listOf(36, 12, 8, 21, 9), files.values.toList())
+        assertEquals(RvConfigData.files.filter { it.path != "dns.dae" }.associate { it.path to it.lines }, files)
     }
 
     @Test

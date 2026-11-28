@@ -26,7 +26,7 @@ import dev.doona.android.designsystem.rv.RvTextField
 import dev.doona.android.designsystem.rv.RvWhole
 
 /**
- * One revision, opened from its 版本紀錄 row (config plan, history; `configDraft from: revision`): its number as the
+ * One revision, opened from its 版本紀錄 row: its number as the
  * large title over when it was applied and how, a caption line each, then its 名稱 row (the name, or 未命名), which opens the rename sheet
  * as 訂閱's name row does, so naming needs no long press. Under 檔案, what restoring it changes against the head, one
  * [RvSourceDiff] per file, a tap opening the file at that line; 還原 applies it as a new revision. The head itself has

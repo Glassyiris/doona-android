@@ -26,12 +26,11 @@ import dev.doona.android.designsystem.rv.rvKeepRuns
 import dev.doona.android.designsystem.rv.rvKeepTail
 
 /**
- * 原始碼 (config plan, source editor; `configDraft` → `configRead` → `configEdit` → `configCheck`): the large title over
- * the draft and its base revision, the file as a filter chip that picks the entry or an include, then the file in
- * [RvSourceField]. The caller owns the text ([value]); [draft] is the text `configCheck` last checked, and its
- * diagnostic is marked on its span only while [value] is still that text: an edit moves the spans, so after one the
- * mark goes and 檢視變更 runs the check again on the text as it is. 搜尋 sits in the bar; 檢視變更 floats at the foot
- * and runs the check, then the diff; it waits while the diagnostic stands.
+ * 原始碼: the large title over the draft and its base revision, the file as a filter chip that picks the entry or an
+ * include, then the file in [RvSourceField]. The caller owns the text ([value]); [draft] is the text honk last
+ * validated, and its diagnostic is marked on its span only while [value] is still that text: an edit moves the spans,
+ * so after one the mark goes and 檢視變更 validates the text again as it is. 搜尋 sits in the bar; 檢視變更 floats at
+ * the foot and validates, then shows the diff; it waits while the diagnostic stands.
  */
 @Composable
 internal fun RvConfigSourcePage(
@@ -69,9 +68,8 @@ internal fun RvConfigSourcePage(
 }
 
 /**
- * 檢視變更 before 套用 (config plan, diff before apply; `configCheck`'s diff, then `configApply` against the base): the
- * base revision under the large title, one [RvSourceDiff] card per changed file, a tap opening the file at that line,
- * and the line that only new connections follow it. When another apply made a newer head, the draft is stale: a
+ * 檢視變更 before 套用: the base revision under the large title, one [RvSourceDiff] card per changed file, a tap
+ * opening the file at that line, and the line that only new connections follow it. When another apply made a newer head, the draft is stale: a
  * banner says which revisions, offers 重新載入, and 套用 waits; another failed 套用 shows [failure] there.
  */
 @Composable

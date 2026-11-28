@@ -35,7 +35,7 @@ class ConfigHistoryViewModelTest {
         val history = checkNotNull(vm.uiState.value.value)
         assertEquals(RvSampleConfig.HEAD.toLong(), history.headRev)
         assertEquals((RvSampleConfig.HEAD.toLong() downTo 1).toList(), history.revisions.map { it.rev })
-        assertEquals(RvSampleConfig.history.map { it.appliedAtEpochMs }, history.revisions.map { it.appliedAtEpochMs })
+        assertEquals(RvSampleConfig.appliedTimes, history.revisions.map { it.appliedAtEpochMs })
         assertEquals(RvRevisionOrigin.Restore, history.revisions[1].origin)
         assertEquals(RvRevisionOrigin.Import, history.revisions.last().origin)
     }
@@ -119,7 +119,7 @@ class ConfigHistoryViewModelTest {
         assertEquals(RvSampleConfig.HEAD.toLong(), state.rev)
         assertEquals(listOf("config.dae", "nodes.dae", "nodes/office.dae", "rules/cn.dae", "rules/lan.dae", "dns.dae"), state.files.map { it.path })
         assertEquals(listOf(null) + List(5) { "config.dae" }, state.files.map { it.parent })
-        assertEquals(RvSampleConfig.history.first().appliedAtEpochMs, state.appliedAtEpochMs)
+        assertEquals(RvSampleConfig.appliedTimes.first(), state.appliedAtEpochMs)
         assertEquals(emptyList<RvSkipped>(), state.skipped)
     }
 

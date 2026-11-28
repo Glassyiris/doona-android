@@ -1,7 +1,6 @@
 package dev.doona.android.engine.fake
 
 import dev.doona.android.engine.Catalog
-import dev.doona.android.engine.ConfigEngine
 import dev.doona.android.engine.CoreDiagnostics
 import dev.doona.android.engine.CrashFile
 import dev.doona.android.engine.EffectiveConfig
@@ -59,8 +58,7 @@ class FakeEngine internal constructor(
     traffic: Traffic,
     mode: Mode,
     private val data: FakeData,
-) : Engine,
-    ConfigEngine by data.config {
+) : Engine {
     constructor(
         groups: List<Group> = TEMPLATE_GROUPS,
         subscriptions: List<Subscription> = SAMPLE_SUBSCRIPTIONS,

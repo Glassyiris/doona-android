@@ -34,7 +34,7 @@ import dev.doona.android.designsystem.rv.rvKeepRuns
 import dev.doona.android.designsystem.rv.rvKeepTail
 
 /**
- * 版本紀錄 (config plan, history; `configHistory`): the applied revisions newest first, each a plain navigation row
+ * 版本紀錄: the applied revisions newest first, each a plain navigation row
  * with when and how it was applied, the head marked 使用中; a row opens that revision's diff against the head, from
  * which a restore makes a new revision. A revision the user named shows its name, wrapping as long as it is, over its
  * time, origin and number (the number last: a line ending in a two-letter origin would hold 第 N 版 to it, and the

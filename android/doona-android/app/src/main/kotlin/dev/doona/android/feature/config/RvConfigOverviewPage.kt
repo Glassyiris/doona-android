@@ -43,7 +43,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 /**
- * 設定檔 (config plan, configuration overview; `configRead`), under 策略 and linked from 設定, in node detail's grammar:
+ * 設定檔, under 策略 and linked from 設定, in node detail's grammar:
  * the large title over the applied revision; 檔案, the entry and each include as a plain navigation row naming the file
  * that includes it, its lines and what was skipped in it; 內容, the summary's counts, ending in 檢視生效設定 (the running
  * projection); 相容性, the skipped and partly applied records with the way into their list; 版本, history and import.

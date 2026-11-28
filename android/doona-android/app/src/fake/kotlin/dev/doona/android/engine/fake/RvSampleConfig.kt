@@ -1,11 +1,5 @@
 package dev.doona.android.engine.fake
 
-import dev.doona.android.engine.ConfigFile
-import dev.doona.android.engine.ConfigRevision
-import dev.doona.android.engine.ConfigSummary
-import dev.doona.android.engine.RevisionOrigin
-import dev.doona.android.engine.SupportReason
-
 /**
  * The sample honk tree of the configuration pages: an entry with three Linux-only settings and four groups, nodes with
  * an include of their own, two rule files (the plan's negative rule in `rules/lan.dae`, config-plan.md:89–92) and DNS.
@@ -18,12 +12,12 @@ internal object RvSampleConfig {
     private const val DAY = 24 * HOUR
     const val HEAD = 9
 
-    const val ENTRY = "f1"
-    const val NODES = "f2"
-    const val OFFICE = "f3"
-    const val CN = "f4"
-    const val LAN = "f5"
-    const val DNS = "f6"
+    const val ENTRY = "config.dae"
+    private const val NODES = "nodes.dae"
+    private const val OFFICE = "nodes/office.dae"
+    const val CN = "rules/cn.dae"
+    private const val LAN = "rules/lan.dae"
+    const val DNS = "dns.dae"
 
     private val global = """
         global {
@@ -160,16 +154,6 @@ internal object RvSampleConfig {
 
     val exported = "$global\n\n\n${groups("JP")}\n\n$nodes\n$office\n${cn("proxy", false)}\n$lan\n$dns\n"
 
-    /** The head's files in load order: the entry, each include under the file that names it. */
-    private fun paths() = listOf(
-        ENTRY to ("config.dae" to null),
-        NODES to ("nodes.dae" to ENTRY),
-        OFFICE to ("nodes/office.dae" to NODES),
-        CN to ("rules/cn.dae" to ENTRY),
-        LAN to ("rules/lan.dae" to ENTRY),
-        DNS to ("dns.dae" to ENTRY),
-    )
-
     fun texts(aiKeyword: String = "JP", cnTarget: String = "proxy", wiki: Boolean = false): Map<String, String> = mapOf(
         ENTRY to "$global\n\n$entryIncludes\n\n${groups(aiKeyword)}",
         NODES to "$nodeIncludes\n\n$nodes",
@@ -179,42 +163,11 @@ internal object RvSampleConfig {
         DNS to dns,
     )
 
-    fun files(texts: Map<String, String>): List<ConfigFile> =
-        paths().map { (id, at) -> ConfigFile(id, at.first, at.second, texts.getValue(id).lines().size) }
-
-    val summary = ConfigSummary(subscriptions = 2, nodes = 48, groups = 4, trafficRules = 23, dnsUpstreams = 3, dnsRequestRules = 4, dnsResponseRules = 1)
-
-    /** The support report's records: the entry's Linux-only settings, then the rule in `rules/lan.dae`. */
-    val skipped = listOf(
-        Triple(ENTRY, "tproxy_port: 12345", listOf(SupportReason.LinuxOnly)),
-        Triple(ENTRY, "lan_interface: docker0", listOf(SupportReason.LinuxOnly)),
-        Triple(ENTRY, "wan_interface: auto", listOf(SupportReason.LinuxOnly)),
-        Triple(LAN, LAN_RULE, listOf(SupportReason.ProcessName, SupportReason.MacAddress)),
+    val appliedTimes = listOf(
+        NOW - 2 * HOUR, NOW - DAY - 13 * HOUR, NOW - DAY - 15 * HOUR,
+        NOW - 3 * DAY - 2 * HOUR, NOW - 5 * DAY - 4 * HOUR, NOW - 6 * DAY - HOUR,
+        NOW - 9 * DAY - 7 * HOUR, NOW - 12 * DAY - 3 * HOUR, NOW - 12 * DAY - 5 * HOUR,
     )
-
-    /** The groups, built-ins, DNS upstreams and DNS actions a rule may name; the fake's check refuses any other after `->`. */
-    val targets = setOf("direct", "block", "proxy", "media", "ai", "office", "local", "remote", "backup", "reject", "asis")
-
-    /** The applied revisions, newest first; the app keeps the latest ten, and there are nine. */
-    val history = listOf(
-        ConfigRevision(9, NOW - 2 * HOUR, RevisionOrigin.Edit),
-        ConfigRevision(8, NOW - DAY - 13 * HOUR, RevisionOrigin.Restore, restored = 6),
-        ConfigRevision(7, NOW - DAY - 15 * HOUR, RevisionOrigin.Edit),
-        ConfigRevision(6, NOW - 3 * DAY - 2 * HOUR, RevisionOrigin.Import),
-        ConfigRevision(5, NOW - 5 * DAY - 4 * HOUR, RevisionOrigin.Edit),
-        ConfigRevision(4, NOW - 6 * DAY - 1 * HOUR, RevisionOrigin.Edit),
-        ConfigRevision(3, NOW - 9 * DAY - 7 * HOUR, RevisionOrigin.Import),
-        ConfigRevision(2, NOW - 12 * DAY - 3 * HOUR, RevisionOrigin.Edit),
-        ConfigRevision(1, NOW - 12 * DAY - 5 * HOUR, RevisionOrigin.Template),
-    )
-
-    /** Every revision's texts: 9 sends `ai` through Japan, the older ones through the US. */
-    fun revisions(): Map<Int, Map<String, String>> = history.associate { it.rev to if (it.rev == HEAD) texts() else texts(aiKeyword = "US") }
-
-    /** The staged imports the fake knows: one past the 32-file budget, one whose entry includes a path outside its root. */
-    const val IMPORT_LIMIT = "import-limit"
-    const val IMPORT_ESCAPE = "import-escape"
-    const val ESCAPE_PATH = "/etc/honk/rules.d/*.dae"
 
     const val HOSTS_PATH = "/etc/hosts"
 }

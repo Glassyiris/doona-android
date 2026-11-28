@@ -1,6 +1,6 @@
 {
     "active": 9,
-    "max_revisions": 10,
+    "max_revisions": 50,
     "revisions": [
         {
             "revision": 9,

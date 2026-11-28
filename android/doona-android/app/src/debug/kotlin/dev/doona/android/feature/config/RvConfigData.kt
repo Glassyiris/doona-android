@@ -3,7 +3,7 @@ package dev.doona.android.feature.config
 import dev.doona.android.prototype.rv.data.RV_NOW
 
 /**
- * The configuration pages' sample tree, as the overview shows [rvSampleEngine]'s (`RvSampleConfig`): an entry with
+ * The configuration pages' sample tree: an entry with
  * three Linux-only settings, nodes, two rule files, DNS; generic names only.
  */
 internal object RvConfigData {
@@ -39,6 +39,6 @@ internal object RvConfigData {
     /** The overview with the entry's Linux-only settings skipped. */
     val overview = RvConfigState(REV.toLong(), APPLIED_AT, files, summary, linuxOnly, nowEpochMs = RV_NOW)
 
-    /** The same with the negative rule in `rules/lan.dae` skipped too: the sample engine's head. */
+    /** The same overview with the negative rule in `rules/lan.dae` skipped too. */
     val skippedInclude = RvConfigState(REV.toLong(), APPLIED_AT, files, summary, linuxOnly + lanRule, nowEpochMs = RV_NOW)
 }

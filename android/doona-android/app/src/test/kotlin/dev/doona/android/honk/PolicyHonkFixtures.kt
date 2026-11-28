@@ -65,6 +65,6 @@ internal object PolicyHonkFixtures {
         on("POST", "/api/v1/config/validate", 200, HonkFixtures.body("config-validate/valid"))
         on("PUT", "/api/v1/config/sources/source-f4", 202, HonkFixtures.body("config-replace/queued"))
         on("POST", "/api/v1/x-honk/config/revisions/8/activate", 202, HonkFixtures.body("config-replace/queued"))
-        on("GET", "/api/v1/operations/op-config-01", 200, HonkFixtures.body("operations/reload-complete"))
+        on("GET", "/api/v1/operations/op-config-01", 200, HonkFixtures.body("operations/reload-complete").replace("op-01HZX4K8W7", "op-config-01"))
     }
 }

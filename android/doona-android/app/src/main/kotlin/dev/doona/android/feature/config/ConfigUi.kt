@@ -5,6 +5,8 @@ import androidx.compose.runtime.Immutable
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvDiffFile
 
+internal enum class ExportKind { Archive, Portable }
+
 /**
  * A file of the configuration, as honk lists its sources: the [path] relative to the entry, the
  * file that includes it ([parent]; none for the entry) and how many lines it has.
