@@ -29,6 +29,8 @@ internal enum class RvSkipReason(@StringRes val label: Int) {
     LinuxOnly(R.string.rv_config_reason_linux),
     ProcessName(R.string.rv_config_reason_process),
     MacAddress(R.string.rv_config_reason_mac),
+    DnsCondition(R.string.rv_config_reason_dns_condition),
+    InvalidDnsRule(R.string.rv_config_reason_invalid_dns_rule),
 }
 
 /**
@@ -36,11 +38,11 @@ internal enum class RvSkipReason(@StringRes val label: Int) {
  * and every reason on that record.
  */
 @Immutable
-internal data class RvSkipped(val text: String, val source: String, val line: Int, val reasons: List<RvSkipReason>)
+internal data class RvSkipped(val text: String, val source: String?, val line: Int?, val reasons: List<RvSkipReason>)
 
 /**
  * The configuration as the overview shows it: the applied revision [rev] and when it was applied, the files, the
- * summary, the records skipped and how many are applied only in part ([constrained]); [nowEpochMs] says which day is today.
+ * summary and the omissions honk reported; [nowEpochMs] says which day is today.
  */
 @Immutable
 internal data class RvConfigState(
@@ -49,7 +51,6 @@ internal data class RvConfigState(
     val files: List<RvConfigFile>,
     val summary: RvConfigSummary,
     val skipped: List<RvSkipped>,
-    val constrained: Int = 0,
     val nowEpochMs: Long,
 ) {
     /** How many of [skipped] lie in [path]. */

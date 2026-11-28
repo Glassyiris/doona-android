@@ -25,17 +25,19 @@
     <string name="rv_config_compat">Compatibility</string>
     <string name="rv_config_constrained">Partly applied</string>
     <plurals name="rv_config_items">
-        <item quantity="one">%1$d item</item>
-        <item quantity="other">%1$d items</item>
+        <item quantity="one">honk reported %1$d skipped item</item>
+        <item quantity="other">honk reported %1$d skipped items</item>
     </plurals>
     <plurals name="rv_config_skipped_count">
         <item quantity="one">%1$d skipped</item>
         <item quantity="other">%1$d skipped</item>
     </plurals>
     <plurals name="rv_config_see_all_items">
-        <item quantity="one">View %1$d item</item>
-        <item quantity="other">View all %1$d</item>
+        <item quantity="one">View %1$d item reported by honk</item>
+        <item quantity="other">View %1$d items reported by honk</item>
     </plurals>
+    <string name="rv_config_reason_dns_condition">Unsupported DNS condition</string>
+    <string name="rv_config_reason_invalid_dns_rule">Invalid DNS rule</string>
     <string name="rv_config_history">History</string>
     <string name="rv_config_import">Import configuration</string>
     <string name="rv_config_reason_linux">Linux only</string>

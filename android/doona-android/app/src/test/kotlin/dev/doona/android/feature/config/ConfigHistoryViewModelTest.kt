@@ -110,3 +110,24 @@ class ConfigHistoryViewModelTest {
         assertTrue(honk.calls.none { it.method != "GET" })
     }
 }
+    @Test
+    fun theOverviewKeepsOmissionsWithoutLocationsAndIgnoresNormalizations() {
+        val content = "dns {\n routing {\n request {\n# first\rsecond\nsub(x) -> reject\r\nunknown(x) -> reject\nsip(bad) -> reject\nsip(192.0.2.17/24) -> reject\n }\n }\n}"
+        val sha256 = "3cdac8bdc59f08338c62c05ff02a41b3cd892bb3ab9eb6dda22cdcac9673f867"
+        val source = """{"id":"source-1","kind":"main","path":"dns.dae","content":${kotlinx.serialization.json.JsonPrimitive(content)},"bytes":${content.length},"line_count":11,"content_sha256":"$sha256","loaded_at":"2026-11-22T08:24:00Z","writable":true}"""
+        for (firstLine in listOf(5, null)) {
+            val diagnostics = listOf("unsupported-dns-condition", "invalid-dns-rule", "invalid-dns-network", "dns-network-host-bits").mapIndexed { index, code ->
+                val line = if (index == 0) firstLine else 5 + index
+                val message = if (index == 3) "DNS network host bits are truncated to the network prefix" else "invalid or unsupported DNS condition; whole rule omitted"
+                """{"level":"warning","source_id":"source-1","line":$line,"column":${line?.let { 1 }},"span":null,"code":"$code","message":"$message"}"""
+            }
+            honk.on("GET", "/api/v1/config", 200, """{"generation_id":"generation-1","revision":"1","sources":[$source],"diagnostics":[${diagnostics.joinToString()}],"secrets_redacted":false}""")
+            val vm = ConfigOverviewViewModel(honk, now = { RvSampleConfig.NOW }, reads = Dispatchers.Unconfined)
+            vm.retry()
+            val skipped = checkNotNull(vm.uiState.value.value).skipped
+            assertEquals(listOf(firstLine, 6, 7), skipped.map { it.line })
+            assertEquals(if (firstLine == null) null else "dns.dae", skipped.first().source)
+            assertEquals(if (firstLine == null) "" else "sub(x) -> reject", skipped.first().text)
+        }
+    }
+

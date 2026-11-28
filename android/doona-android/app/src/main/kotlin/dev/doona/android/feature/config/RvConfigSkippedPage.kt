@@ -9,6 +9,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
+import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvGutter
@@ -16,6 +17,7 @@ import dev.doona.android.designsystem.rv.RvPageHeader
 import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSectionTitle
 import dev.doona.android.designsystem.rv.RvSettingsNavRow
+import dev.doona.android.designsystem.rv.RvSettingsRow
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.rvConfigLine
 
@@ -29,11 +31,12 @@ internal fun RvConfigSkippedPage(state: RvConfigState, onBack: () -> Unit, onOpe
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_rules_skipped)
     val count = state.skipped.size
-    val byFile = state.files.mapNotNull { file -> state.skipped.filter { it.source == file.path }.takeIf { it.isNotEmpty() }?.let { file.path to it } }
+    val byFile = state.skipped.groupBy { it.source }
     RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
         RvPageHeader(title, titleBlock, insets, caption = { RvCaption(pluralStringResource(R.plurals.rv_config_items, count, count)) })
-        byFile.forEachIndexed { i, (path, records) ->
-            RvSectionTitle(path, Modifier.padding(horizontal = RvSpace.gutter), first = i == 0)
+        (state.files.map { it.path } + listOf(null)).filter { it in byFile }.forEachIndexed { i, path ->
+            val records = byFile.getValue(path)
+            RvSectionTitle(path ?: RV_NO_VALUE, Modifier.padding(horizontal = RvSpace.gutter), first = i == 0)
             RvGutter { RvCard { records.forEach { SkippedRow(it, onOpen) } } }
         }
     }
@@ -42,6 +45,7 @@ internal fun RvConfigSkippedPage(state: RvConfigState, onBack: () -> Unit, onOpe
 @Composable
 private fun SkippedRow(record: RvSkipped, onOpen: (RvSkipped) -> Unit) {
     val reasons = record.reasons.map { stringResource(it.label) }.joinToString(stringResource(R.string.rv_effective_list_separator))
+    if (record.line == null) return RvSettingsRow(reasons, titleLines = Int.MAX_VALUE)
     val line = rvConfigLine(listOf(stringResource(R.string.rv_config_line, record.line), reasons))
     RvSettingsNavRow(record.text, null, { onOpen(record) }, subtitle = line, code = true, titleLines = Int.MAX_VALUE)
 }

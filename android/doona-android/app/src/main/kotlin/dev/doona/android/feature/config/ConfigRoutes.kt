@@ -208,16 +208,16 @@ private fun importBanner(imported: RvConfigImport, onSeen: () -> Unit, onPick: (
 }
 
 @Composable
-internal fun ConfigSkippedRoute(api: NativeApi, onBack: () -> Unit, onOpen: (String) -> Unit) =
+internal fun ConfigSkippedRoute(api: NativeApi, onBack: () -> Unit, onOpen: (String, Int) -> Unit) =
     ConfigSkippedRoute(viewModel<ConfigOverviewViewModel>(factory = ConfigOverviewViewModel.factory(api)), onBack, onOpen)
 
 /** 已略過: a row opens its file ([onOpen] gets the path). */
 @Composable
-internal fun ConfigSkippedRoute(viewModel: ConfigOverviewViewModel, onBack: () -> Unit, onOpen: (String) -> Unit) {
+internal fun ConfigSkippedRoute(viewModel: ConfigOverviewViewModel, onBack: () -> Unit, onOpen: (String, Int) -> Unit) {
     LaunchedEffect(viewModel) { viewModel.retry() }
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val config = ui.value ?: return ConfigWaitPage(R.string.rv_rules_skipped, onBack, readFailed(ui.failure, viewModel::retry))
-    RvConfigSkippedPage(config, onBack) { onOpen(it.source) }
+    RvConfigSkippedPage(config, onBack) { onOpen(checkNotNull(it.source), checkNotNull(it.line)) }
 }
 
 @Composable

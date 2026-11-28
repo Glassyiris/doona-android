@@ -58,7 +58,7 @@ internal class NativeConfig(private val api: NativeApi) {
 
 /** The accepted configuration; [store] is honk's configuration db, whose revision the history lists. */
 @Serializable
-internal class HonkConfig(val sources: List<HonkSource>, @SerialName("generation_id") val generationId: String, @SerialName("x-honk") val honk: HonkConfigExtensions? = null) {
+internal class HonkConfig(val sources: List<HonkSource>, @SerialName("generation_id") val generationId: String, @SerialName("x-honk") val honk: HonkConfigExtensions? = null, val diagnostics: List<HonkDiagnostic> = emptyList()) {
     /** The entry file. */
     val main: HonkSource get() = sources.first { it.kind == MAIN }
 

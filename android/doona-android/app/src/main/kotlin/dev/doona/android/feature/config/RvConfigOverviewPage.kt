@@ -232,8 +232,9 @@ private fun ContentsCard(summary: RvConfigSummary, onEffective: () -> Unit) {
 private fun CompatCard(state: RvConfigState, onSkipped: () -> Unit) {
     val skipped = state.skipped.size
     RvCard {
-        RvStatRow(stringResource(R.string.rv_rules_skipped), pluralStringResource(R.plurals.rv_config_items, skipped, skipped))
-        RvStatRow(stringResource(R.string.rv_config_constrained), pluralStringResource(R.plurals.rv_config_items, state.constrained, state.constrained))
+        // honk-gap:config-compat
+        RvStatRow(stringResource(R.string.rv_rules_skipped), RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_config_constrained), RV_NO_VALUE)
         RvSeeAll(pluralStringResource(R.plurals.rv_config_see_all_items, skipped, skipped), onClick = onSkipped)
     }
 }

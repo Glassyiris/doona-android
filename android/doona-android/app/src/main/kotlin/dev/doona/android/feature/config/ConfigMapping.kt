@@ -22,7 +22,7 @@ internal fun rvConfigFiles(config: HonkConfig): List<RvConfigFile> {
 
 /**
  * The overview of honk's accepted [config], loaded when its entry was: its files, what honk runs ([policies], the DNS
- * servers of the files, the DNS rules [dns]); honk applies every declaration it accepted, so nothing is skipped.
+ * servers of the files, the DNS rules [dns]), and the omissions honk explicitly reports.
  */
 internal fun rvConfigState(config: HonkConfig, policies: HonkPolicyRead, dns: HonkDnsRules, nowEpochMs: Long): RvConfigState = RvConfigState(
     rev = config.revision,
@@ -37,7 +37,19 @@ internal fun rvConfigState(config: HonkConfig, policies: HonkPolicyRead, dns: Ho
         dnsRequestRules = dns.request.size,
         dnsResponseRules = dns.response.size,
     ),
-    skipped = emptyList(),
+    skipped = config.files.let { files ->
+        config.diagnostics.mapNotNull { diagnostic ->
+            val reason = when (diagnostic.code) {
+                "unsupported-dns-condition" -> RvSkipReason.DnsCondition
+                "invalid-dns-rule", "invalid-dns-network", "incomplete-dns-rule", "invalid-qtype", "trailing-matcher-text" -> RvSkipReason.InvalidDnsRule
+                else -> return@mapNotNull null
+            }
+            val source = files.firstOrNull { it.id == diagnostic.sourceId }
+            val line = diagnostic.line?.takeIf { source != null && it in 1L..source.lineCount.toLong() }?.toInt()
+            val text = line?.let { source?.content?.splitToSequence("\r\n", "\n")?.elementAtOrNull(it - 1) }
+            RvSkipped(text.orEmpty(), source?.path?.takeIf { text != null }, line?.takeIf { text != null }, listOf(reason))
+        }
+    },
     nowEpochMs = nowEpochMs,
 )
 
