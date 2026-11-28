@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.Mode
+import dev.doona.android.engine.Status
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
@@ -26,11 +27,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -79,12 +82,20 @@ class ActivityViewModel internal constructor(
     }.flowOn(io).distinctUntilChanged()
 
     /** The hero's traffic, read now and every [tickMs] while collected. */
-    private val traffic: Flow<ActivityTraffic> = flow {
-        while (true) {
-            emit(activityTraffic(runCatching { runtime.traffic() }.getOrNull(), runCatching { runtime.history(HERO_SECONDS) }.getOrNull()))
-            delay(tickMs)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val traffic = engine.status.transformLatest { status ->
+        emit(status to ActivityTraffic())
+        if (status is Status.Running) {
+            emitAll(
+                flow {
+                    while (true) {
+                        emit(status to activityTraffic(runCatching { runtime.traffic() }.getOrNull(), runCatching { runtime.history(HERO_SECONDS) }.getOrNull()))
+                        delay(tickMs)
+                    }
+                }.flowOn(io),
+            )
         }
-    }.flowOn(io)
+    }
 
     /** The mode stays the engine's: the profile's once read, the settings' until then. */
     private val mode: Flow<Mode> = combine(engine.catalog.map { it?.mode }.distinctUntilChanged(), engine.settings) { catalog, settings -> catalog ?: settings.mode }
@@ -99,8 +110,9 @@ class ActivityViewModel internal constructor(
 
     private val flags = combine(engine.ready, crashOffered, failure, signals) { ready, crash, failed, signals -> Flags(ready, crash, failed, signals) }
 
+    internal val status = engine.status
     internal val ui: StateFlow<RvActivityUi> =
-        combine(lists, engine.status, traffic, flags) { (lists, error), status, traffic, flags ->
+        combine(lists, traffic, flags) { (lists, error), (status, traffic), flags ->
             activityModel(lists, status, traffic, flags.crash, flags.ready, flags.failure, flags.signals, error)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial(crashOffered.value))
 

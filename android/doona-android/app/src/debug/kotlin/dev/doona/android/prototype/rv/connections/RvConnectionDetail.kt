@@ -23,7 +23,7 @@ internal fun RvConnectionDetail(
 ) {
     val detail = with(connection) {
         dev.doona.android.feature.connections.RvConnection(
-            host, host, port, hasDomain, app, packageName, udp, downBytes, upBytes, startedAtEpochMs,
+            host, host, port, hasDomain, app, packageName, udp, downBytes.toULong(), upBytes.toULong(), startedAtEpochMs,
             rule.match, RvPolicyData.allRules.indexOf(rule) + 1,
             group?.let { RvConnectionGroup(it.name.text(), it.kind) },
             node?.let { RvConnectionNode(it.name, it.protocol, it.place) }, rule.end.takeIf { group == null },

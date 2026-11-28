@@ -41,6 +41,16 @@ class ConnectionsModelTest {
     }
 
     @Test
+    fun connectionTotalsKeepBothUnsignedCounters() {
+        val body = HonkFixtures.body("connections/connections-example")
+            .replace("20480", "9223372036854775808").replace("1048576", ULong.MAX_VALUE.toString())
+        honk.on("GET", LIST_PATH, 200, body)
+        val (udp, tcp) = map(NativeConnections(honk).list().rows)
+        assertNull(udp.totalBytes)
+        assertEquals("27670116110564327423".toBigInteger(), tcp.totalBytes)
+    }
+
+    @Test
     fun aDirectConnectionEndsInDirectWithNoNode() {
         val wechat = map(NativeConnections(honk).list().rows).first { it.id == "tcp-sample-03" }
 
@@ -98,8 +108,8 @@ class ConnectionsModelTest {
         ruleId = null,
         ruleExpression = null,
         startedAtEpochMs = 0,
-        upBytes = 0,
-        downBytes = 0,
+        upBytes = 0u,
+        downBytes = 0u,
     )
 
     private companion object {

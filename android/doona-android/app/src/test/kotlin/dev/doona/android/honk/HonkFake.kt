@@ -34,7 +34,7 @@ internal object HonkExamples {
     const val OUTBOUNDS_PATH = "/api/v1/runtime/outbounds"
 
     val RUNTIME get() = fixture("runtime/runtime-example.json")
-    val HISTORY get() = fixture("runtime/traffic-history-example.json")
+    val HISTORY get() = fixture("runtime/traffic-history-example.json").replace("\"window_seconds\": 60", "\"window_seconds\": 600").replace("\"sampled_every_seconds\": 20", "\"sampled_every_seconds\": 1")
     val OUTBOUNDS get() = fixture("runtime/outbounds-example.json")
     val UNAVAILABLE get() = fixture("errors/temporarily-unavailable-example.json")
 

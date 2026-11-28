@@ -57,7 +57,7 @@ internal val rvSpacingTokens: List<Float> by lazy {
 /** The tags of the library's layout parts, the ones the rulers measure. */
 internal val RV_PART_TAGS = listOf(
     RvPart.MARK, RvPart.TITLE, RvPart.CAPTION, RvPart.CONTROL, RvPart.SEARCH, RvPart.CARD, RvPart.SECTION, RvPart.FOOTER, RvPart.BLOCK, RvPart.ROW,
-    RvPart.SEGMENTED, RvPart.FIELD,
+    RvPart.SEGMENTED, RvPart.FIELD, RvPart.CARD_ROW,
 )
 
 /** The bottom of the bar in the phone's frame, in dp: a tab home's bar sits higher than a pushed page's. */
@@ -87,7 +87,13 @@ internal class RvMeasure(private val parts: Map<String, List<Rect>>, private val
     private val width = RV_SCREEN
     private val drift = mutableListOf<String>()
     private val measured = mutableListOf<RvRule>()
-    private val cards = parts.getValue(RvPart.CARD).filter { it.left >= 0f && it.right <= width }
+    private val cards = (
+        parts.getValue(RvPart.CARD) + listOfNotNull(
+            parts[RvPart.CARD_ROW]?.reduceOrNull { a, b ->
+                Rect(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom))
+            },
+        )
+        ).filter { it.left >= 0f && it.right <= width }
     private val controls = parts.getValue(RvPart.CONTROL)
     private val holders = controls + parts.getValue(RvPart.BLOCK)
 

@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -136,6 +139,28 @@ internal fun RvScrollPage(
                     Spacer(Modifier.windowInsetsBottomHeight(foot))
                 }
             }
+        }
+        overlay(glass)
+    }
+}
+
+@Composable
+internal fun RvLazyTabPage(
+    insets: WindowInsets,
+    scroll: LazyListState,
+    field: @Composable (RvGlass, Modifier) -> Unit,
+    overlay: @Composable BoxScope.(RvGlass) -> Unit,
+    content: LazyListScope.() -> Unit,
+) {
+    val glass = rememberRvGlass()
+    val after = with(LocalDensity.current) { RvChrome.shadeAfter.toPx() }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize().rvGlassSource(glass).background(Rv.colors.page), state = scroll) {
+            content()
+            item { RvPageEndRoom(RvPageEnd.Nav, insets) }
+        }
+        RvBar(glass, insets, { if (scroll.firstVisibleItemIndex > 0) 1f else (scroll.firstVisibleItemScrollOffset / after).coerceAtMost(1f) }, Modifier.align(Alignment.TopStart), RvChrome.tabBarTop) {
+            RvTabBarRow(glass, { field(glass, it) })
         }
         overlay(glass)
     }

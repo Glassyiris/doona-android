@@ -26,12 +26,12 @@ import kotlin.math.exp
  */
 @Composable
 internal fun rvGlidingRate(rate: Double?, key: Any? = null): RvAmount {
+    if (rate == null) return RvAmount(RV_NO_VALUE, "")
     val format = rememberRvFormat()
     val motion = Rv.motion
-    val live = rate != null
-    val glide = remember(format, key, live) { RvRateGlide(format, rate ?: 0.0) }
-    val latest by rememberUpdatedState(rate ?: 0.0)
-    LaunchedEffect(glide, motion) { if (live) glide.follow({ latest }, motion) }
+    val glide = remember(format, key) { RvRateGlide(format, rate) }
+    val latest by rememberUpdatedState(rate)
+    LaunchedEffect(glide, motion) { glide.follow({ latest }, motion) }
     return glide.shown
 }
 

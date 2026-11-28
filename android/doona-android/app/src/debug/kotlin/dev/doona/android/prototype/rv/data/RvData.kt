@@ -49,7 +49,7 @@ internal object RvData {
     /** Both directions yesterday by 10:24. */
     const val YESTERDAY_BY_NOW = 2_862_000_000L
 
-    val split = RvSplit(PROXY_BYTES, today.total - PROXY_BYTES)
+    val split = RvSplit(PROXY_BYTES.toBigInteger(), (today.total - PROXY_BYTES).toBigInteger())
 
     /**
      * The rule groups that sent traffic today other than to the main node, most bytes first: 串流 through Taipei 04, the
@@ -58,7 +58,7 @@ internal object RvData {
      */
     val ruleOutbounds: List<RvRuleOutbound> = listOf(
         RvRuleOutbound(R.string.rv_rule_streaming, "tw-04", STREAMING_BYTES),
-        RvRuleOutbound(R.string.rv_rule_domestic, null, split.directBytes),
+        RvRuleOutbound(R.string.rv_rule_domestic, null, split.directBytes.longValueExact()),
         RvRuleOutbound(R.string.rv_rule_ai, "jp-02", AI_BYTES),
     ).sortedByDescending { it.bytes }
 

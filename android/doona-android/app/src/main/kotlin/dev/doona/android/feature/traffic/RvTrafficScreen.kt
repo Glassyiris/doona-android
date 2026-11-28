@@ -43,6 +43,7 @@ import dev.doona.android.designsystem.rv.RvSteadyCardFigure
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.designsystem.rv.rvGlidingRate
+import dev.doona.android.honk.wide
 
 /**
  * The page a traffic tile opens, 流量詳情 as the large title, in the language of Revolut's stock page: 下載 or 上傳
@@ -63,11 +64,12 @@ internal fun RvTrafficScreen(state: RvTrafficState, onRange: (Int) -> Unit, onBa
     var range by rememberSaveable { mutableIntStateOf(RV_TRAFFIC_LIVE) }
     val report by rememberUpdatedState(onRange)
     LaunchedEffect(range) { report(range) }
-    val chart = state.chart
+    var held by remember(upload, range, state.sessionStart) { mutableStateOf<RvTrafficChart?>(null) }
+    val chart = held ?: state.chart
     val values = chart?.values(upload).orEmpty()
     // The chosen point is kept by its time, so it stays on its sample as the window moves on.
-    val timeAt = { index: Int -> chart?.let { it.endEpochMs - (values.lastIndex - index) * it.stepMs } }
-    var selectedTime by remember(upload, range, chart?.range) { mutableStateOf(initialScrub?.takeIf { it in values.indices }?.let(timeAt)) }
+    val timeAt = { index: Int -> chart?.sampledAt?.getOrNull(index) }
+    var selectedTime by remember(upload, range, chart?.range, state.sessionStart) { mutableStateOf(initialScrub?.takeIf { it in values.indices }?.let(timeAt)) }
     val shown = selectedTime?.let { time -> values.indices.firstOrNull { timeAt(it) == time } }
     val live = if (upload) state.upRate else state.downRate
     val title = stringResource(R.string.rv_traffic_title)
@@ -81,17 +83,18 @@ internal fun RvTrafficScreen(state: RvTrafficState, onRange: (Int) -> Unit, onBa
             val spoken = at?.let { stringResource(R.string.rv_a11y_stat_row, it, stringResource(direction(upload), sample?.let { v -> format.rate(v).toString() } ?: stringResource(R.string.rv_stats_no_data))) }
             Column(Modifier.padding(horizontal = RvSpace.gutter)) {
                 // The live rate glides; a scrubbed second shows at once, as the finger moves.
-                val glided = rvGlidingRate(live.toDouble().takeIf { state.sampled }, key = upload)
+                val glided = rvGlidingRate(if (state.sessionStart == null) 0.0 else live?.toDouble(), key = upload to state.sessionStart)
                 Hero(if (at == null) glided else sample?.let { format.liveRate(it) } ?: RvAmount(RV_NO_VALUE, ""), at, upload, format)
             }
             Spacer(Modifier.height(RvSpace.chartGap))
-            key(upload) {
+            key(upload, state.sessionStart) {
                 RvDetailChart(
                     values,
                     if (upload) Rv.colors.up else Rv.colors.down,
                     rate,
                     shown,
                     onScrub = { selectedTime = it?.let(timeAt) },
+                    onHold = { held = if (it) chart else null },
                     modifier = if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken },
                     range = chart?.range ?: range,
                     empty = stringResource(R.string.rv_stats_no_data),
@@ -136,10 +139,11 @@ private fun ConnectionCard(session: RvTrafficSession?, upload: Boolean, format: 
         // The shown direction is picked in the header; a screen reader hears it with each of its figures (q-a11y-wording).
         // honk-gap:traffic-1h
         val peak = if (upload) session?.peakUp else session?.peakDown
-        DirectedRow(R.string.rv_stat_peak, peak?.let { format.rate(it).toString() }, upload)
-        DirectedRow(R.string.rv_stat_average, session?.let { format.rate(if (upload) it.averageUp else it.averageDown).toString() }, upload)
-        RvStatRow(stringResource(R.string.rv_downloaded), session?.let { format.bytes(it.downTotal).toString() } ?: RV_NO_VALUE)
-        RvStatRow(stringResource(R.string.rv_uploaded), session?.let { format.bytes(it.upTotal).toString() } ?: RV_NO_VALUE)
+        DirectedRow(R.string.rv_stat_peak, peak?.let { format.rate(it.wide().toBigDecimal()).toString() }, upload)
+        val average = if (upload) session?.averageUp else session?.averageDown
+        DirectedRow(R.string.rv_stat_average, average?.let { format.rate(it).toString() }, upload)
+        RvStatRow(stringResource(R.string.rv_downloaded), format.bytes(session?.downTotal?.wide()).toString())
+        RvStatRow(stringResource(R.string.rv_uploaded), format.bytes(session?.upTotal?.wide()).toString())
         val duration = session?.let { format.duration(it.seconds) }
         RvStatRow(stringResource(R.string.rv_connected_for), duration?.let { stringResource(R.string.rv_duration, it.hours, it.minutes) } ?: RV_NO_VALUE)
     }

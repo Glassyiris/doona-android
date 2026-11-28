@@ -50,12 +50,12 @@ class TrafficViewModel internal constructor(
         status.transformLatest { status ->
             val start = (status as? Status.Running)?.sinceEpochMs
             if (start != sessionStart) {
-                shown = EMPTY
+                shown = EMPTY.copy(sessionStart = start)
                 sessionStart = start
             }
             emit(shown)
-            if (status is Status.Running) {
-                emitAll(combine(reads, range) { read, index -> trafficState(index, read, shown.chart, clock()).also { shown = it } })
+            if (start != null) {
+                emitAll(combine(reads, range) { read, index -> trafficState(index, read, shown.chart, clock(), start).also { shown = it } })
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EMPTY)
 
@@ -68,7 +68,7 @@ class TrafficViewModel internal constructor(
     private fun load() = TrafficRead(runCatching { runtime.traffic() }.getOrNull(), runCatching { runtime.history() }.getOrNull())
 
     companion object {
-        private val EMPTY = RvTrafficState(0, 0, false, null, null)
+        private val EMPTY = RvTrafficState(null, null, null, null, null)
 
         /** honk samples its traffic once a second. */
         const val TICK_MS = 1_000L

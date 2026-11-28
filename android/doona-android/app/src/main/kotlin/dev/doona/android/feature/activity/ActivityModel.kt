@@ -124,16 +124,16 @@ internal fun activityCatalog(data: ActivityData, profileNodes: ActivityNodes): A
  * (a gap in the line). Before the first read, none.
  */
 internal class ActivityTraffic(
-    val upRate: Long = 0,
-    val downRate: Long = 0,
+    val upRate: ULong? = null,
+    val downRate: ULong? = null,
     val upHistory: List<Float> = emptyList(),
     val downHistory: List<Float> = emptyList(),
 )
 
 /** honk's [traffic] now over its [history]; a read that failed (null) shows none. */
 internal fun activityTraffic(traffic: RuntimeTraffic?, history: TrafficHistory?) = ActivityTraffic(
-    upRate = traffic?.upRate ?: 0,
-    downRate = traffic?.downRate ?: 0,
+    upRate = traffic?.upRate,
+    downRate = traffic?.downRate,
     upHistory = history?.up.orEmpty().map { it?.toFloat() ?: Float.NaN },
     downHistory = history?.down.orEmpty().map { it?.toFloat() ?: Float.NaN },
 )
@@ -217,9 +217,9 @@ private fun failureNotice(status: Status.Failed): RvActivityNotice = when (statu
  */
 private fun ruleRows(profile: HonkProfile, outbounds: List<OutboundTraffic>): List<RvActivityRule> {
     val groups = profile.groups.associateBy { it.name }
-    return outbounds.sortedByDescending { it.up + it.down }.mapNotNull { outbound ->
+    return outbounds.sortedByDescending { it.total }.mapNotNull { outbound ->
         when {
-            outbound.up + outbound.down == 0L || outbound.name == profile.mainGroup -> null
+            outbound.total.signum() == 0 || outbound.name == profile.mainGroup -> null
 
             // honk-gap:rule-bytes
             outbound.kind == OutboundKind.Builtin -> if (outbound.name == DIRECT) RvActivityRule(null, null, null, null, null) else null

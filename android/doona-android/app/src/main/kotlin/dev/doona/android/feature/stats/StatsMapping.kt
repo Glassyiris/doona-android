@@ -68,10 +68,9 @@ internal fun rvStatsState(input: StatsInput, places: NodePlaces = CoreNodePlaces
  * any byte, so the card shows its empty state.
  */
 private fun rvSplit(outbounds: List<OutboundTraffic>): RvSplit? {
-    val bytes = { outbound: OutboundTraffic -> outbound.up + outbound.down }
-    val direct = outbounds.filter { it.kind == OutboundKind.Builtin && it.name == DIRECT }.sumOf(bytes)
-    val proxy = outbounds.filter { it.kind != OutboundKind.Builtin }.sumOf(bytes)
-    return RvSplit(proxyBytes = proxy, directBytes = direct).takeIf { proxy + direct > 0 }
+    val direct = outbounds.filter { it.kind == OutboundKind.Builtin && it.name == DIRECT }.sumOf { it.total }
+    val proxy = outbounds.filter { it.kind != OutboundKind.Builtin }.sumOf { it.total }
+    return if (direct.signum() == 0 && proxy.signum() == 0) null else RvSplit(proxy, direct)
 }
 
 /**

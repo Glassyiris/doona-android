@@ -6,8 +6,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -56,7 +54,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -233,7 +230,7 @@ internal const val RV_CHART = "rv-chart"
  * on its value where the line leaves room, else just above or under it, and the strip under the plot keeps room for a
  * pill under the bottom. The live point at the end carries a soft halo. A missing sample (NaN) breaks the line. A finger
  * on the chart moves [scrub] to the second under it, shows a line in the series' colour and a dot there and hides the
- * pills; lifting it calls [onScrub] with null. The scrub ticks as it reaches the peak sample or either end (G5). A new
+ * pills; lifting it calls [onScrub] with null, and [onHold] is true while it is down. The scrub ticks as it reaches the peak sample or either end (G5). A new
  * [range] cross-fades from the old series to the new one while the axis moves to the new peak, with no placeholder.
  * With fewer than two known samples the grid stays alone, with the [empty] line on it when one is given.
  */
@@ -244,13 +241,21 @@ internal fun RvDetailChart(
     label: (Float) -> String,
     scrub: Int?,
     onScrub: (Int?) -> Unit,
+    onHold: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     range: Int = 0,
     empty: String? = null,
 ) {
     val colors = Rv.colors
     val ink = DetailInk(series, colors, RvPillInk(colors.pill, colors.raisedShadow), Rv.type.pill.copy(color = colors.textSecondary), rememberTextMeasurer(), label)
-    val glide = rememberRvGlide(values)
+    // A finger down holds the series where it is drawn (a covered glide), so the line, the marker and the pick agree.
+    val moving = rememberRvGlide(values)
+    var held by remember { mutableStateOf<RvGlide?>(null) }
+    val glide = held ?: moving
+    val hold = { down: Boolean ->
+        held = if (down) RvGlide(moving.lead, moving.shift) { true }.also { it.drawnShift() } else null
+        onHold(down)
+    }
     val change = rememberRangeChange(values, range)
     val stats = remember(values) { chartStats(values) }
     val previous = remember(change) { change.before?.let(::chartStats) }
@@ -296,7 +301,7 @@ internal fun RvDetailChart(
         }.indication(source, rvFocusIndication(RoundedCornerShape(Rv.cardRadius))).focusable(interactionSource = source)
     }
     Box(Modifier.fillMaxWidth().height(RvChartSize.detail + RvChartSize.pill + RvChartSize.pillClear)) {
-        Canvas(modifier.matchParentSize().testTag(RV_CHART).then(browse).scrubbing(values.size, follow)) {
+        Canvas(modifier.matchParentSize().testTag(RV_CHART).then(browse).scrubbing(values, glide::drawnShift, hold, follow)) {
             hairlineGrid(colors.grid, RvChartSize.detail.toPx())
             val top = if (change.moving) change.top.value else (stats?.third ?: 0f) * RvChartSize.DETAIL_HEADROOM
             val fade = change.fade.value
@@ -346,7 +351,7 @@ private fun DrawScope.detailSeries(values: List<Float>, stats: Triple<Float, Flo
         drawCircle(line, RvChartSize.liveDot.toPx() / 2, it, alpha)
     }
     if (scrub != null && scrub in values.indices) {
-        if (!values[scrub].isNaN()) scrubMarker(Offset(right * scrub / (values.size - 1), scale.y(values[scrub])), line, ink.ring, plot)
+        if (!values[scrub].isNaN()) scrubMarker(Offset(right * (scrub + glide.drawnShift()) / (values.size - 1), scale.y(values[scrub])), line, ink.ring, plot)
         return
     }
     val pills = PillPlacer(this, values, scale, right, live)
@@ -471,39 +476,6 @@ private class PillPlacer(val scope: DrawScope, val values: List<Float>, val scal
         }
     }
 }
-
-/** Press and drag: [onScrub] gets the second under the finger as it moves, and null when it lifts. */
-@Composable
-private fun Modifier.scrubbing(count: Int, onScrub: (Int?) -> Unit): Modifier {
-    val report by rememberUpdatedState(onScrub)
-    if (count < 2) return this
-    return pointerInput(count) {
-        // Read at every event rather than once: the chart can change width without changing its count.
-        fun right() = size.width - RvChartSize.detailEnd.toPx()
-        awaitEachGesture {
-            val down = awaitFirstDown()
-            down.consume()
-            RvFrames.begin(SCRUB)
-            report(sampleAt(down.position.x, right(), count))
-            try {
-                while (true) {
-                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) break
-                    change.consume()
-                    report(sampleAt(change.position.x, right(), count))
-                }
-            } finally {
-                report(null)
-                RvFrames.end(SCRUB)
-            }
-        }
-    }
-}
-
-private const val SCRUB = "scrub"
-
-/** The sample nearest [x] when [count] samples span [0, right]. */
-private fun sampleAt(x: Float, right: Float, count: Int): Int = (x / right * (count - 1)).roundToInt().coerceIn(0, count - 1)
 
 /**
  * The detail chart's hairlines in [color] over its [plot] height (measured §10.1): a row every [RvChartSize.gridRow] and a

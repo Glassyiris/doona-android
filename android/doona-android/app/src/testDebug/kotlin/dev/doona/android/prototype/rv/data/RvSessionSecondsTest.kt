@@ -22,7 +22,7 @@ class RvSessionSecondsTest {
     @Test
     fun stoppedTrafficKeepsHistoryWithoutLiveFigures() {
         val state = rvSampleTraffic(rvIdleActivity(), session, seconds, 1)
-        assertEquals(false, state.sampled)
+        assertEquals(null, state.sessionStart)
         assertEquals(null, state.session)
         assertEquals(seconds.chart(1, upload = false), state.chart?.down)
     }

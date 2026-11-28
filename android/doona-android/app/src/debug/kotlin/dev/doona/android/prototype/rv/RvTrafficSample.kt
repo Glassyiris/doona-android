@@ -36,24 +36,24 @@ internal fun RvTrafficSample(activity: RvActivitySampleState, session: RvSession
 /** The page's state for [range] (an index of [RV_TRAFFIC_RANGE_SECONDS]), from [activity], [session] and its [seconds]. */
 internal fun rvSampleTraffic(activity: RvActivitySampleState, session: RvSession, seconds: RvSessionSeconds, range: Int): RvTrafficState {
     val live = range == RV_TRAFFIC_LIVE
+    val count = if (live) activity.downHistory.size else RV_TRAFFIC_POINTS
     val chart = RvTrafficChart(
         range = range,
         down = if (live) activity.downHistory else seconds.chart(range, upload = false),
         up = if (live) activity.upHistory else seconds.chart(range, upload = true),
-        endEpochMs = session.nowEpochMs,
-        stepMs = RV_TRAFFIC_RANGE_SECONDS[range] / RV_TRAFFIC_POINTS * MS_PER_SECOND,
+        sampledAt = List(count) { session.nowEpochMs - (count - 1 - it) * (RV_TRAFFIC_RANGE_SECONDS[range] * MS_PER_SECOND / RV_TRAFFIC_POINTS) },
     )
-    if (activity.status !is Status.Running) return RvTrafficState(0, 0, sampled = false, chart = chart, session = null)
+    if (activity.status !is Status.Running) return RvTrafficState(null, null, null, chart, null)
     val figures = RvTrafficSession(
-        peakDown = session.peakDown.toDouble(),
-        peakUp = session.peakUp.toDouble(),
-        averageDown = session.averageDown,
-        averageUp = session.averageUp,
-        downTotal = session.downTotal,
-        upTotal = session.upTotal,
+        peakDown = session.peakDown.toULong(),
+        peakUp = session.peakUp.toULong(),
+        averageDown = session.averageDown.toBigDecimal(),
+        averageUp = session.averageUp.toBigDecimal(),
+        downTotal = session.downTotal.toULong(),
+        upTotal = session.upTotal.toULong(),
         seconds = session.seconds,
     )
-    return RvTrafficState(activity.downRate, activity.upRate, sampled = true, chart = chart, session = figures)
+    return RvTrafficState(activity.downRate.toULong(), activity.upRate.toULong(), activity.status.sinceEpochMs, chart, figures)
 }
 
 private const val MS_PER_SECOND = 1000L

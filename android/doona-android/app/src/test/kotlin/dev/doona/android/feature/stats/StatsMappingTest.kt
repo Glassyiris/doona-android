@@ -50,14 +50,17 @@ class StatsMappingTest {
     @Test
     fun `the split is direct against every group and node since honk started, without block`() {
         val outbounds = listOf(
-            OutboundTraffic("direct", OutboundKind.Builtin, up = 10, down = 90),
-            OutboundTraffic("block", OutboundKind.Builtin, up = 0, down = 500),
-            OutboundTraffic("Streaming", OutboundKind.Group, up = 50, down = 250),
-            OutboundTraffic("Taipei 04", OutboundKind.Node, up = 0, down = 100),
+            OutboundTraffic("direct", OutboundKind.Builtin, up = ULong.MAX_VALUE, down = ULong.MAX_VALUE),
+            OutboundTraffic("block", OutboundKind.Builtin, up = 0u, down = 500u),
+            OutboundTraffic("Streaming", OutboundKind.Group, up = ULong.MAX_VALUE, down = 250u),
+            OutboundTraffic("Taipei 04", OutboundKind.Node, up = 0u, down = ULong.MAX_VALUE - 250u),
         )
-        assertEquals(RvSplit(proxyBytes = 400, directBytes = 100), rvStatsState(input(outbounds = outbounds)).split)
+        val both = "36893488147419103230".toBigInteger()
+        val split = checkNotNull(rvStatsState(input(outbounds = outbounds)).split)
+        assertEquals(RvSplit(proxyBytes = both, directBytes = both), split)
+        assertEquals(0.5f, split.proxyShare, 0f)
         // Nothing carried yet: the card's empty state.
-        assertNull(rvStatsState(input(outbounds = listOf(OutboundTraffic("direct", OutboundKind.Builtin, 0, 0)))).split)
+        assertNull(rvStatsState(input(outbounds = listOf(OutboundTraffic("direct", OutboundKind.Builtin, 0u, 0u)))).split)
     }
 
     @Test

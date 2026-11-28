@@ -16,6 +16,7 @@ import dev.doona.android.honk.Group
 import dev.doona.android.honk.GroupRuntime
 import dev.doona.android.honk.GroupSelection
 import dev.doona.android.honk.GroupSelections
+import dev.doona.android.honk.HonkExamples
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeRouting
 import dev.doona.android.honk.NativeRuntime
@@ -90,6 +91,17 @@ class ActivityModelTest {
         assertNull(mapped.node)
         assertEquals("", mapped.cards.mainNodeId)
         assertEquals(listOf("Streaming", null, "Proxy", "AI"), mapped.rules!!.map { it.label })
+    }
+
+    @Test
+    fun outboundOrderDistinguishesOneByteAboveTheUnsignedRange() {
+        val max = ULong.MAX_VALUE.toString()
+        val body = HonkExamples.fixture("runtime/outbounds-sample.json")
+            .replace("17627595", max).replace("164722405", "9223372036854775808")
+            .replace("115656745", max).replace("1080763255", "9223372036854775809")
+        honk.on("GET", HonkExamples.OUTBOUNDS_PATH, 200, body)
+        val mapped = map(ActivityData(profile, Mode.Rule, NativeRuntime(honk).outbounds(), 0, 0f))
+        assertEquals(listOf("Streaming", "AI"), mapped.rules!!.take(2).map { it.label })
     }
 
     @Test
@@ -270,22 +282,23 @@ class ActivityModelTest {
 
     @Test
     fun `the page model carries honk's traffic, a sample it could not rate as a gap, and waits while loading`() {
-        val traffic = activityTraffic(RuntimeTraffic(0, upRate = 3, downRate = 4, upTotal = 0, downTotal = 0, connections = 0), TrafficHistory(0, 1_000, listOf(1, null), listOf(5)))
+        val traffic = activityTraffic(RuntimeTraffic(0, upRate = null, downRate = 4u, upTotal = 0u, downTotal = 0u), TrafficHistory(0, listOf(-1000, 0), listOf(1u, null), listOf(null, 5u)))
         val ui = activityModel(map(data()), Status.Running(0), traffic, crashOffered = false, ready = true, failure = null)
-        assertEquals(4L, ui.state.downRate)
+        assertEquals(4uL, ui.state.downRate)
+        assertNull(ui.state.liveRate(ui.state.upRate))
         assertEquals(listOf(1f, Float.NaN), ui.state.upHistory)
         assertFalse(ui.loading)
         val loading = activityModel(map(data()), Status.Failed(FailureReason.CoreStopped), traffic, false, ready = false, failure = null)
         assertTrue(loading.loading)
         assertEquals(RvActivityNotice.CoreStopped, loading.notice)
         // A failed read shows no traffic.
-        assertEquals(0L, activityTraffic(null, null).downRate)
+        assertNull(activityTraffic(null, null).downRate)
     }
 
     @Test
     fun `a tick changes nothing the steady state keeps`() {
-        val state = RvActivityState(Status.Running(0), RvRouteMode.Rule, null, 1, 2, listOf(1f), listOf(2f))
-        assertEquals(state.steady(), state.copy(downRate = 9, upHistory = listOf(7f)).steady())
+        val state = RvActivityState(Status.Running(0), RvRouteMode.Rule, null, 1u, 2u, listOf(1f), listOf(2f))
+        assertEquals(state.steady(), state.copy(downRate = 9u, upHistory = listOf(7f)).steady())
     }
 
     @Test

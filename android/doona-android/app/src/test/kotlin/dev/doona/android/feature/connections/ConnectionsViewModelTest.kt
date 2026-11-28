@@ -1,6 +1,6 @@
 package dev.doona.android.feature.connections
 
-import dev.doona.android.R
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.honk.HonkFixtures
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +44,7 @@ class ConnectionsViewModelTest {
 
     @Test
     fun loadReadsHonksConnectionsNewestFirst() {
-        model.load(NOW).cancel()
+        model.watch(NOW).cancel()
 
         val ui = model.ui.value
         assertTrue(ui.loaded)
@@ -60,7 +60,7 @@ class ConnectionsViewModelTest {
         for ((tcpCount, expected) in listOf(1000L to 1001L, 999L to null)) {
             val response = JsonObject(page + ("truncated" to JsonPrimitive(expected != null)) + ("total_tcp" to JsonPrimitive(tcpCount)))
             honk.on("GET", LIST_PATH, 200, response.toString())
-            model.load(NOW).cancel()
+            model.watch(NOW).cancel()
             assertEquals(1000, model.ui.value.connections.size)
             assertEquals(expected, model.ui.value.truncatedTotal)
         }
@@ -71,14 +71,14 @@ class ConnectionsViewModelTest {
         val vm = ConnectionsViewModel(honk, CoreNodePlaces, { NOW }, StandardTestDispatcher(testScheduler))
         val id = "tcp-sample-01"
         honk.on("DELETE", "/api/v1/connections/$id", 409, """{"error":{"code":"state_conflict","message":"Connection is not owned by a closable userspace transport"},"request_id":"r1"}""")
-        val first = vm.load(NOW, id)
+        val first = vm.watch(NOW, id)
         testScheduler.runCurrent()
         vm.close(NOW, id)
         first.cancel()
-        val restored = vm.load(NOW, id)
+        val restored = vm.watch(NOW, id)
         vm.close(NOW, id)
         testScheduler.runCurrent()
-        assertEquals(R.string.rv_conn_not_closable, vm.closeNotices[id])
+        assertEquals(CloseResult.NotClosable, vm.closeNotices[id])
         vm.close(NOW, id)
         testScheduler.runCurrent()
         assertEquals(1, honk.calls.count { it.method == "DELETE" })
@@ -88,28 +88,45 @@ class ConnectionsViewModelTest {
     @Test
     fun anUnconfirmedCloseCanBeRetriedUntilItSucceeds() {
         val id = "tcp-sample-01"
-        model.load(NOW).cancel()
+        val reading = model.watch(NOW)
         honk.on("DELETE", "/api/v1/connections/$id", 503, HonkFixtures.body("errors/temporarily-unavailable"))
         model.close(NOW, id)
-        assertEquals(R.string.rv_conn_close_unknown, model.closeNotices[id])
+        assertEquals(CloseResult.Failed(ErrorCode.Busy), model.closeNotices[id])
         honk.on("DELETE", "/api/v1/connections/$id", 204, "")
         model.close(NOW, id)
-        assertTrue(id in model.closeNotices && model.closeNotices[id] == null)
+        assertEquals(CloseResult.Closed, model.closeNotices[id])
         assertTrue(honk.calls.drop(honk.calls.indexOfLast { it.method == "DELETE" }).any { it.path == LIST_PATH })
+        reading.cancel()
+    }
+
+    @Test
+    fun unsupportedCloseIsDisabledButAnAlreadyGoneConnectionIsClosed() {
+        val id = "tcp-sample-01"
+        for ((code, expected) in listOf("capability_not_supported" to CloseResult.NotClosable, "resource_not_found" to CloseResult.Closed)) {
+            val session = if (expected == CloseResult.Closed) NOW + 1 else NOW
+            model.watch(session).cancel()
+            honk.on("DELETE", "/api/v1/connections/$id", 404, """{"error":{"code":"$code","message":"Unavailable"},"request_id":"r1"}""")
+            model.close(session, id)
+            assertEquals(expected, model.closeNotices[id])
+            assertFalse(model.canClose(id))
+            val deletes = honk.calls.count { it.method == "DELETE" }
+            model.close(session, id)
+            assertEquals(deletes, honk.calls.count { it.method == "DELETE" })
+        }
     }
 
     @Test
     fun aFailedReadAfterReconnectClearsThePreviousSession() {
-        model.load(NOW).cancel()
+        model.watch(NOW).cancel()
         honk.on("GET", LIST_PATH, 503, HonkFixtures.body("errors/temporarily-unavailable-example"))
-        model.load(NOW + 1).cancel()
+        model.watch(NOW + 1).cancel()
         assertFalse(model.ui.value.loaded)
         assertTrue(model.ui.value.connections.isEmpty())
     }
 
     @Test
     fun aFailedReadKeepsWhatWasShown() {
-        val reading = model.load(NOW, "tcp-sample-01")
+        val reading = model.watch(NOW)
         honk.on("GET", LIST_PATH, 200, HonkFixtures.body("connections/connections-example"))
         val catalogCalls = honk.calls.count { it.path != LIST_PATH }
         main.scheduler.advanceTimeBy(MS_PER_SECOND + 1)
@@ -122,6 +139,9 @@ class ConnectionsViewModelTest {
         reading.cancel()
         assertTrue(model.ui.value.error != null)
         assertEquals(ids, model.ui.value.connections.map { it.id })
+        val calls = honk.calls.size
+        main.scheduler.advanceTimeBy(2 * MS_PER_SECOND)
+        assertEquals(calls, honk.calls.size)
     }
 
     private companion object {

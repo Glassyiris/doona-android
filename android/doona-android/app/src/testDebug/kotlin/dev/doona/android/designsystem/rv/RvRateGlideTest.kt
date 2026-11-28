@@ -47,7 +47,7 @@ class RvRateGlideTest {
 
         next(null)
 
-        assertEquals(format.liveRate(0.0).toString(), shown)
+        assertEquals(RV_NO_VALUE, shown)
     }
 
     @Test

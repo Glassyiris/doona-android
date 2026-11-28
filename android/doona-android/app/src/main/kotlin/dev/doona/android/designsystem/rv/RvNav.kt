@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -84,7 +86,7 @@ internal fun RvFloatingNav(
     selected: Int,
     onSelect: (Int) -> Unit,
     glass: RvGlass,
-    scroll: ScrollState?,
+    scroll: ScrollableState?,
     insets: WindowInsets,
     modifier: Modifier = Modifier,
     onReselect: () -> Boolean = { false },
@@ -99,7 +101,10 @@ internal fun RvFloatingNav(
             scope.launch {
                 RvFrames.begin(TO_TOP)
                 try {
-                    scroll.animateScrollTo(0, motion.tween(RvMotion.TOP_MS, RvMotion.Decelerate))
+                    when (scroll) {
+                        is ScrollState -> scroll.animateScrollTo(0, motion.tween(RvMotion.TOP_MS, RvMotion.Decelerate))
+                        is LazyListState -> scroll.animateScrollToItem(0)
+                    }
                 } finally {
                     RvFrames.end(TO_TOP)
                 }
@@ -222,12 +227,12 @@ private fun rvNavLabelGrowth(): Dp = rvNavLabelLine() - RvChrome.navLabel
  * reaches the top, as Revolut's bar follows the direction of the scroll. Without a scroll it stays open.
  */
 @Composable
-private fun rvCollapsedOnScroll(scroll: ScrollState?): Boolean {
+private fun rvCollapsedOnScroll(scroll: ScrollableState?): Boolean {
     var collapsed by remember { mutableStateOf(false) }
     LaunchedEffect(scroll) {
         if (scroll == null) return@LaunchedEffect
-        var last = scroll.value
-        snapshotFlow { scroll.value }.collect { now ->
+        var last = scroll.position()
+        snapshotFlow { scroll.position() }.collect { now ->
             if (now <= 0 || now < last) {
                 collapsed = false
             } else if (now > last) {
@@ -237,6 +242,13 @@ private fun rvCollapsedOnScroll(scroll: ScrollState?): Boolean {
         }
     }
     return collapsed
+}
+
+/** How far [this] is scrolled, to compare two reads: a lazy list by its first visible item, then the offset in it. */
+private fun ScrollableState.position(): Long = when (this) {
+    is LazyListState -> (firstVisibleItemIndex.toLong() shl Int.SIZE_BITS) + firstVisibleItemScrollOffset
+    is ScrollState -> value.toLong()
+    else -> 0
 }
 
 private const val TO_TOP = "tab-to-top"

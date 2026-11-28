@@ -1,21 +1,27 @@
 package dev.doona.android.feature.connections
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -23,29 +29,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_NAV_CONNECTIONS
+import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvAppDisc
 import dev.doona.android.designsystem.rv.RvCaption
-import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvChipPick
 import dev.doona.android.designsystem.rv.RvEmptyCaption
 import dev.doona.android.designsystem.rv.RvFilterChipRow
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvGlass
 import dev.doona.android.designsystem.rv.RvGutter
+import dev.doona.android.designsystem.rv.RvLazyTabPage
 import dev.doona.android.designsystem.rv.RvLongPressTiming
 import dev.doona.android.designsystem.rv.RvMenuItem
 import dev.doona.android.designsystem.rv.RvNotice
-import dev.doona.android.designsystem.rv.RvPageEnd
+import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.designsystem.rv.RvRow
-import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSearchField
 import dev.doona.android.designsystem.rv.RvSearchPill
+import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvTabHeader
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.feature.model.RvRuleEnd
+import dev.doona.android.honk.wide
+import java.math.BigInteger
 
 /** Where the 連線 tab leads: a connection's page, the search ([query] null ends it), and the other tabs. */
 internal class RvConnectionsRoutes(
@@ -76,14 +85,16 @@ internal fun RvConnectionsPage(
     banner: RvNotice? = null,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-    val scroll = rememberScrollState()
+    val scroll = rememberLazyListState()
     val hint = stringResource(R.string.rv_conn_search)
     var order by rememberSaveable { mutableIntStateOf(R.string.rv_conn_newest) }
-    val shown = if (query.isNullOrBlank()) connections else connections.filter { it.host.contains(query, ignoreCase = true) || it.app.contains(query, ignoreCase = true) }
+    val shown = remember(connections, query, order) {
+        val matches = if (query.isNullOrBlank()) connections else connections.filter { it.host.contains(query, ignoreCase = true) || it.app.contains(query, ignoreCase = true) }
+        if (order == R.string.rv_conn_oldest) matches.sortedWith(compareBy(nullsLast()) { it.startedAtEpochMs }) else matches
+    }
     // The bar has no close: back ends a search.
     BackHandler(enabled = query != null) { routes.query(null) }
-    RvScrollPage(
-        stringResource(R.string.rv_nav_connections),
+    RvLazyTabPage(
         insets,
         scroll = scroll,
         field = { glass, modifier ->
@@ -92,23 +103,37 @@ internal fun RvConnectionsPage(
         overlay = { glass ->
             RvFloatingNav(RV_NAV_CONNECTIONS, routes.tab, glass, scroll, insets, Modifier.align(Alignment.BottomCenter))
         },
-        end = RvPageEnd.Nav,
     ) {
-        when {
-            !connected || !loaded -> RvTabHeader(insets)
-            query == null -> RvTabHeader(insets, caption = { Summary(connections, truncatedTotal) }, control = { Filters(order) { order = it } })
-            else -> RvTabHeader(insets, caption = { RvCaption(pluralStringResource(R.plurals.rv_conn_matches, shown.size, shown.size)) })
+        item {
+            when {
+                !connected || !loaded -> RvTabHeader(insets)
+                query == null -> RvTabHeader(insets, caption = { Summary(connections, truncatedTotal) }, control = { Filters(order) { order = it } })
+                else -> RvTabHeader(insets, caption = { RvCaption(pluralStringResource(R.plurals.rv_conn_matches, shown.size, shown.size)) })
+            }
         }
-        if (banner != null) RvGutter(banner = banner) {}
-        if (connected && loaded && truncatedTotal != null) RvGutter { RvCaption(stringResource(R.string.rv_conn_loaded_scope, connections.size, truncatedTotal), lines = Int.MAX_VALUE) }
+        if (banner != null) item { RvGutter(banner = banner) {} }
+        if (connected && loaded && truncatedTotal != null) item { RvGutter { RvCaption(stringResource(R.string.rv_conn_loaded_scope, connections.size, truncatedTotal), lines = Int.MAX_VALUE) } }
         when {
-            !connected -> Disconnected()
+            !connected -> item { Disconnected() }
 
-            loaded && connections.isEmpty() && query.isNullOrBlank() -> RvGutter {
-                RvEmptyCaption(stringResource(R.string.rv_conn_empty_title), stringResource(R.string.rv_conn_empty_line))
+            loaded && shown.isEmpty() -> item {
+                RvGutter {
+                    if (query.isNullOrBlank()) {
+                        RvEmptyCaption(stringResource(R.string.rv_conn_empty_title), stringResource(R.string.rv_conn_empty_line))
+                    } else {
+                        RvEmptyCaption(stringResource(R.string.rv_conn_none_title), stringResource(R.string.rv_conn_none_line))
+                    }
+                }
             }
 
-            loaded -> Connections(if (order == R.string.rv_conn_oldest) shown.asReversed() else shown, routes, nowEpochMs)
+            loaded -> itemsIndexed(shown, key = { _, c -> c.id }) { i, c ->
+                // The rows read as one card: only the first and the last round its corners.
+                val top = Rv.cardRadius * (if (i == 0) 1 else 0)
+                val bottom = Rv.cardRadius * (if (i == shown.lastIndex) 1 else 0)
+                Box(Modifier.padding(horizontal = RvSpace.gutter).testTag(RvPart.CARD_ROW).clip(RoundedCornerShape(top, top, bottom, bottom)).background(Rv.colors.card)) {
+                    RvLongPressTiming { RvConnectionRow(c, nowEpochMs) { routes.open(c.id) } }
+                }
+            }
         }
     }
 }
@@ -127,25 +152,16 @@ private fun Disconnected() {
     RvGutter { RvEmptyCaption(stringResource(R.string.rv_conn_off_title), stringResource(R.string.rv_conn_off_line)) }
 }
 
-/** The card of the [shown] connections, or the empty state when none match; a row opens its connection by id. */
-@Composable
-private fun Connections(shown: List<RvConnection>, routes: RvConnectionsRoutes, nowEpochMs: Long) {
-    RvGutter {
-        if (shown.isEmpty()) {
-            RvEmptyCaption(stringResource(R.string.rv_conn_none_title), stringResource(R.string.rv_conn_none_line))
-        } else {
-            // A long press opens the page as a tap does, at the menus' 500 ms (the owner, N6).
-            RvLongPressTiming { RvCard { shown.forEach { c -> key(c.id) { RvConnectionRow(c, nowEpochMs) { routes.open(c.id) } } } } }
-        }
-    }
-}
-
 /** How many connections are open and what they moved each way: the header's caption, as 節點's. */
 @Composable
 private fun Summary(connections: List<RvConnection>, truncatedTotal: Long?) {
     val format = rememberRvFormat()
-    val down = format.bytes(connections.sumOf { it.downBytes }).toString()
-    val up = format.bytes(connections.sumOf { it.upBytes }).toString()
+    fun total(bytes: (RvConnection) -> ULong?): BigInteger? {
+        if (truncatedTotal != null) return null
+        return connections.sumOf { bytes(it)?.wide() ?: return null }
+    }
+    val down = format.bytes(total(RvConnection::downBytes)).toString()
+    val up = format.bytes(total(RvConnection::upBytes)).toString()
     RvCaption(pluralStringResource(R.plurals.rv_conn_summary, connections.size, truncatedTotal ?: connections.size.toLong(), down, up))
 }
 
@@ -168,8 +184,8 @@ private fun Filters(order: Int, onOrder: (Int) -> Unit) {
 @Composable
 internal fun RvConnectionRow(connection: RvConnection, nowEpochMs: Long, onClick: () -> Unit) {
     val format = rememberRvFormat()
-    val bytes = format.bytes(connection.downBytes + connection.upBytes).toString()
-    val age = rvAge((nowEpochMs - connection.startedAtEpochMs) / MS_PER_SECOND)
+    val bytes = format.bytes(connection.totalBytes).toString()
+    val age = connection.startedAtEpochMs?.let { rvAge((nowEpochMs - it) / MS_PER_SECOND) } ?: RV_NO_VALUE
     RvRow(
         { RvAppDisc(connection.packageName) },
         connection.endpoint,

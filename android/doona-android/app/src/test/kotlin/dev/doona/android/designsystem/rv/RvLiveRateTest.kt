@@ -29,6 +29,6 @@ class RvLiveRateTest {
 
     @Test
     fun `the widest live rate is four digits in each unit`() {
-        assertEquals(listOf("999.9 kB/s", "999.9 MB/s", "999.9 GB/s", "999.9 TB/s"), format.widestRates().map { it.toString() })
+        assertEquals(listOf("999.9 kB/s", "999.9 MB/s", "999.9 GB/s", "999.9 TB/s", "999.9 PB/s", "999.9 EB/s"), format.widestRates().map { it.toString() })
     }
 }

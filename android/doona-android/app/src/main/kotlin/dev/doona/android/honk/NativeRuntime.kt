@@ -27,25 +27,25 @@ internal class NativeRuntime(private val api: NativeApi) {
 
 /**
  * The traffic honk sees now: each way's rate over its last sample and the bytes since its counters started at
- * [sinceEpochMs] (null when honk has not sampled yet), and the connections open. A figure honk does not have yet is 0.
+ * [sinceEpochMs]. Each figure is null until honk has a reading for it.
  */
 internal data class RuntimeTraffic(
     val sinceEpochMs: Long?,
-    val upRate: Long,
-    val downRate: Long,
-    val upTotal: Long,
-    val downTotal: Long,
-    val connections: Int,
+    val upRate: ULong?,
+    val downRate: ULong?,
+    val upTotal: ULong?,
+    val downTotal: ULong?,
 )
 
-/**
- * honk's samples, oldest first, [stepMs] apart, the last taken at [endEpochMs] (null when there is none). A sample honk
- * could not rate (the first one, or one across a counter reset) is null, not a fabricated 0.
- */
-internal data class TrafficHistory(val endEpochMs: Long?, val stepMs: Long, val up: List<Long?>, val down: List<Long?>)
+/** Actual sample times in the window ending at [observedAt], oldest first. Missing rates remain null. */
+internal data class TrafficHistory(val observedAt: Long, val sampledAt: List<Long>, val up: List<ULong?>, val down: List<ULong?>)
 
 /** An outbound's bytes since honk's counters started: [name] is a group's or node's name, or `direct` or `block`. */
-internal data class OutboundTraffic(val name: String, val kind: OutboundKind, val up: Long, val down: Long)
+internal data class OutboundTraffic(val name: String, val kind: OutboundKind, val up: ULong, val down: ULong) {
+    val total = up.wide() + down.wide()
+}
+
+internal fun ULong.wide() = java.math.BigInteger(toString())
 
 internal enum class OutboundKind { Group, Node, Builtin }
 
@@ -56,22 +56,17 @@ internal class RuntimeDto(val traffic: TrafficSummaryDto)
 @Serializable
 internal class TrafficSummaryDto(
     @SerialName("counter_since") val counterSince: String?,
-    val connections: ConnectionCountsDto,
     val bytes: TrafficBytesDto,
     val rates: TrafficRatesDto?,
 ) {
     fun toTraffic() = RuntimeTraffic(
         sinceEpochMs = counterSince?.let(::epochMs),
-        upRate = rates?.upload?.toLong() ?: 0,
-        downRate = rates?.download?.toLong() ?: 0,
-        upTotal = bytes.upload?.toLong() ?: 0,
-        downTotal = bytes.download?.toLong() ?: 0,
-        connections = connections.total ?: 0,
+        upRate = rates?.upload?.toULong(),
+        downRate = rates?.download?.toULong(),
+        upTotal = bytes.upload?.toULong(),
+        downTotal = bytes.download?.toULong(),
     )
 }
-
-@Serializable
-internal class ConnectionCountsDto(val total: Int?)
 
 @Serializable
 internal class TrafficBytesDto(val upload: String?, val download: String?)
@@ -83,12 +78,12 @@ internal class TrafficRatesDto(
 )
 
 @Serializable
-internal class TrafficHistoryDto(@SerialName("sampled_every_seconds") val step: Double, val samples: List<TrafficSampleDto>) {
+internal class TrafficHistoryDto(@SerialName("observed_at") val observedAt: String, val samples: List<TrafficSampleDto>) {
     fun toHistory() = TrafficHistory(
-        endEpochMs = samples.lastOrNull()?.sampledAt?.let(::epochMs),
-        stepMs = (step * MS_PER_SECOND).toLong(),
-        up = samples.map { it.upload?.toLong() },
-        down = samples.map { it.download?.toLong() },
+        observedAt = epochMs(observedAt),
+        sampledAt = samples.map { epochMs(it.sampledAt) },
+        up = samples.map { it.upload?.toULong() },
+        down = samples.map { it.download?.toULong() },
     )
 }
 
@@ -112,14 +107,12 @@ internal class OutboundDto(
     fun toOutbound() = OutboundTraffic(
         name = name,
         kind = checkNotNull(OUTBOUND_KINDS[kind]) { "outbound kind $kind" },
-        up = upload.toLong(),
-        down = download.toLong(),
+        up = upload.toULong(),
+        down = download.toULong(),
     )
 }
 
 private val OUTBOUND_KINDS = mapOf("group" to OutboundKind.Group, "node" to OutboundKind.Node, "builtin" to OutboundKind.Builtin)
-
-private const val MS_PER_SECOND = 1_000L
 
 /** honk's RFC 3339 [timestamp] in epoch milliseconds. */
 internal fun epochMs(timestamp: String): Long = OffsetDateTime.parse(timestamp).toInstant().toEpochMilli()

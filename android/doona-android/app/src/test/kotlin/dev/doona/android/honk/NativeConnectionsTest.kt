@@ -14,7 +14,9 @@ class NativeConnectionsTest {
 
     @Test
     fun listJoinsTcpAndUdpNewestFirst() {
-        honk.get(LIST_PATH, HonkExamples.fixture("connections/connections-example.json"))
+        val example = HonkExamples.fixture("connections/connections-example.json")
+        honk.get(LIST_PATH, example)
+        honk.get(LIST_PATH, example.replace("\"2026-08-15T09:59:55Z\"", "null"))
 
         val (udp, tcp) = connections.list().rows
 
@@ -31,8 +33,8 @@ class NativeConnectionsTest {
                 ruleId = null,
                 ruleExpression = null,
                 startedAtEpochMs = Instant.parse("2026-08-15T09:59:55Z").toEpochMilli(),
-                upBytes = 0,
-                downBytes = 0,
+                upBytes = null,
+                downBytes = null,
             ),
             udp,
         )
@@ -40,7 +42,8 @@ class NativeConnectionsTest {
         assertEquals(443, tcp.port)
         assertEquals("curl", tcp.process)
         assertEquals(listOf("group-proxy", "node-hk-01"), tcp.chain)
-        assertEquals(20_480L to 1_048_576L, tcp.upBytes to tcp.downBytes)
+        assertEquals(20_480uL to 1_048_576uL, tcp.upBytes to tcp.downBytes)
+        assertEquals(listOf(tcp, udp.copy(startedAtEpochMs = null)), connections.list().rows)
     }
 
     @Test

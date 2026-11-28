@@ -135,14 +135,14 @@ private fun HeroLines(ticking: State<RvActivityState>, mode: RvRouteMode) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         RvFadeThrough(stringResource(state.status.label) + SEPARATOR + stringResource(mode.label), "caption", alignment = Alignment.TopCenter) { RvText(it, Rv.type.caption) }
         Spacer(Modifier.height(RvSpace.tight))
-        val down = rvGlidingRate(state.liveRate(state.downRate, state.downHistory))
+        val down = rvGlidingRate(state.liveRate(state.downRate), state.status)
         val spoken = stringResource(R.string.rv_a11y_download, down.toString())
         val format = rememberRvFormat()
         val widest = remember(format) { format.widestRates() }
         RvSteadyHero(down, widest, spoken)
         Spacer(Modifier.height(RvSpace.subGap))
         // The hero is the download rate, so the line under it carries the other direction only (N-10).
-        val up = rvGlidingRate(state.liveRate(state.upRate, state.upHistory))
+        val up = rvGlidingRate(state.liveRate(state.upRate), state.status)
         RvSteadyInline(R.drawable.rv_sym_arrow_upward, up, widest, Rv.colors.textSecondary, Rv.type.sub, stringResource(R.string.rv_a11y_upload, up.toString()))
     }
 }

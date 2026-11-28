@@ -55,8 +55,8 @@ class RvPolicyDataTest {
         val rules = RvPolicyData.rules
         assertTrue(rules.all { (it.bytes ?: 0L) > 0 })
         assertEquals(RvData.today.total, rules.sumOf { it.bytes ?: 0L })
-        assertEquals(RvData.split.proxyBytes, rules.filter { it.group != null }.sumOf { it.bytes ?: 0L })
-        assertEquals(RvData.split.directBytes, rules.filter { it.group == null }.sumOf { it.bytes ?: 0L })
+        assertEquals(RvData.split.proxyBytes, rules.filter { it.group != null }.sumOf { it.bytes ?: 0L }.toBigInteger())
+        assertEquals(RvData.split.directBytes, rules.filter { it.group == null }.sumOf { it.bytes ?: 0L }.toBigInteger())
         assertEquals(RvPolicyData.main, rules.last().group)
         assertTrue(rules.size < RvPolicyData.RULES)
         assertEquals(14, RvPolicyData.RULES)

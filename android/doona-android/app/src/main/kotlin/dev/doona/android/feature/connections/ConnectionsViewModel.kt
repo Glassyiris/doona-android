@@ -6,10 +6,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import dev.doona.android.R
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
-import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
 import dev.doona.android.honk.NativeApi
@@ -17,15 +15,23 @@ import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeConnections
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal sealed interface CloseResult {
+    data object Closing : CloseResult
+    data object Closed : CloseResult
+    data object NotClosable : CloseResult
+    data class Failed(val code: ErrorCode) : CloseResult
+}
 
 /**
- * 連線's state holder, shared by the list and a connection's page: [load] reads the connections honk has open with the
+ * 連線's state holder, shared by the list and a connection's page: [watch] reads the connections honk has open with the
  * groups and nodes they went through; [close] closes one and reads again. A failed read keeps what was shown.
  */
 class ConnectionsViewModel internal constructor(
@@ -37,11 +43,12 @@ class ConnectionsViewModel internal constructor(
     private val connections = NativeConnections(api)
     private val catalog = NativeCatalog(api)
     private val state = MutableStateFlow(RvConnectionsUi())
-    internal val closeNotices = mutableStateMapOf<String, Int?>()
+    internal val refresh = Channel<Unit>(Channel.CONFLATED)
+    internal val closeNotices = mutableStateMapOf<String, CloseResult>()
 
     internal val ui: StateFlow<RvConnectionsUi> = state.asStateFlow()
 
-    fun load(session: Long?, id: String? = null) = viewModelScope.launch {
+    internal fun watch(session: Long?, id: String? = null) = viewModelScope.launch {
         if (state.value.session != session) {
             closeNotices.clear()
             state.value = RvConnectionsUi(session = session)
@@ -59,31 +66,22 @@ class ConnectionsViewModel internal constructor(
                 if (next.truncatedTotal == null) closeNotices.keys.removeAll { closed -> next.connections.none { it.id == closed } }
                 if (id == null || next.truncatedTotal == null || next.connections.any { it.id == id } || !state.value.loaded) state.value = next
             }.onFailure { if (state.value.session == session) state.value = state.value.copy(error = it.errorCode()) }
-            if (id == null) return@launch
-            delay(MS_PER_SECOND)
+            withTimeoutOrNull(MS_PER_SECOND) { refresh.receive() }
         }
     }
 
-    /**
-     * Closes connection [id] of [session]. [closeNotices] keeps the result for the detail page: busy while honk answers,
-     * null once the connection is closed or already gone (the page leaves), else why it is still open.
-     */
+    internal fun canClose(id: String): Boolean = closeNotices[id].let { it == null || it is CloseResult.Failed }
+
     internal fun close(session: Long, id: String) {
-        if (ui.value.session != session) return
-        if (id in closeNotices) {
-            when (closeNotices[id]) {
-                null, R.string.rv_a11y_busy, R.string.rv_conn_not_closable -> return
-            }
-        }
-        closeNotices[id] = R.string.rv_a11y_busy
+        if (ui.value.session != session || !canClose(id)) return
+        closeNotices[id] = CloseResult.Closing
         viewModelScope.launch {
             val error = withContext(io) { runCatching { connections.close(id) }.exceptionOrNull()?.errorCode() }
             if (ui.value.session == session && id in closeNotices) {
                 closeNotices[id] = when (error) {
-                    null, ErrorCode.NotFound -> null.also { load(session) }
-                    ErrorCode.InvalidArgument -> R.string.rv_conn_not_closable
-                    ErrorCode.Busy -> R.string.rv_conn_close_unknown
-                    else -> error.messageRes()
+                    null, ErrorCode.NotFound -> CloseResult.Closed.also { refresh.trySend(Unit) }
+                    ErrorCode.InvalidArgument, ErrorCode.Unsupported -> CloseResult.NotClosable
+                    else -> CloseResult.Failed(error)
                 }
             }
         }

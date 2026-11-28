@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -73,6 +74,21 @@ class ActivityViewModelTest {
     private fun FakeHonk.reads(path: String) = calls.count { it.method == "GET" && it.path == path }
 
     @Test
+    fun noHistoryDoesNotHideAnIndependentLiveReading() = runTest {
+        val honk = ActivityHonkFixtures.sample()
+        honk.on("GET", ActivityHonkFixtures.HERO_HISTORY_PATH, 404, """{"error":{"code":"capability_not_supported","message":"History recording is disabled"},"request_id":"r1"}""")
+        val body = HonkExamples.RUNTIME.replace("\"32768\"", "\"2000000\"")
+        honk.on("GET", HonkExamples.RUNTIME_PATH, 200, body.replace("\"4096\"", "null"))
+        val model = shown(honk)
+        val state = model.ui.value.state
+        assertEquals(2_000_000.0, state.liveRate(state.downRate))
+        assertNull(state.liveRate(state.upRate))
+        honk.on("GET", HonkExamples.RUNTIME_PATH, 200, body.replace("\"4096\"", "\"0\""))
+        advanceTimeBy(ActivityViewModel.TICK_MS + 1)
+        assertEquals(0uL, model.ui.value.state.upRate)
+    }
+
+    @Test
     fun `the sample maps to the page model`() = runTest {
         val ui = shown().ui.value
         assertFalse(ui.loading)
@@ -85,7 +101,7 @@ class ActivityViewModelTest {
         assertEquals(48, ui.nodes.size)
         assertEquals(12f, ui.cards.nowHour)
         assertEquals(14, ui.cards.ruleCount)
-        assertTrue(ui.state.downRate > 0)
+        assertTrue(checkNotNull(ui.state.downRate) > 0u)
         assertEquals(60, ui.state.downHistory.size)
     }
 
@@ -119,7 +135,8 @@ class ActivityViewModelTest {
     fun `the bytes per outbound are read every five seconds and the traffic every second, only while the page is shown`() = runTest {
         val honk = ActivityHonkFixtures.sample()
         val work = UnconfinedTestDispatcher(testScheduler)
-        val vm = ActivityViewModel(Recording(), honk, MutableStateFlow(false), work, { NOW }, { ZoneOffset.UTC }, io = work)
+        val engine = FakeEngine(status = Status.Running(0), mode = Mode.Rule)
+        val vm = ActivityViewModel(engine, honk, MutableStateFlow(false), work, { NOW }, { ZoneOffset.UTC }, io = StandardTestDispatcher(testScheduler))
         val shown = backgroundScope.launch(work) { vm.ui.collect {} }
         advanceTimeBy(ActivityViewModel.USAGE_MS * 3 + 1)
         assertEquals(4, honk.reads(HonkExamples.OUTBOUNDS_PATH))

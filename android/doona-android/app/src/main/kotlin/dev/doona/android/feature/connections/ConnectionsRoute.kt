@@ -15,6 +15,7 @@ import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvScrollPage
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.settings.readBanner
 
@@ -25,7 +26,7 @@ import dev.doona.android.feature.settings.readBanner
 @Composable
 internal fun ConnectionsRoute(model: ConnectionsViewModel, session: Long?, onOpen: (String) -> Unit, onTab: (Int) -> Unit) {
     LifecycleResumeEffect(model, session) {
-        val job = model.load(session)
+        val job = model.watch(session)
         onPauseOrDispose { job.cancel() }
     }
     val ui by model.ui.collectAsStateWithLifecycle()
@@ -38,7 +39,7 @@ internal fun ConnectionsRoute(model: ConnectionsViewModel, session: Long?, onOpe
         ui.nowEpochMs,
         loaded = ui.session == session && ui.loaded,
         truncatedTotal = ui.truncatedTotal,
-        banner = ui.error?.takeIf { session != null && session == ui.session }?.let { readBanner(it) { model.load(session) } },
+        banner = ui.error?.takeIf { session != null && session == ui.session }?.let { readBanner(it) { model.refresh.trySend(Unit) } },
     )
 }
 
@@ -49,32 +50,40 @@ internal fun ConnectionsRoute(model: ConnectionsViewModel, session: Long?, onOpe
 @Composable
 internal fun ConnectionRoute(model: ConnectionsViewModel, id: String, session: Long?, onBack: () -> Unit, onNewRule: (String) -> Unit) {
     LifecycleResumeEffect(model, session, id) {
-        val job = model.load(session, id)
+        val job = model.watch(session, id)
         onPauseOrDispose { job.cancel() }
     }
     val ui by model.ui.collectAsStateWithLifecycle()
     val snapshot = ui.takeIf { it.session == session }
+    val notice = snapshot?.let { model.closeNotices[id] }
     val connection = snapshot?.connections?.firstOrNull { it.id == id }
-    if (session == null || connection == null) {
-        if (session == null || (snapshot?.loaded == true && snapshot.truncatedTotal == null)) {
-            LaunchedEffect(id) { onBack() }
-        } else {
-            val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-            val title = stringResource(R.string.rv_nav_connections)
-            RvScrollPage(title, insets, onBack = onBack) { block ->
-                RvLargeTitle(snapshot?.error?.let { stringResource(it.messageRes()) } ?: title, block, insets)
-            }
+    if (session == null || notice == CloseResult.Closed || (connection == null && snapshot?.loaded == true && snapshot.truncatedTotal == null)) {
+        LaunchedEffect(session, id) { onBack() }
+        return
+    }
+    if (connection == null) {
+        val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
+        val title = stringResource(R.string.rv_nav_connections)
+        RvScrollPage(title, insets, onBack = onBack) { block ->
+            RvLargeTitle(snapshot?.error?.let { stringResource(it.messageRes()) } ?: title, block, insets)
         }
         return
     }
-    val notice = model.closeNotices[id]
-    if (notice == null && id in model.closeNotices) LaunchedEffect(session, id) { onBack() }
     RvConnectionDetail(
         connection,
         onBack = onBack,
-        closeNotice = notice?.let { stringResource(it) },
-        onClose = if (id in model.closeNotices && notice in listOf(null, R.string.rv_a11y_busy, R.string.rv_conn_not_closable)) null else ({ model.close(session, id) }),
+        closeNotice = closeNotice(notice),
+        onClose = if (model.canClose(id)) ({ model.close(session, id) }) else null,
         onNewRule = { onNewRule(if (connection.hasDomain) connection.host else connection.host + if (':' in connection.host) "/128" else "/32") },
         nowEpochMs = ui.nowEpochMs,
     )
+}
+
+/** What a connection's page says of its close: nothing before one is asked or once it is done. */
+@Composable
+private fun closeNotice(notice: CloseResult?): String? = when (notice) {
+    CloseResult.Closing -> stringResource(R.string.rv_a11y_busy)
+    CloseResult.NotClosable -> stringResource(R.string.rv_conn_not_closable)
+    is CloseResult.Failed -> stringResource(if (notice.code == ErrorCode.Busy) R.string.rv_conn_close_unknown else notice.code.messageRes())
+    CloseResult.Closed, null -> null
 }

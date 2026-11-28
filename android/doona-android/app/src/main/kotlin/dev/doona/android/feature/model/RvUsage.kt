@@ -1,6 +1,7 @@
 package dev.doona.android.feature.model
 
 import androidx.compose.runtime.Immutable
+import java.math.BigInteger
 
 /**
  * One day by the hour from midnight, oldest first; the last hour is the current one, still filling. The lists are
@@ -66,8 +67,8 @@ internal data class RvSession private constructor(
 
 /** Today's bytes that left through a proxy and directly, for the 分流比例 card; together they are the day's total. */
 @Immutable
-internal data class RvSplit(val proxyBytes: Long, val directBytes: Long) {
-    val proxyShare = if (proxyBytes + directBytes == 0L) 0f else proxyBytes.toFloat() / (proxyBytes + directBytes)
+internal data class RvSplit(val proxyBytes: BigInteger, val directBytes: BigInteger) {
+    val proxyShare = if (proxyBytes.signum() == 0) 0f else (proxyBytes.toDouble() / (proxyBytes + directBytes).toDouble()).toFloat()
 }
 
 private const val MS_PER_SECOND = 1_000L

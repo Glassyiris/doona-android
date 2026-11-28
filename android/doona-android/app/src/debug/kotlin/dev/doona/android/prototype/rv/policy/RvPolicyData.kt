@@ -75,9 +75,9 @@ internal object RvPolicyData {
     val rules: List<RvPolicyRule> = listOf(
         RvPolicyRule(RvRuleMatch.Domains(STREAMING_FIRST, STREAMING_DOMAINS), streaming, streamingOut.bytes),
         RvPolicyRule(RvRuleMatch.Domains(AI_FIRST, AI_DOMAINS), ai, aiOut.bytes),
-        RvPolicyRule(RvRuleMatch.GeoIp(CN), null, RvData.split.directBytes - LAN_BYTES),
+        RvPolicyRule(RvRuleMatch.GeoIp(CN), null, RvData.split.directBytes.longValueExact() - LAN_BYTES),
         RvPolicyRule(RvRuleMatch.Lan, null, LAN_BYTES),
-        RvPolicyRule(RvRuleMatch.Rest, main, RvData.split.proxyBytes - streamingOut.bytes - aiOut.bytes),
+        RvPolicyRule(RvRuleMatch.Rest, main, RvData.split.proxyBytes.longValueExact() - streamingOut.bytes - aiOut.bytes),
     )
 
     const val RULES = RvData.RULES

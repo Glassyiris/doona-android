@@ -15,6 +15,7 @@ import dev.doona.android.feature.policies.rvRuleMatch
 import dev.doona.android.honk.Group
 import dev.doona.android.honk.HonkConnection
 import dev.doona.android.honk.Node
+import dev.doona.android.honk.wide
 
 /**
  * A connection as 連線 shows it: where it went ([host], the domain, or the address when honk had none: [hasDomain]
@@ -33,9 +34,9 @@ internal class RvConnection(
     val app: String,
     val packageName: String,
     val udp: Boolean,
-    val downBytes: Long,
-    val upBytes: Long,
-    val startedAtEpochMs: Long,
+    val downBytes: ULong?,
+    val upBytes: ULong?,
+    val startedAtEpochMs: Long?,
     val rule: RvRuleMatch?,
     val ruleIndex: Int?,
     val group: RvConnectionGroup?,
@@ -45,6 +46,7 @@ internal class RvConnection(
     /** What the page's title says: the app, or the host when honk saw no process. */
     val title: String get() = app.ifEmpty { host }
     val endpoint: String get() = if (!hasDomain && ':' in host) "[$host]:$port" else "$host:$port"
+    val totalBytes get() = if (downBytes == null || upBytes == null) null else downBytes.wide() + upBytes.wide()
 }
 
 /** The group a connection went through: its name as the profile gives it and how it picks. */

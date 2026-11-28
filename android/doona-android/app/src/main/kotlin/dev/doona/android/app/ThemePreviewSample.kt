@@ -31,8 +31,8 @@ internal object ThemePreviewSample {
     val state = RvActivityState(
         status = Status.Running(sinceEpochMs = NOW - 2 * HOUR_MS),
         node = RvMainNode(main.id, main.name, main.history.lastOrNull(), failed = false),
-        downRate = 2_400_000,
-        upRate = 310_000,
+        downRate = 2_400_000u,
+        upRate = 310_000u,
         downHistory = List(SAMPLES) { (1_600_000 + 900_000 * sin(it / 5.0)).toFloat() },
         upHistory = List(SAMPLES) { (240_000 + 90_000 * sin(it / 4.0 + 1)).toFloat() },
     )

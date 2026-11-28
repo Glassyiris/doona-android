@@ -43,9 +43,9 @@ internal data class HonkConnection(
     val chain: List<String>,
     val ruleId: String?,
     val ruleExpression: String?,
-    val startedAtEpochMs: Long,
-    val upBytes: Long,
-    val downBytes: Long,
+    val startedAtEpochMs: Long?,
+    val upBytes: ULong?,
+    val downBytes: ULong?,
 )
 
 @Serializable
@@ -63,7 +63,7 @@ internal class ConnectionDto(
     val chain: List<String>,
     @SerialName("rule_id") val ruleId: String? = null,
     @SerialName("rule_expression") val ruleExpression: String? = null,
-    @SerialName("started_at") val startedAt: String,
+    @SerialName("started_at") val startedAt: String?,
     @SerialName("upload_bytes") val upload: String? = null,
     @SerialName("download_bytes") val download: String? = null,
 ) {
@@ -82,9 +82,9 @@ internal class ConnectionDto(
             chain = chain,
             ruleId = ruleId,
             ruleExpression = ruleExpression,
-            startedAtEpochMs = epochMs(startedAt),
-            upBytes = upload?.toLong() ?: 0,
-            downBytes = download?.toLong() ?: 0,
+            startedAtEpochMs = startedAt?.let(::epochMs),
+            upBytes = upload?.toULong(),
+            downBytes = download?.toULong(),
         )
     }
 }

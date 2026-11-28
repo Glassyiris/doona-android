@@ -47,14 +47,14 @@ class TrafficViewModelTest {
         honk.get(HonkExamples.RUNTIME_PATH, HonkExamples.RUNTIME)
         honk.get(HonkExamples.HISTORY_PATH, HonkExamples.HISTORY)
         val state = shown().ui.value
-        assertEquals(32_768L, state.downRate)
-        assertEquals(4_096L, state.upRate)
-        assertEquals(listOf(16_384f, Float.NaN, 32_768f), state.chart!!.down)
-        assertEquals(Instant.parse("2026-08-15T10:00:00Z").toEpochMilli(), state.chart.endEpochMs)
+        assertEquals(32_768uL, state.downRate)
+        assertEquals(4_096uL, state.upRate)
+        assertEquals(listOf(16_384f, 32_768f), state.chart!!.down.filter { it.isFinite() })
+        assertEquals(Instant.parse("2026-08-15T10:00:00Z").toEpochMilli(), state.chart.sampledAt.last())
         val session = state.session!!
-        assertEquals(987_654_321L, session.downTotal)
+        assertEquals(987_654_321uL, session.downTotal)
         assertEquals("since counter_since", (NOW - Instant.parse("2026-08-15T08:00:00Z").toEpochMilli()) / 1_000, session.seconds)
-        assertEquals(32_768.0, session.peakDown)
+        assertEquals(32_768uL, session.peakDown)
     }
 
     @Test
@@ -115,7 +115,7 @@ class TrafficViewModelTest {
         honk.get(HonkExamples.HISTORY_PATH, HonkExamples.HISTORY)
         honk.on("GET", HonkExamples.HISTORY_PATH, 503, HonkExamples.UNAVAILABLE)
         val model = shown()
-        assertEquals(listOf(16_384f, Float.NaN, 32_768f), model.ui.value.chart?.down)
+        assertEquals(listOf(16_384f, 32_768f), model.ui.value.chart?.down?.filter { it.isFinite() })
 
         status.value = Status.Stopped
         runCurrent()
@@ -127,13 +127,27 @@ class TrafficViewModelTest {
     }
 
     @Test
+    fun ratesAndHistoryAcceptTheEntireUnsignedRange() = runTest {
+        val max = ULong.MAX_VALUE.toString()
+        val half = "9223372036854775808"
+        honk.get(HonkExamples.RUNTIME_PATH, HonkExamples.RUNTIME.replace("\"32768\"", "\"$max\"").replace("\"4096\"", "null").replace("\"987654321\"", "\"$half\""))
+        honk.get(HonkExamples.HISTORY_PATH, HonkExamples.HISTORY.replace("\"32768\"", "\"$half\"").replace("\"4096\"", "\"$max\""))
+        val state = shown().ui.value
+        assertEquals(ULong.MAX_VALUE, state.downRate)
+        assertNull(state.upRate)
+        assertEquals(half.toULong(), state.session!!.downTotal)
+        assertEquals(half.toULong(), state.session.peakDown)
+        assertEquals(ULong.MAX_VALUE, state.session.peakUp)
+    }
+
+    @Test
     fun withHonkUnreachableThePageHasNoFigures() = runTest {
         honk.on("GET", HonkExamples.RUNTIME_PATH, 503, HonkExamples.UNAVAILABLE)
         honk.on("GET", HonkExamples.HISTORY_PATH, 503, HonkExamples.UNAVAILABLE)
         val state = shown().ui.value
         assertNull(state.chart)
         assertNull(state.session)
-        assertEquals(0L, state.downRate)
+        assertNull(state.downRate)
     }
 
     private companion object {

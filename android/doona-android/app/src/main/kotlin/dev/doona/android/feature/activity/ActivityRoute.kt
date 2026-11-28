@@ -94,6 +94,7 @@ internal fun ActivityRoute(
 @Composable
 internal fun ActivityPage(viewModel: ActivityViewModel, crash: ActivityCrashOffer?, onConnect: () -> Unit, routes: ActivityRoutes, pull: RvPullLook = RvPullLook.None) {
     val live by viewModel.ui.collectAsStateWithLifecycle()
+    val status by viewModel.status.collectAsStateWithLifecycle()
     val ui = rememberHeldWhileCovered(pull) { live }
     val onAction = viewModel::onAction
     val page = remember(routes, viewModel) { pageRoutes(routes) { viewModel.onAction(ActivityAction.TestLatency) } }
@@ -111,7 +112,7 @@ internal fun ActivityPage(viewModel: ActivityViewModel, crash: ActivityCrashOffe
         else -> null
     }
     RvActivityScreen(
-        state = ui.state,
+        state = if (ui.state.status == status) ui.state else ui.state.steady().copy(status = status),
         onAction = onAction,
         onConnect = onConnect,
         routes = page,

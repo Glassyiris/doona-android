@@ -45,6 +45,7 @@ import dev.doona.android.feature.nodes.ui.rvNodeLine
 import dev.doona.android.feature.nodes.ui.rvNodeTitle
 import dev.doona.android.feature.policies.kind
 import dev.doona.android.feature.policies.title
+import dev.doona.android.honk.wide
 
 /**
  * A connection's page, after Revolut's transaction detail (revolut-ux3 §1, "For doona"): the back bar of every pushed
@@ -97,7 +98,7 @@ private fun Header(connection: RvConnection, titleBlock: Modifier, insets: Windo
         RvAppDisc(connection.packageName, size = RvSize.headerDisc)
         Spacer(Modifier.height(RvSpace.discToLabel))
         RvText(connection.title, Rv.type.rowTitle, titleBlock.semantics { heading() }, align = TextAlign.Center)
-        RvHero(format.bytes(connection.downBytes + connection.upBytes))
+        RvHero(format.bytes(connection.totalBytes))
         RvText(endpoint, Rv.type.rowSub, color = secondary, align = TextAlign.Center, maxLines = Int.MAX_VALUE, keepWords = false)
         if (!connection.hasDomain) RvText(stringResource(R.string.rv_conn_no_domain), Rv.type.rowSub, color = secondary, align = TextAlign.Center)
     }
@@ -110,10 +111,10 @@ private fun StatsCard(connection: RvConnection, nowEpochMs: Long) {
     val format = rememberRvFormat()
     RvCard {
         RvStatRow(stringResource(R.string.rv_nodes_protocol), if (connection.udp) UDP else TCP)
-        RvStatRow(stringResource(R.string.rv_conn_started), format.clock(connection.startedAtEpochMs))
-        RvStatRow(stringResource(R.string.rv_conn_age), rvAge((nowEpochMs - connection.startedAtEpochMs) / MS_PER_SECOND))
-        RvStatRow(stringResource(R.string.rv_downloaded), format.bytes(connection.downBytes).toString())
-        RvStatRow(stringResource(R.string.rv_uploaded), format.bytes(connection.upBytes).toString())
+        RvStatRow(stringResource(R.string.rv_conn_started), connection.startedAtEpochMs?.let(format::clock) ?: RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_conn_age), connection.startedAtEpochMs?.let { rvAge((nowEpochMs - it) / MS_PER_SECOND) } ?: RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_downloaded), format.bytes(connection.downBytes?.wide()).toString())
+        RvStatRow(stringResource(R.string.rv_uploaded), format.bytes(connection.upBytes?.wide()).toString())
     }
 }
 

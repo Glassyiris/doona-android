@@ -93,8 +93,8 @@ private fun pageState(state: RvActivitySampleState, mode: RvRouteMode) = RvActiv
     status = state.status,
     mode = mode,
     node = state.node?.let { RvMainNode(it.id, it.name, it.latencyMs, it.failed) },
-    downRate = state.downRate,
-    upRate = state.upRate,
+    downRate = state.downRate.toULong(),
+    upRate = state.upRate.toULong(),
     downHistory = state.downHistory,
     upHistory = state.upHistory,
 )

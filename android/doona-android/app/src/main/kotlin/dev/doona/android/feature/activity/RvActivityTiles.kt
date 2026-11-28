@@ -12,7 +12,9 @@ import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RV_GHOST_DOWN
 import dev.doona.android.designsystem.rv.RV_GHOST_UP
+import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
+import dev.doona.android.designsystem.rv.RvAmount
 import dev.doona.android.designsystem.rv.RvSeries
 import dev.doona.android.designsystem.rv.RvSkeletonCard
 import dev.doona.android.designsystem.rv.RvSkeletonEnd
@@ -54,10 +56,10 @@ internal fun ActivitySkeleton(mode: RvRouteMode, node: String) {
  */
 @Composable
 internal fun TrafficTiles(state: RvActivityState, onOpenTraffic: () -> Unit) {
-    val quiet = state.status !is Status.Running || (state.downHistory.all { it == 0f } && state.upHistory.all { it == 0f })
+    val quiet = state.status !is Status.Running || (state.downHistory.all { it == 0f } && state.upHistory.all { it == 0f } && state.downRate == 0uL && state.upRate == 0uL)
     RvTileRow {
-        TrafficTile(R.string.ui_download, R.drawable.rv_sym_arrow_downward, state.liveRate(state.downRate, state.downHistory), minutePeak(state.downHistory), state.downHistory, Rv.colors.down, quiet, onOpenTraffic, Modifier.weight(1f))
-        TrafficTile(R.string.ui_upload, R.drawable.rv_sym_arrow_upward, state.liveRate(state.upRate, state.upHistory), minutePeak(state.upHistory), state.upHistory, Rv.colors.up, quiet, onOpenTraffic, Modifier.weight(1f), RV_GHOST_UP)
+        TrafficTile(R.string.ui_download, R.drawable.rv_sym_arrow_downward, rvGlidingRate(state.liveRate(state.downRate), state.status), minutePeak(state.downHistory), state.downHistory, Rv.colors.down, quiet, onOpenTraffic, Modifier.weight(1f))
+        TrafficTile(R.string.ui_upload, R.drawable.rv_sym_arrow_upward, rvGlidingRate(state.liveRate(state.upRate), state.status), minutePeak(state.upHistory), state.upHistory, Rv.colors.up, quiet, onOpenTraffic, Modifier.weight(1f), RV_GHOST_UP)
     }
 }
 
@@ -65,8 +67,8 @@ internal fun TrafficTiles(state: RvActivityState, onOpenTraffic: () -> Unit) {
 private fun TrafficTile(
     @StringRes caption: Int,
     @DrawableRes icon: Int,
-    rate: Double?,
-    peak: Float,
+    rate: RvAmount,
+    peak: Float?,
     history: List<Float>,
     series: RvSeries,
     quiet: Boolean,
@@ -75,10 +77,10 @@ private fun TrafficTile(
     ghost: FloatArray = RV_GHOST_DOWN,
 ) {
     val format = rememberRvFormat()
-    val note = if (quiet) stringResource(R.string.rv_no_traffic) else stringResource(R.string.rv_peak, format.rate(peak.toDouble()).unbroken())
+    val note = if (quiet) stringResource(R.string.rv_no_traffic) else stringResource(R.string.rv_peak, peak?.let { format.rate(it.toDouble()).unbroken() } ?: RV_NO_VALUE)
     val widest = remember(format) { format.widestRates().map { it.figure() } }
-    RvSparkTile(stringResource(caption), icon, rvGlidingRate(rate).figure(), note, history, series, quiet, onClick, modifier, ghost, widest)
+    RvSparkTile(stringResource(caption), icon, rate.figure(), note, history, series, quiet, onClick, modifier, ghost, widest)
 }
 
 /** The fastest second of a minute's samples; a missing sample (NaN, a gap in the line) is not a rate. */
-private fun minutePeak(history: List<Float>): Float = history.filterNot { it.isNaN() }.maxOrNull() ?: 0f
+private fun minutePeak(history: List<Float>): Float? = history.filterNot { it.isNaN() }.maxOrNull()
