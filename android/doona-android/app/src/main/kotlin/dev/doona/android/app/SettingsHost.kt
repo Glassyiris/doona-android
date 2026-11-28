@@ -17,7 +17,6 @@ import dev.doona.android.data.settings.ThemeAccent
 import dev.doona.android.data.settings.ThemeAppearance
 import dev.doona.android.data.settings.ThemeMode
 import dev.doona.android.data.settings.UpdateCheck
-import dev.doona.android.data.settings.UpdateInterval
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.rvSystemSchemes
 import dev.doona.android.engine.BuildInfo
@@ -62,9 +61,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 /**
- * 設定's store in the app: [settings] for the switches, the interval and the theme, [tile] for the quick settings
+ * 設定's store in the app: [settings] for the switches and theme, [tile] for the quick settings
  * tile, Android's per-app locale list for the language. Each set is launched in [writes], the app's main-thread scope:
  * a page's own scope is cancelled when the user leaves it, which could drop a choice made just before; a launch there
  * starts at once, so DataStore queues the edits in the order they were asked for.
@@ -77,13 +77,9 @@ internal class AppSettingsStore(
 ) : SettingsStore {
     override val shippedGeoDate: String = BuildInfo.GEO_SHIPPED_DATE
     override val notifyOnDrop: Flow<Boolean> = settings.notifyOnDrop
-    override val autoUpdate: Flow<Boolean> = settings.subscriptionUpdate.map { it.enabled }
-    override val updateHours: Flow<Int> = settings.subscriptionUpdate.map { it.interval.hours }
-    override val updateIntervals: List<Int> = UpdateInterval.PRESETS.map { it.hours }
-    override val updateHoursRange: IntRange = UpdateInterval.RANGE
     override val appearance: Flow<RvAppearance> = settings.appearance.map(::rvAppearance)
 
-    override fun setAppearance(appearance: RvAppearance) = write { settings.setAppearance(themeAppearance(appearance)) }
+    override fun setAppearance(appearance: RvAppearance, saved: (Boolean) -> Unit) = write(saved) { settings.setAppearance(themeAppearance(appearance)) }
     override val tileAdded: Flow<Boolean> = tile.added
 
     override fun languageTags(): String = LanguageSettings.languageTags(context)
@@ -92,24 +88,24 @@ internal class AppSettingsStore(
         LanguageSettings.setLanguageTags(context, tags)
     }
 
-    override fun setNotifyOnDrop(enabled: Boolean) = write { settings.setNotifyOnDrop(enabled) }
-
-    override fun setAutoUpdate(enabled: Boolean) = write { settings.setAutoUpdate(enabled) }
-
-    override fun setUpdateHours(hours: Int) {
-        // Out of range throws here, to the caller, not inside the launch.
-        val interval = UpdateInterval.ofHours(hours)
-        write { settings.setUpdateInterval(interval) }
-    }
+    override fun setNotifyOnDrop(enabled: Boolean, saved: (Boolean) -> Unit) = write(saved) { settings.setNotifyOnDrop(enabled) }
 
     override val performanceMode: Flow<Boolean> = settings.performanceMode
 
     override suspend fun performanceAtStart(): Boolean = startedPerformance ?: settings.performanceMode.first().also { startedPerformance = it }
 
-    override fun setPerformanceMode(enabled: Boolean) = write { settings.setPerformanceMode(enabled) }
+    override fun setPerformanceMode(enabled: Boolean, saved: (Boolean) -> Unit) = write(saved) { settings.setPerformanceMode(enabled) }
 
-    private fun write(edit: suspend () -> Unit) {
-        writes.launch { edit() }
+    private fun write(saved: (Boolean) -> Unit, edit: suspend () -> Unit) {
+        writes.launch {
+            val success = try {
+                edit()
+                true
+            } catch (_: IOException) {
+                false
+            }
+            saved(success)
+        }
     }
 
     companion object {
@@ -281,7 +277,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<N
     }
     entry<LanguageKey> { key -> LanguageRoute(rememberSettingsStore(), onBack = { backStack.pop(key) }) }
     // 自訂 has no page yet (plan 8: built, not hidden).
-    entry<IntervalKey> { key -> IntervalRoute(rememberSettingsStore(), onBack = { backStack.pop(key) }) }
+    entry<IntervalKey> { key -> IntervalRoute(onBack = { backStack.pop(key) }) }
     entry<LabKey> { key ->
         val context = LocalContext.current
         LabRoute(rememberSettingsStore(), onBack = { backStack.pop(key) }, onRestart = { restartApp(context) })

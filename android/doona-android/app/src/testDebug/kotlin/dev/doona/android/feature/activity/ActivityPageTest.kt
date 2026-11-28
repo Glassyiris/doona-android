@@ -1,5 +1,6 @@
 package dev.doona.android.feature.activity
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.doona.android.R
+import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.FailureReason
@@ -48,6 +50,21 @@ class ActivityPageTest {
 
     private val opened = mutableListOf<String>()
     private var connects = 0
+
+    @Test
+    fun remainingQuotaAcrossProvidersIsWideAndRequiresBothDirections() {
+        val max = ULong.MAX_VALUE.toString().toBigInteger()
+        val subs = mutableStateOf(RvData.subscriptions.map { it.copy(totalBytes = max, usedBytes = 0.toBigInteger()) })
+        var sum = ""
+        compose.rvContent(dark = false) {
+            sum = rememberRvFormat().bytes(max + max).toString()
+            RvSubscriptionsCard(subs.value, RvData.nowEpochMs) {}
+        }
+        compose.onNodeWithText(sum).assertExists()
+        compose.runOnIdle { subs.value = subs.value.mapIndexed { i, sub -> if (i == 0) sub.copy(usedBytes = null) else sub } }
+        compose.onNodeWithText(sum).assertDoesNotExist()
+        compose.onAllNodes(hasText("—"), useUnmergedTree = true).assertCountEquals(2)
+    }
 
     /** 活動 over [honk] with [engine]'s tunnel and mode, its profile read. */
     private fun model(engine: Engine, honk: FakeHonk = ActivityHonkFixtures.sample(), crash: Boolean = false) =

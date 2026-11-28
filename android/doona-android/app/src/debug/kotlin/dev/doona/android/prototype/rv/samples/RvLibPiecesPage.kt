@@ -107,7 +107,7 @@ private fun Ring() {
     val card = Rv.colors.card
     val segments = QUOTAS.mapIndexed { i, (used, total) ->
         val color = palette[i % palette.size]
-        RvRingSegment(color, lerp(color, card, RvStatsAlpha.RING_REST), used, total)
+        RvRingSegment(color, lerp(color, card, RvStatsAlpha.RING_REST), used.toBigInteger(), total.toBigInteger())
     }
     RvSettingsSection(sampleText("兩份訂閱", "两份订阅", "Two subscriptions"), first = true)
     RvSettingsCard {

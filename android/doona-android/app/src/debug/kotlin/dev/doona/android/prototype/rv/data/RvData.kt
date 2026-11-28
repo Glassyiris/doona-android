@@ -1,7 +1,6 @@
 package dev.doona.android.prototype.rv.data
 
 import dev.doona.android.R
-import dev.doona.android.data.settings.UpdateInterval
 import dev.doona.android.feature.model.RvDay
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvRuleOutbound
@@ -10,6 +9,7 @@ import dev.doona.android.feature.model.RvSplit
 import dev.doona.android.feature.model.RvSubFormat
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.model.fastest
+import dev.doona.android.feature.settings.SUBSCRIPTION_INTERVAL_HOURS
 
 /**
  * The one invented dataset every RV page reads, at 2026-11-22 10:24 UTC (the harness's status bar reads 10:24). An
@@ -35,8 +35,8 @@ internal object RvData {
     fun node(id: String): RvNode? = nodes.firstOrNull { it.id == id } ?: worldNodes.firstOrNull { it.id == id }
 
     val subscriptions = listOf(
-        RvSubscription(RV_HARBOR_ID, RV_HARBOR, nodes.count { it.subscription == RV_HARBOR }, UPDATED, 61_700_000_000, 200_000_000_000, 1_805_112_000_000, "sub.harbor-cloud.example", RvSubFormat.Clash),
-        RvSubscription(RV_LANTERN_ID, RV_LANTERN, nodes.count { it.subscription == RV_LANTERN }, UPDATED, 36_400_000_000, 100_000_000_000, 1_798_718_400_000, "lantern-net.example", RvSubFormat.Links),
+        RvSubscription(RV_HARBOR_ID, RV_HARBOR, nodes.count { it.subscription == RV_HARBOR }, UPDATED, 61_700_000_000.toBigInteger(), 200_000_000_000.toBigInteger(), 1_805_112_000_000, "sub.harbor-cloud.example", RvSubFormat.Clash),
+        RvSubscription(RV_LANTERN_ID, RV_LANTERN, nodes.count { it.subscription == RV_LANTERN }, UPDATED, 36_400_000_000.toBigInteger(), 100_000_000_000.toBigInteger(), 1_798_718_400_000, "lantern-net.example", RvSubFormat.Links),
     )
 
     val session = RvSession(SESSION_START, RV_NOW, SESSION_DOWN, SESSION_UP, PEAK_DOWN, PEAK_UP, RvMinute.down, RvMinute.up)
@@ -71,8 +71,7 @@ internal object RvData {
     /** Settings: how often subscriptions refresh (the last refresh was at 06:00); 依 App's apps are RvPerAppData's. */
     const val UPDATE_HOURS = 12
 
-    /** 更新間隔's choices, as the app's store keeps them. */
-    val UPDATE_INTERVALS = UpdateInterval.PRESETS.map { it.hours }
+    val UPDATE_INTERVALS = SUBSCRIPTION_INTERVAL_HOURS
 
     const val CURRENT_ID = "hk-02"
 }

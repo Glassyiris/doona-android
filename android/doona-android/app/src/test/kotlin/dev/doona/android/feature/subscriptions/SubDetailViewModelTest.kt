@@ -4,9 +4,6 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.honk.HonkFixtures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -46,8 +43,8 @@ class SubDetailViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.detail(id: String = "s1", hours: Flow<Int?> = MutableStateFlow(6)) =
-        SubDetailViewModel(honk, hours, id, io = UnconfinedTestDispatcher(testScheduler)).also { vm ->
+    private fun TestScope.detail(id: String = "s1") =
+        SubDetailViewModel(honk, id, io = UnconfinedTestDispatcher(testScheduler)).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 
@@ -58,7 +55,6 @@ class SubDetailViewModelTest {
         assertEquals(listOf("s1", "Harbor Cloud", "sub.harbor-cloud.example"), listOf(sub.id, sub.name, sub.host))
         assertNull("no ua: honk's default", sub.userAgent)
         assertNull("honk names no body format", sub.format)
-        assertEquals(RvAutoUpdate.Every(6), vm.uiState.value.autoUpdate)
 
         honk.on("GET", "/api/v1/config", 503, HonkFixtures.body("errors/snapshot-unavailable"))
         val unread = detail()
@@ -71,8 +67,8 @@ class SubDetailViewModelTest {
 
     @Test
     fun `a page restored before its first read waits for it, and leaves only if the provider is gone`() = runTest {
-        val kept = SubDetailViewModel(honk, MutableStateFlow(6), "s1", io = StandardTestDispatcher(testScheduler))
-        val deleted = SubDetailViewModel(honk, MutableStateFlow(6), "s404", io = StandardTestDispatcher(testScheduler))
+        val kept = SubDetailViewModel(honk, "s1", io = StandardTestDispatcher(testScheduler))
+        val deleted = SubDetailViewModel(honk, "s404", io = StandardTestDispatcher(testScheduler))
         assertNull(kept.uiState.value.sub)
         assertFalse("no read yet: the page stays", deleted.uiState.value.gone)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { kept.uiState.collect {} }
@@ -180,7 +176,7 @@ class SubDetailViewModelTest {
             honk.on("GET", "/api/v1/providers", 200, providers)
             vm.update()
             advanceUntilIdle()
-            assertEquals(RvSubDetailFailure.Update(ErrorCode.FetchFailed), vm.uiState.value.sheet.failed)
+            assertEquals(RvSubDetailFailure.Update(code), vm.uiState.value.sheet.failed)
             assertEquals(code, vm.uiState.value.sub?.lastFetchError)
         }
         honk.on("GET", "/api/v1/providers", 503, BUSY)
@@ -224,19 +220,6 @@ class SubDetailViewModelTest {
         vm.delete()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.gone)
-    }
-
-    @Test
-    fun `the page follows the settings' interval, shows 關閉 while auto-update is off, and nothing before the settings answer`() = runTest {
-        val hours = MutableSharedFlow<Int?>()
-        val vm = detail(hours = hours)
-        assertEquals(RvAutoUpdate.Unread, vm.uiState.value.autoUpdate)
-        hours.emit(12)
-        assertEquals(RvAutoUpdate.Every(12), vm.uiState.value.autoUpdate)
-        hours.emit(null)
-        assertEquals(RvAutoUpdate.Off, vm.uiState.value.autoUpdate)
-        hours.emit(24)
-        assertEquals(RvAutoUpdate.Every(24), vm.uiState.value.autoUpdate)
     }
 
     /** The text the last replacement of the configuration file sent. */

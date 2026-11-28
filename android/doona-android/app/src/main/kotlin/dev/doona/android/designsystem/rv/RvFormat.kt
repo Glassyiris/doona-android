@@ -1,6 +1,7 @@
 package dev.doona.android.designsystem.rv
 
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.math.MathContext
 import java.math.RoundingMode
 import java.text.NumberFormat
@@ -42,6 +43,8 @@ internal class RvFormat(val locale: Locale) {
 
     fun bytes(bytes: Long): RvAmount = scaled(BigDecimal.valueOf(bytes), "")
 
+    fun bytes(bytes: BigInteger?): RvAmount = if (bytes == null) RvAmount(RV_NO_VALUE, "") else scaled(bytes.toBigDecimal(), "")
+
     /** A size the core states in binary units, such as its download bound: `8 MiB`. */
     fun mebibytes(bytes: Long): RvAmount = RvAmount(BigDecimal.valueOf(bytes).divide(MEBIBYTE).stripTrailingZeros().toPlainString(), MIB)
 
@@ -82,7 +85,7 @@ internal class RvFormat(val locale: Locale) {
      * [used] as the used side of `used/total`, as doona web writes the pair: without its unit when [total] has the same
      * one (the `61.7` of `61.7/200 GB`), with it when not (`461 GB/1.1 TB`).
      */
-    fun usedOf(used: Long, total: RvAmount): String = bytes(used).let { if (it.unit == total.unit) it.number else it.toString() }
+    fun usedOf(used: BigInteger?, total: RvAmount): String = bytes(used).let { if (it.unit == total.unit) it.number else it.toString() }
 
     fun duration(seconds: Long): RvDuration = RvDuration((seconds / SECONDS_PER_HOUR).toInt(), (seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE).toInt())
 

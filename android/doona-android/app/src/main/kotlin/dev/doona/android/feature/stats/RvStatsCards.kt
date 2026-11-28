@@ -142,26 +142,28 @@ internal fun RvDayTileCard(tile: RvDayTile, modifier: Modifier = Modifier) {
 @Composable
 internal fun RvQuotaCard(subscriptions: List<RvSubscription>, nowEpochMs: Long) {
     val format = rememberRvFormat()
-    val withQuota = subscriptions.filter { it.totalBytes > 0L }
+    val withQuota = subscriptions.filter { it.totalBytes != null }
     // Categories, not directions: the ring keeps download's and upload's colours for those alone (L-17).
     val palette = Rv.colors.categories
     val card = Rv.colors.card
-    val segments = withQuota.mapIndexed { i, s ->
+    val segments = withQuota.mapIndexedNotNull { i, s ->
+        val used = s.usedBytes ?: return@mapIndexedNotNull null
+        val total = s.totalBytes ?: return@mapIndexedNotNull null
         val color = palette[i % palette.size]
-        RvRingSegment(color, lerp(color, card, RvStatsAlpha.RING_REST), s.usedBytes, s.totalBytes)
+        RvRingSegment(color, lerp(color, card, RvStatsAlpha.RING_REST), used, total)
     }
     RvCard {
         RvCardHeader(stringResource(R.string.rv_stats_quota))
         Column(cardBody) {
             Row {
                 Column(Modifier.weight(1f)) {
-                    if (withQuota.isEmpty()) {
+                    if (segments.isEmpty()) {
                         RvStatsFigure(RvFigure(RV_NO_VALUE, ""))
-                        RvText(stringResource(R.string.rv_stats_no_quota), Rv.type.rowSub, color = Rv.colors.textSecondary)
+                        if (withQuota.isEmpty()) RvText(stringResource(R.string.rv_stats_no_quota), Rv.type.rowSub, color = Rv.colors.textSecondary)
                     } else {
                         RvStatsFigure(format.bytes(segments.sumOf { it.used }).figure())
                         val total = format.bytes(segments.sumOf { it.total })
-                        val count = pluralStringResource(R.plurals.rv_stats_subscriptions, withQuota.size, withQuota.size)
+                        val count = pluralStringResource(R.plurals.rv_stats_subscriptions, segments.size, segments.size)
                         RvText(stringResource(R.string.rv_stats_quota_total, total.toString(), count), Rv.type.rowSub, color = Rv.colors.textSecondary)
                     }
                 }
@@ -169,7 +171,7 @@ internal fun RvQuotaCard(subscriptions: List<RvSubscription>, nowEpochMs: Long) 
             }
             withQuota.forEachIndexed { i, sub ->
                 Spacer(Modifier.height(if (i == 0) RvStatsSpace.chartGap else RvStatsSpace.legendGap))
-                QuotaLegend(sub, nowEpochMs, segments[i])
+                QuotaLegend(sub, nowEpochMs, palette[i % palette.size])
             }
         }
     }
@@ -177,14 +179,14 @@ internal fun RvQuotaCard(subscriptions: List<RvSubscription>, nowEpochMs: Long) 
 
 /** `■ Harbor Cloud，61.7/200 GB` with the date it runs out at the end, over `■ 剩餘 138 GB` in the lighter step. */
 @Composable
-private fun QuotaLegend(sub: RvSubscription, nowEpochMs: Long, segment: RvRingSegment) {
+private fun QuotaLegend(sub: RvSubscription, nowEpochMs: Long, color: Color) {
     val format = rememberRvFormat()
     val total = format.bytes(sub.totalBytes)
     val used = format.usedOf(sub.usedBytes, total)
     val expires = sub.expiresAtEpochMs?.let { stringResource(R.string.rv_expires, format.expiry(it, nowEpochMs)) }
     val name = sub.name + stringResource(R.string.rv_comma) + "$used/$total"
-    RvLegendItem(segment.color, name, Modifier.fillMaxWidth(), Rv.colors.text, expires ?: stringResource(R.string.rv_subs_no_expiry))
-    RvLegendItem(segment.rest, stringResource(R.string.rv_stats_quota_left, format.bytes(sub.leftBytes).toString()), Modifier.padding(top = RvSpace.tight))
+    RvLegendItem(color, name, Modifier.fillMaxWidth(), Rv.colors.text, expires ?: stringResource(R.string.rv_subs_no_expiry))
+    RvLegendItem(lerp(color, Rv.colors.card, RvStatsAlpha.RING_REST), stringResource(R.string.rv_stats_quota_left, format.bytes(sub.leftBytes).toString()), Modifier.padding(top = RvSpace.tight))
 }
 
 /**

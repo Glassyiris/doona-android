@@ -11,17 +11,16 @@ import java.net.URI
 import java.time.OffsetDateTime
 
 /**
- * The engine's subscription as the RV pages show it. A provider that sends no quota leaves used and total at 0, which
- * the pages read as no quota ([RvSubscription.hasQuota]); a subscription never fetched has no update time and no
- * format. The link is reduced to its host, since the rest of a link carries its token.
+ * A subscription that was never fetched has no update time or format. Only the host of its URL is shown.
  */
 internal fun rvSubscription(sub: Subscription): RvSubscription = RvSubscription(
     id = sub.id,
     name = sub.name,
     nodes = sub.nodes,
     updatedAtEpochMs = sub.lastFetch?.atEpochMs,
-    usedBytes = sub.usedBytes ?: 0L,
-    totalBytes = sub.totalBytes ?: 0L,
+    usedBytes = sub.usedBytes?.toBigInteger(),
+    // The old engine wrote no quota as a total of 0.
+    totalBytes = sub.totalBytes?.takeIf { it > 0 }?.toBigInteger(),
     expiresAtEpochMs = sub.expiresAtEpochMs,
     host = subscriptionHost(sub.url),
     format = sub.lastFetch?.let { rvSubFormat(it.format) },
@@ -29,8 +28,7 @@ internal fun rvSubscription(sub: Subscription): RvSubscription = RvSubscription(
 )
 
 /**
- * honk's [provider] as the RV pages show it. Used is upload plus download from the `subscription-userinfo` header; a
- * provider that sent none leaves used and total at 0, which the pages read as no quota ([RvSubscription.hasQuota]).
+ * Used is known only when honk received both upload and download in the `subscription-userinfo` header.
  * honk names no body format, so [RvSubscription.format] is null. [userAgent] is the entry's `ua` in honk's
  * configuration, null for honk's default. The link is reduced to its host, since the rest of a link carries its token.
  */
@@ -39,8 +37,8 @@ internal fun rvSubscription(provider: Provider, userAgent: String?): RvSubscript
     name = provider.name,
     nodes = provider.nodeCount,
     updatedAtEpochMs = provider.updatedAt?.let(::epochMs),
-    usedBytes = provider.traffic?.let { (it.uploadBytes?.toLong() ?: 0L) + (it.downloadBytes?.toLong() ?: 0L) } ?: 0L,
-    totalBytes = provider.traffic?.totalBytes?.toLong() ?: 0L,
+    usedBytes = provider.traffic?.run { if (uploadBytes != null && downloadBytes != null) uploadBytes.byteCount() + downloadBytes.byteCount() else null },
+    totalBytes = provider.traffic?.totalBytes?.byteCount(),
     expiresAtEpochMs = provider.expiresAt?.let(::epochMs),
     host = provider.urlRedacted?.let(::subscriptionHost).orEmpty(),
     // honk-gap:sub-format-ua
@@ -48,6 +46,9 @@ internal fun rvSubscription(provider: Provider, userAgent: String?): RvSubscript
     userAgent = userAgent,
     lastFetchError = provider.lastError?.errorCode(),
 )
+
+/** honk sends byte counts as unsigned 64-bit decimals; two of them added need more than 64 bits. */
+private fun String.byteCount() = toULong().toString().toBigInteger()
 
 private fun epochMs(timestamp: String): Long = OffsetDateTime.parse(timestamp).toInstant().toEpochMilli()
 

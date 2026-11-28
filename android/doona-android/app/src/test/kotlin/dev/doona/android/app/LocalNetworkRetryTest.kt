@@ -38,6 +38,13 @@ class LocalNetworkRetryTest {
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
+    /** Waits for the import to end: after the add it refreshes the provider, polling honk once a second in real time. */
+    private fun importEnds() = repeat(50) {
+        if (!container.imports.state.value.busy) return
+        Thread.sleep(100)
+        idle()
+    }
+
     /** An import of a LAN subscription asks; the user refuses in the system's dialog, and the refusal is shown. */
     private fun refusedImport() {
         assertNotNull(container.imports.start(ImportRequest("http://192.168.8.161/sub", null, null)))
@@ -69,6 +76,7 @@ class LocalNetworkRetryTest {
             access.toSettings()
             scenario.leaveAndReturn(::allow)
             assertEquals(1, adds)
+            importEnds()
             val state = container.imports.state.value
             assertFalse(state.busy)
             assertNull(state.error)
@@ -91,6 +99,7 @@ class LocalNetworkRetryTest {
             scenario.leaveAndReturn(::allow)
             assertEquals(1, adds)
             assertNull("allowed now: the refusal is gone", access.prompt.value)
+            importEnds()
             val state = container.imports.state.value
             assertFalse(state.busy)
             assertNull(state.error)

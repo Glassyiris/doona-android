@@ -80,13 +80,31 @@ class SettingsViewModelTest {
         return collected(vm)
     }
 
+    @Test
+    fun `a refused notification preference keeps its stored value until retry succeeds`() = runTest {
+        val fake = FakeSettingsStore(notifyOnDrop = true)
+        var first = true
+        val store = object : SettingsStore by fake {
+            override fun setNotifyOnDrop(enabled: Boolean, saved: (Boolean) -> Unit) {
+                if (first) saved(false) else fake.setNotifyOnDrop(enabled, saved)
+                first = false
+            }
+        }
+        val page = vm(store = store)
+        page.onChange(page.settings, page.settings.copy(notifyOnDrop = false))
+        assertTrue(page.settings.notifyOnDrop)
+        page.setNotification(checkNotNull(page.failedNotification.value))
+        assertFalse(page.settings.notifyOnDrop)
+        assertNull(page.failedNotification.value)
+    }
+
     /** The page's state once the store has answered. */
     private val SettingsViewModel.settings: RvSettingsState get() = checkNotNull(uiState.value.settings) { "the store has not answered" }
 
     @Test
     fun `the page has no settings until the store answers, then the store's`() = runTest {
         val answered = MutableSharedFlow<Boolean>()
-        val fake = FakeSettingsStore(notifyOnDrop = false, updateHours = 6)
+        val fake = FakeSettingsStore(notifyOnDrop = false)
         val store = object : SettingsStore by fake {
             override val notifyOnDrop: Flow<Boolean> = answered
         }
@@ -94,7 +112,6 @@ class SettingsViewModelTest {
         assertNull("no switch or interval before the store answers", vm.uiState.value.settings)
         answered.emit(false)
         assertFalse(vm.settings.notifyOnDrop)
-        assertEquals(6, vm.settings.updateHours)
     }
 
     @Test
@@ -124,38 +141,6 @@ class SettingsViewModelTest {
         val next = vm.settings
         vm.onChange(next, next.copy(notifyOnDrop = true))
         assertTrue(store.notifyOnDrop.value)
-        assertTrue("the other switch was left as it was", store.autoUpdate.value)
-    }
-
-    @Test
-    fun `the switches go to the store and the page shows the store's values`() = runTest {
-        val store = FakeSettingsStore(updateHours = 6, tileAdded = false)
-        val vm = vm(FakeEngine(), store)
-        val shown = vm.settings
-        assertEquals(6, shown.updateHours)
-        assertFalse(shown.tileAdded)
-
-        vm.onChange(shown, shown.copy(notifyOnDrop = false))
-        assertFalse(store.notifyOnDrop.value)
-        val next = vm.settings
-        vm.onChange(next, next.copy(autoUpdate = false))
-        assertFalse(store.autoUpdate.value)
-        assertFalse(vm.settings.notifyOnDrop)
-        assertFalse(vm.settings.autoUpdate)
-        assertEquals("the interval was left as it was", 6, store.updateHours.value)
-    }
-
-    @Test
-    fun `two quick turns write only the switch each turned`() = runTest {
-        val store = FakeSettingsStore()
-        val vm = vm(FakeEngine(), store)
-        val drawn = vm.settings
-        vm.onChange(drawn, drawn.copy(notifyOnDrop = false))
-        assertFalse(vm.settings.notifyOnDrop)
-        // The second turn comes from the same drawing, before the page showed the first one.
-        vm.onChange(drawn, drawn.copy(autoUpdate = false))
-        assertFalse("the first turn stands", store.notifyOnDrop.value)
-        assertFalse(store.autoUpdate.value)
     }
 
     @Test
@@ -422,17 +407,5 @@ class SettingsViewModelTest {
         assertEquals(RvLanguage.System, vm.settings.language)
         vm.onResume()
         assertEquals(RvLanguage.English, vm.settings.language)
-    }
-
-    @Test
-    fun `更新間隔 opens on the store's interval and stores each choice`() = runTest {
-        val store = FakeSettingsStore(updateHours = 24)
-        val vm = IntervalViewModel(store)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
-        assertEquals(24, vm.uiState.value?.selected)
-        assertEquals(listOf(1, 6, 12, 24), vm.choices)
-        vm.select(1)
-        assertEquals(1, store.updateHours.value)
-        assertEquals(1, vm.uiState.value?.selected)
     }
 }

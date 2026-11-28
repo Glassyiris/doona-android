@@ -43,6 +43,8 @@ internal object HonkFixtures {
         }
         on("GET", "/api/v1/nodes", 200, body("nodes/rv-sample"))
         on("GET", "/api/v1/providers", 200, body("providers/rv-sample"))
+        on("POST", "/api/v1/providers/s1/refresh", 202, body("operations/provider-refresh-accepted"))
+        on("GET", "/api/v1/operations/op-refresh", 200, body("operations/provider-refresh-s1"))
         on("GET", "/api/v1/rules", 200, body("rules/$variant"))
         on("GET", "/api/v1/runtime", 200, body("runtime/runtime-example"))
     }
@@ -65,6 +67,12 @@ internal class FakeHonk : NativeApi {
     @Synchronized
     override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse {
         calls += Call(method, path, body, headers)
+        if (method == "GET" && path.startsWith("/api/v1/providers/") && "$method $path" !in replies) {
+            val list = checkNotNull(replies["GET /api/v1/providers"])
+            if (list.status != 200) return list
+            val provider = Json.parseToJsonElement(list.body).jsonObject.getValue("providers").jsonArray.firstOrNull { it.jsonObject.getValue("id").jsonPrimitive.content == path.substringAfterLast('/') }
+            return if (provider == null) NativeResponse(404, """{"error":{"code":"resource_not_found","message":"Provider was not found."},"request_id":"r1"}""") else NativeResponse(200, provider.toString())
+        }
         return checkNotNull(replies["$method $path"]) { "no reply for $method $path" }
     }
 }

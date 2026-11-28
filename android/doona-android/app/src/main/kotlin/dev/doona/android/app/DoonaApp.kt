@@ -17,15 +17,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
-import dev.doona.android.data.settings.AppSettings
-import dev.doona.android.data.settings.SubscriptionUpdate
 import dev.doona.android.data.settings.UpdateCheck
 import dev.doona.android.designsystem.components.DoonaHubShell
 import dev.doona.android.designsystem.components.DoonaHubTab
@@ -78,7 +75,6 @@ import dev.doona.android.report.CrashOffer
 import dev.doona.android.vpn.tunCarries
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 
 /**
  * The old hub bar's frame (see [DoonaHubShell]), which the old pages' screenshot cases still draw them in until the page
@@ -213,9 +209,7 @@ internal fun DoonaApp(
                 SubAddRoute(imports, lanAsking, onBack = { backStack.pop(key) })
             }
             entry<SubDetailKey> { key ->
-                val context = LocalContext.current
-                val updateHours = remember { AppSettings.get(context).subscriptionUpdate.map(::updateHoursOf) }
-                SubDetailRoute(updateHours, key.subscriptionId, onBack = { backStack.pop(key) }, onAutoUpdate = { backStack.push(IntervalKey) })
+                SubDetailRoute(key.subscriptionId, onBack = { backStack.pop(key) })
             }
             // 設定 and its pages draw their own floating nav.
             settingsEntries(backStack, engine, version, onTab)
@@ -321,6 +315,3 @@ private fun rememberOpenReleases(onFailed: () -> Unit = {}): () -> Unit {
     val activity = LocalActivity.current
     return remember<() -> Unit>(activity) { { if (activity?.let(UpdateCheck::openReleases) != true) onFailed() } }
 }
-
-/** A subscription page's auto-update interval in hours, or null while auto-update is off. */
-internal fun updateHoursOf(update: SubscriptionUpdate): Int? = if (update.enabled) update.interval.duration.inWholeHours.toInt() else null

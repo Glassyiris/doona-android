@@ -20,6 +20,8 @@ internal class NativeCatalog(private val api: NativeApi) {
         api.read("GET", page("/api/v1/providers", cursor), ProviderList.serializer()).let { it.providers to it.nextCursor }
     }
 
+    fun provider(id: String): Provider = api.read("GET", "/api/v1/providers/$id", Provider.serializer())
+
     /** A [userAgent] of null leaves honk's default. A name already in use fails with [ErrorCode.DuplicateProviderName]. */
     suspend fun addProvider(name: String, url: String, userAgent: String?): Provider {
         val body = buildJsonObject {
@@ -43,7 +45,7 @@ internal class NativeCatalog(private val api: NativeApi) {
 
     /** Fetches [id] now and waits for honk to publish its nodes; another refresh of it in flight fails with [ErrorCode.Busy]. */
     suspend fun refreshProvider(id: String): Provider {
-        return resource(api.expect("POST", "/api/v1/providers/$id/refresh"), Provider.serializer())
+        return resource(api.expect("POST", "/api/v1/providers/$id/refresh"), Provider.serializer(), fetchId = id)
     }
 
     fun nodes(): List<Node> = pages { cursor ->
@@ -91,11 +93,24 @@ internal class NativeCatalog(private val api: NativeApi) {
     }
 
     /** [body] is the resource itself, or the [OperationAccepted] that yields it: only the latter has an `operation_id`. */
-    private suspend fun <T> resource(body: String, serializer: KSerializer<T>): T {
+    private suspend fun <T> resource(body: String, serializer: KSerializer<T>, fetchId: String? = null): T {
         val json = nativeJson.parseToJsonElement(body).jsonObject
         if ("operation_id" !in json) return nativeJson.decodeFromJsonElement(serializer, json)
         val operation = api.finished(nativeJson.decodeFromJsonElement(OperationAccepted.serializer(), json).href)
-        if (operation.status == OperationStatus.Failed) throw EngineException(checkNotNull(operation.error).errorCode())
+        if (operation.status == OperationStatus.Failed) {
+            val failure = checkNotNull(operation.error)
+            // A refresh's failed fetch names its stage only in the provider's last_error.
+            val stage = if (fetchId != null && failure.code == "fetch_failed") {
+                try {
+                    provider(fetchId).lastError?.takeIf { it.code == failure.code }
+                } catch (_: EngineException) {
+                    null
+                }
+            } else {
+                null
+            }
+            throw EngineException((stage ?: failure).errorCode())
+        }
         return nativeJson.decodeFromJsonElement(serializer, checkNotNull(operation.result))
     }
 }

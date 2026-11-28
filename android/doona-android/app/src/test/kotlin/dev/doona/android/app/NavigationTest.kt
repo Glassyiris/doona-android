@@ -113,11 +113,10 @@ class NavigationTest {
     }
 
     @Test
-    fun `自動更新 on a subscription's page opens 更新間隔`() {
+    fun `a subscription shows its unavailable schedule without offering to edit it`() {
         compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, SubscriptionsKey, SubDetailKey("s1"))) } }
         appears(string(R.string.rv_sub_auto_update))
-        compose.onNode(hasClickAction() and hasText(string(R.string.rv_sub_auto_update))).performSemanticsAction(SemanticsActions.OnClick)
-        appears(string(R.string.rv_settings_update_interval))
+        compose.onNode(hasClickAction() and hasText(string(R.string.rv_sub_auto_update))).assertDoesNotExist()
     }
 
     @Test

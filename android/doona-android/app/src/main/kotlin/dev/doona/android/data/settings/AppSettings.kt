@@ -9,7 +9,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesFileSerializer
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import kotlinx.coroutines.CoroutineScope
@@ -19,47 +18,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.File
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
 
 interface DropNoticeSettings {
     val notifyOnDrop: Flow<Boolean>
 
     suspend fun setNotifyOnDrop(enabled: Boolean)
-}
-
-interface SubscriptionUpdateSettings {
-    val subscriptionUpdate: Flow<SubscriptionUpdate>
-
-    suspend fun setAutoUpdate(enabled: Boolean)
-
-    suspend fun setUpdateInterval(interval: UpdateInterval)
-}
-
-data class SubscriptionUpdate(val enabled: Boolean, val interval: UpdateInterval)
-
-/**
- * How often the subscriptions update, in whole [hours]: one of [PRESETS], the 更新間隔 page's radios (owner,
- * 2026-11-25: storage follows the approved page), or a count in [RANGE] typed in its 自訂 sheet.
- */
-@JvmInline
-value class UpdateInterval private constructor(val hours: Int) {
-    val duration: Duration get() = hours.hours
-
-    companion object {
-        /** The counts 自訂 takes: an hour, the shortest preset, to a week. */
-        val RANGE = 1..168
-
-        val PRESETS = listOf(1, 6, 12, 24).map(::UpdateInterval)
-
-        val DEFAULT = UpdateInterval(12)
-
-        /** The interval of [hours]; a count outside [RANGE] is a caller's error, not a choice to drop. */
-        fun ofHours(hours: Int): UpdateInterval {
-            require(hours in RANGE) { "no update interval of $hours h" }
-            return UpdateInterval(hours)
-        }
-    }
 }
 
 enum class ThemeMode { System, Light, Dark }
@@ -69,12 +32,8 @@ enum class ThemeAccent { Default, Blue, Purple, Orange, Pink }
 data class ThemeAppearance(val mode: ThemeMode, val followWallpaper: Boolean, val accent: ThemeAccent)
 
 /** App preferences only; the engine still owns the subscriptions and the platform owns app locales. */
-class AppSettings internal constructor(private val store: DataStore<Preferences>) : DropNoticeSettings, SubscriptionUpdateSettings {
+class AppSettings internal constructor(private val store: DataStore<Preferences>) : DropNoticeSettings {
     override val notifyOnDrop = preference { it[NOTIFY_ON_DROP] ?: true }
-    override val subscriptionUpdate = preference { prefs ->
-        val interval = prefs[UPDATE_HOURS]?.takeIf { it in UpdateInterval.RANGE }?.let(UpdateInterval::ofHours) ?: UpdateInterval.DEFAULT
-        SubscriptionUpdate(prefs[AUTO_UPDATE] ?: true, interval)
-    }
     val themeMode = preference(::mode)
     val appearance = preference { prefs ->
         val name = prefs[ACCENT]
@@ -96,10 +55,6 @@ class AppSettings internal constructor(private val store: DataStore<Preferences>
 
     override suspend fun setNotifyOnDrop(enabled: Boolean) = set(NOTIFY_ON_DROP, enabled)
 
-    override suspend fun setAutoUpdate(enabled: Boolean) = set(AUTO_UPDATE, enabled)
-
-    override suspend fun setUpdateInterval(interval: UpdateInterval) = set(UPDATE_HOURS, interval.hours)
-
     /** Stores 主題's three choices in one edit, so [appearance] never shows a mix of the old and the new. */
     suspend fun setAppearance(appearance: ThemeAppearance) {
         store.edit {
@@ -115,8 +70,6 @@ class AppSettings internal constructor(private val store: DataStore<Preferences>
 
     companion object {
         private val NOTIFY_ON_DROP = booleanPreferencesKey("notify_on_drop")
-        private val AUTO_UPDATE = booleanPreferencesKey("auto_update")
-        private val UPDATE_HOURS = intPreferencesKey("update_hours")
         private val THEME_MODE = stringPreferencesKey("theme_mode")
         private val FOLLOW_WALLPAPER = booleanPreferencesKey("follow_wallpaper")
         private val ACCENT = stringPreferencesKey("accent")

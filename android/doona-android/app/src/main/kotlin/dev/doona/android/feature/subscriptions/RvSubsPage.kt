@@ -266,14 +266,14 @@ private fun Usage(sub: RvSubscription, nowEpochMs: Long) {
     val ends = sub.expiresAtEpochMs?.let { stringResource(R.string.rv_expires, format.expiry(it, nowEpochMs)) } ?: stringResource(R.string.rv_subs_no_expiry)
     Column(Modifier.padding(start = RvSpace.rowPadding, end = RvSpace.rowPadding, bottom = RvSpace.rowPadding)) {
         Row {
-            val used = if (sub.hasQuota) stringResource(R.string.rv_subs_used, format.usedOf(sub.usedBytes, total), total.toString()) else RV_NO_VALUE
+            val used = if (sub.usedBytes == null && sub.totalBytes == null) RV_NO_VALUE else stringResource(R.string.rv_subs_used, format.usedOf(sub.usedBytes, total), total.toString())
             RvText(used, Rv.type.rowSub, Modifier.weight(1f), color = Rv.colors.textSecondary)
             Spacer(Modifier.width(RvSpace.trailingGap))
             RvText(ends, Rv.type.rowSub, color = Rv.colors.textSecondary, align = TextAlign.End)
         }
-        if (sub.hasQuota) {
+        if (sub.usedBytes != null && sub.totalBytes != null) {
             Spacer(Modifier.height(RvSpace.barGap))
-            RvProgress(sub.usedBytes.toFloat() / sub.totalBytes)
+            RvProgress(sub.usedBytes.toFloat() / sub.totalBytes.toFloat())
         }
     }
 }

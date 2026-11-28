@@ -18,7 +18,6 @@ import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
 import dev.doona.android.app.APP_THEME_PREVIEW
-import dev.doona.android.data.settings.UpdateInterval
 import dev.doona.android.designsystem.rv.RvSheetLayout
 import dev.doona.android.engine.AppPolicy
 import dev.doona.android.engine.Engine
@@ -252,7 +251,7 @@ class SettingsAppShotTest {
         Box(Modifier.fillMaxSize()) {
             RvIntervalScreen(state.selected, RvData.UPDATE_INTERVALS, onSelect = {}, onBack = {}, onCustom = {})
             RvSheetLayout({ 1f }, {}, stringResource(R.string.rv_settings_interval_custom_title)) {
-                RvIntervalCustomContent(state, UpdateInterval.RANGE, onText = {}, onSave = {}, onDismiss = {})
+                RvIntervalCustomContent(state, 1..168, onText = {}, onSave = {}, onDismiss = {})
             }
         }
     }
@@ -262,7 +261,7 @@ class SettingsAppShotTest {
         ThemeRoute(FakeSettingsStore(), seedSchemes(), RV_SAMPLE_THEME_PREVIEW, onBack = {})
 
     @Composable
-    private fun Interval() = IntervalRoute(sampleStore(), onBack = {})
+    private fun Interval() = IntervalRoute(onBack = {})
 
     @Composable
     private fun LogLevel() = LogLevelRoute(InfoLevels, onBack = {})
@@ -294,7 +293,7 @@ class SettingsAppEnShotTest {
     fun labRestart() =
         compose.app("settings-lab-restart-en", dark = false, whole = true, before = { turnPerformance() }) { LabRoute(FakeSettingsStore(), onBack = {}, onRestart = {}) }
 
-    @Test fun interval() = compose.app("settings-interval-en", dark = false) { IntervalRoute(sampleStore(), onBack = {}) }
+    @Test fun interval() = compose.app("settings-interval-en", dark = false) { IntervalRoute(onBack = {}) }
 
     @Test fun intervalSample() = compose.sample("settings-interval-en") { RvIntervalScreen(RvData.UPDATE_HOURS, RvData.UPDATE_INTERVALS, onSelect = {}, onBack = {}, onCustom = {}) }
 
@@ -369,7 +368,6 @@ private fun settingsPage(): @Composable () -> Unit {
  * the approved one (owner, 2026-11-26: approved screens are frozen; the app's own date is q-p6a-geodate).
  */
 private fun sampleStore() = FakeSettingsStore(
-    updateHours = RvData.UPDATE_HOURS,
     shippedGeoDate = RV_SAMPLE_GEO_SHIPPED.toString(),
     languages = "zh-TW",
 )

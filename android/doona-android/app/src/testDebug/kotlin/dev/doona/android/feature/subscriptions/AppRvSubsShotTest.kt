@@ -112,23 +112,6 @@ class AppRvSubsShotTest {
     @Config(qualifiers = RV_EN)
     fun detailEn() = shot("sub-detail", english = true, whole = false) { Detail() }
 
-    /** Auto-update off in the settings: the interval row reads 關閉 (orchestrator ruling 2026-11-26). */
-    @Test
-    @Config(qualifiers = WHOLE_DETAIL)
-    fun detailOffLight() = shot("sub-detail-off") { Detail(OFF) }
-
-    @Test
-    @Config(qualifiers = WHOLE_DETAIL)
-    fun detailOffDark() = shot("sub-detail-off", dark = true) { Detail(OFF) }
-
-    @Test
-    @Config(qualifiers = WHOLE_DETAIL)
-    fun detailOffFs200() = shot("sub-detail-off", fontScale = RV_FS200, whole = false) { Detail(OFF) }
-
-    @Test
-    @Config(qualifiers = RV_EN)
-    fun detailOffEn() = shot("sub-detail-off", english = true, whole = false) { Detail(OFF) }
-
     @Test fun addLight() = add("sub-add", Answer.None, typed = false)
 
     @Test fun addDark() = add("sub-add", Answer.None, typed = false, dark = true)
@@ -484,9 +467,9 @@ class AppRvSubsShotTest {
 
     /** Harbor Cloud's page on [honk]. */
     @Composable
-    private fun Detail(hours: Flow<Int?> = TWELVE_HOURS, honk: () -> FakeHonk = ::sampleHonk) {
-        val viewModel = remember { SubDetailViewModel(honk(), hours, "s1", io = Dispatchers.Unconfined) }
-        SubDetailRoute(hours, "s1", onBack = {}, onAutoUpdate = {}, viewModel = viewModel)
+    private fun Detail(honk: () -> FakeHonk = ::sampleHonk) {
+        val viewModel = remember { SubDetailViewModel(honk(), "s1", io = Dispatchers.Unconfined) }
+        SubDetailRoute("s1", onBack = {}, viewModel = viewModel)
     }
 
     /** 新增訂閱 over honk's sample answering an add with [answer] (Never: it never runs); a LAN link asks [access]. */
@@ -544,14 +527,14 @@ class AppRvSubsShotTest {
     /** The sample profile answering an add with [answer]: at once, or through an operation that fails fetching. */
     private fun answering(answer: Answer): FakeHonk = sampleHonk().apply {
         on("POST", "/api/v1/providers", 201, HonkFixtures.body("providers/created-harbor"))
-        val failed = when ((answer as? Answer.Fails)?.code) {
-            ErrorCode.FetchFailed -> HonkFixtures.body("operations/provider-create-fetch-failed")
-            ErrorCode.ParseFailed -> HonkFixtures.body("operations/provider-create-parse-failed")
-            ErrorCode.TooLarge -> HonkFixtures.body("operations/provider-create-parse-failed").replace("parse_failed", "asset_too_large")
+        val stage = when ((answer as? Answer.Fails)?.code) {
+            ErrorCode.FetchFailed -> "connection_failed"
+            ErrorCode.ParseFailed -> "parse_failed"
+            ErrorCode.TooLarge -> "asset_too_large"
             else -> return@apply
         }
-        on("POST", "/api/v1/providers", 202, HonkFixtures.body("operations/provider-create-accepted"))
-        on("GET", "/api/v1/operations/op-create", 200, failed)
+        on("GET", "/api/v1/operations/op-refresh", 200, HonkFixtures.body("operations/provider-refresh-failed"))
+        on("GET", "/api/v1/providers/s1", 200, HonkFixtures.body("providers/created-harbor").replace("\"stale\"", "\"error\"").replace("\"last_error\": null", """"last_error":{"code":"fetch_failed","message":"Provider loading or runtime publication did not complete successfully.","details":{"stage":"$stage","node":null,"group_id":null}}"""))
     }
 
     private companion object {
@@ -586,12 +569,6 @@ class AppRvSubsShotTest {
         /** The welcome page in English is 58 dp taller than the phone, as `proto-rv-welcome-en`'s window. */
         const val WELCOME_EN = "en-w412dp-h973dp-notnight-xhdpi"
         const val ZH_CN = "zh-rCN-w412dp-h915dp-notnight-xhdpi"
-
-        /** The settings' default interval. */
-        val TWELVE_HOURS = MutableStateFlow(12)
-
-        /** Auto-update off. */
-        val OFF = MutableStateFlow<Int?>(null)
 
         fun clipboard(): ClipboardManager = ApplicationProvider.getApplicationContext<android.content.Context>().getSystemService(ClipboardManager::class.java)
 

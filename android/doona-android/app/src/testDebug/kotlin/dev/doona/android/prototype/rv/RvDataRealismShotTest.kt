@@ -130,7 +130,7 @@ class RvDataRealismShotTest {
         val HARBOR = RvData.subscriptions.first()
 
         /** Harbor Cloud as a provider that sends no quota has it; its end date stays, as one `expire` alone can arrive. */
-        val NO_QUOTA = HARBOR.copy(usedBytes = 0, totalBytes = 0)
+        val NO_QUOTA = HARBOR.copy(usedBytes = null, totalBytes = null)
 
         /** Harbor Cloud as a SIP008 server list. */
         val SIP008 = HARBOR.copy(format = RvSubFormat.Sip008)

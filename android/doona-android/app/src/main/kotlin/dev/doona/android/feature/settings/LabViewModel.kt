@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,8 +24,10 @@ internal class LabViewModel(private val store: SettingsStore) : ViewModel() {
     val uiState: StateFlow<LabUiState?> = combine(store.performanceMode, flow { emit(store.performanceAtStart()) }, ::LabUiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val failed = MutableStateFlow<Boolean?>(null)
+
     fun setPerformance(enabled: Boolean) {
-        store.setPerformanceMode(enabled)
+        store.setPerformanceMode(enabled) { saved -> failed.value = enabled.takeUnless { saved } }
     }
 
     companion object {

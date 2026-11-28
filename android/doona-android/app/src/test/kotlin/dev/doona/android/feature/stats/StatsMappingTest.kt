@@ -37,7 +37,7 @@ class StatsMappingTest {
     fun `the sample's providers, nodes and main node, without daily data`() {
         val state = rvStatsState(input())
         assertEquals(listOf("Harbor Cloud", "Lantern Net"), state.subscriptions.map { it.name })
-        assertTrue(state.subscriptions.all { it.totalBytes > 0 })
+        assertTrue(state.subscriptions.all { it.totalBytes?.signum() == 1 })
         assertEquals(48, state.nodes.size)
         assertEquals("n-0001938f00000000", state.selectedId)
         assertNull(state.today)

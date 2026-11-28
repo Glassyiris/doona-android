@@ -52,8 +52,15 @@ class ActivityModelTest {
         val inline = provider(ProviderKind.Inline, null)
         assertFalse(map(data(HonkProfile(listOf(inline), emptyList(), emptyList(), null, 0))).hasSubscriptions)
         val known = provider(ProviderKind.Subscription, ProviderTraffic("0", "0", "10000000000"))
-        assertEquals(10_000_000_000L, subscriptions(inline, known).single().leftBytes)
-        assertEquals(listOf(true, false), subscriptions(inline, known, provider(ProviderKind.Subscription, null)).map { it.hasQuota })
+        assertEquals(10_000_000_000L.toBigInteger(), subscriptions(inline, known).single().leftBytes)
+        val max = ULong.MAX_VALUE.toString()
+        fun mapped(up: String?, down: String?, total: String?) = subscriptions(provider(ProviderKind.Subscription, ProviderTraffic(up, down, total))).single()
+        val over = mapped(max, max, "9223372036854775808")
+        assertEquals("36893488147419103230".toBigInteger(), over.usedBytes)
+        assertEquals(0.toBigInteger(), over.leftBytes)
+        val partial = mapped(null, "20", "100")
+        assertEquals(listOf(null, 100.toBigInteger(), null), listOf(partial.usedBytes, partial.totalBytes, partial.leftBytes))
+        assertEquals(20.toBigInteger(), mapped("0", "20", null).usedBytes)
     }
 
     @Test

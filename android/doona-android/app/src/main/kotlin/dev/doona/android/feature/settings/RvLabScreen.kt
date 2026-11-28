@@ -27,7 +27,7 @@ import dev.doona.android.designsystem.rv.RvSwitchRow
  * (owner, 2026-11-26 02:35).
  */
 @Composable
-internal fun RvLabScreen(performance: Boolean, onPerformance: (Boolean) -> Unit, onBack: () -> Unit, restart: (() -> Unit)? = null) {
+internal fun RvLabScreen(performance: Boolean, onPerformance: (Boolean) -> Unit, onBack: () -> Unit, restart: (() -> Unit)? = null, saveFailure: RvNotice? = null) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_settings_lab)
     RvScrollPage(title, insets, onBack = onBack, end = RvPageEnd.Inset(RvSettingsSpace.bottom)) { titleBlock ->
@@ -37,6 +37,7 @@ internal fun RvLabScreen(performance: Boolean, onPerformance: (Boolean) -> Unit,
             RvSettingsCard {
                 RvSwitchRow(R.drawable.rv_sym_speed, stringResource(R.string.rv_lab_performance), performance, stringResource(R.string.rv_lab_performance_sub), onChange = onPerformance)
             }
+            RvBannerSlot(saveFailure)
             RvFootnote(stringResource(R.string.rv_lab_footnote))
         }
     }

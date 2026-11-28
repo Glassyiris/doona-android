@@ -3,13 +3,11 @@ package dev.doona.android.app
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
-import android.database.sqlite.SQLiteException
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
-import androidx.work.WorkManager
 import dev.doona.android.data.network.ownAddresses
 import dev.doona.android.data.settings.AppSettings
 import dev.doona.android.data.settings.LogLevelController
@@ -33,20 +31,14 @@ import dev.doona.android.report.ReportExporter
 import dev.doona.android.report.connectionOwnerUid
 import dev.doona.android.report.reportDir
 import dev.doona.android.vpn.QuickTile
-import dev.doona.android.vpn.VpnLog
-import dev.doona.android.work.ForegroundRefresh
-import dev.doona.android.work.SubscriptionRefresh
-import dev.doona.android.work.scheduleSubscriptionRefresh
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -92,27 +84,6 @@ class AppContainer(
 
     /** What the user refused on the way to connecting; [MainActivity] sets it, 活動 shows it. */
     val connectRefusals = ConnectRefusals()
-
-    internal val subscriptionRefresh by lazy { SubscriptionRefresh(AppSettings.get(application), { engine }) }
-
-    internal fun startSubscriptionRefresh() {
-        application.registerActivityLifecycleCallbacks(ForegroundRefresh { uiScope.launch { subscriptionRefresh.run() } })
-        uiScope.launch { subscriptionRefresh.watchConnections() }
-        uiScope.launch {
-            AppSettings.get(application).subscriptionUpdate
-                .catch {
-                    if (it !is IOException) throw it
-                    VpnLog.warn("subscription-refresh: settings read failed (${it.javaClass.simpleName})")
-                }.collect {
-                    try {
-                        scheduleSubscriptionRefresh(WorkManager.getInstance(application), it)
-                    } catch (e: SQLiteException) {
-                        // A scheduler database error must not disable the foreground and connection checks.
-                        VpnLog.warn("subscription-refresh: schedule write failed (${e.javaClass.simpleName})")
-                    }
-                }
-        }
-    }
 
     /** The local network permission, asked for only when something on the local network failed (ARCH D26). */
     val localNetwork: LocalNetworkAccess by lazy { LocalNetworkAccess(::localNetworkGranted) }

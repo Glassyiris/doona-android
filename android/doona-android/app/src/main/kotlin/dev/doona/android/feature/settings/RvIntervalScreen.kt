@@ -8,12 +8,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RvChevron
 import dev.doona.android.designsystem.rv.RvInputContent
-import dev.doona.android.designsystem.rv.RvInputSheet
 import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvPageEnd
 import dev.doona.android.designsystem.rv.RvRadioRow
@@ -24,14 +25,14 @@ import dev.doona.android.designsystem.rv.RvSettingsRow
 import dev.doona.android.designsystem.rv.RvSettingsSpace
 import dev.doona.android.designsystem.rv.rvRowPress
 
+internal val SUBSCRIPTION_INTERVAL_HOURS = listOf(1, 6, 12, 24)
+
 /**
- * 更新間隔, the page 設定's 訂閱 card opens from its 更新間隔 row, laid out as the DNS page is: the large title, then one card of radio rows, each
- * preset of [choices] (in hours: the store's, as doona web's `features/nodes/subscription.ts` offers them; its 僅手動 is
- * 設定's 自動更新 switch turned off, so the page leaves it out), and 自訂 last, which opens [RvIntervalCustomSheet]
- * ([onCustom]). A [selected] value that is no preset, one typed in 自訂, leaves every radio empty.
+ * 更新間隔, opened from 設定's 訂閱 card, laid out as the DNS page is: one card of radio rows, each preset of [choices] in
+ * hours, then 自訂, which runs [onCustom]. With [onSelect] and [onCustom] null the rows are drawn disabled.
  */
 @Composable
-internal fun RvIntervalScreen(selected: Int, choices: List<Int>, onSelect: (Int) -> Unit, onBack: () -> Unit, onCustom: () -> Unit) {
+internal fun RvIntervalScreen(selected: Int?, choices: List<Int>, onSelect: ((Int) -> Unit)?, onBack: () -> Unit, onCustom: (() -> Unit)?) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_settings_update_interval)
     RvScrollPage(title, insets, onBack = onBack, end = RvPageEnd.Inset(RvSettingsSpace.bottom)) { titleBlock ->
@@ -39,26 +40,17 @@ internal fun RvIntervalScreen(selected: Int, choices: List<Int>, onSelect: (Int)
         RvSettingsColumn {
             RvSettingsRadioCard {
                 choices.forEach { hours ->
-                    RvRadioRow(null, pluralStringResource(R.plurals.rv_interval_hours, hours, hours), hours == selected, onSelect = { onSelect(hours) })
+                    RvRadioRow(null, pluralStringResource(R.plurals.rv_interval_hours, hours, hours), hours == selected, enabled = onSelect != null) { onSelect?.invoke(hours) }
                 }
                 // As DNS's 自訂: no radio, a chevron, since it opens a field rather than choosing.
-                RvSettingsRow(stringResource(R.string.rv_settings_dns_custom), Modifier.rvRowPress(Role.Button, onCustom)) { RvChevron() }
+                val custom = if (onCustom == null) Modifier.semantics { disabled() } else Modifier.rvRowPress(Role.Button, onCustom)
+                RvSettingsRow(stringResource(R.string.rv_settings_dns_custom), custom) { RvChevron() }
             }
         }
     }
 }
 
-/**
- * 自訂: a sheet for a whole count of hours in [range], holding the stored count when it is no preset, with 儲存 and
- * 取消. A count out of range or no number keeps the sheet open with why under the field.
- */
-@Composable
-internal fun RvIntervalCustomSheet(state: IntervalUiState, range: IntRange, onText: (String) -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
-    val (title, hint, error) = customWords(state, range)
-    RvInputSheet(state.customOpen, title, state.customText, onText, onSave, onDismiss, PLACEHOLDER, hint, error, KeyboardType.Number)
-}
-
-/** What [RvIntervalCustomSheet] shows in its card. */
+/** Contents of the custom interval sheet. */
 @Composable
 internal fun ColumnScope.RvIntervalCustomContent(state: IntervalUiState, range: IntRange, onText: (String) -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
     val (title, hint, error) = customWords(state, range)
@@ -75,3 +67,14 @@ private fun customWords(state: IntervalUiState, range: IntRange): Triple<String,
 
 /** 自訂's placeholder: a count no preset has. */
 private const val PLACEHOLDER = "48"
+
+/**
+ * 更新間隔's 自訂 sheet as the samples draw it: the interval in hours ([selected]), the sheet while [customOpen], with the [customText]
+ * typed in it and whether a save found it no count in range ([customInvalid]).
+ */
+internal data class IntervalUiState(
+    val selected: Int,
+    val customOpen: Boolean = false,
+    val customText: String = "",
+    val customInvalid: Boolean = false,
+)

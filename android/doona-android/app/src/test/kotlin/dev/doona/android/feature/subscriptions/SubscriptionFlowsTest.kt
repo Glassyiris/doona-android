@@ -50,9 +50,10 @@ import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeResponse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -117,6 +118,7 @@ class SubscriptionFlowsTest {
         typeUrl()
         compose.onNodeWithText(string(R.string.rv_add_import)).performClick()
         compose.runOnIdle { assertEquals(1, honk.providers.size) }
+        compose.waitUntil(READ_MS) { shows(string(R.string.rv_done)) }
         compose.onNodeWithText(string(R.string.rv_done)).performClick()
 
         compose.onNodeWithText("example.invalid").performTouchInput { longClick() }
@@ -167,7 +169,7 @@ class SubscriptionFlowsTest {
         compose.onNodeWithText(string(R.string.rv_add_subscription)).performClick()
         typeUrl()
         compose.onNodeWithText(string(R.string.rv_add_import)).performClick()
-        compose.onNodeWithText(string(R.string.rv_done)).assertExists()
+        compose.waitUntil(READ_MS) { shows(string(R.string.rv_done)) }
         compose.runOnIdle { assertEquals(listOf(url), honk.added) }
     }
 
@@ -226,9 +228,8 @@ class SubscriptionFlowsTest {
                 SubAddRoute(imports, flowOf(false), onBack = { backStack.pop(key) }, viewModel = viewModel)
             }
             entry<SubDetailKey> { key ->
-                val hours = MutableStateFlow(12)
-                val viewModel = remember { SubDetailViewModel(honk, hours, key.subscriptionId, io = Dispatchers.Unconfined) }
-                SubDetailRoute(hours, key.subscriptionId, onBack = { backStack.pop(key) }, onAutoUpdate = {}, viewModel = viewModel)
+                val viewModel = remember { SubDetailViewModel(honk, key.subscriptionId, io = Dispatchers.Unconfined) }
+                SubDetailRoute(key.subscriptionId, onBack = { backStack.pop(key) }, viewModel = viewModel)
             }
         }
     }
@@ -245,11 +246,10 @@ class SubscriptionFlowsTest {
 }
 
 /**
- * honk keeping its providers as the test's [providers] (honk-shaped JSON objects): GET lists them, POST adds one named
- * as asked (each link in [added]; with a [gate], once it opens), DELETE removes one. It has no nodes.
+ * Creation stores a provider without nodes. Completing its refresh publishes one node.
  */
-internal class ProvidersHonk(vararg providers: String, val gate: CountDownLatch? = null) : NativeApi {
-    val providers = providers.toMutableList()
+internal class ProvidersHonk(val gate: CountDownLatch? = null) : NativeApi {
+    val providers = mutableMapOf<String, JsonObject>()
     val added = mutableListOf<String>()
 
     @Volatile
@@ -264,19 +264,40 @@ internal class ProvidersHonk(vararg providers: String, val gate: CountDownLatch?
     }
 
     private fun answer(method: String, path: String, body: String?): NativeResponse = when {
-        method == "GET" && path == "/api/v1/providers" -> NativeResponse(200, """{"providers":[${providers.joinToString(",")}],"next_cursor":null}""")
+        method == "GET" && path == "/api/v1/providers" -> NativeResponse(200, """{"providers":[${providers.values.joinToString(",")}],"next_cursor":null}""")
 
-        method == "GET" && path == "/api/v1/nodes" -> NativeResponse(200, HonkFixtures.emptyNodes)
+        method == "GET" && path.startsWith(PROVIDER) -> providers[path.removePrefix(PROVIDER)]?.let { NativeResponse(200, it.toString()) }
+            ?: NativeResponse(404, """{"error":{"code":"resource_not_found","message":"Provider was not found."},"request_id":"r1"}""")
+
+        method == "GET" && path == "/api/v1/nodes" -> {
+            val nodes = providers.filterValues { it["node_count"] == JsonPrimitive(1) }.keys.joinToString(",") { id ->
+                """{"id":"n-$id","name":"node-$id","protocol":"vless","stream_transport":"tcp","provider_id":"$id","subscription_tag":"$id","group_ids":[],"health":[]}"""
+            }
+            NativeResponse(200, """{"observed_at":"2026-11-22T06:00:00Z","nodes":[$nodes],"next_cursor":null}""")
+        }
 
         method == "POST" && path == "/api/v1/providers" -> {
             val request = Json.parseToJsonElement(body!!).jsonObject
             val url = request.getValue("url").jsonPrimitive.content
             added += url
-            provider("p${providers.size + 1}", request.getValue("name").jsonPrimitive.content, url).also { providers += it }.let { NativeResponse(201, it) }
+            val id = "p$adds"
+            val created = Json.parseToJsonElement(HonkFixtures.body("providers/created-harbor")).jsonObject
+            val provider = JsonObject(created + mapOf("id" to JsonPrimitive(id), "name" to request.getValue("name"), "url_redacted" to request.getValue("url")))
+            providers[id] = provider
+            NativeResponse(201, provider.toString())
+        }
+
+        method == "POST" && path.endsWith("/refresh") -> NativeResponse(202, HonkFixtures.body("operations/provider-refresh-accepted").replace("op-refresh", "op-${path.split('/')[4]}"))
+
+        method == "GET" && path.startsWith("/api/v1/operations/op-") -> {
+            val id = path.substringAfter("op-")
+            val loaded = JsonObject(providers.getValue(id) + mapOf("node_count" to JsonPrimitive(1), "updated_at" to JsonPrimitive("2026-11-22T06:00:00Z"), "status" to JsonPrimitive("ok")))
+            providers[id] = loaded
+            NativeResponse(200, """{"operation_id":"op-$id","kind":"provider_refresh","status":"succeeded","created_at":"2026-11-22T06:00:00Z","started_at":"2026-11-22T06:00:00Z","finished_at":"2026-11-22T06:00:00Z","result":$loaded,"error":null}""")
         }
 
         method == "DELETE" && path.startsWith(PROVIDER) -> {
-            val removed = providers.removeAll { it.contains(""""id":"${path.removePrefix(PROVIDER)}"""") }
+            val removed = providers.remove(path.removePrefix(PROVIDER)) != null
             NativeResponse(200, """{"deleted":${if (removed) 1 else 0}}""")
         }
 
@@ -285,8 +306,5 @@ internal class ProvidersHonk(vararg providers: String, val gate: CountDownLatch?
 
     companion object {
         const val PROVIDER = "/api/v1/providers/"
-
-        fun provider(id: String, name: String, url: String) = """{"id":"$id","name":"$name","kind":"subscription","url_redacted":"$url",""" +
-            """"node_count":1,"updated_at":"2026-11-22T06:00:00Z","expires_at":null,"traffic":null,"status":"ok","last_error":null}"""
     }
 }

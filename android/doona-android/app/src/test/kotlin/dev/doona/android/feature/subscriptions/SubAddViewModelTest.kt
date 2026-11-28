@@ -19,6 +19,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -31,10 +33,7 @@ import org.junit.Test
 /** 新增訂閱 adding to honk, which answers each add with the provider or with one of its refusals. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubAddViewModelTest {
-    private val honk = FakeHonk().apply {
-        on("POST", "/api/v1/providers", 201, provider("s9", "Harbor"))
-        on("GET", "/api/v1/nodes", 200, HonkFixtures.emptyNodes)
-    }
+    private val honk = FakeHonk().apply { provide() }
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -117,6 +116,7 @@ class SubAddViewModelTest {
             type()
             import()
         }
+        advanceUntilIdle()
         val again = page(imports)
         assertEquals(RvAddState(clipboardHasLink = true), again.uiState.value)
     }
@@ -128,14 +128,18 @@ class SubAddViewModelTest {
             Triple(409, CONFLICT, RvAddFailure.NotSaved(ErrorCode.Conflict)),
             Triple(413, HonkFixtures.body("errors/request-too-large"), RvAddFailure.NotSaved(ErrorCode.RequestTooLarge)),
             Triple(422, """{"error":{"code":"unsupported_value","message":"Unsupported provider value."},"request_id":"r2"}""", RvAddFailure.NotSaved(ErrorCode.InvalidArgument)),
-            Triple(202, failedFetch("asset_too_large"), RvAddFailure.TooLarge),
-            Triple(202, failedFetch("parse_failed"), RvAddFailure.NotSubscription),
-            Triple(202, failedFetch("connect"), RvAddFailure.Unreachable),
+            Triple(202, "asset_too_large", RvAddFailure.TooLarge),
+            Triple(202, "parse_failed", RvAddFailure.NotSubscription),
+            Triple(202, "connection_failed", RvAddFailure.Unreachable),
         )
         for ((status, body, failure) in answers) {
             if (status == 202) {
-                honk.on("POST", "/api/v1/providers", 202, """{"operation_id":"op-add","kind":"provider_create","status":"queued","href":"/api/v1/operations/op-add"}""")
-                honk.on("GET", "/api/v1/operations/op-add", 200, body)
+                val created = honk.provide()
+                honk.on("GET", "/api/v1/operations/op-refresh", 200, HonkFixtures.body("operations/provider-refresh-failed"))
+                val error = Json.parseToJsonElement("""{"code":"fetch_failed","message":"Provider loading or runtime publication did not complete successfully.","details":{"stage":"$body","node":null,"group_id":null}}""")
+                val failed = JsonObject(created + mapOf("status" to JsonPrimitive("error"), "last_error" to error))
+                honk.on("GET", "/api/v1/providers", 200, """{"providers":[$failed],"next_cursor":null}""")
+                honk.on("GET", "/api/v1/nodes", 200, HonkFixtures.emptyNodes)
             } else {
                 honk.on("POST", "/api/v1/providers", status, body)
             }
@@ -144,9 +148,38 @@ class SubAddViewModelTest {
                 import()
             }
             advanceUntilIdle()
-            assertEquals("$status", RvAddPhase.Failed(failure), vm.uiState.value.phase)
+            assertEquals("$status", RvAddPhase.Failed(failure, "s9".takeIf { status == 202 }), vm.uiState.value.phase)
             assertEquals("the fields keep what was typed", LINK, vm.uiState.value.link)
+            if (status == 202) {
+                val created = adds().size
+                honk.provide()
+                vm.import()
+                advanceUntilIdle()
+                assertEquals(3, (vm.uiState.value.phase as RvAddPhase.Done).sub.nodes)
+                assertEquals(created, adds().size)
+            }
         }
+    }
+
+    @Test
+    fun `retry recreates only after a missing provider or a changed request`() = runTest {
+        val imports = imports()
+        val request = ImportRequest(LINK, null, null)
+        honk.on("POST", "/api/v1/providers/s9/refresh", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        fun submit(next: ImportRequest) {
+            imports.start(next)
+            advanceUntilIdle()
+        }
+        submit(request)
+        honk.on("GET", "/api/v1/providers/s9", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        submit(request.copy())
+        assertEquals("a provider honk may still have is not added again", 1, adds().size)
+        honk.on("GET", "/api/v1/providers/s9", 404, """{"error":{"code":"resource_not_found","message":"Provider was not found."},"request_id":"r1"}""")
+        submit(request.copy())
+        assertEquals(2, adds().size)
+        submit(request.copy(name = "Other"))
+        assertEquals(3, adds().size)
+        assertEquals("Other", sent("name"))
     }
 
     @Test
@@ -157,8 +190,9 @@ class SubAddViewModelTest {
             import()
         }
         assertEquals(RvAddPhase.Failed(RvAddFailure.NotSaved(ErrorCode.Busy)), vm.uiState.value.phase)
-        honk.on("POST", "/api/v1/providers", 201, provider("s9", "Harbor"))
+        honk.provide()
         vm.import()
+        advanceUntilIdle()
         assertTrue(vm.uiState.value.phase is RvAddPhase.Done)
         assertEquals(2, adds().size)
     }
@@ -202,16 +236,18 @@ class SubAddViewModelTest {
     @Test
     fun `a link on the local network asks for access first and is added once it is allowed`() = runTest {
         var granted = false
+        honk.provide(LAN_LINK)
         val access = LocalNetworkAccess { granted }
         val vm = page(imports(access = access)).apply {
             type(LAN_LINK)
             import()
         }
         assertEquals(LocalNetworkPrompt.Ask, access.prompt.value)
-        assertEquals("honk is not asked before the user answers", 0, adds().size)
+        assertEquals(0, adds().size)
         access.requesting()
         granted = true
         access.answered(true)
+        advanceUntilIdle()
         assertTrue(vm.uiState.value.phase is RvAddPhase.Done)
         assertEquals(listOf(LAN_LINK), adds().map { sent("url") })
     }
@@ -264,11 +300,12 @@ class SubAddViewModelTest {
     @Test
     fun `the done card counts the nodes honk holds of the new provider`() = runTest {
         val nodes = listOf(node("a", "s9", "vless"), node("b", "s1", "shadowsocks"), node("c", "s9", "trojan"), node("d", null, "shadowsocks"), node("e", "s9", "vless"))
-        honk.on("GET", "/api/v1/nodes", 200, """{"nodes":[${nodes.joinToString(",")}],"next_cursor":null}""")
+        honk.on("GET", "/api/v1/nodes", 200, """{"observed_at":"2026-11-22T06:00:00Z","nodes":[${nodes.joinToString(",")}],"next_cursor":null}""")
         val vm = page()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.protocols.collect {} }
         vm.type()
         vm.import()
+        advanceUntilIdle()
         assertTrue(vm.uiState.value.phase is RvAddPhase.Done)
         assertEquals(listOf(RvProtocolCount("VLESS", 2), RvProtocolCount("Trojan", 1)), vm.protocols.value)
     }
@@ -278,15 +315,20 @@ class SubAddViewModelTest {
         const val LAN_LINK = "http://192.168.1.20/sub.yaml"
         const val CONFLICT = """{"error":{"code":"state_conflict","message":"The request conflicts with the current state."},"request_id":"r1"}"""
 
-        fun provider(id: String, name: String) = """{"id":"$id","name":"$name","kind":"subscription","url_redacted":"$LINK",""" +
-            """"node_count":3,"updated_at":"2026-11-22T06:00:00Z","expires_at":null,"traffic":null,"status":"ok","last_error":null}"""
+        fun FakeHonk.provide(url: String = LINK): JsonObject {
+            val created = Json.parseToJsonElement("""{"id":"s9","name":"Harbor","kind":"subscription","url_redacted":"$url","node_count":0,"updated_at":null,"expires_at":null,"traffic":null,"status":"stale","last_error":null,"download":{"route":"direct","group_id":null}}""").jsonObject
+            val result = JsonObject(created + mapOf("node_count" to JsonPrimitive(3), "status" to JsonPrimitive("ok"), "updated_at" to JsonPrimitive("2026-11-22T06:00:00Z")))
+            val operation = Json.parseToJsonElement(HonkFixtures.body("operations/provider-refresh-s1")).jsonObject
+            on("POST", "/api/v1/providers", 201, created.toString())
+            on("POST", "/api/v1/providers/s9/refresh", 202, HonkFixtures.body("operations/provider-refresh-accepted"))
+            on("GET", "/api/v1/operations/op-refresh", 200, JsonObject(operation + ("result" to result)).toString())
+            on("GET", "/api/v1/providers", 200, """{"providers":[$result],"next_cursor":null}""")
+            val nodes = (1..3).joinToString(",") { node("n$it", "s9", "vless") }
+            on("GET", "/api/v1/nodes", 200, """{"observed_at":"2026-11-22T06:00:00Z","nodes":[$nodes],"next_cursor":null}""")
+            return created
+        }
 
         fun node(id: String, provider: String?, protocol: String) =
-            """{"id":"$id","name":"$id","protocol":"$protocol","subscription_tag":null,"provider_id":${provider?.let { "\"$it\"" }},"group_ids":[],"health":[]}"""
-
-        /** A `provider_create` operation that failed fetching at [stage]. */
-        fun failedFetch(stage: String) = """{"operation_id":"op-add","kind":"provider_create","status":"failed","created_at":"2026-11-22T06:00:00Z",""" +
-            """"started_at":"2026-11-22T06:00:00Z","finished_at":"2026-11-22T06:00:01Z","result":null,""" +
-            """"error":{"code":"fetch_failed","message":"The subscription could not be fetched.","details":{"stage":"$stage"}}}"""
+            """{"id":"$id","name":"$id","protocol":"$protocol","stream_transport":"tcp","subscription_tag":null,"provider_id":${provider?.let { "\"$it\"" }},"group_ids":[],"health":[]}"""
     }
 }

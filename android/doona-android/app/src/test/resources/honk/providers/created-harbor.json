@@ -3,15 +3,11 @@
   "name": "Harbor Cloud",
   "kind": "subscription",
   "url_redacted": "https://sub.harbor-cloud.example/sub",
-  "node_count": 32,
-  "updated_at": "2026-11-22T06:00:00Z",
-  "expires_at": "2027-03-15T12:00:00Z",
-  "traffic": {
-    "upload_bytes": "1700000000",
-    "download_bytes": "60000000000",
-    "total_bytes": "200000000000"
-  },
-  "status": "ok",
+  "node_count": 0,
+  "updated_at": null,
+  "expires_at": null,
+  "traffic": null,
+  "status": "stale",
   "last_error": null,
   "download": {
     "route": "routing",

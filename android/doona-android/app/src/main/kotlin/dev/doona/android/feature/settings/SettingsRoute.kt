@@ -20,6 +20,7 @@ import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.engine.Engine
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.model.RvLanguage
 import dev.doona.android.honk.NativeSettings
 
@@ -70,7 +71,6 @@ internal fun SettingsPage(viewModel: SettingsViewModel, system: SettingsSystem, 
             lab = nav.lab,
         )
     }
-    // Until the store answers the page stays bare, never a switch or an interval the user may not have set.
     val drawn = state.settings ?: return RvSettingsLoading()
     // The page's switches send the state they were drawn from, so the ViewModel writes only the field turned.
     RvSettingsScreen(
@@ -87,6 +87,7 @@ internal fun SettingsPage(viewModel: SettingsViewModel, system: SettingsSystem, 
         dnsLoaded = state.dnsLoaded,
         update = state.update,
         logLevel = state.logLevel,
+        saveFailure = viewModel.failedNotification.collectAsStateWithLifecycle().value?.let { changeBanner(stringResource(R.string.rv_perapp_save_failed), ErrorCode.WriteFailed) { viewModel.setNotification(it) } },
     )
 }
 
@@ -97,14 +98,11 @@ internal fun SettingsPage(viewModel: SettingsViewModel, system: SettingsSystem, 
 @Composable
 internal fun RvSettingsLoading() = Box(Modifier.fillMaxSize().background(Rv.colors.page))
 
-/** 更新間隔: the store's interval, a choice stored at once, and 自訂's sheet for a typed count of hours. */
+// honk-gap:sub-interval
+
+/** honk schedules each subscription itself and offers no call that reads or sets its interval, so nothing is chosen. */
 @Composable
-internal fun IntervalRoute(store: SettingsStore, onBack: () -> Unit) {
-    val viewModel: IntervalViewModel = viewModel(factory = IntervalViewModel.factory(store))
-    val state = viewModel.uiState.collectAsStateWithLifecycle().value ?: return RvSettingsLoading()
-    RvIntervalScreen(state.selected, viewModel.choices, viewModel::select, onBack, viewModel::openCustom)
-    RvIntervalCustomSheet(state, viewModel.range, viewModel::editCustom, viewModel::saveCustom, viewModel::dismissCustom)
-}
+internal fun IntervalRoute(onBack: () -> Unit) = RvIntervalScreen(null, SUBSCRIPTION_INTERVAL_HOURS, null, onBack, null)
 
 /**
  * 語言: the app's per-app locale, which Android keeps; a choice goes to Android, which shows the app again in that
@@ -154,5 +152,6 @@ internal fun LogLevelRoute(levels: LogLevels, onBack: () -> Unit) {
 internal fun LabRoute(store: SettingsStore, onBack: () -> Unit, onRestart: () -> Unit) {
     val viewModel: LabViewModel = viewModel(factory = LabViewModel.factory(store))
     val state = viewModel.uiState.collectAsStateWithLifecycle().value ?: return RvSettingsLoading()
-    RvLabScreen(state.performance, viewModel::setPerformance, onBack, restart = onRestart.takeIf { state.restartPending })
+    val banner = viewModel.failed.collectAsStateWithLifecycle().value?.let { changeBanner(stringResource(R.string.rv_perapp_save_failed), ErrorCode.WriteFailed) { viewModel.setPerformance(it) } }
+    RvLabScreen(state.performance, viewModel::setPerformance, onBack, restart = onRestart.takeIf { state.restartPending }, saveFailure = banner)
 }

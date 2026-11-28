@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.doona.android.R
@@ -35,18 +36,21 @@ import dev.doona.android.designsystem.rv.RvDuckMark
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvFootnote
 import dev.doona.android.designsystem.rv.RvInfoSheet
+import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageEnd
 import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSettingsAlpha
 import dev.doona.android.designsystem.rv.RvSettingsCard
 import dev.doona.android.designsystem.rv.RvSettingsColumn
 import dev.doona.android.designsystem.rv.RvSettingsNavRow
+import dev.doona.android.designsystem.rv.RvSettingsRow
 import dev.doona.android.designsystem.rv.RvSettingsSection
 import dev.doona.android.designsystem.rv.RvSettingsSize
 import dev.doona.android.designsystem.rv.RvSettingsSpace
 import dev.doona.android.designsystem.rv.RvSettingsText
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvSwitchRow
+import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.rvActionRowFit
 import dev.doona.android.designsystem.rv.rvBarHeight
 import dev.doona.android.designsystem.rv.rvDotMap
@@ -84,6 +88,7 @@ internal fun RvSettingsScreen(
     perAppLoaded: Boolean = true,
     dnsLoaded: Boolean = true,
     logLevel: RvLogLevel = RvLogLevel.Info,
+    saveFailure: RvNotice? = null,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val scroll = rememberScrollState()
@@ -102,7 +107,8 @@ internal fun RvSettingsScreen(
         }
         RvSettingsColumn {
             ConnectionGroup(state, onChange, routes, perAppLoaded)
-            SubscriptionGroup(state, onChange, routes.interval)
+            RvBannerSlot(saveFailure)
+            SubscriptionGroup(routes.interval)
             AppearanceGroup(state, onOpenTheme, routes.language)
             AdvancedGroup(state, routes, configRev, dnsLoaded, logLevel)
             RvUpdateGroup(version, update, routes.checkUpdate, geoData, routes.geoUpdate, routes.lab, state.geoInterval, routes.geoInterval)
@@ -209,15 +215,18 @@ private fun ConnectionGroup(state: RvSettingsState, onChange: (RvSettingsState) 
 }
 
 @Composable
-private fun SubscriptionGroup(state: RvSettingsState, onChange: (RvSettingsState) -> Unit, onOpenInterval: () -> Unit) {
+private fun SubscriptionGroup(onOpenInterval: () -> Unit) {
     RvSettingsSection(stringResource(R.string.rv_settings_group_subscription))
     RvSettingsCard {
-        RvSwitchRow(R.drawable.rv_sym_rss_feed, stringResource(R.string.rv_settings_auto_update), state.autoUpdate, onChange = { onChange(state.copy(autoUpdate = it)) })
+        // honk-gap:sub-interval
+        RvSettingsRow(stringResource(R.string.rv_settings_auto_update), Modifier.semantics { disabled() }, R.drawable.rv_sym_rss_feed) {
+            RvText(RV_NO_VALUE, Rv.type.rowValue, color = Rv.colors.textSecondary)
+        }
         RvSettingsNavRow(
             stringResource(R.string.rv_settings_update_interval),
             R.drawable.rv_sym_schedule,
             onOpenInterval,
-            pluralStringResource(R.plurals.rv_interval_hours, state.updateHours, state.updateHours),
+            RV_NO_VALUE,
         )
     }
 }

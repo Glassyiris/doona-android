@@ -9,7 +9,6 @@ import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.subscriptions.RvAddPhase
 import dev.doona.android.feature.subscriptions.RvAddState
-import dev.doona.android.feature.subscriptions.RvAutoUpdate
 import dev.doona.android.feature.subscriptions.RvProtocolCount
 import dev.doona.android.feature.subscriptions.RvSubAdd
 import dev.doona.android.feature.subscriptions.RvSubDetail
@@ -28,7 +27,6 @@ internal fun rvSubsStateSample(
 /** The sample's failed update of [id]: the download failed, the approved banner. */
 internal fun rvFetchFailedSample(id: String) = RvSubFailure(id, ErrorCode.FetchFailed)
 
-/** A subscription's page on the sample: the interval [RvData] refreshes at. The page takes it as a parameter. */
 @Composable
 internal fun RvSubDetailSample(
     sub: RvSubscription,
@@ -37,7 +35,7 @@ internal fun RvSubDetailSample(
     onBack: () -> Unit,
     onUpdate: () -> Unit,
     onUserAgent: (String?) -> Unit = {},
-) = RvSubDetail(sub, state, onChange, onBack, onUpdate, onUserAgent, RvAutoUpdate.Every(RvData.UPDATE_HOURS), onAutoUpdate = NOT_WIRED)
+) = RvSubDetail(sub, state, onChange, onBack, onUpdate, onUserAgent)
 
 /**
  * 新增訂閱 on the sample: what came in counted over [RvData]'s nodes, and the local network prompt [lan] in its sheet over

@@ -65,7 +65,7 @@ internal sealed interface RvAddPhase {
 
     data class Done(val sub: RvSubscription) : RvAddPhase
 
-    data class Failed(val failure: RvAddFailure) : RvAddPhase
+    data class Failed(val failure: RvAddFailure, val providerId: String? = null) : RvAddPhase
 }
 
 /**
@@ -116,7 +116,7 @@ internal fun RvSubAdd(
         },
     ) { titleBlock ->
         RvLargeTitle(stringResource(R.string.rv_add_subscription), titleBlock, insets)
-        RvGutter(banner = (phase as? RvAddPhase.Failed)?.let { failure(it.failure, onImport) }) {
+        RvGutter(banner = (phase as? RvAddPhase.Failed)?.let { failure(it, onImport) }) {
             if (phase is RvAddPhase.Done) Imported(phase.sub, protocols) else Form(state, onChange, onPaste)
         }
     }
@@ -197,8 +197,8 @@ private fun Imported(sub: RvSubscription, protocols: List<RvProtocolCount>) {
 
 /** A failed import, an error, over the form: why, and 重試 importing again. */
 @Composable
-private fun failure(failure: RvAddFailure, onRetry: () -> Unit): RvNotice {
-    val reason = when (failure) {
+private fun failure(phase: RvAddPhase.Failed, onRetry: () -> Unit): RvNotice {
+    val reason = when (val failure = phase.failure) {
         RvAddFailure.Unreachable -> stringResource(R.string.rv_add_unreachable)
 
         RvAddFailure.NotSubscription -> stringResource(R.string.rv_add_not_subscription_reason)
@@ -211,5 +211,6 @@ private fun failure(failure: RvAddFailure, onRetry: () -> Unit): RvNotice {
             else -> stringResource(failure.code.reasonRes())
         }
     }
-    return RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_add_failed), reason, stringResource(R.string.rv_retry), onRetry)
+    val title = if (phase.providerId == null) R.string.rv_add_failed else R.string.rv_add_first_refresh_failed
+    return RvNotice(RvNoticeKind.Error, stringResource(title), reason, stringResource(R.string.rv_retry), onRetry)
 }

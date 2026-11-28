@@ -32,6 +32,7 @@
     <string name="rv_add_done">已添加 %1$s</string>
     <string name="rv_done">完成</string>
     <string name="rv_add_failed">无法添加订阅</string>
+    <string name="rv_add_first_refresh_failed">订阅已添加，但首次更新失败</string>
     <string name="rv_add_unreachable">服务器没有响应。请确认链接和网络后重试。</string>
     <string name="rv_add_not_subscription_reason">这个链接返回的内容不是订阅。请确认这是服务商提供的订阅链接。</string>
     <string name="rv_add_too_large">订阅内容超过 %1$s 的上限。</string>

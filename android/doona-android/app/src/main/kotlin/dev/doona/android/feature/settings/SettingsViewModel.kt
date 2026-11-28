@@ -71,7 +71,7 @@ internal class SettingsViewModel(
     private val local = MutableStateFlow(Local(language = RvLanguage.of(store.languageTags())))
     private var geoJob: Job? = null
 
-    private val prefs = combine(store.notifyOnDrop, store.autoUpdate, store.updateHours, store.appearance, store.tileAdded, ::Prefs)
+    private val prefs = combine(store.notifyOnDrop, store.appearance, store.tileAdded, ::Prefs)
 
     val uiState: StateFlow<SettingsUiState> =
         combine(prefs, engine.settings, engine.perAppLoaded, local) { prefs, settings, loaded, local ->
@@ -79,8 +79,6 @@ internal class SettingsViewModel(
                 RvSettingsState(
                     notifyOnDrop = prefs.notifyOnDrop,
                     perApp = rvPerApp(settings.perApp),
-                    autoUpdate = prefs.autoUpdate,
-                    updateHours = prefs.updateHours,
                     appearance = prefs.appearance,
                     dns = rvDnsUpstream(local.dnsServer),
                     language = local.language,
@@ -96,14 +94,17 @@ internal class SettingsViewModel(
             )
         }.combine(levels.level) { state, level -> state.copy(logLevel = level) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialState())
 
+    val failedNotification = MutableStateFlow<Boolean?>(null)
+
+    fun setNotification(value: Boolean) = store.setNotifyOnDrop(value) { saved -> failedNotification.value = value.takeUnless { saved } }
+
     /**
      * The page's switches and the manual tile sheet: the field the user turned on the page [drawn] ([changed] differs
      * from it there) goes where it is kept. It is compared with what the page drew, not with the latest state, so a
      * second turn the page sends before it shows the first one does not write the first field back.
      */
     fun onChange(drawn: RvSettingsState, changed: RvSettingsState) {
-        if (changed.notifyOnDrop != drawn.notifyOnDrop) store.setNotifyOnDrop(changed.notifyOnDrop)
-        if (changed.autoUpdate != drawn.autoUpdate) store.setAutoUpdate(changed.autoUpdate)
+        if (changed.notifyOnDrop != drawn.notifyOnDrop) setNotification(changed.notifyOnDrop)
         if (changed.tileSheet != drawn.tileSheet) local.update { it.copy(tileSheet = changed.tileSheet) }
     }
 
@@ -183,8 +184,6 @@ internal class SettingsViewModel(
     /** The store's values the page shows. */
     private data class Prefs(
         val notifyOnDrop: Boolean,
-        val autoUpdate: Boolean,
-        val updateHours: Int,
         val appearance: RvAppearance,
         val tileAdded: Boolean,
     )

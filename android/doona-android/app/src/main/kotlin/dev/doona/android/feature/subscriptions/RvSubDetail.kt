@@ -61,22 +61,6 @@ internal sealed interface RvSubDetailFailure {
     data class Delete(override val code: ErrorCode) : RvSubDetailFailure
 }
 
-/**
- * 自動更新 on a subscription's page, as the app's settings give it: [Unread] until they answer (the row has no value
- * yet, never a guess), [Off] (關閉, as 設定 says it), or every [Every.hours] hours.
- */
-@Immutable
-internal sealed interface RvAutoUpdate {
-    data object Unread : RvAutoUpdate
-
-    data object Off : RvAutoUpdate
-
-    data class Every(val hours: Int) : RvAutoUpdate
-}
-
-/** The settings' interval in [hours] as the row shows it: null while auto-update is off. */
-internal fun rvAutoUpdate(hours: Int?): RvAutoUpdate = hours?.let(RvAutoUpdate::Every) ?: RvAutoUpdate.Off
-
 internal enum class RvSubSheet { Rename, UserAgent, Delete }
 
 /**
@@ -85,9 +69,7 @@ internal enum class RvSubSheet { Rename, UserAgent, Delete }
  * has one; a sheet with a field, as 重新命名, opens on it and saves it to this subscription through [onUserAgent], and
  * an empty field goes back to the default, null); 訂閱 with the name
  * (重新命名 in a sheet with a field) and the link's host; then 刪除訂閱 alone in its card, its glyph in the error hue,
- * asking in the confirm sheet. 立即更新 floats at the bottom. The interval reads [autoUpdate], and its row runs
- * [onAutoUpdate]. A saved name goes to [onRename], a confirmed
- * delete to [onDelete].
+ * asking in the confirm sheet. 立即更新 floats at the bottom. A saved name goes to [onRename], a confirmed delete to [onDelete].
  */
 @Composable
 internal fun RvSubDetail(
@@ -97,8 +79,6 @@ internal fun RvSubDetail(
     onBack: () -> Unit,
     onUpdate: () -> Unit,
     onUserAgent: (String?) -> Unit = {},
-    autoUpdate: RvAutoUpdate,
-    onAutoUpdate: () -> Unit,
     onRename: (String) -> Unit = {},
     onDelete: () -> Unit = {},
     readFailure: RvNotice? = null,
@@ -120,7 +100,7 @@ internal fun RvSubDetail(
         RvLargeTitle(sub.name, titleBlock, insets)
         RvGutter(banner = readFailure ?: state.failed?.let { rvSubDetailBanner(sub, it, onUpdate, onUserAgent, onDelete) }) { KeyStats(sub) }
         RvSectionTitle(stringResource(R.string.rv_sub_updates), Modifier.padding(horizontal = RvSpace.gutter))
-        RvGutter { UpdatesCard(sub.userAgent ?: RV_NO_VALUE.takeIf { readFailure != null }, autoUpdate, onAutoUpdate) { onChange(state.copy(sheet = RvSubSheet.UserAgent, userAgent = sub.userAgent.orEmpty())) } }
+        RvGutter { UpdatesCard(sub.userAgent ?: RV_NO_VALUE.takeIf { readFailure != null }) { onChange(state.copy(sheet = RvSubSheet.UserAgent, userAgent = sub.userAgent.orEmpty())) } }
         RvSectionTitle(stringResource(R.string.rv_sub_section), Modifier.padding(horizontal = RvSpace.gutter))
         RvGutter {
             RvCard {
@@ -239,7 +219,7 @@ private fun KeyStats(sub: RvSubscription) {
     val format = rememberRvFormat()
     val total = format.bytes(sub.totalBytes)
     // A provider that sends no quota has no use to show against it.
-    val used = if (sub.hasQuota) stringResource(R.string.rv_subs_used, format.usedOf(sub.usedBytes, total), total.toString()) else RV_NO_VALUE
+    val used = if (sub.usedBytes == null && sub.totalBytes == null) RV_NO_VALUE else stringResource(R.string.rv_subs_used, format.usedOf(sub.usedBytes, total), total.toString())
     RvCard {
         RvStatRow(stringResource(R.string.rv_sub_node_count), sub.nodes.toString())
         RvStatRow(stringResource(R.string.rv_sub_used), used)
@@ -251,26 +231,15 @@ private fun KeyStats(sub: RvSubscription) {
     }
 }
 
-/**
- * The auto-update interval ([autoUpdate]; an empty line until it is read), whose row runs [onAutoUpdate], and the subscription's
- * [userAgent] (預設 while null), whose row opens its sheet ([onUserAgent]).
- */
 @Composable
-private fun UpdatesCard(userAgent: String?, autoUpdate: RvAutoUpdate, onAutoUpdate: () -> Unit, onUserAgent: () -> Unit) {
+private fun UpdatesCard(userAgent: String?, onUserAgent: () -> Unit) {
     RvCard {
         RvRow(
             { RvIconDisc(R.drawable.rv_sym_schedule) },
             stringResource(R.string.rv_sub_auto_update),
-            when (autoUpdate) {
-                // An empty line keeps the row's two-line height, so nothing moves when the settings answer.
-                RvAutoUpdate.Unread -> ""
-
-                RvAutoUpdate.Off -> stringResource(R.string.ui_off)
-
-                is RvAutoUpdate.Every -> pluralStringResource(R.plurals.rv_interval_hours, autoUpdate.hours, autoUpdate.hours)
-            },
-            onClick = onAutoUpdate,
-        ) { RvChevron() }
+            // honk-gap:sub-interval
+            RV_NO_VALUE,
+        )
         RvRow(
             { RvIconDisc(R.drawable.rv_sym_dns) },
             stringResource(R.string.rv_sub_user_agent),

@@ -33,8 +33,8 @@ internal object RvGroupSectionsSample {
                 name,
                 nodes.count { it.subscription == name },
                 RvData.subscriptions.first().updatedAtEpochMs,
-                (usedGb[i] * GB).toLong(),
-                (totalGb[i] * GB).toLong(),
+                (usedGb[i] * GB).toLong().toBigInteger(),
+                (totalGb[i] * GB).toLong().toBigInteger(),
                 RvData.subscriptions.first().expiresAtEpochMs,
                 "sub.${name.lowercase().replace(' ', '-')}.example",
             )

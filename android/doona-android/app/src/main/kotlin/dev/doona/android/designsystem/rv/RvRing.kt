@@ -9,10 +9,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import java.math.BigInteger
 
 /** One part of [RvRing]: its colour, the lighter step of it for what is left, how much is used and how much there is. */
 @Immutable
-internal class RvRingSegment(val color: Color, val rest: Color, val used: Long, val total: Long)
+internal class RvRingSegment(val color: Color, val rest: Color, val used: BigInteger, val total: BigInteger)
 
 /**
  * Revolut's 'Total assets' ring (web `Donut`): an 8 dp ring with butt ends and a segment per [segments] entry, each as
@@ -36,10 +37,10 @@ internal fun RvRing(segments: List<RvRingSegment>, modifier: Modifier = Modifier
         val arc = { color: Color, from: Float, sweep: Float -> if (sweep > 0f) drawArc(color, from, sweep, false, inset, box, style = Stroke(stroke)) }
         var start = START_ANGLE
         segments.forEach { s ->
-            val sweep = FULL_TURN * s.total / sum
+            val sweep = FULL_TURN * s.total.toFloat() / sum
             val begin = start + gap / 2
             val usable = (sweep - gap).coerceAtLeast(0f)
-            val share = (s.used.toFloat() / s.total).coerceIn(0f, 1f)
+            val share = (s.used.toFloat() / s.total.toFloat()).coerceIn(0f, 1f)
             when {
                 share >= 1f -> arc(s.color, begin, usable)
 

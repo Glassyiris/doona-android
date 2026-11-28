@@ -133,7 +133,7 @@ internal fun RvInlineFold(count: Int, open: Boolean, enabled: Boolean, onToggle:
 internal fun RvSubscriptionFold(sub: RvSubscription, open: Boolean, enabled: Boolean, nowEpochMs: Long, onToggle: () -> Unit) {
     val format = rememberRvFormat()
     val total = format.bytes(sub.totalBytes)
-    val used = if (sub.hasQuota) stringResource(R.string.rv_subs_used, format.usedOf(sub.usedBytes, total), total.unbroken()) else RV_NO_VALUE
+    val used = if (sub.usedBytes == null && sub.totalBytes == null) RV_NO_VALUE else stringResource(R.string.rv_subs_used, format.usedOf(sub.usedBytes, total), total.unbroken())
     val updating = sub.id in LocalRvUpdating.current
     var deleting by remember { mutableStateOf(false) }
     RvMenuAnchor(rvSubscriptionMenu(sub) { deleting = true }) { menu, actions ->
@@ -141,7 +141,7 @@ internal fun RvSubscriptionFold(sub: RvSubscription, open: Boolean, enabled: Boo
             R.drawable.rv_sym_rss_feed,
             sub.name,
             stringResource(R.string.rv_subscription_usage, used, sub.expiresAtEpochMs?.let { format.expiry(it, nowEpochMs) } ?: RV_NO_VALUE),
-            if (sub.hasQuota) format.bytes(sub.leftBytes).toString() else RV_NO_VALUE,
+            format.bytes(sub.leftBytes).toString(),
             open,
             enabled,
             onToggle,

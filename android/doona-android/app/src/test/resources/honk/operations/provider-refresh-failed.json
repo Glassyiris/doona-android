@@ -8,7 +8,7 @@
   "result": null,
   "error": {
     "code": "fetch_failed",
-    "message": "The subscription could not be fetched.",
+    "message": "Provider refresh did not complete successfully.",
     "details": null
   }
 }

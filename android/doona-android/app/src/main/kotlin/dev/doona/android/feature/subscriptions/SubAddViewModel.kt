@@ -37,7 +37,7 @@ internal data class SubAddLocal(
 internal fun rvAddPhase(own: Long?, import: ImportState, lanAsking: Boolean): RvAddPhase {
     if (own == null || import.lastId != own) return RvAddPhase.Editing
     if (import.busy) return if (lanAsking) RvAddPhase.Editing else RvAddPhase.Importing(downloadedBytes = null, fraction = null)
-    import.error?.let { return RvAddPhase.Failed(rvAddFailure(it)) }
+    import.error?.let { return RvAddPhase.Failed(rvAddFailure(it), import.providerId) }
     return import.added?.let { RvAddPhase.Done(it) } ?: RvAddPhase.Editing
 }
 
@@ -107,7 +107,7 @@ internal class SubAddViewModel(
     fun import() {
         val typed = local.value
         if (urlProblem(typed.link) != null || !rvNameValid(typed.name) || !rvAgentValid(typed.userAgent)) return
-        val id = imports.start(ImportRequest(typed.link, typed.name.trim().ifEmpty { null }, rvAgentOf(typed.userAgent))) ?: return
+        val id = imports.start(ImportRequest(typed.link.trim(), typed.name.trim().ifEmpty { null }, rvAgentOf(typed.userAgent))) ?: return
         local.update { it.copy(own = id) }
     }
 

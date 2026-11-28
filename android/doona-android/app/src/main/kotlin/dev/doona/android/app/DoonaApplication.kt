@@ -1,7 +1,6 @@
 package dev.doona.android.app
 
 import android.app.Application
-import androidx.work.Configuration
 import dev.doona.android.data.apps.PackageInstalledApps
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.InstalledApps
@@ -15,10 +14,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 
-open class DoonaApplication : Application(), Configuration.Provider {
-    // WorkManager starts on first use from onCreate, also where no content provider runs (Robolectric).
-    override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
-
+open class DoonaApplication : Application() {
     internal open val io: CoroutineDispatcher get() = Dispatchers.IO
 
     lateinit var container: AppContainer
@@ -31,7 +27,6 @@ open class DoonaApplication : Application(), Configuration.Provider {
         CrashCapture.install(container.crashFiles, AppInfo.of(this).crashVersion)
         AppEvents.install { File(noBackupFilesDir, "app-events.tsv") }
         container.startFlowCapture()
-        container.startSubscriptionRefresh()
         container.startQuickTile()
     }
 

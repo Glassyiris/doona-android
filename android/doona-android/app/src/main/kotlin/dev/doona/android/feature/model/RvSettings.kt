@@ -75,8 +75,6 @@ internal enum class RvGeoInterval(@StringRes val label: Int) {
 internal data class RvSettingsState(
     val notifyOnDrop: Boolean,
     val perApp: RvPerApp,
-    val autoUpdate: Boolean,
-    val updateHours: Int,
     val appearance: RvAppearance,
     val dns: RvDnsUpstream?,
     val language: RvLanguage = RvLanguage.TraditionalChinese,

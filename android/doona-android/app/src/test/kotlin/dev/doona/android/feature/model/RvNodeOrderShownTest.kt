@@ -13,7 +13,7 @@ class RvNodeOrderShownTest {
     /** The rows' titles as the pages give them ([dev.doona.android.feature.nodes.ui.rememberRvNodeTitles]) for names that keep words. */
     private val title: (RvNode) -> String = { rvShownName(it.name).text }
 
-    private val harbor = RvSubscription("s-1", "Harbor", 3, 0L, 0L, 0L, null)
+    private val harbor = RvSubscription("s-1", "Harbor", 3, 0L, null, null, null)
 
     @Test
     fun byNameSortsTheShownNameWithItsEmojiLeftOut() {

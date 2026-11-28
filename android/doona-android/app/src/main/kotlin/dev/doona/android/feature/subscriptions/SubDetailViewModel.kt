@@ -16,20 +16,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * A subscription's page as it is drawn: the subscription, the sheet open on it, and the auto-update interval. Once a
+ * A subscription's page as it is drawn: the subscription and the sheet open on it. Once a
  * read finds no such provider (removed here or elsewhere, or before a back stack restored after process death) [gone]
  * is set and the page leaves; [sub] then stays the last one read, so the page is still drawn while it leaves. Before
  * the first read the page draws nothing and stays.
@@ -38,7 +35,6 @@ import kotlinx.coroutines.withContext
 internal data class SubDetailUiState(
     val sub: RvSubscription?,
     val sheet: RvSubDetailState = RvSubDetailState(),
-    val autoUpdate: RvAutoUpdate,
     val gone: Boolean = false,
     val readError: ErrorCode? = null,
 )
@@ -48,9 +44,8 @@ private data class SubRead(val sub: RvSubscription? = null, val gone: Boolean = 
 
 /**
  * Subscription [id]'s page state holder (plan §2.2): honk's provider and the User-Agent of its entry in honk's
- * configuration, read on [io] at start and after each change; the auto-update interval in hours as the app's settings
- * give it ([updateHours], null while auto-update is off; none shown until its first value); and the calls behind
- * 立即更新, 重新命名, the User-Agent sheet and 刪除訂閱. honk's API has no call that renames a provider or sets its
+ * configuration, read on [io] at start and after each change. The page offers 立即更新, 重新命名,
+ * the User-Agent sheet and 刪除訂閱. honk's API has no call that renames a provider or sets its
  * User-Agent, so both rewrite the provider's entry in the `subscription {}` block of the configuration file that holds
  * it, as doona web edits the main file, and honk reloads; honk keeps a provider's id across a reload only while its URL
  * and User-Agent stay, so the page follows the provider by its name after such a change. A call that fails leaves the
@@ -58,7 +53,6 @@ private data class SubRead(val sub: RvSubscription? = null, val gone: Boolean = 
  */
 internal class SubDetailViewModel(
     api: NativeApi,
-    updateHours: Flow<Int?>,
     private var id: String,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
@@ -69,9 +63,8 @@ internal class SubDetailViewModel(
     private var reading: Job? = null
 
     val uiState: StateFlow<SubDetailUiState> =
-        combine(read, sheet, updateHours.map(::rvAutoUpdate).onStart { emit(RvAutoUpdate.Unread) }) { read, sheet, autoUpdate ->
-            SubDetailUiState(read.sub, sheet, autoUpdate, read.gone, read.error)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), SubDetailUiState(null, autoUpdate = RvAutoUpdate.Unread))
+        combine(read, sheet) { read, sheet -> SubDetailUiState(read.sub, sheet, read.gone, read.error) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), SubDetailUiState(null))
 
     init {
         load()
@@ -101,7 +94,7 @@ internal class SubDetailViewModel(
 
     /** Updates through honk (重試 on the banner, again); a refusal shows the banner, saying why. */
     fun update() = call({ code ->
-        if (code == ErrorCode.FetchFailed) load()
+        if (code == ErrorCode.FetchFailed || code == ErrorCode.ParseFailed || code == ErrorCode.TooLarge) load()
         RvSubDetailFailure.Update(code)
     }, then = { load() }) { catalog.refreshProvider(id) }
 

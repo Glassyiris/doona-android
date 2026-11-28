@@ -23,9 +23,11 @@ import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_ACCENTS
 import dev.doona.android.designsystem.rv.Rv
+import dev.doona.android.designsystem.rv.RvBannerSlot
 import dev.doona.android.designsystem.rv.RvColorChoice
 import dev.doona.android.designsystem.rv.RvColors
 import dev.doona.android.designsystem.rv.RvLargeTitle
+import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageEnd
 import dev.doona.android.designsystem.rv.RvPictureChoice
 import dev.doona.android.designsystem.rv.RvSchemes
@@ -40,8 +42,10 @@ import dev.doona.android.designsystem.rv.RvSwatch
 import dev.doona.android.designsystem.rv.RvSwitchRow
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.primary
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.model.RvAppearance
 import dev.doona.android.feature.model.RvThemeMode
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -61,6 +65,7 @@ internal fun RvThemeScreen(
     schemes: RvSchemes,
     previewPage: RvThemePreviewPage,
     onBack: () -> Unit,
+    banner: RvNotice? = null,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_settings_theme)
@@ -68,6 +73,7 @@ internal fun RvThemeScreen(
     RvTheme(schemes, pageDark, appearance.shownAccent) {
         RvScrollPage(title, insets, onBack = onBack, end = RvPageEnd.Inset(RvSettingsSpace.bottom)) { titleBlock ->
             RvLargeTitle(title, titleBlock, insets)
+            RvBannerSlot(banner)
             // Each card has its outside title, as 強調色 has (N-07); the first one sits on the header's gap.
             RvSettingsColumn {
                 RvSettingsSection(stringResource(R.string.rv_settings_preview), first = true)
@@ -137,15 +143,17 @@ internal fun ThemeRoute(store: SettingsStore, schemes: RvSchemes, previewPage: R
     val viewModel: ThemeViewModel = viewModel(factory = ThemeViewModel.factory(store))
     // The page waits for the store, as 設定 does, rather than show a choice the user may not have made.
     val appearance = viewModel.appearance.collectAsStateWithLifecycle().value ?: return RvSettingsLoading()
-    RvThemeScreen(appearance, viewModel::set, schemes, previewPage, onBack)
+    val banner = viewModel.failed.collectAsStateWithLifecycle().value?.let { changeBanner(stringResource(R.string.rv_perapp_save_failed), ErrorCode.WriteFailed) { viewModel.set(it) } }
+    RvThemeScreen(appearance, viewModel::set, schemes, previewPage, onBack, banner)
 }
 
 /** 主題's choices as the store has them, null until it answers; the store writes a choice in its own scope, so leaving the page at once still keeps it. */
 internal class ThemeViewModel(private val store: SettingsStore) : ViewModel() {
     val appearance: StateFlow<RvAppearance?> = store.appearance.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val failed = MutableStateFlow<RvAppearance?>(null)
 
     fun set(appearance: RvAppearance) {
-        store.setAppearance(appearance)
+        store.setAppearance(appearance) { saved -> failed.value = appearance.takeUnless { saved } }
     }
 
     companion object {

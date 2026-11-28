@@ -206,8 +206,8 @@ class SubscriptionsViewModelTest {
         val mapped = rvSubscription(harbor, userAgent = "clash.meta")
         assertEquals(listOf("s1", "Harbor Cloud", "sub.harbor-cloud.example"), listOf(mapped.id, mapped.name, mapped.host))
         assertEquals(32, mapped.nodes)
-        assertEquals(61_700_000_000L, mapped.usedBytes)
-        assertEquals(200_000_000_000L, mapped.totalBytes)
+        assertEquals(61_700_000_000L.toBigInteger(), mapped.usedBytes)
+        assertEquals(200_000_000_000L.toBigInteger(), mapped.totalBytes)
         assertEquals(1_795_327_200_000L, mapped.updatedAtEpochMs)
         assertEquals("clash.meta", mapped.userAgent)
         assertNull("honk names no body format", mapped.format)
@@ -220,7 +220,7 @@ class SubscriptionsViewModelTest {
             .replace(Regex(""""traffic": \{[^}]*\}"""), """"traffic": null""")
         val never = rvSubscription(nativeJson.decodeFromString(ProviderList.serializer(), json).providers.single { it.id == "s1" }, userAgent = null)
         assertNull(never.updatedAtEpochMs)
-        assertFalse(never.hasQuota)
+        assertNull(never.leftBytes)
     }
 
     @Test
@@ -229,14 +229,14 @@ class SubscriptionsViewModelTest {
         val mapped = rvSubscription(sub)
         assertEquals("sub.harbor.example", mapped.host)
         assertEquals(3L, mapped.updatedAtEpochMs)
-        assertEquals(false, mapped.hasQuota)
+        assertNull(mapped.leftBytes)
         assertEquals(RvSubFormat.Links, mapped.format)
         assertEquals(
             listOf(RvSubFormat.Links, RvSubFormat.Links, RvSubFormat.Sip008, RvSubFormat.Clash, RvSubFormat.SingBox),
             SubscriptionFormat.entries.map(::rvSubFormat),
         )
         val quota = rvSubscription(sub.copy(usedBytes = 5, totalBytes = 10, expiresAtEpochMs = 7))
-        assertEquals(listOf(5L, 10L, 7L), listOf(quota.usedBytes, quota.totalBytes, quota.expiresAtEpochMs))
+        assertEquals(listOf(5.toBigInteger(), 10.toBigInteger(), 7L), listOf(quota.usedBytes, quota.totalBytes, quota.expiresAtEpochMs))
     }
 
     @Test

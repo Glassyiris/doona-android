@@ -34,6 +34,7 @@ import dev.doona.android.honk.FakeHonk
 import dev.doona.android.prototype.rv.RV_FS200
 import dev.doona.android.prototype.rv.Utc
 import dev.doona.android.prototype.rv.assertWhole
+import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.rvContent
 import dev.doona.android.prototype.rv.rvRowRules
 import dev.doona.android.testing.drawFully
@@ -65,6 +66,15 @@ class AppRvStatsShotTest {
 
     @get:Rule
     val utc = Utc()
+
+    @Test
+    fun partialQuotaStillShowsItsAllowanceAndExpiry() {
+        val sub = RvData.subscriptions.first().copy(usedBytes = null, totalBytes = 100.toBigInteger())
+        compose.rvContent(dark = false) { RvQuotaCard(listOf(sub), RvData.nowEpochMs) }
+        compose.onNode(hasText("—/100 B", substring = true)).assertExists()
+        compose.onNode(hasText("剩餘 —")).assertExists()
+        compose.onNode(hasText("沒有訂閱提供流量額度")).assertDoesNotExist()
+    }
 
     @Test
     @Config(qualifiers = WINDOW)

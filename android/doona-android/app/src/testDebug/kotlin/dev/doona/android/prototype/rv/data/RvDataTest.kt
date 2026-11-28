@@ -71,11 +71,11 @@ class RvDataTest {
     fun subscriptionsPartsSumToTheirTotalsAsShown() {
         val subscriptions = RvData.subscriptions
         assertEquals(listOf(RV_HARBOR, RV_LANTERN), subscriptions.map { it.name })
-        assertSumShown(subscriptions.map { it.leftBytes }, subscriptions.sumOf { it.leftBytes })
-        assertSumShown(subscriptions.map { it.usedBytes }, subscriptions.sumOf { it.usedBytes })
+        assertSumShown(subscriptions.map { checkNotNull(it.leftBytes).longValueExact() }, subscriptions.sumOf { checkNotNull(it.leftBytes) }.longValueExact())
+        assertSumShown(subscriptions.map { checkNotNull(it.usedBytes).longValueExact() }, subscriptions.sumOf { checkNotNull(it.usedBytes) }.longValueExact())
         assertEquals(RvData.nodes.size, subscriptions.sumOf { it.nodes })
         subscriptions.forEach { sub -> assertEquals(sub.nodes, RvData.nodes.count { it.subscription == sub.name }) }
-        assertTrue(subscriptions.sumOf { it.usedBytes } >= RvData.today.total)
+        assertTrue(subscriptions.sumOf { checkNotNull(it.usedBytes) } >= RvData.today.total.toBigInteger())
     }
 
     @Test
@@ -180,8 +180,8 @@ class RvDataTest {
         assertEquals("1.00 GB", format.bytes(999_600_000).toString())
         assertEquals("512 B", format.bytes(512).toString())
         assertEquals("301 kB/s", format.rate(300_653.6).toString())
-        assertEquals("61.7", format.usedOf(61_700_000_000, format.bytes(200_000_000_000)))
-        assertEquals("461 GB", format.usedOf(461_000_000_000, format.bytes(1_100_000_000_000)))
+        assertEquals("61.7", format.usedOf(61_700_000_000.toBigInteger(), format.bytes(200_000_000_000)))
+        assertEquals("461 GB", format.usedOf(461_000_000_000.toBigInteger(), format.bytes(1_100_000_000_000)))
         assertEquals("3/15", format.expiry(1_805_112_000_000, RvData.nowEpochMs))
         assertEquals("3/15", RvFormat(Locale.US).expiry(1_805_112_000_000, RvData.nowEpochMs))
     }
@@ -204,7 +204,7 @@ class RvDataTest {
         assertEquals("-20.0 GB", format.bytes(-20_000_000_000).toString())
         val justStarted = RvSession(RV_NOW, RV_NOW, listOf(0L), listOf(0L), 0f, 0f, emptyList(), emptyList())
         assertEquals(0.0, justStarted.averageDown, 0.0)
-        assertEquals(0L, RvSubscription("s", "s", 0, RV_NOW, 120, 100, null).leftBytes)
+        assertEquals(0.toBigInteger(), RvSubscription("s", "s", 0, RV_NOW, 120.toBigInteger(), 100.toBigInteger(), null).leftBytes)
     }
 
     private fun assertSumShown(parts: List<Long>, total: Long) {

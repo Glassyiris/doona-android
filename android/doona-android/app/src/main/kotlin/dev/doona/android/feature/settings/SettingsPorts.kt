@@ -14,23 +14,11 @@ internal interface SettingsStore {
     /** Whether a dropped connection posts a notice. */
     val notifyOnDrop: Flow<Boolean>
 
-    /** Whether the subscriptions update by themselves. */
-    val autoUpdate: Flow<Boolean>
-
-    /** How often they do, in hours: one of [updateIntervals] or a count in [updateHoursRange]. */
-    val updateHours: Flow<Int>
-
-    /** The preset intervals, in hours, shortest first: 更新間隔's radios. */
-    val updateIntervals: List<Int>
-
-    /** The counts of hours 更新間隔's 自訂 can store. */
-    val updateHoursRange: IntRange
-
     /** The theme page's choices; 設定 shows the mode on 主題's row. */
     val appearance: Flow<RvAppearance>
 
     /** Stores the theme page's choices; the app's theme follows them. */
-    fun setAppearance(appearance: RvAppearance)
+    fun setAppearance(appearance: RvAppearance, saved: (Boolean) -> Unit = {})
 
     /** Whether the quick settings tile was recorded as added. */
     val tileAdded: Flow<Boolean>
@@ -44,12 +32,7 @@ internal interface SettingsStore {
     /** Sets the per-app locale list ([RvLanguage.tag][dev.doona.android.feature.model.RvLanguage.tag]); Android then shows the app again. */
     fun setLanguageTags(tags: String)
 
-    fun setNotifyOnDrop(enabled: Boolean)
-
-    fun setAutoUpdate(enabled: Boolean)
-
-    /** Stores [hours], which must be in [updateHoursRange]. */
-    fun setUpdateHours(hours: Int)
+    fun setNotifyOnDrop(enabled: Boolean, saved: (Boolean) -> Unit = {})
 
     /** 實驗室's 效能模式 as stored, which the core reads only when it starts. */
     val performanceMode: Flow<Boolean>
@@ -57,7 +40,7 @@ internal interface SettingsStore {
     /** 效能模式 as this run of the app started with it: the stored value read once per process. */
     suspend fun performanceAtStart(): Boolean
 
-    fun setPerformanceMode(enabled: Boolean)
+    fun setPerformanceMode(enabled: Boolean, saved: (Boolean) -> Unit = {})
 }
 
 /** How the system answered 加到快速設定: the tile was added, the dialog was dismissed, or the request failed. */
