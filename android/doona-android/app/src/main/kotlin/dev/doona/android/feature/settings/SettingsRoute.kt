@@ -69,6 +69,7 @@ internal fun SettingsPage(viewModel: SettingsViewModel, system: SettingsSystem, 
             language = nav.language,
             interval = nav.interval,
             lab = nav.lab,
+            diagnostics = nav.diagnostics,
         )
     }
     val drawn = state.settings ?: return RvSettingsLoading()

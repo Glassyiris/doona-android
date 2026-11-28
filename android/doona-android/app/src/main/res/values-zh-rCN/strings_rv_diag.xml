@@ -170,4 +170,10 @@
     <string name="rv_diag_title">诊断</string>
     <string name="rv_diag_running">运行中</string>
     <string name="rv_diag_stream_off">实时传输尚未接入</string>
+    <string name="rv_diag_read_failed">无法读取诊断数据</string>
+    <string name="rv_diag_query_failed">无法查询</string>
+    <string name="rv_diag_flush_failed">无法清除缓存</string>
+    <string name="rv_diag_routing">路由中</string>
+    <string name="rv_diag_dialing">拨号中</string>
+    <string name="rv_diag_unknown">未知</string>
 </resources>

@@ -181,4 +181,10 @@
     <string name="rv_diag_title">Diagnostics</string>
     <string name="rv_diag_running">Active</string>
     <string name="rv_diag_stream_off">Live stream not connected</string>
+    <string name="rv_diag_read_failed">Could not read the diagnostics</string>
+    <string name="rv_diag_query_failed">Could not run the query</string>
+    <string name="rv_diag_flush_failed">Could not clear the cache</string>
+    <string name="rv_diag_routing">Routing</string>
+    <string name="rv_diag_dialing">Dialing</string>
+    <string name="rv_diag_unknown">Unknown</string>
 </resources>

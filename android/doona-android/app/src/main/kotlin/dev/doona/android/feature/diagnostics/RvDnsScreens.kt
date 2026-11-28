@@ -159,7 +159,7 @@ internal fun RvDnsCacheScreen(entries: List<RvDnsCacheEntry>, total: Long?, bann
  * the upstream and its time); a tap opens the record. 載入較舊記錄 loads the next page, 匯出 CSV writes what is loaded.
  */
 @Composable
-internal fun RvDnsLogScreen(records: List<RvDnsLogRecord>, retained: Int, onOlder: (() -> Unit)?, onRecord: (Int) -> Unit, onBack: () -> Unit) {
+internal fun RvDnsLogScreen(records: List<RvDnsLogRecord>, retained: Int, banner: RvNotice?, onOlder: (() -> Unit)?, onRecord: (Int) -> Unit, onBack: () -> Unit) {
     val format = rememberRvFormat()
     RvDiagPage(
         stringResource(R.string.rv_diag_dns_log),
@@ -168,7 +168,7 @@ internal fun RvDnsLogScreen(records: List<RvDnsLogRecord>, retained: Int, onOlde
         control = { RvFilterChipRow(RvChipPick(stringResource(R.string.rv_diag_all_types)), RvChipPick(stringResource(R.string.rv_diag_all_devices))) },
         field = { glass, modifier -> RvDiagSearch(stringResource(R.string.rv_diag_domain_contains), glass, modifier) },
     ) {
-        RvGutter {
+        RvGutter(banner = banner) {
             RvCard {
                 records.forEachIndexed { i, r ->
                     val failed = r.status != OK

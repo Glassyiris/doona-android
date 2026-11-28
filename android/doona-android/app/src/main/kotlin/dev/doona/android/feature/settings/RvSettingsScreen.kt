@@ -181,6 +181,7 @@ internal class RvSettingsRoutes(
     val language: () -> Unit,
     val interval: () -> Unit,
     val lab: () -> Unit,
+    val diagnostics: () -> Unit,
 )
 
 /**
@@ -242,7 +243,7 @@ private fun AppearanceGroup(state: RvSettingsState, onOpenTheme: () -> Unit, onO
 
 /**
  * 進階: the DNS server (the picker); 回報問題, the report page, with the hero's 匯出診斷
- * glyph; under it 日誌等級, the core's [logLevel] as its value (owner, 2026-11-26 07:13, q-p6a-logrow), with the log
+ * glyph; under it 診斷, the diagnostic pages' 總覽; then 日誌等級, the core's [logLevel] as its value (owner, 2026-11-26 07:13, q-p6a-logrow), with the log
  * page's 除錯 glyph; the effective config, read-only.
  */
 @Composable
@@ -251,6 +252,7 @@ private fun AdvancedGroup(state: RvSettingsState, routes: RvSettingsRoutes, conf
     RvSettingsCard {
         RvSettingsNavRow(stringResource(R.string.rv_settings_dns), R.drawable.rv_sym_dns, routes.dns, dnsValue(state.dns).takeIf { dnsLoaded })
         RvSettingsNavRow(stringResource(R.string.rv_report_title), R.drawable.rv_sym_ios_share, routes.report)
+        RvSettingsNavRow(stringResource(R.string.rv_diag_title), R.drawable.rv_sym_info, routes.diagnostics)
         RvSettingsNavRow(stringResource(R.string.rv_settings_log_level), R.drawable.rv_settings_ic_description, routes.logLevel, stringResource(logLevel.label))
         // honk-gap:settings-revision
         RvSettingsNavRow(stringResource(R.string.rv_config_title), R.drawable.rv_sym_edit, routes.config, configRev?.let { stringResource(R.string.rv_config_revision, it) } ?: RV_NO_VALUE)

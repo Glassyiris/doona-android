@@ -29,33 +29,15 @@ import java.util.Locale
 @Composable
 internal fun RvOverviewScreen(o: RvOverview, onBack: () -> Unit, onPage: (RvDiagPageKind) -> Unit) {
     val format = rememberRvFormat()
-    fun clock(ms: Long?) = ms?.let(format::clock) ?: RV_NO_VALUE
     fun bytes(n: Long?) = n?.let { format.bytes(it).toString() } ?: RV_NO_VALUE
     fun count(n: Long?) = n?.let(::rvCount) ?: RV_NO_VALUE
-    val reloadState = o.reloadOk?.let { stringResource(if (it) R.string.rv_diag_succeeded else R.string.rv_score_trial_failed) }
     val caption = listOfNotNull(o.state?.text(), o.engine).joinToString(SEPARATOR).ifEmpty { null }
     RvDiagPage(stringResource(R.string.rv_diag_overview), onBack, caption = caption) {
         RvGutter {
             RvCard {
                 RvDiagPageKind.entries.forEach { RvDiagNavRow(it.icon, stringResource(it.title), onClick = { onPage(it) }) }
             }
-            RvCard {
-                RvCardHeader(stringResource(R.string.rv_diag_status))
-                RvStatRow(stringResource(R.string.rv_diag_configuration), o.config ?: RV_NO_VALUE)
-                RvStatRow(stringResource(R.string.rv_diag_uptime), o.uptimeS?.let { stringResource(R.string.rv_duration, (it / HOUR_S).toInt(), (it % HOUR_S / MINUTE_S).toInt()) } ?: RV_NO_VALUE)
-                RvStatRow(stringResource(R.string.rv_diag_cpu), o.cpuPercent?.let { String.format(Locale.ROOT, "%.1f%%", it) } ?: RV_NO_VALUE)
-                RvStatRow(stringResource(R.string.rv_diag_last_reload), listOfNotNull(o.reloadAtMs?.let(format::clock), reloadState).joinToString(SEPARATOR).ifEmpty { RV_NO_VALUE })
-            }
-            RvCard {
-                RvCardHeader(stringResource(R.string.rv_diag_engine), tag = o.profile?.text())
-                RvStatRow(stringResource(R.string.rv_diag_engine), o.engine ?: RV_NO_VALUE)
-                RvStatRow("API", o.api?.let { stringResource(R.string.rv_diag_api_value, it.name, it.major, it.status) } ?: RV_NO_VALUE)
-                RvStatRow(stringResource(R.string.rv_diag_build), o.build ?: RV_NO_VALUE)
-                RvStatRow(stringResource(R.string.rv_diag_target), o.target ?: RV_NO_VALUE)
-                RvStatRow(stringResource(R.string.rv_diag_instance), o.instance ?: RV_NO_VALUE, valueKeepWords = false)
-                RvStatRow(stringResource(R.string.rv_diag_started_2), clock(o.startedAtMs))
-                RvStatRow(stringResource(R.string.rv_diag_configuration_active), clock(o.activatedAtMs))
-            }
+            StatusCards(o)
             RvCard {
                 RvCardHeader(stringResource(R.string.rv_diag_traffic_counters))
                 RvStatRow(stringResource(R.string.rv_diag_tcp_connections), count(o.tcp))
@@ -95,6 +77,31 @@ internal fun RvOverviewScreen(o: RvOverview, onBack: () -> Unit, onPage: (RvDiag
                 RvDiagNavRow(R.drawable.rv_sym_sync_alt, stringResource(R.string.rv_diag_reload), onClick = null)
             }
         }
+    }
+}
+
+/** 總覽's 狀態 and 引擎 cards. */
+@Composable
+private fun StatusCards(o: RvOverview) {
+    val format = rememberRvFormat()
+    fun clock(ms: Long?) = ms?.let(format::clock) ?: RV_NO_VALUE
+    val reloadState = o.reloadOk?.let { stringResource(if (it) R.string.rv_diag_succeeded else R.string.rv_score_trial_failed) }
+    RvCard {
+        RvCardHeader(stringResource(R.string.rv_diag_status))
+        RvStatRow(stringResource(R.string.rv_diag_configuration), o.config ?: RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_diag_uptime), o.uptimeS?.let { stringResource(R.string.rv_duration, (it / HOUR_S).toInt(), (it % HOUR_S / MINUTE_S).toInt()) } ?: RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_diag_cpu), o.cpuPercent?.let { String.format(Locale.ROOT, "%.1f%%", it) } ?: RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_diag_last_reload), listOfNotNull(o.reloadAtMs?.let(format::clock), reloadState).joinToString(SEPARATOR).ifEmpty { RV_NO_VALUE })
+    }
+    RvCard {
+        RvCardHeader(stringResource(R.string.rv_diag_engine), tag = o.profile?.text())
+        RvStatRow(stringResource(R.string.rv_diag_engine), o.engine ?: RV_NO_VALUE)
+        RvStatRow("API", o.api?.let { stringResource(R.string.rv_diag_api_value, it.name, it.major, it.status) } ?: RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_diag_build), o.build ?: RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_diag_target), o.target ?: RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_diag_instance), o.instance ?: RV_NO_VALUE, valueKeepWords = false)
+        RvStatRow(stringResource(R.string.rv_diag_started_2), clock(o.startedAtMs))
+        RvStatRow(stringResource(R.string.rv_diag_configuration_active), clock(o.activatedAtMs))
     }
 }
 

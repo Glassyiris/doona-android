@@ -1,0 +1,206 @@
+package dev.doona.android.feature.diagnostics
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import dev.doona.android.R
+import dev.doona.android.designsystem.rv.RvGutter
+import dev.doona.android.designsystem.rv.RvNotice
+import dev.doona.android.designsystem.rv.RvNoticeKind
+import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.errorCode
+import dev.doona.android.feature.messageRes
+import dev.doona.android.honk.NativeApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// The diagnostic pages on honk's routes. Each page reads once when it opens; a failed read keeps the page's frame with
+// the failure and 重試, never an empty list. Streams (日誌檢視, 事件) are off until the native API carries SSE.
+
+/** Where the diagnostic pages lead outside themselves: a connection, a new rule for a destination, and DNS 組態. */
+internal class DiagNav(
+    val onPage: (RvDiagPageKind) -> Unit,
+    val onFlow: (String) -> Unit,
+    val onConnection: (String) -> Unit,
+    val onAddRule: (String) -> Unit,
+    val onDnsConfig: () -> Unit,
+)
+
+/** 總覽 on `GET /runtime`, `/version`, `/runtime/memory` and `/capabilities`; its card opens the other pages. */
+@Composable
+internal fun DiagOverviewRoute(api: NativeApi, onBack: () -> Unit, onPage: (RvDiagPageKind) -> Unit) {
+    DiagRead(stringResource(R.string.rv_diag_overview), onBack, { api.overview() }) { o, _ -> RvOverviewScreen(o, onBack, onPage) }
+}
+
+/** One of the pages 總覽 opens. */
+@Composable
+internal fun DiagPageRoute(api: NativeApi, page: RvDiagPageKind, nav: DiagNav, onBack: () -> Unit) {
+    when (page) {
+        RvDiagPageKind.Flows -> FlowsRoute(api, nav, onBack)
+
+        RvDiagPageKind.DnsQuery -> DnsQueryRoute(api, nav, onBack)
+
+        RvDiagPageKind.DnsCache -> DnsCacheRoute(api, onBack)
+
+        RvDiagPageKind.DnsLog -> DnsLogRoute(api, nav, onBack)
+
+        RvDiagPageKind.DnsStats -> DnsStatsRoute(api, nav, onBack)
+
+        // honk-gap:native-stream: honk serves these as SSE, which NativeApi cannot carry yet.
+        RvDiagPageKind.Logs -> RvLogsScreen(null, onBack)
+
+        RvDiagPageKind.Events -> RvEventsScreen(null, onBack)
+    }
+}
+
+/** A flow by honk's [id] (`GET /flows/{id}`): 檢視連線 opens its connection, 新增規則 starts a rule for its target. */
+@Composable
+internal fun DiagFlowRoute(api: NativeApi, id: String, nav: DiagNav, onBack: () -> Unit) {
+    DiagRead(stringResource(R.string.rv_diag_flows), onBack, { api.flow(id) }) { flow, _ ->
+        RvFlowDetailScreen(flow, onBack, nav.onConnection, onAddRule = { nav.onAddRule(flow.target) })
+    }
+}
+
+@Composable
+private fun FlowsRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
+    DiagRead(stringResource(R.string.rv_diag_flows), onBack, { api.flows() to api.flowRecording() }) { (f, recording), _ ->
+        var map by rememberSaveable { mutableStateOf(false) }
+        var byDevice by rememberSaveable { mutableStateOf(false) }
+        if (map) {
+            BackHandler { map = false }
+            RvFlowMapScreen(f.map, f.flows.size, byDevice, { byDevice = it }, onBack = { map = false })
+        } else {
+            RvFlowsScreen(f.flows, f.map, f.coverage, recording, onBack, onMap = { map = true }, onFlow = { nav.onFlow(it.id) })
+        }
+    }
+}
+
+/** DNS 查詢: honk is asked only when 查詢 is pressed. */
+@Composable
+private fun DnsQueryRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var domain by rememberSaveable { mutableStateOf("") }
+    var bypass by rememberSaveable { mutableStateOf(false) }
+    var results by remember { mutableStateOf(emptyList<RvDnsResult>()) }
+    var failure by remember { mutableStateOf<ErrorCode?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val query = {
+        val name = domain.trim()
+        busy = true
+        scope.launch {
+            val answer = withContext(Dispatchers.IO) { runCatching { api.dnsQuery(name, bypass) } }
+            results = answer.getOrDefault(emptyList())
+            failure = answer.exceptionOrNull()?.errorCode()
+            busy = false
+        }
+        Unit
+    }
+    RvDnsQueryScreen(
+        domain,
+        { domain = it },
+        bypass,
+        { bypass = it },
+        results,
+        failure?.let { failureNotice(R.string.rv_diag_query_failed, it, query) },
+        onQuery = query.takeIf { !busy && domain.isNotBlank() },
+        onBack,
+        onViewCache = { nav.onPage(RvDiagPageKind.DnsCache) },
+        onAddRule = { nav.onAddRule(domain.trim()) },
+    )
+}
+
+/** DNS 快取: 清除全部快取 flushes honk's cache and reads it again. */
+@Composable
+private fun DnsCacheRoute(api: NativeApi, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    DiagRead(stringResource(R.string.rv_diag_dns_cache), onBack, { api.dnsCache() }) { cache, reload ->
+        var failure by remember { mutableStateOf<ErrorCode?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        val clear = {
+            busy = true
+            scope.launch {
+                failure = withContext(Dispatchers.IO) { runCatching { api.flushDnsCache() } }.exceptionOrNull()?.errorCode()
+                busy = false
+                if (failure == null) reload()
+            }
+            Unit
+        }
+        val banner = failure?.let { failureNotice(R.string.rv_diag_flush_failed, it, clear) }
+        RvDnsCacheScreen(cache.entries, cache.usage?.entries, banner, onClear = clear.takeIf { !busy }, onBack)
+    }
+}
+
+/** DNS 記錄: 載入較舊記錄 appends honk's next page; a record opens on this page and back returns to the list. */
+@Composable
+private fun DnsLogRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    DiagRead(stringResource(R.string.rv_diag_dns_log), onBack, { api.dnsLog() }) { first, _ ->
+        var pages by remember(first) { mutableStateOf(listOf(first)) }
+        var failure by remember(first) { mutableStateOf<ErrorCode?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        var open by remember(first) { mutableStateOf<Int?>(null) }
+        val records = pages.flatMap { it.records }
+        val record = open?.let(records::getOrNull)
+        if (record != null) {
+            BackHandler { open = null }
+            RvDnsRecordScreen(record, onBack = { open = null }, onAddRule = { nav.onAddRule(record.name.trimEnd('.')) })
+            return@DiagRead
+        }
+        val older = pages.last().next?.let { cursor ->
+            {
+                if (!busy) {
+                    busy = true
+                    scope.launch {
+                        val page = withContext(Dispatchers.IO) { runCatching { api.dnsLog(cursor) } }
+                        page.onSuccess { pages = pages + it }
+                        failure = page.exceptionOrNull()?.errorCode()
+                        busy = false
+                    }
+                }
+            }
+        }
+        val banner = failure?.let { code -> older?.let { failureNotice(R.string.rv_diag_read_failed, code, it) } }
+        RvDnsLogScreen(records, pages.last().retained, banner, older, onRecord = { open = it }, onBack)
+    }
+}
+
+/** DNS 統計 over the retained log's first page and the cache's usage. */
+@Composable
+private fun DnsStatsRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
+    DiagRead(stringResource(R.string.rv_diag_dns_statistics), onBack, { api.dnsLog().records to api.dnsCache().usage }) { (records, usage), _ ->
+        var byDomain by rememberSaveable { mutableStateOf(true) }
+        RvDnsStatsScreen(records, usage, byDomain, { byDomain = it }, onBack, nav.onDnsConfig, onViewCache = { nav.onPage(RvDiagPageKind.DnsCache) })
+    }
+}
+
+/**
+ * [read] on `Dispatchers.IO` when the page opens and again on each reload: [content] gets the value and the reload; until
+ * the first answer the page is its bare frame under [title], and a failure is that frame with the reason and 重試. A
+ * reload keeps what the page showed until honk answers.
+ */
+@Composable
+private fun <T> DiagRead(title: String, onBack: () -> Unit, read: () -> T, content: @Composable (T, reload: () -> Unit) -> Unit) {
+    var round by remember { mutableIntStateOf(0) }
+    val reload: () -> Unit = { round++ }
+    val state by produceState<Result<T>?>(null, round) {
+        value = withContext(Dispatchers.IO) { runCatching(read) }
+    }
+    val answer = state ?: return RvDiagPage(title, onBack) {}
+    answer.fold(
+        onSuccess = { content(it, reload) },
+        onFailure = { e -> RvDiagPage(title, onBack) { RvGutter(banner = failureNotice(R.string.rv_diag_read_failed, e.errorCode(), reload)) {} } },
+    )
+}
+
+@Composable
+private fun failureNotice(title: Int, code: ErrorCode, retry: () -> Unit) =
+    RvNotice(RvNoticeKind.Error, stringResource(title), stringResource(code.messageRes()), stringResource(R.string.rv_retry), retry)

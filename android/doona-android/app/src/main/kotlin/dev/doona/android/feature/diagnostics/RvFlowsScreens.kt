@@ -34,6 +34,7 @@ import dev.doona.android.designsystem.rv.RvStatusChip
 import dev.doona.android.designsystem.rv.RvTag
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.rememberRvFormat
+import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.feature.model.text
 
 /**
@@ -41,14 +42,15 @@ import dev.doona.android.feature.model.text
  * retained flows; the two chips filter by transport and by state, as the web toolbar's 網路協定 and 狀態. 流量路徑 opens
  * the web's map tab as a page of its own. Each flow is its app (honk's uid), its target, the rule that decided and where
  * it went, its state over its transport and start; a tap opens the flow. Under the list, 觀測涵蓋範圍 says what honk can
- * see (the web's coverage badge spelt out), and 記錄設定 opens the recorder's mode (`record_flows`).
+ * see (the web's coverage badge spelt out), and 記錄設定 shows the recorder's mode (`recording.flows`); doona has no page
+ * to change it yet.
  */
 @Composable
 internal fun RvFlowsScreen(
     flows: List<RvFlow>,
     map: RvFlowMap,
     coverage: List<RvCoverage>,
-    recording: String?,
+    recording: RvLabel?,
     onBack: () -> Unit,
     onMap: () -> Unit,
     onFlow: (RvFlow) -> Unit,
@@ -74,7 +76,7 @@ internal fun RvFlowsScreen(
         RvDiagSection(stringResource(R.string.rv_diag_observation_coverage))
         RvGutter {
             RvCard { coverage.forEach { RvStatRow(it.scope.text(), it.value.text()) } }
-            RvCard { RvDiagNavRow(R.drawable.rv_sym_settings, stringResource(R.string.rv_diag_recording_settings), recording ?: RV_NO_VALUE, onClick = null) }
+            RvCard { RvDiagNavRow(R.drawable.rv_sym_settings, stringResource(R.string.rv_diag_recording_settings), recording?.text() ?: RV_NO_VALUE, onClick = null) }
         }
     }
 }
@@ -82,11 +84,12 @@ internal fun RvFlowsScreen(
 /** One flow: the app, target:port cut in the middle, the rule and its outbound, the state over transport and start. */
 @Composable
 private fun FlowLine(flow: RvFlow, onClick: () -> Unit) {
-    val clock = rememberRvFormat().clock(flow.startedAtEpochMs)
+    val format = rememberRvFormat()
+    val clock = flow.startedAtEpochMs?.let(format::clock) ?: RV_NO_VALUE
     val recomputed = if (flow.recomputed) stringResource(R.string.rv_diag_re_evaluated) + SEPARATOR else ""
     RvRow(
         { RvAppDisc(flow.packageName) },
-        flow.target + PORT + flow.port,
+        flow.target + flow.port?.let { PORT + it }.orEmpty(),
         recomputed + (flow.rule ?: "—") + (flow.out?.let { ARROW + outText(it) } ?: ""),
         onClick = onClick,
         titleEnd = { RvEndValue(stringResource(flow.state.label), flow.state.trouble) },
@@ -112,7 +115,7 @@ private fun outText(out: RvFlowOut): String = listOfNotNull(out.group.text(), ou
 internal fun RvFlowDetailScreen(flow: RvFlow, onBack: () -> Unit, onConnection: (String) -> Unit, onAddRule: () -> Unit) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val format = rememberRvFormat()
-    val target = flow.target + PORT + flow.port
+    val target = flow.target + flow.port?.let { PORT + it }.orEmpty()
     RvScrollPage(target, insets, onBack = onBack) { titleBlock ->
         RvPageHeader(
             target,
@@ -139,7 +142,7 @@ internal fun RvFlowDetailScreen(flow: RvFlow, onBack: () -> Unit, onConnection: 
                 RvStatRow(stringResource(R.string.mode_rule), flow.rule ?: "—", valueKeepWords = false)
                 if (flow.recomputed) RvStatRow(stringResource(R.string.rv_diag_rule_source), stringResource(R.string.rv_diag_re_evaluated))
                 if (flow.missing.isNotEmpty()) RvStatRow(stringResource(R.string.rv_diag_why_incomplete), flow.missing.map { it.text() }.joinToString(stringResource(R.string.rv_diag_list_separator)))
-                RvStatRow(stringResource(R.string.rv_diag_started), format.clock(flow.startedAtEpochMs))
+                RvStatRow(stringResource(R.string.rv_diag_started), flow.startedAtEpochMs?.let(format::clock) ?: RV_NO_VALUE)
             }
             flow.connectionId?.let { id -> RvCard { RvDiagNavRow(R.drawable.rv_sym_sync_alt, stringResource(R.string.rv_diag_view_connection), onClick = { onConnection(id) }) } }
             RvCard { RvAddRow(stringResource(R.string.rv_policy_new_rule), onAddRule) }

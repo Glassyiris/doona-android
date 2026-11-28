@@ -3,7 +3,6 @@ package dev.doona.android.prototype.rv.diag
 import androidx.compose.runtime.Composable
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvPlace
-import dev.doona.android.prototype.rv.data.RV_NOW
 import dev.doona.android.feature.diagnostics.RvApiVersion
 import dev.doona.android.feature.diagnostics.RvCoverage
 import dev.doona.android.feature.diagnostics.RvDnsAnswer
@@ -22,6 +21,7 @@ import dev.doona.android.feature.diagnostics.RvLogRecord
 import dev.doona.android.feature.diagnostics.RvMapTile
 import dev.doona.android.feature.diagnostics.RvOverview
 import dev.doona.android.feature.model.RvLabel
+import dev.doona.android.prototype.rv.data.RV_NOW
 import dev.doona.android.prototype.rv.samples.sampleText
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -43,114 +43,114 @@ internal object RvDiagData {
     /** The trace of the first flow: input, route, dial mode, outbound and connection, a few microseconds apart. */
     private val youtubeSteps: List<RvFlowStep>
         @Composable get() = run {
-        val at = RV_NOW - 8 * SECOND
-        listOf(
-            RvFlowStep(
-                w("輸入", "Input"),
-                at,
-                0,
-                listOf(
-                    RvFact(w("裝置", "Device"), w("172.19.0.1:41822")),
-                    RvFact(w("目標位址", "Target address"), w("142.250.196.206:443")),
-                    RvFact(w("網域", "Domain"), w("www.youtube.com")),
-                    RvFact(w("網域來源", "Domain source"), w("TLS SNI")),
-                    RvFact(w("協定", "Protocol"), w("TCP")),
-                    RvFact(w("UID"), w("10187")),
+            val at = RV_NOW - 8 * SECOND
+            listOf(
+                RvFlowStep(
+                    w("輸入", "Input"),
+                    at,
+                    0,
+                    listOf(
+                        RvFact(w("裝置", "Device"), w("172.19.0.1:41822")),
+                        RvFact(w("目標位址", "Target address"), w("142.250.196.206:443")),
+                        RvFact(w("網域", "Domain"), w("www.youtube.com")),
+                        RvFact(w("網域來源", "Domain source"), w("TLS SNI")),
+                        RvFact(w("協定", "Protocol"), w("TCP")),
+                        RvFact(w("UID"), w("10187")),
+                    ),
                 ),
-            ),
-            RvFlowStep(
-                w("路由", "Route"),
-                at,
-                41,
-                listOf(
-                    RvFact(w("鏈", "Chain"), w("routing")),
-                    RvFact(w("平面", "Plane"), w("使用者空間", "Userspace")),
-                    RvFact(w("規則", "Rule"), w("domain(geosite:youtube)")),
-                    RvFact(w("出站", "Outbound"), streaming),
-                    RvFact(w("must"), w("否", "No")),
+                RvFlowStep(
+                    w("路由", "Route"),
+                    at,
+                    41,
+                    listOf(
+                        RvFact(w("鏈", "Chain"), w("routing")),
+                        RvFact(w("平面", "Plane"), w("使用者空間", "Userspace")),
+                        RvFact(w("規則", "Rule"), w("domain(geosite:youtube)")),
+                        RvFact(w("出站", "Outbound"), streaming),
+                        RvFact(w("must"), w("否", "No")),
+                    ),
                 ),
-            ),
-            RvFlowStep(
-                w("撥號模式", "Dial mode"),
-                at,
-                58,
-                listOf(
-                    RvFact(w("撥號目標", "Dial target"), w("domain → www.youtube.com:443")),
-                    RvFact(w("驗證", "Verification"), w("不需要", "Not required")),
+                RvFlowStep(
+                    w("撥號模式", "Dial mode"),
+                    at,
+                    58,
+                    listOf(
+                        RvFact(w("撥號目標", "Dial target"), w("domain → www.youtube.com:443")),
+                        RvFact(w("驗證", "Verification"), w("不需要", "Not required")),
+                    ),
                 ),
-            ),
-            RvFlowStep(
-                w("出站", "Outbound"),
-                at,
-                212,
-                listOf(
-                    RvFact(w("出站", "Outbound"), w("串流 → $HK", "Streaming → $HK")),
-                    RvFact(w("選擇路徑", "Selection path"), w("streaming → $HK")),
-                    RvFact(w("末端節點 ID", "Leaf node ID"), w("hk-02")),
-                    RvFact(w("目標", "Target"), w("www.youtube.com:443")),
-                    RvFact(w("狀態", "State"), w("成功", "Succeeded")),
+                RvFlowStep(
+                    w("出站", "Outbound"),
+                    at,
+                    212,
+                    listOf(
+                        RvFact(w("出站", "Outbound"), w("串流 → $HK", "Streaming → $HK")),
+                        RvFact(w("選擇路徑", "Selection path"), w("streaming → $HK")),
+                        RvFact(w("末端節點 ID", "Leaf node ID"), w("hk-02")),
+                        RvFact(w("目標", "Target"), w("www.youtube.com:443")),
+                        RvFact(w("狀態", "State"), w("成功", "Succeeded")),
+                    ),
                 ),
-            ),
-            RvFlowStep(
-                w("連線", "Connection"),
-                at + 48,
-                48_306,
-                listOf(
-                    RvFact(w("狀態", "State"), w("進行中", "Active")),
-                    RvFact(w("里程碑", "Milestone"), w("目標已確認", "Target confirmed")),
+                RvFlowStep(
+                    w("連線", "Connection"),
+                    at + 48,
+                    48_306,
+                    listOf(
+                        RvFact(w("狀態", "State"), w("進行中", "Active")),
+                        RvFact(w("里程碑", "Milestone"), w("目標已確認", "Target confirmed")),
+                    ),
                 ),
-            ),
-        )
-    }
+            )
+        }
 
     /** Eight flows of the last minutes, newest first: proxied, direct, blocked, failed and one with a partial trace. */
     val flows: List<RvFlow>
         @Composable get() = listOf(
-        RvFlow(
-            "f-7c21", "www.youtube.com", 443, "YouTube", YOUTUBE, udp = false, "domain(geosite:youtube)", RvFlowOut(streaming, HK), RvFlowState.Active,
-            RV_NOW - 8 * SECOND, revision = 6, connectionId = "c-2214", steps = youtubeSteps,
-        ),
-        RvFlow("f-7c1e", "chatgpt.com", 443, "ChatGPT", "com.openai.chatgpt", udp = false, "domain(suffix:chatgpt.com)", RvFlowOut(ai, TOKYO), RvFlowState.Active, RV_NOW - 140 * SECOND),
-        RvFlow(
-            "f-7c18", "rr3---sn-a5mekn6d.googlevideo.com", 443, "YouTube", YOUTUBE, udp = true, "domain(geosite:youtube)", RvFlowOut(streaming, HK),
-            RvFlowState.Active, RV_NOW - 3 * MINUTE,
-        ),
-        RvFlow("f-7c11", "ad.doubleclick.net", 443, "Chrome", "com.android.chrome", udp = false, "domain(geosite:category-ads-all)", RvFlowOut(block), RvFlowState.Blocked, RV_NOW - 4 * MINUTE),
-        RvFlow(
-            "f-7c0b", "91.108.56.130", 443, "Telegram", "org.telegram.messenger", udp = false, "dip(91.108.56.0/22)", RvFlowOut(main, SINGAPORE), RvFlowState.Active,
-            RV_NOW - 5 * MINUTE, recomputed = true, complete = false, missing = listOf(w("中途開始記錄", "Recording started late")),
-        ),
-        RvFlow("f-7c02", "imap.gmail.com", 993, "Gmail", "com.google.android.gm", udp = false, "fallback", RvFlowOut(main, SINGAPORE), RvFlowState.Failed, RV_NOW - 6 * MINUTE),
-        RvFlow("f-7bf4", "szshort.weixin.qq.com", 443, "WeChat", "com.tencent.mm", udp = false, "dip(geoip:cn)", RvFlowOut(direct), RvFlowState.Closed, RV_NOW - 7 * MINUTE),
-        RvFlow("f-7be9", "time.android.com", 123, "Android", "android", udp = true, "l4proto(udp) && dport(123)", RvFlowOut(direct), RvFlowState.Closed, RV_NOW - 9 * MINUTE),
-    )
+            RvFlow(
+                "f-7c21", "www.youtube.com", 443, "YouTube", YOUTUBE, udp = false, "domain(geosite:youtube)", RvFlowOut(streaming, HK), RvFlowState.Active,
+                RV_NOW - 8 * SECOND, revision = 6, connectionId = "c-2214", steps = youtubeSteps,
+            ),
+            RvFlow("f-7c1e", "chatgpt.com", 443, "ChatGPT", "com.openai.chatgpt", udp = false, "domain(suffix:chatgpt.com)", RvFlowOut(ai, TOKYO), RvFlowState.Active, RV_NOW - 140 * SECOND),
+            RvFlow(
+                "f-7c18", "rr3---sn-a5mekn6d.googlevideo.com", 443, "YouTube", YOUTUBE, udp = true, "domain(geosite:youtube)", RvFlowOut(streaming, HK),
+                RvFlowState.Active, RV_NOW - 3 * MINUTE,
+            ),
+            RvFlow("f-7c11", "ad.doubleclick.net", 443, "Chrome", "com.android.chrome", udp = false, "domain(geosite:category-ads-all)", RvFlowOut(block), RvFlowState.Blocked, RV_NOW - 4 * MINUTE),
+            RvFlow(
+                "f-7c0b", "91.108.56.130", 443, "Telegram", "org.telegram.messenger", udp = false, "dip(91.108.56.0/22)", RvFlowOut(main, SINGAPORE), RvFlowState.Active,
+                RV_NOW - 5 * MINUTE, recomputed = true, complete = false, missing = listOf(w("中途開始記錄", "Recording started late")),
+            ),
+            RvFlow("f-7c02", "imap.gmail.com", 993, "Gmail", "com.google.android.gm", udp = false, "fallback", RvFlowOut(main, SINGAPORE), RvFlowState.Failed, RV_NOW - 6 * MINUTE),
+            RvFlow("f-7bf4", "szshort.weixin.qq.com", 443, "WeChat", "com.tencent.mm", udp = false, "dip(geoip:cn)", RvFlowOut(direct), RvFlowState.Closed, RV_NOW - 7 * MINUTE),
+            RvFlow("f-7be9", "time.android.com", 123, "Android", "android", udp = true, "l4proto(udp) && dport(123)", RvFlowOut(direct), RvFlowState.Closed, RV_NOW - 9 * MINUTE),
+        )
 
     /** The map of [flows]: seven rules, five outbounds, three nodes. */
     val map: RvFlowMap
         @Composable get() = RvFlowMap(
-        rules = listOf(
-            RvMapTile(w("domain(geosite:youtube)"), w("→ 串流", "→ Streaming"), 2, code = true),
-            RvMapTile(w("dip(91.108.56.0/22)"), w("→ 主節點", "→ Main node"), 1, code = true),
-            RvMapTile(w("fallback"), w("→ 主節點", "→ Main node"), 1, code = true),
-            RvMapTile(w("domain(suffix:chatgpt.com)"), w("→ AI"), 1, code = true),
-            RvMapTile(w("dip(geoip:cn)"), w("→ 直連", "→ Direct"), 1, code = true),
-            RvMapTile(w("l4proto(udp) && dport(123)"), w("→ 直連", "→ Direct"), 1, code = true),
-            RvMapTile(w("domain(geosite:category-ads-all)"), w("→ 拒絕", "→ Reject"), 1, code = true),
-        ),
-        devices = listOf(RvMapTile(w("172.19.0.1"), w("→ 串流、主節點、AI、直連、拒絕", "→ Streaming, Main node, AI, Direct, Reject"), 8)),
-        outbounds = listOf(
-            RvMapTile(streaming, w("手動選擇 → $HK", "Manual → $HK"), 2),
-            RvMapTile(main, w("手動選擇 → $SINGAPORE", "Manual → $SINGAPORE"), 2),
-            RvMapTile(direct, null, 2, glyph = R.drawable.rv_sym_arrow_right_alt),
-            RvMapTile(ai, w("手動選擇 → $TOKYO", "Manual → $TOKYO"), 1),
-            RvMapTile(block, null, 1, glyph = R.drawable.rv_sym_block),
-        ),
-        nodes = listOf(
-            RvMapTile(w(HK), w("← 串流 / 48 ms", "← Streaming / 48 ms"), 2, RvPlace.HK),
-            RvMapTile(w(SINGAPORE), w("← 主節點 / 182 ms", "← Main node / 182 ms"), 2, RvPlace.SG),
-            RvMapTile(w(TOKYO), w("← AI / 62 ms"), 1, RvPlace.JP),
-        ),
-    )
+            rules = listOf(
+                RvMapTile(w("domain(geosite:youtube)"), w("→ 串流", "→ Streaming"), 2, code = true),
+                RvMapTile(w("dip(91.108.56.0/22)"), w("→ 主節點", "→ Main node"), 1, code = true),
+                RvMapTile(w("fallback"), w("→ 主節點", "→ Main node"), 1, code = true),
+                RvMapTile(w("domain(suffix:chatgpt.com)"), w("→ AI"), 1, code = true),
+                RvMapTile(w("dip(geoip:cn)"), w("→ 直連", "→ Direct"), 1, code = true),
+                RvMapTile(w("l4proto(udp) && dport(123)"), w("→ 直連", "→ Direct"), 1, code = true),
+                RvMapTile(w("domain(geosite:category-ads-all)"), w("→ 拒絕", "→ Reject"), 1, code = true),
+            ),
+            devices = listOf(RvMapTile(w("172.19.0.1"), w("→ 串流、主節點、AI、直連、拒絕", "→ Streaming, Main node, AI, Direct, Reject"), 8)),
+            outbounds = listOf(
+                RvMapTile(streaming, w("手動選擇 → $HK", "Manual → $HK"), 2),
+                RvMapTile(main, w("手動選擇 → $SINGAPORE", "Manual → $SINGAPORE"), 2),
+                RvMapTile(direct, null, 2, glyph = R.drawable.rv_sym_arrow_right_alt),
+                RvMapTile(ai, w("手動選擇 → $TOKYO", "Manual → $TOKYO"), 1),
+                RvMapTile(block, null, 1, glyph = R.drawable.rv_sym_block),
+            ),
+            nodes = listOf(
+                RvMapTile(w(HK), w("← 串流 / 48 ms", "← Streaming / 48 ms"), 2, RvPlace.HK),
+                RvMapTile(w(SINGAPORE), w("← 主節點 / 182 ms", "← Main node / 182 ms"), 2, RvPlace.SG),
+                RvMapTile(w(TOKYO), w("← AI / 62 ms"), 1, RvPlace.JP),
+            ),
+        )
 
     /** honk on a phone: userspace TCP, UDP and intercepted DNS are partial, the kernel's populations none. */
     val coverage @Composable get() = listOf(

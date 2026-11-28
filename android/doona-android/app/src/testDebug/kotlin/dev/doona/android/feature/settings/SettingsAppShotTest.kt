@@ -284,7 +284,7 @@ class SettingsAppEnShotTest {
     val compose = createComposeRule()
 
     @Test
-    @Config(qualifiers = "+h2122dp")
+    @Config(qualifiers = "+h2132dp")
     fun settings() = compose.app("settings-en", dark = false, whole = true, content = settingsPage())
 
     @Test fun lab() = compose.app("settings-lab-en", dark = false, whole = true) { LabRoute(FakeSettingsStore(), onBack = {}, onRestart = {}) }
@@ -417,10 +417,10 @@ private object NoSystem : SettingsSystem {
     override fun requestTile(onAnswer: (TileAnswer) -> Unit) = Unit
 }
 
-private fun noNav() = SettingsNav({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, config = {})
+private fun noNav() = SettingsNav({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, config = {}, diagnostics = {})
 
 /** As tall as each page at each font size, as its approved golden (RvLabShotTest's approved 設定, RvReportShotTest). */
-private const val LONG_PAGE = "+h2072dp"
+private const val LONG_PAGE = "+h2106dp"
 
 /** 主題 whole: the window the page fills at 1× and 2×. */
 private const val THEME_PAGE = "+h975dp"
@@ -429,7 +429,7 @@ private const val THEME_PAGE_FS200 = "+h1062dp"
 /** The core's servers in [FakeEngine], and 自訂 as it opens on them. */
 private val SERVERS = listOf("1.1.1.1:53", "8.8.8.8:53")
 private const val TYPED = "1.1.1.1"
-private const val LONG_PAGE_FS115 = "+h2097dp"
+private const val LONG_PAGE_FS115 = "+h2128dp"
 private const val LONG_PAGE_FS200 = "+h2696dp"
 
 /** Turns 實驗室's 效能模式, the page's one switch. */

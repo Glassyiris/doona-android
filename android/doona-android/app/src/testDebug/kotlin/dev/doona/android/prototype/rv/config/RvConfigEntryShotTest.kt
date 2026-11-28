@@ -105,8 +105,8 @@ class RvConfigEntryShotTest {
 
     private companion object {
         const val WHOLE_POLICY = "+h1990dp"
-        const val WHOLE_SETTINGS = "+h2072dp"
-        const val WHOLE_SETTINGS_FS115 = "+h2097dp"
+        const val WHOLE_SETTINGS = "+h2106dp"
+        const val WHOLE_SETTINGS_FS115 = "+h2128dp"
         const val WHOLE_SETTINGS_FS200 = "+h2697dp"
         const val CONFIG = "設定檔"
     }

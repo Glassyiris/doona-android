@@ -15,10 +15,13 @@ internal class RvFact(val label: RvLabel, val value: RvLabel)
 /** A connection state as `GET /flows` reports it (`observed` to `unknown`), in doona web's words. */
 internal enum class RvFlowState(@StringRes val label: Int, val trouble: Boolean = false) {
     Observed(R.string.rv_diag_observed),
+    Routing(R.string.rv_diag_routing),
+    Dialing(R.string.rv_diag_dialing),
     Active(R.string.rv_diag_active),
     Closed(R.string.rv_diag_closed),
     Blocked(R.string.rv_diag_blocked),
     Failed(R.string.rv_score_trial_failed, trouble = true),
+    Unknown(R.string.rv_diag_unknown),
 }
 
 /** Where a flow went: a group and the node it picked, or honk's `direct` or `block`. */
@@ -39,14 +42,14 @@ internal class RvFlowStep(val stage: RvLabel, val atEpochMs: Long?, val elapsedU
 internal class RvFlow(
     val id: String,
     val target: String,
-    val port: Int,
+    val port: Int?,
     val app: String,
     val packageName: String,
     val udp: Boolean,
     val rule: String?,
     val out: RvFlowOut?,
     val state: RvFlowState,
-    val startedAtEpochMs: Long,
+    val startedAtEpochMs: Long?,
     val recomputed: Boolean = false,
     val complete: Boolean = true,
     val revision: Int = 1,

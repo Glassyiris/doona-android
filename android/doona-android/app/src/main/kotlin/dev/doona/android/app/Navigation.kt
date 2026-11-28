@@ -153,6 +153,18 @@ data object DnsRulesKey : AppKey
 @Serializable
 data class DnsRuleEditKey(val list: String, val ruleId: String?) : AppKey
 
+/** 診斷's 總覽, from 設定's advanced group. */
+@Serializable
+data object DiagnosticsKey : AppKey
+
+/** One page 總覽 opens, by its [RvDiagPageKind][dev.doona.android.feature.diagnostics.RvDiagPageKind] name. */
+@Serializable
+data class DiagPageKey(val page: String) : AppKey
+
+/** A flow of 流量記錄, by honk's [flowId]. */
+@Serializable
+data class FlowKey(val flowId: String) : AppKey
+
 @Serializable
 data object LogLevelKey : AppKey
 

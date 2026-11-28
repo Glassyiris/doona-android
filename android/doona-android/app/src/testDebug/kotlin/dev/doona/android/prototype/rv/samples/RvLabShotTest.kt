@@ -30,14 +30,14 @@ class RvLabShotTest {
     val utc = Utc()
 
     @Test
-    @Config(qualifiers = "+h2072dp")
+    @Config(qualifiers = "+h2106dp")
     fun settingsApprovedLight() = compose.rvShot("samples-lab-settings-approved", dark = false, before = { assertWhole() }) { Settings() }
 
     @Test
     fun pageLight() = compose.rvShot("samples-lab-page", dark = false, before = { assertWhole() }) { RvLabScreen(false, {}, {}) }
 
     @Test
-    @Config(qualifiers = "+h2072dp")
+    @Config(qualifiers = "+h2106dp")
     fun settingsApprovedDark() = compose.rvShot("samples-lab-settings-approved", dark = true, before = { assertWhole() }) { Settings() }
 
     @Test
@@ -51,7 +51,7 @@ class RvLabShotTest {
     fun pageFs200() = compose.rvShot("samples-lab-page", dark = false, before = { assertWhole() }, fontScale = RV_FS200) { RvLabScreen(false, {}, {}) }
 
     @Test
-    @Config(qualifiers = "en-w412dp-h2122dp-notnight-xhdpi")
+    @Config(qualifiers = "en-w412dp-h2132dp-notnight-xhdpi")
     fun settingsApprovedEn() = compose.rvShot("samples-lab-settings-approved-en", dark = false, before = { assertWhole() }) { Settings() }
 
     @Test

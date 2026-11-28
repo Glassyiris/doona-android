@@ -170,4 +170,10 @@
     <string name="rv_diag_title">診斷</string>
     <string name="rv_diag_running">運作中</string>
     <string name="rv_diag_stream_off">即時串流尚未接入</string>
+    <string name="rv_diag_read_failed">無法讀取診斷資料</string>
+    <string name="rv_diag_query_failed">無法查詢</string>
+    <string name="rv_diag_flush_failed">無法清除快取</string>
+    <string name="rv_diag_routing">路由中</string>
+    <string name="rv_diag_dialing">撥號中</string>
+    <string name="rv_diag_unknown">未知</string>
 </resources>

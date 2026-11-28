@@ -74,7 +74,7 @@ internal fun interface ReleaseCheck {
 
 /**
  * The pages 設定 opens, which the app's navigation owns: 依 App, the DNS server, the effective config, 回報問題, 日誌等級,
- * GeoIP/GeoSite's 自動更新, 關於, 主題, 語言, 更新間隔 and 實驗室.
+ * GeoIP/GeoSite's 自動更新, 關於, 主題, 語言, 更新間隔, 實驗室 and 診斷.
  */
 internal class SettingsNav(
     val perApp: () -> Unit,
@@ -89,4 +89,5 @@ internal class SettingsNav(
     val interval: () -> Unit,
     val lab: () -> Unit,
     val config: () -> Unit,
+    val diagnostics: () -> Unit,
 )

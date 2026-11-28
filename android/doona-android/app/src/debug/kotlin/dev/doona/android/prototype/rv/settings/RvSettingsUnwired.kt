@@ -26,7 +26,8 @@ internal fun rvSettingsRoutes(
     language: () -> Unit = NOT_WIRED,
     interval: () -> Unit = NOT_WIRED,
     lab: () -> Unit = NOT_WIRED,
-) = RvSettingsRoutes(alwaysOn, addTile, perApp, dns, effectiveConfig, report, logLevel, geoInterval, about, config, geoUpdate, checkUpdate, release, language, interval, lab)
+    diagnostics: () -> Unit = NOT_WIRED,
+) = RvSettingsRoutes(alwaysOn, addTile, perApp, dns, effectiveConfig, report, logLevel, geoInterval, about, config, geoUpdate, checkUpdate, release, language, interval, lab, diagnostics)
 
 /** 關於's routes in the sandbox, [NOT_WIRED] unless named. */
 internal fun rvAboutRoutes(
