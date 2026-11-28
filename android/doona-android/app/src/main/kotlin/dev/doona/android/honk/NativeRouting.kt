@@ -46,7 +46,7 @@ internal class HonkRules(
     val fallback: HonkRuleFallback,
 )
 
-/** [expression] is honk's display text, `condition -> outbound`; [outbound] is a group name, `direct` or `block`. */
+/** [expression] displays the condition, or the whole fallback. It is not the rule's write format. */
 @Serializable
 internal class HonkRule(
     @SerialName("rule_id") val id: String,
