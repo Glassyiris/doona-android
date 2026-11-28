@@ -1,4 +1,4 @@
-package dev.doona.android.prototype.rv.diag
+package dev.doona.android.feature.diagnostics
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.ColumnScope
@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.Rv
+import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvChevron
@@ -18,6 +20,7 @@ import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvPageHeader
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvScrollPage
+import dev.doona.android.designsystem.rv.RvSearchPill
 import dev.doona.android.designsystem.rv.RvSectionTitle
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
@@ -30,6 +33,7 @@ import dev.doona.android.designsystem.rv.RvText
 @Composable
 internal fun RvDiagPage(
     title: String,
+    onBack: () -> Unit,
     caption: String? = null,
     control: (@Composable () -> Unit)? = null,
     field: (@Composable (RvGlass, Modifier) -> Unit)? = null,
@@ -37,7 +41,7 @@ internal fun RvDiagPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-    RvScrollPage(title, insets, onBack = {}, field = field, bottomAction = bottomAction) { titleBlock ->
+    RvScrollPage(title, insets, onBack = onBack, field = field, bottomAction = bottomAction) { titleBlock ->
         RvPageHeader(title, titleBlock, insets, caption = caption?.let { { RvCaption(it) } }, control = control)
         content()
     }
@@ -47,16 +51,10 @@ internal fun RvDiagPage(
 @Composable
 internal fun RvDiagSection(title: String) = RvSectionTitle(title, Modifier.padding(horizontal = RvSpace.gutter))
 
-/** A card of facts, one key-stats row each. */
+/** A row that opens another page: its glyph, its label, an optional value under it, and the chevron; without [onClick] (doona has no such page yet) a plain row. */
 @Composable
-internal fun RvFactsCard(facts: List<RvFact>) {
-    RvCard { facts.forEach { RvStatRow(it.label.text(), it.value.text(), valueKeepWords = false) } }
-}
-
-/** A row that opens another page: its glyph, its label, an optional value under it, and the chevron. */
-@Composable
-internal fun RvDiagNavRow(@DrawableRes icon: Int, title: String, subtitle: String? = null, onClick: () -> Unit = {}) {
-    RvRow({ RvIconDisc(icon) }, title, subtitle, onClick = onClick, trailing = { RvChevron() })
+internal fun RvDiagNavRow(@DrawableRes icon: Int, title: String, subtitle: String? = null, onClick: (() -> Unit)?) {
+    RvRow({ RvIconDisc(icon) }, title, subtitle, onClick = onClick, trailing = onClick?.let { { RvChevron() } })
 }
 
 /** A row's value on its title's line, in the row's value type; [trouble] in the error hue. */
@@ -76,3 +74,9 @@ internal fun rvCount(n: Long): String = String.format(java.util.Locale.ROOT, "%,
 
 internal const val RV_TCP = "TCP"
 internal const val RV_UDP = "UDP"
+
+/** The bar's search capsule of a diagnostic page, faded: doona does not search honk's records yet. */
+@Composable
+internal fun RvDiagSearch(hint: String, glass: RvGlass, modifier: Modifier) {
+    RvSearchPill({}, modifier.graphicsLayer { alpha = RvAlpha.DISABLED }, glass, hint = hint)
+}

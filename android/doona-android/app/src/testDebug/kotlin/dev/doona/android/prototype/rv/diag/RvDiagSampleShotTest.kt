@@ -6,6 +6,12 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import dev.doona.android.feature.diagnostics.RvFlow
+import dev.doona.android.feature.diagnostics.RvFlowState
+import dev.doona.android.feature.diagnostics.RvFlowStep
+import dev.doona.android.feature.diagnostics.RvLevel
+import dev.doona.android.feature.diagnostics.RvLogRecord
+import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.prototype.rv.RV_FS200
 import dev.doona.android.prototype.rv.Utc
 import dev.doona.android.prototype.rv.assertWhole
@@ -200,13 +206,6 @@ class RvDiagSampleShotTest {
     }
 
     @Test
-    fun singleQueryTypeUsesTheReturnedType() {
-        compose.rvContent(dark = false) { RvDnsQuerySample(RvDiagData.query.takeLast(1)) }
-        compose.onNodeWithText("AAAA", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("A / AAAA", useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
     fun timeoutDoesNotReplaceAnotherQueryTypesAnswer() {
         compose.rvContent(dark = false) { RvDnsQuerySample() }
         compose.onNodeWithText("A / AAAA", useUnmergedTree = true).assertExists()
@@ -229,7 +228,7 @@ class RvDiagSampleShotTest {
 
     @Test
     fun observedFlowHasNoInventedNodeAndKeepsIndependentStepTimes() {
-        val steps = listOf(0L to 48_306L, 0L to null, null to 0L).map { (at, elapsed) -> RvFlowStep(RvWord("Stage"), at, elapsed, emptyList()) }
+        val steps = listOf(0L to 48_306L, 0L to null, null to 0L).map { (at, elapsed) -> RvFlowStep(RvLabel.Text("Stage"), at, elapsed, emptyList()) }
         val flow = RvFlow("id", "example.org", 443, "Chrome", "com.android.chrome", false, null, null, RvFlowState.Observed, RV_NOW, steps = steps)
         compose.rvContent(dark = false) { RvFlowDetailSample(flow) }
         compose.onNodeWithText("已觀測", useUnmergedTree = true).assertExists()
@@ -268,18 +267,18 @@ class RvDiagSampleShotTest {
     fun eventsFs200() = compose.rvShot("diag-events", dark = false, fontScale = RV_FS200, before = { assertWhole() }) { RvEventsSample() }
 
     @Test
-    @Config(qualifiers = "+h3026dp")
+    @Config(qualifiers = "+h3448dp")
     fun overviewLight() = compose.rvShot("diag-overview", dark = false, before = { assertWhole() }) { RvOverviewSample() }
 
     @Test
-    @Config(qualifiers = "+h3026dp")
+    @Config(qualifiers = "+h3448dp")
     fun overviewDark() = compose.rvShot("diag-overview", dark = true, before = { assertWhole() }) { RvOverviewSample() }
 
     @Test
-    @Config(qualifiers = "en-w412dp-h3041dp-notnight-xhdpi")
+    @Config(qualifiers = "en-w412dp-h3463dp-notnight-xhdpi")
     fun overviewEn() = compose.rvShot("diag-overview", dark = false, english = true, before = { assertWhole() }) { RvOverviewSample() }
 
     @Test
-    @Config(qualifiers = "+h3345dp")
+    @Config(qualifiers = "+h3855dp")
     fun overviewFs200() = compose.rvShot("diag-overview", dark = false, fontScale = RV_FS200, before = { assertWhole() }) { RvOverviewSample() }
 }

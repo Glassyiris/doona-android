@@ -1,4 +1,4 @@
-package dev.doona.android.prototype.rv.diag
+package dev.doona.android.feature.diagnostics
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -7,11 +7,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
+import dev.doona.android.R
+import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCardHeader
@@ -34,7 +39,6 @@ import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.RvUsageSize
 import dev.doona.android.feature.stats.RvStatsFigure
 import dev.doona.android.feature.stats.cardBody
-import dev.doona.android.prototype.rv.samples.sampleText
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -50,28 +54,34 @@ import kotlin.math.roundToInt
  * capacity as the progress bar, what the cache keeps, and 檢視快取.
  */
 @Composable
-internal fun RvDnsStatsSample(byDomain: Boolean = true) {
-    val s = RvDnsStats
+internal fun RvDnsStatsScreen(
+    records: List<RvDnsLogRecord>,
+    cache: RvDnsCacheUsage?,
+    byDomain: Boolean,
+    onByDomain: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onDnsConfig: () -> Unit,
+    onViewCache: () -> Unit,
+) {
+    val s = remember(records) { RvDnsStats(records) }
     val samples = s.upstreams.flatMap { it.second }.sortedBy { it.ms }
     val all = samples.map { it.ms }
     val upstream = samples.size
     val unit = MS.trim()
     RvDiagPage(
-        sampleText("DNS 統計", "DNS statistics"),
-        caption = sampleText(
-            "已載入 ${s.LOADED} 筆 / 未命中快取 ${s.LOADED - s.CACHED} 筆 / 上游查詢 $upstream 筆",
-            "${s.LOADED} loaded / ${s.LOADED - s.CACHED} uncached / $upstream sent upstream",
-        ),
+        stringResource(R.string.rv_diag_dns_statistics),
+        onBack,
+        caption = stringResource(R.string.rv_diag_stats_caption, s.loaded, s.loaded - s.cached, upstream),
     ) {
         RvGutter {
             RvCard {
-                RvStatRow(sampleText("中位數", "Median"), ms(median(all)))
-                RvStatRow("P95", ms(all[ceil(all.size * P95).toInt() - 1]))
-                RvStatRow(sampleText("快取命中率", "Cache hit rate"), percent(s.CACHED, s.LOADED))
-                RvStatRow(sampleText("失敗率", "Failure rate"), percent(s.FAILED, s.LOADED - s.CACHED))
+                RvStatRow(stringResource(R.string.rv_diag_median), ms(median(all)))
+                RvStatRow("P95", ms(all.getOrNull(ceil(all.size * P95).toInt() - 1)))
+                RvStatRow(stringResource(R.string.rv_diag_cache_hit_rate), percent(s.cached, s.loaded))
+                RvStatRow(stringResource(R.string.rv_diag_failure_rate), percent(s.failed, s.loaded - s.cached))
             }
         }
-        RvDiagSection(sampleText("$upstream 筆上游查詢的延遲", "Upstream latency for $upstream lookups"))
+        RvDiagSection(pluralStringResource(R.plurals.rv_diag_upstream_latency, upstream, upstream))
         RvGutter {
             RvCard {
                 val ink = outcomeInk()
@@ -83,14 +93,14 @@ internal fun RvDnsStatsSample(byDomain: Boolean = true) {
                 }
                 s.upstreams.forEach { (name, values) ->
                     val m = median(values.map { it.ms })
-                    RvStatRow(name, sampleText("${values.size} 筆，中位數：${ms(m)}", "${values.size} lookups, median: ${ms(m)}"))
+                    RvStatRow(name, pluralStringResource(R.plurals.rv_diag_upstream_median, values.size, values.size, ms(m)))
                 }
-                RvSeeAll(sampleText("開啟 DNS 組態", "Open DNS configuration")) {}
+                RvSeeAll(stringResource(R.string.rv_diag_open_dns_configuration), onClick = onDnsConfig)
             }
         }
         Outcomes(s)
-        Ranking(s, byDomain)
-        Cache()
+        Ranking(s, byDomain, onByDomain)
+        cache?.let { Cache(it, onViewCache) }
     }
 }
 
@@ -101,14 +111,14 @@ internal fun RvDnsStatsSample(byDomain: Boolean = true) {
 @Composable
 private fun Outcomes(s: RvDnsStats) {
     val ink = outcomeInk()
-    val outcomes = listOf(RvDnsOutcome.Cached to s.CACHED, RvDnsOutcome.Answered to s.ANSWERED, RvDnsOutcome.NoSuchName to s.NXDOMAIN, RvDnsOutcome.Failed to s.FAILED)
+    val outcomes = listOf(RvDnsOutcome.Cached to s.cached, RvDnsOutcome.Answered to s.answered, RvDnsOutcome.NoSuchName to s.nxdomain, RvDnsOutcome.Failed to s.failed)
     RvGutter {
         RvCard {
-            RvCardHeader(sampleText("回應結果", "Outcomes"))
+            RvCardHeader(stringResource(R.string.rv_diag_outcomes))
             Row(cardBody, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    RvStatsFigure(RvFigure(percent(s.CACHED, s.LOADED), ""))
-                    RvText(sampleText("命中快取", "From the cache"), Rv.type.rowSub, color = Rv.colors.textSecondary)
+                    RvStatsFigure(RvFigure(percent(s.cached, s.loaded), ""))
+                    RvText(stringResource(R.string.rv_diag_from_the_cache), Rv.type.rowSub, color = Rv.colors.textSecondary)
                 }
                 val texts = outcomes.map { (o, n) -> rvCount(n.toLong()) to meterLabel(o) }
                 val measurer = rememberTextMeasurer()
@@ -119,7 +129,7 @@ private fun Outcomes(s: RvDnsStats) {
                     val labelWidth = minOf(maxOf(widest, RvStatsSize.ratingLabel), maxWidth * LABEL_SHARE)
                     Column {
                         outcomes.forEachIndexed { i, (o, n) ->
-                            RvMeter(n.toFloat() / s.LOADED, texts[i].first, texts[i].second, ink.getValue(o), known = true, labelWidth = labelWidth)
+                            RvMeter(if (s.loaded == 0) 0f else n.toFloat() / s.loaded, texts[i].first, texts[i].second, ink.getValue(o), known = true, labelWidth = labelWidth)
                         }
                     }
                 }
@@ -143,18 +153,18 @@ private fun outcomeInk(): Map<RvDnsOutcome, Color> = mapOf(
 /** An outcome's short name for its meter, as short as 分流比例's 代理 and 直連. */
 @Composable
 private fun meterLabel(o: RvDnsOutcome): String = when (o) {
-    RvDnsOutcome.Cached -> sampleText("快取", "Cached")
-    RvDnsOutcome.Answered -> sampleText("上游", "Upstream")
-    RvDnsOutcome.NoSuchName -> sampleText("無此名", "NXDOMAIN")
-    RvDnsOutcome.Failed -> sampleText("失敗", "Failed")
+    RvDnsOutcome.Cached -> stringResource(R.string.rv_diag_cached)
+    RvDnsOutcome.Answered -> stringResource(R.string.rv_diag_upstream)
+    RvDnsOutcome.NoSuchName -> stringResource(R.string.rv_diag_nxdomain)
+    RvDnsOutcome.Failed -> stringResource(R.string.rv_score_trial_failed)
 }
 
 @Composable
 private fun outcomeLabel(o: RvDnsOutcome): String = when (o) {
-    RvDnsOutcome.Cached -> sampleText("快取命中", "From the cache")
-    RvDnsOutcome.Answered -> sampleText("上游回答", "Answered upstream")
-    RvDnsOutcome.NoSuchName -> sampleText("查無此名", "No such name")
-    RvDnsOutcome.Failed -> sampleText("失敗", "Failed")
+    RvDnsOutcome.Cached -> stringResource(R.string.rv_diag_from_the_cache_2)
+    RvDnsOutcome.Answered -> stringResource(R.string.rv_diag_answered_upstream)
+    RvDnsOutcome.NoSuchName -> stringResource(R.string.rv_diag_no_such_name)
+    RvDnsOutcome.Failed -> stringResource(R.string.rv_score_trial_failed)
 }
 
 /**
@@ -162,54 +172,57 @@ private fun outcomeLabel(o: RvDnsOutcome): String = when (o) {
  * series' colours (devices the first, domains the second); the rest in one line under the card.
  */
 @Composable
-private fun Ranking(s: RvDnsStats, byDomain: Boolean) {
+private fun Ranking(s: RvDnsStats, byDomain: Boolean, onByDomain: (Boolean) -> Unit) {
     val ranking = if (byDomain) s.domains else s.devices
     val shown = ranking.sumOf { it.second }
-    val top = ranking.first().second.toFloat()
+    val top = ranking.firstOrNull()?.second?.toFloat() ?: 1f
     val ink = if (byDomain) Rv.colors.up.line else Rv.colors.down.line
-    RvDiagSection(sampleText("查詢排行", "Top queries"))
+    RvDiagSection(stringResource(R.string.rv_diag_top_queries))
     RvGutter {
         RvCard {
-            RvSegmented(listOf(sampleText("裝置", "Devices"), sampleText("網域", "Domains")), if (byDomain) 1 else 0, {}, Modifier.padding(start = RvSpace.rowPadding, top = RvSpace.rowPadding, end = RvSpace.rowPadding))
+            RvSegmented(listOf(stringResource(R.string.rv_diag_devices), stringResource(R.string.rv_diag_domains)), if (byDomain) 1 else 0, { onByDomain(it == 1) }, Modifier.padding(start = RvSpace.rowPadding, top = RvSpace.rowPadding, end = RvSpace.rowPadding))
             ranking.forEach { (key, n) ->
-                val name = key ?: sampleText("解析器自身", "The resolver itself")
-                RvRow(null, name, null, onClick = key?.let { {} }, titleKeepWords = false, trailing = { RvEndValue(count(n)) })
+                val name = key ?: stringResource(R.string.rv_diag_the_resolver_itself)
+                RvRow(null, name, null, titleKeepWords = false, trailing = { RvEndValue(count(n)) })
                 RvMeterTrack(n / top, ink, Modifier.padding(start = RvSpace.rowPadding, end = RvSpace.rowPadding, bottom = RvSpace.rowPadding))
             }
         }
     }
-    if (shown < s.LOADED) RvFootnote(sampleText("其餘 ${s.LOADED - shown} 筆", "${s.LOADED - shown} more lookups"))
+    if (shown < s.loaded) RvFootnote(pluralStringResource(R.plurals.rv_diag_more_lookups, s.loaded - shown, s.loaded - shown))
 }
 
 /** 快取狀態: the entries against the capacity, as figures and as the bar, what the cache keeps, and 檢視快取. */
 @Composable
-private fun Cache() {
-    RvDiagSection(sampleText("快取狀態", "Cache"))
+private fun Cache(cache: RvDnsCacheUsage, onViewCache: () -> Unit) {
+    RvDiagSection(stringResource(R.string.rv_diag_cache_2))
     RvGutter {
         RvCard {
-            RvStatRow(sampleText("條目", "Entries"), rvCount(RvDiagData.CACHE_ENTRIES.toLong()))
-            RvStatRow(sampleText("容量", "Capacity"), rvCount(RvDiagData.CACHE_CAPACITY.toLong()))
+            RvStatRow(stringResource(R.string.rv_diag_entries), rvCount(cache.entries))
+            RvStatRow(stringResource(R.string.rv_diag_capacity), cache.capacity?.let(::rvCount) ?: RV_NO_VALUE)
             Column(Modifier.padding(start = RvSpace.rowPadding, end = RvSpace.rowPadding, bottom = RvSpace.rowPadding)) {
-                RvProgress(RvDiagData.CACHE_ENTRIES.toFloat() / RvDiagData.CACHE_CAPACITY)
-                RvText(
-                    sampleText("快取範圍：正向回答、負向回答；僅存於記憶體，重新啟動後清空", "Caches positive answers, negative answers; held in memory only, cleared on restart"),
-                    Rv.type.rowSub,
-                    Modifier.padding(top = RvSpace.barGap),
-                    color = Rv.colors.textSecondary,
-                    maxLines = Int.MAX_VALUE,
-                )
+                cache.capacity?.let { RvProgress(cache.entries.toFloat() / it) }
+                // The line says what honk reports on a phone; another scope has no line yet.
+                if (cache.positive && cache.negative && !cache.persistent) {
+                    RvText(
+                        stringResource(R.string.rv_diag_caches_positive_answers_negative_answers),
+                        Rv.type.rowSub,
+                        Modifier.padding(top = RvSpace.barGap),
+                        color = Rv.colors.textSecondary,
+                        maxLines = Int.MAX_VALUE,
+                    )
+                }
             }
-            RvSeeAll(sampleText("檢視快取", "View cache")) {}
+            RvSeeAll(stringResource(R.string.rv_diag_view_cache), onClick = onViewCache)
         }
     }
 }
 
 @Composable
-private fun count(n: Int): String = sampleText("$n 筆", if (n == 1) "1 lookup" else "$n lookups")
+private fun count(n: Int): String = pluralStringResource(R.plurals.rv_diag_n_lookups, n, n)
 
 private fun ms(n: Int?): String = n?.let { rvCount(it.toLong()) + MS } ?: "—"
 
-private fun percent(n: Int, of: Int): String = "${(n * 100f / of).roundToInt()}%"
+private fun percent(n: Int, of: Int): String = if (of == 0) RV_NO_VALUE else "${(n * 100f / of).roundToInt()}%"
 
 private fun median(values: List<Int>): Int? = values.sorted().takeIf { it.isNotEmpty() }?.let { (it[(it.size - 1) / 2] + it[it.size / 2]) / 2 }
 
@@ -218,13 +231,12 @@ private const val LABEL_SHARE = 0.7f
 private const val P95 = 0.95
 
 /** Statistics over the same loaded page shown in the DNS log. */
-internal object RvDnsStats {
-    private val records = RvDiagData.dnsLog
-    val LOADED = records.size
-    val CACHED = records.count { it.cached }
-    val ANSWERED = records.count { !it.cached && it.status == "NOERROR" }
-    val NXDOMAIN = records.count { !it.cached && it.status == "NXDOMAIN" }
-    val FAILED = LOADED - CACHED - ANSWERED - NXDOMAIN
+private class RvDnsStats(records: List<RvDnsLogRecord>) {
+    val loaded = records.size
+    val cached = records.count { it.cached }
+    val answered = records.count { !it.cached && it.status == "NOERROR" }
+    val nxdomain = records.count { !it.cached && it.status == "NXDOMAIN" }
+    val failed = loaded - cached - answered - nxdomain
     val upstreams = records.filter { !it.cached && it.upstream != null }.groupBy({ it.upstream!! }) {
         RvDnsSample(
             it.elapsedMs,
@@ -244,3 +256,6 @@ internal enum class RvDnsOutcome { Cached, Answered, NoSuchName, Failed }
 
 /** A lookup that reached an upstream: how long it took and how it ended. */
 internal class RvDnsSample(val ms: Int, val outcome: RvDnsOutcome)
+
+/** What `GET /dns/cache` says of the whole cache: its entries and capacity (null when honk sets none), and what it keeps. */
+internal class RvDnsCacheUsage(val entries: Long, val capacity: Long?, val positive: Boolean, val negative: Boolean, val persistent: Boolean)

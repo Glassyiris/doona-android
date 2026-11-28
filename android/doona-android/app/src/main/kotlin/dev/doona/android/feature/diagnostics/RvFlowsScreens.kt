@@ -1,4 +1,4 @@
-package dev.doona.android.prototype.rv.diag
+package dev.doona.android.feature.diagnostics
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
+import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvAddRow
 import dev.doona.android.designsystem.rv.RvAppDisc
@@ -31,7 +34,7 @@ import dev.doona.android.designsystem.rv.RvStatusChip
 import dev.doona.android.designsystem.rv.RvTag
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.rememberRvFormat
-import dev.doona.android.prototype.rv.samples.sampleText
+import dev.doona.android.feature.model.text
 
 /**
  * 流量記錄 (doona web's 分流 › 記錄): what honk recorded of the flows it routed, newest first. The caption counts the
@@ -41,42 +44,52 @@ import dev.doona.android.prototype.rv.samples.sampleText
  * see (the web's coverage badge spelt out), and 記錄設定 opens the recorder's mode (`record_flows`).
  */
 @Composable
-internal fun RvFlowsSample(flows: List<RvFlow> = RvDiagData.flows) {
-    val map = RvDiagData.map
+internal fun RvFlowsScreen(
+    flows: List<RvFlow>,
+    map: RvFlowMap,
+    coverage: List<RvCoverage>,
+    recording: String?,
+    onBack: () -> Unit,
+    onMap: () -> Unit,
+    onFlow: (RvFlow) -> Unit,
+) {
     RvDiagPage(
-        sampleText("流量記錄", "Flows"),
-        caption = sampleText("已保留 ${flows.size} 筆流程", "${flows.size} flows retained"),
-        control = { RvFilterChipRow(RvChipPick(sampleText("全部協定", "All protocols")), RvChipPick(sampleText("全部狀態", "All states"))) },
+        stringResource(R.string.rv_diag_flows),
+        onBack,
+        caption = pluralStringResource(R.plurals.rv_diag_flows_retained, flows.size, flows.size),
+        control = { RvFilterChipRow(RvChipPick(stringResource(R.string.rv_diag_all_protocols)), RvChipPick(stringResource(R.string.rv_diag_all_states))) },
     ) {
         RvGutter {
             RvCard {
                 RvDiagNavRow(
                     R.drawable.rv_sym_call_split,
-                    sampleText("流量路徑", "Traffic path"),
-                    sampleText("${map.rules.size} 條規則 / ${map.outbounds.size} 個出站 / ${map.nodes.size} 個節點", "${map.rules.size} rules / ${map.outbounds.size} outbounds / ${map.nodes.size} nodes"),
+                    stringResource(R.string.rv_diag_traffic_path),
+                    listOf(R.plurals.rv_diag_n_rules to map.rules.size, R.plurals.rv_diag_n_outbounds to map.outbounds.size, R.plurals.rv_diag_n_nodes to map.nodes.size)
+                        .map { (id, n) -> pluralStringResource(id, n, n) }.joinToString(SEPARATOR),
+                    onMap,
                 )
             }
-            RvCard { flows.forEach { FlowLine(it) } }
+            RvCard { flows.forEach { FlowLine(it) { onFlow(it) } } }
         }
-        RvDiagSection(sampleText("觀測涵蓋範圍", "Observation coverage"))
+        RvDiagSection(stringResource(R.string.rv_diag_observation_coverage))
         RvGutter {
-            RvCard { RvDiagData.coverage.forEach { RvStatRow(it.scope.text(), it.value.text()) } }
-            RvCard { RvDiagNavRow(R.drawable.rv_sym_settings, sampleText("記錄設定", "Recording settings"), sampleText("自動", "Auto")) }
+            RvCard { coverage.forEach { RvStatRow(it.scope.text(), it.value.text()) } }
+            RvCard { RvDiagNavRow(R.drawable.rv_sym_settings, stringResource(R.string.rv_diag_recording_settings), recording ?: RV_NO_VALUE, onClick = null) }
         }
     }
 }
 
 /** One flow: the app, target:port cut in the middle, the rule and its outbound, the state over transport and start. */
 @Composable
-private fun FlowLine(flow: RvFlow) {
+private fun FlowLine(flow: RvFlow, onClick: () -> Unit) {
     val clock = rememberRvFormat().clock(flow.startedAtEpochMs)
-    val recomputed = if (flow.recomputed) sampleText("重新評估", "Re-evaluated") + SEPARATOR else ""
+    val recomputed = if (flow.recomputed) stringResource(R.string.rv_diag_re_evaluated) + SEPARATOR else ""
     RvRow(
         { RvAppDisc(flow.packageName) },
         flow.target + PORT + flow.port,
         recomputed + (flow.rule ?: "—") + (flow.out?.let { ARROW + outText(it) } ?: ""),
-        onClick = {},
-        titleEnd = { RvEndValue(flow.state.word.text(), flow.state.trouble) },
+        onClick = onClick,
+        titleEnd = { RvEndValue(stringResource(flow.state.label), flow.state.trouble) },
         subtitleEnd = { RvEndSub((if (flow.udp) RV_UDP else RV_TCP) + SEPARATOR + clock) },
         titleLines = 1,
         titleOverflow = TextOverflow.MiddleEllipsis,
@@ -96,11 +109,11 @@ private fun outText(out: RvFlowOut): String = listOfNotNull(out.group.text(), ou
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RvFlowDetailSample(flow: RvFlow = RvDiagData.flows.first()) {
+internal fun RvFlowDetailScreen(flow: RvFlow, onBack: () -> Unit, onConnection: (String) -> Unit, onAddRule: () -> Unit) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val format = rememberRvFormat()
     val target = flow.target + PORT + flow.port
-    RvScrollPage(target, insets, onBack = {}) { titleBlock ->
+    RvScrollPage(target, insets, onBack = onBack) { titleBlock ->
         RvPageHeader(
             target,
             titleBlock,
@@ -110,29 +123,29 @@ internal fun RvFlowDetailSample(flow: RvFlow = RvDiagData.flows.first()) {
             control = {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(RvSpace.tight * 2), verticalArrangement = Arrangement.spacedBy(RvSpace.tight * 2)) {
                     if (flow.complete) {
-                        RvStatusChip(R.drawable.rv_nodes_ic_check_circle, sampleText("完整", "Complete"), Rv.colors.positive)
+                        RvStatusChip(R.drawable.rv_nodes_ic_check_circle, stringResource(R.string.rv_diag_complete), Rv.colors.positive)
                     } else {
-                        RvStatusChip(R.drawable.rv_nodes_ic_warning, sampleText("不完整", "Partial"), Rv.colors.fair)
+                        RvStatusChip(R.drawable.rv_nodes_ic_warning, stringResource(R.string.rv_diag_partial), Rv.colors.fair)
                     }
-                    RvTag(sampleText("修訂 ${flow.revision}", "Revision ${flow.revision}"))
+                    RvTag(stringResource(R.string.rv_diag_revision, flow.revision))
                 }
             },
         )
         RvGutter {
             RvCard {
-                RvStatRow(sampleText("出站", "Outbound"), flow.out?.group?.text() ?: "—")
-                if (flow.out == null || flow.out.node != null) RvStatRow(sampleText("節點", "Node"), flow.out?.node ?: "—", valueKeepWords = false)
-                RvStatRow(sampleText("狀態", "State"), flow.state.word.text())
-                RvStatRow(sampleText("規則", "Rule"), flow.rule ?: "—", valueKeepWords = false)
-                if (flow.recomputed) RvStatRow(sampleText("規則來源", "Rule source"), sampleText("重新評估", "Re-evaluated"))
-                if (flow.missing.isNotEmpty()) RvStatRow(sampleText("不完整原因", "Why incomplete"), flow.missing.map { it.text() }.joinToString(sampleText("、", ", ")))
-                RvStatRow(sampleText("開始", "Started"), format.clock(flow.startedAtEpochMs))
+                RvStatRow(stringResource(R.string.rv_service_outbound), flow.out?.group?.text() ?: "—")
+                if (flow.out == null || flow.out.node != null) RvStatRow(stringResource(R.string.rv_subs_add_node), flow.out?.node ?: "—", valueKeepWords = false)
+                RvStatRow(stringResource(R.string.rv_diag_state), stringResource(flow.state.label))
+                RvStatRow(stringResource(R.string.mode_rule), flow.rule ?: "—", valueKeepWords = false)
+                if (flow.recomputed) RvStatRow(stringResource(R.string.rv_diag_rule_source), stringResource(R.string.rv_diag_re_evaluated))
+                if (flow.missing.isNotEmpty()) RvStatRow(stringResource(R.string.rv_diag_why_incomplete), flow.missing.map { it.text() }.joinToString(stringResource(R.string.rv_diag_list_separator)))
+                RvStatRow(stringResource(R.string.rv_diag_started), format.clock(flow.startedAtEpochMs))
             }
-            if (flow.connectionId != null) RvCard { RvDiagNavRow(R.drawable.rv_sym_sync_alt, sampleText("檢視連線", "View connection")) }
-            RvCard { RvAddRow(sampleText("新增規則", "Add rule"), {}) }
+            flow.connectionId?.let { id -> RvCard { RvDiagNavRow(R.drawable.rv_sym_sync_alt, stringResource(R.string.rv_diag_view_connection), onClick = { onConnection(id) }) } }
+            RvCard { RvAddRow(stringResource(R.string.rv_policy_new_rule), onAddRule) }
         }
         if (flow.steps.isNotEmpty()) {
-            RvDiagSection(sampleText("追蹤", "Trace"))
+            RvDiagSection(stringResource(R.string.rv_diag_trace))
             RvGutter {
                 flow.steps.forEach { step ->
                     RvCard {
@@ -154,19 +167,17 @@ internal fun RvFlowDetailSample(flow: RvFlow = RvDiagData.flows.first()) {
  * its latency; 直連 and 拒絕 end the path. A row opens 流量記錄 filtered to that path.
  */
 @Composable
-internal fun RvFlowMapSample(byDevice: Boolean = false) {
-    val map = RvDiagData.map
+internal fun RvFlowMapScreen(map: RvFlowMap, total: Int, byDevice: Boolean, onByDevice: (Boolean) -> Unit, onBack: () -> Unit) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-    val title = sampleText("流量路徑", "Traffic path")
-    val total = RvDiagData.flows.size
-    RvScrollPage(title, insets, onBack = {}) { titleBlock ->
-        val options = listOf(sampleText("依規則", "By rule"), sampleText("依裝置", "By device"))
-        RvPageHeader(title, titleBlock, insets, caption = { RvCaption(sampleText("$total 筆流程", "$total flows")) }, control = { RvSegmented(options, if (byDevice) 1 else 0, {}) })
-        RvDiagSection(if (byDevice) sampleText("裝置", "Devices") else sampleText("規則", "Rules"))
+    val title = stringResource(R.string.rv_diag_traffic_path)
+    RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
+        val options = listOf(stringResource(R.string.rv_diag_by_rule), stringResource(R.string.rv_diag_by_device))
+        RvPageHeader(title, titleBlock, insets, caption = { RvCaption(pluralStringResource(R.plurals.rv_diag_n_flows, total, total)) }, control = { RvSegmented(options, if (byDevice) 1 else 0, { onByDevice(it == 1) }) })
+        RvDiagSection(if (byDevice) stringResource(R.string.rv_diag_devices) else stringResource(R.string.rv_mode_rule))
         RvGutter { RvCard { (if (byDevice) map.devices else map.rules).forEach { Tile(it) { RvIconDisc(if (byDevice) R.drawable.rv_sym_apps else R.drawable.rv_sym_rule) } } } }
-        RvDiagSection(sampleText("出站", "Outbounds"))
+        RvDiagSection(stringResource(R.string.rv_diag_outbounds))
         RvGutter { RvCard { map.outbounds.forEach { Tile(it) { RvIconDisc(it.glyph ?: R.drawable.rv_sym_account_tree) } } } }
-        RvDiagSection(sampleText("節點", "Nodes"))
+        RvDiagSection(stringResource(R.string.rv_nodes_title))
         RvGutter { RvCard { map.nodes.forEach { Tile(it) { RvFlag(it.place?.flag, RvSize.rowDisc) } } } }
     }
 }
@@ -179,11 +190,10 @@ private fun Tile(tile: RvMapTile, leading: @Composable () -> Unit) {
         leading,
         tile.title.text(),
         tile.line?.text(),
-        onClick = {},
         titleKeepWords = false,
         subtitleKeepWords = false,
         titleCode = tile.code,
-        trailing = { RvEndValue(sampleText("$n 筆", if (n == 1) "1 flow" else "$n flows")) },
+        trailing = { RvEndValue(pluralStringResource(R.plurals.rv_diag_n_flows_short, n, n)) },
     )
 }
 
