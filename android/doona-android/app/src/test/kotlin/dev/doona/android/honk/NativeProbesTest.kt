@@ -70,11 +70,22 @@ class NativeProbesTest {
 
     @Test
     fun aNodeProbeHonkCouldNotRunFailsWithItsError() = runTest {
-        api.on("GET", "/api/v1/operations/op-01HZX4K8W9", 200, FAILED)
-
-        val error = runCatching { NativeProbes(api).node("n-1") }.exceptionOrNull()
-
-        assertTrue(error is EngineException)
+        val completed = Json.parseToJsonElement(HonkFixtures.body("operations/probe-complete")).jsonObject
+        for ((code, message) in mapOf(
+            "probe_cancelled" to "Probe was cancelled before measurement.",
+            "probe_deadline" to "Probe deadline expired before measurement.",
+            "engine_unavailable" to "Engine is not ready for this operation",
+            "probe_interrupted" to "Probe worker did not complete.",
+            "probe_cleanup_failed" to "Probe runtime cleanup failed.",
+        )) {
+            val details = if (code == "probe_cleanup_failed") completed.getValue("result") else JsonNull
+            val error = JsonObject(mapOf("code" to JsonPrimitive(code), "message" to JsonPrimitive(message), "details" to details))
+            val failed = JsonObject(completed + mapOf("status" to JsonPrimitive("failed"), "result" to JsonNull, "error" to error))
+            api.on("GET", "/api/v1/operations/op-01HZX4K8W9", 200, failed.toString())
+            val probes = NativeProbes(api)
+            assertEquals(code, ErrorCode.ProbeIncomplete, (runCatching { probes.node("n-1") }.exceptionOrNull() as? EngineException)?.code)
+            assertEquals(code, ErrorCode.ProbeIncomplete, (runCatching { probes.groups(groups("group-proxy")) }.exceptionOrNull() as? EngineException)?.code)
+        }
     }
 
     @Test
@@ -107,7 +118,7 @@ class NativeProbesTest {
             }
         }
         val error = runCatching { NativeProbes(routed).groups(groups(*ids.toTypedArray())) }.exceptionOrNull()
-        assertTrue(error is EngineException)
+        assertEquals(ErrorCode.ProbeIncomplete, (error as? EngineException)?.code)
         assertEquals(ids, posted)
         assertEquals(5, api.calls.count { it.method == "GET" })
     }

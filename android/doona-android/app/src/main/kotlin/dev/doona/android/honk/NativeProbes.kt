@@ -29,9 +29,7 @@ internal class NativeProbes(private val api: NativeApi) {
                         var failed: EngineException? = null
                         for (members in if (group.members.size <= 64) listOf(null) else group.members.chunked(64)) {
                             try {
-                                val accepted = api.read("POST", "/api/v1/probes", OperationAccepted.serializer(), body(group.id, members))
-                                val operation = api.finished(accepted.href)
-                                if (operation.status == OperationStatus.Failed) throw EngineException(operation.error?.errorCode() ?: ErrorCode.Internal)
+                                probe(body(group.id, members))
                             } catch (error: EngineException) {
                                 if (error.code == ErrorCode.Busy) return@async error
                                 failed = failed ?: error
@@ -69,8 +67,20 @@ internal class NativeProbes(private val api: NativeApi) {
             put("ip_version", "any")
             put("warmth", "cold")
         }.toString()
-        val operation = api.finished(nativeJson.decodeFromString(OperationAccepted.serializer(), api.expect("POST", "/api/v1/probes", body)).href)
-        operation.error?.let { throw EngineException(it.errorCode()) }
+        probe(body)
+    }
+
+    private suspend fun probe(body: String) {
+        val accepted = api.read("POST", "/api/v1/probes", OperationAccepted.serializer(), body)
+        val operation = api.finished(accepted.href)
+        if (operation.status == OperationStatus.Failed) {
+            throw EngineException(
+                when (operation.error?.code) {
+                    "probe_cancelled", "probe_deadline", "engine_unavailable", "probe_interrupted", "probe_cleanup_failed" -> ErrorCode.ProbeIncomplete
+                    else -> operation.error?.errorCode() ?: ErrorCode.Internal
+                },
+            )
+        }
     }
 
     private fun body(groupId: String, members: List<GroupMember>?) = buildJsonObject {

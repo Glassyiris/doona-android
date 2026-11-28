@@ -16,6 +16,7 @@
     <string name="rv_reason_no_nodes">訂閱中沒有節點。</string>
     <string name="rv_reason_busy">另一項變更正在進行。</string>
     <string name="rv_reason_internal">doona 發生內部錯誤。</string>
+    <string name="rv_reason_probe_incomplete">honk 未能完成這次延遲測試。</string>
     <string name="rv_reason_local_network">無法連線至區域網路上的位址。</string>
     <string name="rv_reason_dns_failed">DNS 查詢失敗。</string>
     <string name="rv_reason_storage_full">手機儲存空間不足。</string>

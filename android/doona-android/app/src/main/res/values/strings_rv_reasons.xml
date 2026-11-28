@@ -16,6 +16,7 @@
     <string name="rv_reason_no_nodes">It has no nodes.</string>
     <string name="rv_reason_busy">Another change is in progress.</string>
     <string name="rv_reason_internal">doona hit an internal error.</string>
+    <string name="rv_reason_probe_incomplete">honk could not finish this latency test.</string>
     <string name="rv_reason_local_network">An address on the local network could not be reached.</string>
     <string name="rv_reason_dns_failed">The DNS lookup failed.</string>
     <string name="rv_reason_storage_full">The phone\'s storage is full.</string>

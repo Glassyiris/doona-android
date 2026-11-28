@@ -13,7 +13,7 @@ import dev.doona.android.engine.FailureReason
 fun ErrorCode.messageRes(): Int = when (this) {
     ErrorCode.InvalidArgument -> R.string.error_invalid_argument
     ErrorCode.NotFound -> R.string.error_not_found
-    ErrorCode.Unsupported, ErrorCode.DuplicateProviderName, ErrorCode.RequestTooLarge -> reasonRes()
+    ErrorCode.Unsupported, ErrorCode.DuplicateProviderName, ErrorCode.RequestTooLarge, ErrorCode.ProbeIncomplete -> reasonRes()
     ErrorCode.FetchFailed -> R.string.error_fetch_failed
     ErrorCode.TooLarge -> R.string.error_too_large
     ErrorCode.ParseFailed -> R.string.error_parse_failed
@@ -44,6 +44,7 @@ fun ErrorCode.reasonRes(): Int = when (this) {
     ErrorCode.NoNodes -> R.string.rv_reason_no_nodes
     ErrorCode.Busy -> R.string.rv_reason_busy
     ErrorCode.Internal -> R.string.rv_reason_internal
+    ErrorCode.ProbeIncomplete -> R.string.rv_reason_probe_incomplete
     ErrorCode.LocalNetwork -> R.string.rv_reason_local_network
     ErrorCode.DnsFailed -> R.string.rv_reason_dns_failed
     ErrorCode.StorageFull -> R.string.rv_reason_storage_full

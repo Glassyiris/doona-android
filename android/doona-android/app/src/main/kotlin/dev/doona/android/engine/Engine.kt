@@ -186,6 +186,7 @@ enum class ErrorCode {
     NoNodes,
     Busy,
     Internal,
+    ProbeIncomplete,
     LocalNetwork,
     DnsFailed,
     StorageFull,
