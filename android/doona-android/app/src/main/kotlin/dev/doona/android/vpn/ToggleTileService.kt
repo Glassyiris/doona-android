@@ -2,6 +2,7 @@ package dev.doona.android.vpn
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
@@ -10,6 +11,7 @@ import android.service.quicksettings.TileService
 import dev.doona.android.R
 import dev.doona.android.app.DoonaApplication
 import dev.doona.android.app.MainActivity
+import dev.doona.android.data.settings.LanguageSettings
 import dev.doona.android.engine.Catalog
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.FailureReason
@@ -42,11 +44,13 @@ class ToggleTileService : TileService() {
     override fun onStartListening() {
         listening = scope.launch {
             val engine = engine
-            engine.status.collectLatest { status ->
-                if (status is Status.Running) {
-                    engine.catalog.map { it?.selectedNodeName() }.distinctUntilChanged().collect { render(status, it) }
-                } else {
-                    render(status, null)
+            LanguageSettings.contexts(this@ToggleTileService).collectLatest { context ->
+                engine.status.collectLatest { status ->
+                    if (status is Status.Running) {
+                        engine.catalog.map { it?.selectedNodeName() }.distinctUntilChanged().collect { render(context, status, it) }
+                    } else {
+                        render(context, status, null)
+                    }
                 }
             }
         }
@@ -102,10 +106,10 @@ class ToggleTileService : TileService() {
         return if (selected.isGroup) leafOf(selected, groups.associateBy { it.id })?.name else selected.name
     }
 
-    private fun render(status: Status, nodeName: String?) {
+    private fun render(context: Context, status: Status, nodeName: String?) {
         val tile = qsTile ?: return
         tile.state = if (status.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.subtitle = nodeName ?: getString(
+        tile.subtitle = nodeName ?: context.getString(
             when (status) {
                 Status.Starting -> R.string.vpn_status_starting
                 is Status.Running -> R.string.vpn_status_running

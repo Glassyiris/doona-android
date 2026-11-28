@@ -1,17 +1,17 @@
 package dev.doona.android.prototype.rv.settings
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.lifecycle.Lifecycle
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.feature.settings.RV_DEBUG_HOURS
@@ -42,6 +43,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 /**
  * The 設定 sub-page samples in the preview app, each opened by its route over 設定 ([RvSettingsPreviewRoutes]): what it
@@ -52,7 +55,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "zh-rTW-w412dp-h915dp-notnight-xhdpi")
 class RvSettingsPreviewTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Before
     fun instant() = rvAnimatorScale(0f)
@@ -116,7 +119,15 @@ class RvSettingsPreviewTest {
     }
 
     @Test
-    fun logLevelChoosesAndGoesBack() = choosesAndGoesBack(RvSettingsPreviewRoutes.LOG_LEVEL, R.string.rv_settings_log_level, R.string.rv_log_debug)
+    fun logLevelChoosesAndGoesBack() {
+        choosesAndGoesBack(RvSettingsPreviewRoutes.LOG_LEVEL, R.string.rv_settings_log_level, R.string.rv_log_warn)
+        compose.onNode(hasText(rvText(R.string.rv_settings_log_level)) and hasText(rvText(R.string.rv_log_warn))).performScrollTo().performClick()
+        compose.onNodeWithText(rvText(R.string.rv_log_warn)).assertIsSelected()
+        compose.onNodeWithText(rvText(R.string.rv_log_debug)).performClick()
+        compose.onNodeWithText(rvText(R.string.rv_log_warn)).performClick()
+        compose.mainClock.advanceTimeBy(RV_DEBUG_HOURS * HOUR_MS + FRAMES_MS)
+        compose.onNodeWithText(rvText(R.string.rv_log_warn)).assertIsSelected()
+    }
 
     @Test
     fun theReportIsWrittenAgainAfterASwitchTurns() {
@@ -179,9 +190,27 @@ class RvSettingsPreviewTest {
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(RV_DEBUG_HOURS * HOUR_MS - MINUTE_MS)
         compose.onNodeWithText(rvText(R.string.rv_log_debug)).assertIsSelected()
+        compose.onNodeWithText(rvText(R.string.rv_log_debug)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(FRAMES_MS)
         compose.mainClock.advanceTimeBy(MINUTE_MS + FRAMES_MS)
-        compose.onNodeWithText(rvText(R.string.rv_log_info)).assertIsSelected()
-        compose.onNodeWithText(rvText(R.string.rv_log_debug)).assertIsNotSelected()
+        compose.onNodeWithText(rvText(R.string.rv_log_debug)).assertIsSelected()
+        compose.mainClock.autoAdvance = true
+        back()
+        compose.onNode(hasText(rvText(R.string.rv_settings_log_level)) and hasText(rvText(R.string.rv_log_debug))).assertExists()
+        compose.mainClock.advanceTimeBy(RV_DEBUG_HOURS * HOUR_MS)
+        compose.onNode(hasText(rvText(R.string.rv_settings_log_level)) and hasText(rvText(R.string.rv_log_info))).assertExists()
+    }
+
+    @Test
+    fun stoppedPreviewExpiresDebugDuringDeepSleep() {
+        app(RvSettingsPreviewRoutes.LOG_LEVEL)
+        compose.onNodeWithText(rvText(R.string.rv_log_debug)).performClick()
+        back()
+        compose.onNode(hasText(rvText(R.string.rv_settings_log_level)) and hasText(rvText(R.string.rv_log_debug))).assertExists()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofHours(RV_DEBUG_HOURS.toLong()))
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.onNode(hasText(rvText(R.string.rv_settings_log_level)) and hasText(rvText(R.string.rv_log_info))).assertExists()
     }
 
     /** The row is under the floating pair, so it is turned as a screen reader turns it. */

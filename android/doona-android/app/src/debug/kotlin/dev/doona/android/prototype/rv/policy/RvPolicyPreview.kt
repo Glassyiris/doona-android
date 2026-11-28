@@ -3,10 +3,12 @@ package dev.doona.android.prototype.rv.policy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.doona.android.designsystem.rv.RV_NAV_POLICY
+import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvNodeSort
 import dev.doona.android.feature.model.RvPolicyRule
@@ -16,6 +18,12 @@ import dev.doona.android.feature.model.RvSettingsState
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.nodes.RvNodePicker
 import dev.doona.android.feature.nodes.RvNodePickerPage
+import dev.doona.android.feature.nodes.ui.LocalRvRowActions
+import dev.doona.android.feature.nodes.ui.RvApplyTo
+import dev.doona.android.feature.policies.RvApplyChoice
+import dev.doona.android.feature.policies.RvGroupActions
+import dev.doona.android.feature.policies.RvGroupContent
+import dev.doona.android.feature.policies.RvGroupPage
 import dev.doona.android.feature.policies.RvPolicyProfile
 import dev.doona.android.feature.policies.RvPolicyRoutes
 import dev.doona.android.feature.policies.RvRuleDraft
@@ -34,6 +42,7 @@ import dev.doona.android.prototype.rv.subs.RvSubsRoutes
 @Stable
 internal class RvPolicyPreviewState(pending: List<RvPolicyRule> = emptyList()) {
     var policy by mutableStateOf(RvPolicyState())
+    val choices = mutableStateMapOf<String, RvApplyChoice>()
     var quickRule by mutableStateOf(RvQuickRule())
     var template by mutableStateOf(RvTemplateData.cnDirect)
     var editing by mutableStateOf(false)
@@ -105,26 +114,40 @@ internal fun RvPolicyPreview(
     subscriptions: List<RvSubscription> = RvData.subscriptions,
 ) {
     val r = RvPolicyPreviewRoutes
-    val groups = remember(nodes) {
+    val choices = state.choices.toMap()
+    val groups = remember(nodes, choices) {
         val current = nodes.associateBy { it.id }
-        rvSampleTargets.map { RvPolicyData.group(it.id, current) }
+        rvSampleTargets.map { RvPolicyData.group(it.id, current, choices[it.id]?.tcpId) }
     }
-    val policy = state.policy.copy(choices = state.policy.choices.filter { (id, pick) -> groups.any { it.id == id && it.nodeOf(pick) != null } })
+    val group = if (route.startsWith("${r.GROUP}:")) groups.first { it.id == route.substringAfter(':') } else groups.first()
+    val saved = choices[group.id]
+    val choice = RvApplyChoice(group.selectedId, saved?.udpId?.takeIf { group.nodeOf(it) != null } ?: group.selectedId, saved?.apart == true)
+    val pickBoth: (String) -> Unit = { state.choices[group.id] = choice.tapped(it, RvApplyTo.Both) }
     when (route.substringBefore(':')) {
         r.GROUP -> {
-            val group = policy.group(groups.first { it.id == route.substringAfter(':') })
-            RvPolicyGroupPage(group, onBack = pop, onSelect = { state.policy = policy.choose(group.id, it) }, onTest = {})
+            var apply by remember(group.id) { mutableStateOf(RvApplyTo.Tcp) }
+            val testNode = LocalRvRowActions.current.testNode
+            RvGroupPage(
+                RvGroupContent(group, subscriptions, choice, apply, false, RvData.nowEpochMs),
+                RvGroupActions(
+                    back = pop,
+                    tap = if (group.kind == RvGroupKind.Select) ({ state.choices[group.id] = choice.tapped(it, apply) }) else null,
+                    detail = { push("$NODE:$it") },
+                    apart = { state.choices[group.id] = choice.apart(it) },
+                    apply = { apply = it },
+                    test = { group.members.forEach { testNode?.invoke(it.id) } },
+                ),
+            )
         }
 
         r.PICKER -> {
-            val main = policy.group(groups.first())
             RvNodePickerPageSample(
                 nodes,
                 subscriptions,
-                main.selectedId,
+                choice.tcpId,
                 state.pickerSort,
                 onSort = { state.pickerSort = it },
-                onPick = { state.policy = state.policy.choose(main.id, it) },
+                onPick = pickBoth,
                 onBack = pop,
                 onTest = {},
                 onSearch = { push(r.PICKER_SEARCH) },
@@ -133,13 +156,12 @@ internal fun RvPolicyPreview(
         }
 
         r.PICKER_SEARCH -> {
-            val main = policy.group(groups.first())
             RvNodePickerSample(
                 nodes,
                 subscriptions,
-                main.selectedId,
+                choice.tcpId,
                 onPick = {
-                    state.policy = state.policy.choose(main.id, it)
+                    pickBoth(it)
                     pop()
                 },
                 onDetail = { push("$NODE:$it") },
@@ -185,7 +207,7 @@ internal fun RvPolicyPreview(
 
         r.TEMPLATE -> RvTemplatePageSample(RvTemplateData.cnDirect, state.template, { state.template = it }, onBack = pop, onReview = { push(r.IMPACT) })
 
-        r.EFFECTIVE -> RvEffectiveConfigSample(state.policy, settings, onBack = pop, onRules = { push(r.RULES) })
+        r.EFFECTIVE -> RvEffectiveConfigPageSample(state.policy.copy(choices = groups.associate { it.id to it.selectedId }), settings, onBack = pop, onRules = { push(r.RULES) })
 
         r.IMPACT -> RvTemplateImpactPage(RvTemplateData.impact, onBack = pop, onApply = { onTab(RV_NAV_POLICY) })
 
@@ -203,7 +225,10 @@ internal fun RvPolicyPreview(
             )
             val sample = rvSamplePolicyProfile
             val profile = RvPolicyProfile(groups.first(), groups.drop(1), sample.rules, sample.ruleCount, nodes, subscriptions, sample.nowEpochMs, sample.source)
-            RvPolicyScreenSample(policy, { state.policy = it }, routes, profile = profile)
+            RvPolicyScreenSample(state.policy, { next ->
+                next.choices[group.id]?.let(pickBoth)
+                state.policy = next.copy(choices = emptyMap())
+            }, routes, profile = profile)
         }
     }
 }

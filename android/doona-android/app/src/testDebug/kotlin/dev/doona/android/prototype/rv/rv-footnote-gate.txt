@@ -33,6 +33,7 @@ feature/policies/RvEffectiveConfigPage.kt	RvCaption(stringResource(R.string.rv_e
 prototype/rv/policy/RvPolicyGroupPage.kt	RvCaption(stringResource(R.string.rv_policy_auto_note))	a page header's caption (RvCaption under the large title), not under a card
 feature/policies/RvRulesPage.kt	RvCaption(stringResource(R.string.rv_policy_rules_order))	a page header's caption (RvCaption under the large title), not under a card
 feature/policies/RvGroupPage.kt	RvCaption(groupLine(group, kind), kind.glyph)	a page header's caption (RvCaption under the large title), not under a card
+feature/policies/RvGroupPage.kt	RvCaption(stringResource(R.string.rv_policy_auto_note))	a page header's caption (RvCaption under the large title), not under a card
 feature/onboarding/RvWelcome.kt	RvCaption(stringResource(R.string.rv_welcome_line), lines = Int.MAX_VALUE)	歡迎's hero line under its centred title (RvCaption with lines), above the cards
 feature/nodes/ui/RvNodeList.kt	RvText(steady, Rv.type.rowSub, color = Rv.colors.textSecondary, align = TextAlign.End)	a node row's steadiness at the row's end, inside the card
 feature/nodes/RvNodePicker.kt	RvCaption(line)	a page header's caption (RvCaption under the large title), not under a card

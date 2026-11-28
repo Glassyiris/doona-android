@@ -13,9 +13,15 @@ import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -50,11 +56,23 @@ class VpnDropNotificationTest {
 
     @Test
     @Config(sdk = [31], qualifiers = "en")
-    fun notificationTitleUsesTheAppLanguageUntilCleared() {
-        LanguageSettings.setLanguageTags(context, "zh-TW")
-        assertEquals("連線中…", VpnNotifications(context).ongoing(Status.Starting).extras.getString(Notification.EXTRA_TITLE))
-        LanguageSettings.setLanguageTags(context, "")
-        assertEquals("Connecting…", VpnNotifications(context).ongoing(Status.Starting).extras.getString(Notification.EXTRA_TITLE))
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun languageChangesReplaceTheSameOngoingNotification() = runTest {
+        var subscriptions = 0
+        backgroundScope.launch { notifications.keepCurrent(MutableStateFlow(Status.Starting), flowOf(null).onStart { subscriptions++ }) }
+        for ((tags, title, action) in listOf(Triple("", "Connecting…", "Disconnect"), Triple("zh-TW", "連線中…", "中斷連線"), Triple("", "Connecting…", "Disconnect"))) {
+            LanguageSettings.setLanguageTags(context, tags)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            testScheduler.advanceTimeBy(2_000)
+            testScheduler.runCurrent()
+            val posted = manager.activeNotifications.single()
+            assertEquals(VpnNotifications.ID, posted.id)
+            assertEquals(title, posted.notification.extras.getString(Notification.EXTRA_TITLE))
+            assertEquals(action, posted.notification.actions.single().title)
+            assertEquals(LanguageSettings.localized(context).getString(R.string.vpn_channel_name), manager.getNotificationChannel(posted.notification.channelId).name)
+            assertEquals(LanguageSettings.localized(context).getString(R.string.vpn_drop_channel_name), manager.getNotificationChannel("vpn-drop").name)
+        }
+        assertEquals(1, subscriptions)
     }
 
     @Test

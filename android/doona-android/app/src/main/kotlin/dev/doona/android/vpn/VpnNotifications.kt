@@ -6,9 +6,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
-import android.os.Build
-import android.os.LocaleList
 import android.text.format.Formatter
 import dev.doona.android.R
 import dev.doona.android.data.settings.DropNoticeSettings
@@ -23,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import java.io.IOException
 
 /** doona's launcher activity; the app lane owns its class. */
@@ -30,17 +28,12 @@ internal fun launchIntent(context: Context): Intent =
     checkNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
 
 /** The VPN notification: status and live rates while a session lasts, and the reason when one fails. */
-internal class VpnNotifications(base: Context) {
-    private val context = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        val tags = LanguageSettings.languageTags(base)
-        if (tags.isEmpty()) base else base.createConfigurationContext(Configuration().apply { setLocales(LocaleList.forLanguageTags(tags)) })
-    } else {
-        base
-    }
+internal class VpnNotifications(private val base: Context) {
+    private var context = LanguageSettings.localized(base)
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     /** What the ongoing notification says; an update that would not change it is skipped. */
-    data class Text(val title: String, val body: String?)
+    data class Text(val title: String, val body: String?, val disconnect: String)
 
     fun createChannel() {
         val name = context.getString(R.string.vpn_channel_name)
@@ -60,7 +53,7 @@ internal class VpnNotifications(base: Context) {
         val rates = traffic?.takeIf { status is Status.Running }?.let {
             context.getString(R.string.vpn_rates, Formatter.formatShortFileSize(context, it.upRate), Formatter.formatShortFileSize(context, it.downRate))
         }
-        return Text(context.getString(title), rates)
+        return Text(context.getString(title), rates, context.getString(R.string.vpn_action_disconnect))
     }
 
     /** The ongoing notification for an active [status], before any rates are known. */
@@ -72,7 +65,7 @@ internal class VpnNotifications(base: Context) {
             .setContentTitle(text.title)
             .setContentText(text.body)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, context.getString(R.string.vpn_action_disconnect), stop).build())
+            .addAction(Notification.Action.Builder(null, text.disconnect, stop).build())
             .build()
     }
 
@@ -114,7 +107,12 @@ internal class VpnNotifications(base: Context) {
 
     /** Keeps the ongoing notification current, at most every 2 s and only when its text changes. */
     suspend fun keepCurrent(status: StateFlow<Status>, traffic: Flow<Traffic?>) {
-        combine(status, traffic, ::text)
+        val language = LanguageSettings.contexts(base).onEach { localized ->
+            val changed = context.resources.configuration.locales != localized.resources.configuration.locales
+            context = localized
+            if (changed) createChannel()
+        }
+        combine(status, traffic, language) { current, rates, _ -> text(current, rates) }
             .distinctUntilChanged()
             .conflate()
             .collect { text ->

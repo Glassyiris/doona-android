@@ -4,6 +4,7 @@ import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.doona.android.R
 import dev.doona.android.app.FakeEngineApplication
+import dev.doona.android.data.settings.LanguageSettings
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
 import dev.doona.android.engine.fake.FakeEngine
@@ -43,6 +44,20 @@ class ToggleTileServiceTest {
         engine.select("g-Proxy", "n-85d011c7e5f60718").getOrThrow()
         assertSubtitle("hk-02")
         withListening { assertSubtitle("jp-01") }
+    }
+
+    @Test
+    @Config(sdk = [31], qualifiers = "en")
+    fun languageUpdatesTheVisibleTileWithoutAStatusChange() = withListening {
+        engine.status.value = Status.Starting
+        assertSubtitle("Connecting…")
+        LanguageSettings.setLanguageTags(service, "zh-TW")
+        assertSubtitle("連線中…")
+        engine.status.value = Status.Running(0)
+        assertSubtitle("hk-01")
+        LanguageSettings.setLanguageTags(service, "")
+        engine.status.value = Status.Starting
+        assertSubtitle("Connecting…")
     }
 
     @Test

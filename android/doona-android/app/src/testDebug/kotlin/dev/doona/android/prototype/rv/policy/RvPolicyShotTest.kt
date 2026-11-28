@@ -5,13 +5,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.rvSystemScheme
@@ -62,6 +65,27 @@ class RvPolicyShotTest {
         }
         compose.onNodeWithText(rvText(R.string.rv_group_empty)).assertExists()
         compose.onNodeWithText(RvPolicyData.streaming.selected!!.name).assertDoesNotExist()
+    }
+
+    @Test
+    fun streamingKeepsItsUdpChoiceWhenAnotherGroupOpens() {
+        val state = RvPolicyPreviewState()
+        val streaming = RvPolicyData.streaming
+        var route by mutableStateOf("group:${streaming.id}")
+        compose.rvContent(dark = false) { RvPolicyPreview(route, state, rvSampleSettings(), {}, {}, {}) }
+        compose.onNodeWithText(rvText(R.string.rv_group_apart)).performClick()
+        compose.onAllNodesWithText("UDP", useUnmergedTree = true).onFirst().performClick()
+        val other = streaming.members.first { it.id != streaming.selectedId }
+        compose.onNodeWithText(other.name).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle { route = "group:${RvPolicyData.ai.id}" }
+        compose.onNodeWithText(rvText(R.string.rv_group_apart)).assertExists()
+        compose.onNodeWithText("UDP").assertDoesNotExist()
+        compose.runOnIdle { route = "group:${streaming.id}" }
+        compose.onAllNodesWithText("UDP", useUnmergedTree = true).onFirst().assertExists()
+        assertEquals(streaming.selectedId, state.choices[streaming.id]?.tcpId)
+        assertEquals(other.id, state.choices[streaming.id]?.udpId)
+        compose.onNodeWithText(rvText(R.string.rv_group_apart)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(streaming.selectedId, state.choices[streaming.id]?.udpId) }
     }
 
     @Test

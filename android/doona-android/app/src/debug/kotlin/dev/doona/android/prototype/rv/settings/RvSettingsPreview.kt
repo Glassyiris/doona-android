@@ -13,7 +13,6 @@ import dev.doona.android.feature.report.RvRedaction
 import dev.doona.android.feature.report.RvReportActions
 import dev.doona.android.feature.report.RvReportBuild
 import dev.doona.android.feature.report.RvReportScreen
-import dev.doona.android.feature.settings.RV_DEBUG_HOURS
 import dev.doona.android.feature.settings.RvAboutRoutes
 import dev.doona.android.feature.settings.RvAboutScreen
 import dev.doona.android.feature.settings.RvIntervalScreen
@@ -41,7 +40,7 @@ internal object RvSettingsPreviewRoutes {
 
 /** The sample at [route], each choosing as the real page would; [push] opens a page over it and [pop] goes back. */
 @Composable
-internal fun RvSettingsPreview(route: String, push: (String) -> Unit, pop: () -> Unit) {
+internal fun RvSettingsPreview(route: String, push: (String) -> Unit, pop: () -> Unit, level: RvLogLevel, selectLevel: (RvLogLevel) -> Unit) {
     when (route.substringBefore(':')) {
         RvSettingsPreviewRoutes.ABOUT -> RvAboutScreen(rvSampleVersions, onBack = pop, routes = rvAboutRoutes(report = { push(REPORT) }, licenses = { push(LICENSES) }))
 
@@ -50,7 +49,7 @@ internal fun RvSettingsPreview(route: String, push: (String) -> Unit, pop: () ->
             RvIntervalScreen(hours, RvData.UPDATE_INTERVALS, { hours = it }, onBack = pop, onCustom = NOT_WIRED)
         }
 
-        else -> LogLevelSample(pop)
+        else -> RvLogLevelScreen(level, selectLevel, onBack = pop)
     }
 }
 
@@ -74,27 +73,6 @@ internal fun rvUpdateSample(outcome: String): RvUpdateSample {
         }
     }
     return RvUpdateSample(update) { update = RvUpdate.Checking }
-}
-
-/**
- * 日誌等級: 除錯, once chosen, returns to 資訊 by itself after [RV_DEBUG_HOURS], as the core does; choosing it again
- * starts the hour again.
- */
-@Composable
-private fun LogLevelSample(pop: () -> Unit) {
-    var level by rememberSaveable { mutableStateOf(RvLogLevel.Info) }
-    // Each choice of 除錯 starts the hour again, so the effect is keyed on the choice, not only on the level.
-    var chosen by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(level, chosen) {
-        if (level != RvLogLevel.Debug) return@LaunchedEffect
-        delay(RV_DEBUG_HOURS * HOUR_MS)
-        level = RvLogLevel.Info
-    }
-    val select = { next: RvLogLevel ->
-        if (next == RvLogLevel.Debug) chosen++
-        level = next
-    }
-    RvLogLevelScreen(level, select, onBack = pop)
 }
 
 /**
@@ -129,6 +107,5 @@ internal const val RV_CHECK_MS = 1_200L
 /** How long the sample's report takes to write. */
 internal const val RV_BUILD_MS = 1_500L
 
-private const val HOUR_MS = 3_600_000L
 private const val NEW = "new"
 private const val FAILED = "failed"

@@ -71,7 +71,7 @@ import dev.doona.android.feature.nodes.ui.rvNodeChips
 /** A group page's taps: back, a node's row ([tap]) and its detail ([detail]), the switch, 套用到, and 測試群組. */
 internal class RvGroupActions(
     val back: () -> Unit = {},
-    val tap: (String) -> Unit = {},
+    val tap: ((String) -> Unit)? = {},
     val detail: (String) -> Unit = {},
     val apart: (Boolean) -> Unit = {},
     val apply: (RvApplyTo) -> Unit = {},
@@ -154,11 +154,14 @@ internal fun RvGroupPage(
         actions = actions.edit?.let { onEdit -> { glass -> RvGlassButton(glass, R.drawable.rv_sym_edit, edit, onEdit) } },
         bottomAction = { RvPrimaryButton(stringResource(R.string.rv_policy_test_group), actions.test) },
     ) { titleBlock ->
-        RvPageHeader(name, titleBlock, insets, caption = { Caption(group, content.score) })
+        RvPageHeader(name, titleBlock, insets, caption = {
+            Caption(group, content.score)
+            if (actions.tap == null && group.kind == RvGroupKind.Auto) RvCaption(stringResource(R.string.rv_policy_auto_note))
+        })
         RvGutter(banner = banner) {
             NetworkCard(choice, content.tcpLeaf, content.udpLeaf, actions.detail, rows = !content.score) { actions.apart(!it.apart) }
             if (content.score) ScoreCards(content, actions.detail)
-            if (choice.apart && !content.score) RvApplyCard(content.apply, actions.apply)
+            if (choice.apart && !content.score && actions.tap != null) RvApplyCard(content.apply, actions.apply)
             if (group.groups.isNotEmpty()) MemberGroupsCard(group, choice, content.score, actions.tap)
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = RvSpace.gutter)) {
@@ -178,7 +181,7 @@ internal fun RvGroupPage(
                     labels,
                     choice.tcpId,
                     searching = typed.isNotBlank(),
-                    onPick = pickNode,
+                    onPick = pickNode ?: actions.detail,
                     onDetail = actions.detail,
                     rows = RvRowsComposed(0) { Int.MAX_VALUE },
                     nowEpochMs = content.nowEpochMs,
@@ -236,7 +239,7 @@ private fun Caption(group: RvPolicyGroup, score: Boolean) {
  * choice ends on with that node's latency. A tap chooses the group as a tap on a node chooses the node.
  */
 @Composable
-private fun MemberGroupsCard(group: RvPolicyGroup, choice: RvApplyChoice, score: Boolean, onTap: (String) -> Unit) {
+private fun MemberGroupsCard(group: RvPolicyGroup, choice: RvApplyChoice, score: Boolean, onTap: ((String) -> Unit)?) {
     RvCard {
         RvCardHeader(stringResource(R.string.rv_policy_groups))
         group.groups.forEach { member ->
@@ -246,7 +249,7 @@ private fun MemberGroupsCard(group: RvPolicyGroup, choice: RvApplyChoice, score:
                 member.name.text(),
                 listOfNotNull(lead(choice, member.id, score), stringResource(member.kind.label)).joinToString(NODE_SEPARATOR),
                 member.node,
-                if (score) Modifier else Modifier.rvRowSelect(chosen, { onTap(member.id) }),
+                if (score || onTap == null) Modifier else Modifier.rvRowSelect(chosen, { onTap(member.id) }),
                 current = chosen,
             )
         }
@@ -255,15 +258,16 @@ private fun MemberGroupsCard(group: RvPolicyGroup, choice: RvApplyChoice, score:
 
 /** A node of a section: the picker's row, its name's emoji drawn as our icons, [mark] before its line. */
 @Composable
-private fun SectionRow(node: RvNode, label: String, order: Int, choice: RvApplyChoice, mark: String?, onPick: (String) -> Unit, onDetail: (String) -> Unit) {
+private fun SectionRow(node: RvNode, label: String, order: Int, choice: RvApplyChoice, mark: String?, onPick: ((String) -> Unit)?, onDetail: (String) -> Unit) {
     val shown = rvShownName(node.name)
     RvNodePickRow(
         node,
         label,
         choice.chosen(node.id),
         order,
-        onPick,
+        onPick ?: onDetail,
         onDetail = onDetail,
+        pickInMenu = onPick != null,
         title = shown.text.ifEmpty { rvMarkName(shown.mark, label) },
         lead = mark,
         mark = { current -> RvNameDisc(shown.mark, node.place.flag, current, RvNodesSize.rowFlag) },

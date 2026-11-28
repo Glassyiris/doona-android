@@ -9,6 +9,7 @@ import dev.doona.android.feature.model.RvSettingsState
 import dev.doona.android.feature.model.RvThemeMode
 import dev.doona.android.feature.report.RvReportPreview
 import dev.doona.android.feature.settings.RvAboutVersions
+import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.feature.settings.RvSettingsRoutes
 import dev.doona.android.feature.settings.RvSettingsScreen
 import dev.doona.android.feature.settings.RvThemePreviewPage
@@ -56,7 +57,8 @@ internal fun RvSettingsScreenSample(
     routes: RvSettingsRoutes = rvSettingsRoutes(),
     configRev: Int? = null,
     update: RvUpdate = RvUpdate.Idle,
-) = RvSettingsScreen(state, rvSampleVersions.app, onChange, onOpenTheme, onTab, routes, configRev?.toLong(), RvGeoData(RV_SAMPLE_GEO_SHIPPED), update)
+    logLevel: RvLogLevel = RvLogLevel.Info,
+) = RvSettingsScreen(state, rvSampleVersions.app, onChange, onOpenTheme, onTab, routes, configRev?.toLong(), RvGeoData(RV_SAMPLE_GEO_SHIPPED), update, logLevel = logLevel)
 
 /** The sample's newer release. */
 internal const val RV_SAMPLE_RELEASE = "0.2.0"

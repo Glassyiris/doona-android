@@ -2,6 +2,7 @@ package dev.doona.android.prototype.rv
 
 import android.content.ClipData
 import android.content.Intent
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,9 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.preferredFrameRate
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import dev.doona.android.data.settings.LanguageSettings
 import dev.doona.android.designsystem.rv.LocalRvTesting
 import dev.doona.android.designsystem.rv.LocalRvTestingNodes
@@ -62,10 +66,12 @@ import dev.doona.android.feature.nodes.ui.RvRowActions
 import dev.doona.android.feature.onboarding.RvWelcome
 import dev.doona.android.feature.perapp.RvPerAppScreen
 import dev.doona.android.feature.perapp.RvSave
+import dev.doona.android.feature.settings.RV_DEBUG_HOURS
 import dev.doona.android.feature.settings.RvDnsScreen
 import dev.doona.android.feature.settings.RvLanguageScreen
 import dev.doona.android.feature.settings.RvLicenseText
 import dev.doona.android.feature.settings.RvLicensesScreen
+import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.feature.settings.RvSettingsLoading
 import dev.doona.android.feature.settings.RvThemeScreen
 import dev.doona.android.feature.settings.isDark
@@ -121,11 +127,7 @@ internal enum class RvLaunch(val action: String?) {
     Nodes("dev.doona.android.prototype.rv.NODES"),
 }
 
-/**
- * The whole sample as [RvPreviewActivity] shows it, moving as [options] say: the pages on [RvStackHost], 活動 with its
- * pull-down to the node picker, and what the sample runs by itself ([RvSampleRun]). The theme follows 主題's choice and
- * cross-fades when it changes.
- */
+/** The whole sample on [RvPreviewActivity]: [RvStackHost]'s pages, 活動 with its node picker, [RvSampleRun], the chosen theme. */
 @Composable
 internal fun RvPreviewApp(options: RvMotionOptions = RvMotionOptions(), start: RvSampleStart = RvSampleStart()) {
     // 設定's 語言 row names the app's language as the phone has it (none chosen: the system's), not the sample's.
@@ -151,6 +153,20 @@ private fun RvSample(options: RvMotionOptions, start: RvSampleStart, settings: R
     val context = LocalContext.current
     var stack by rememberSaveable { mutableStateOf(start.stack(context)) }
     val policy = remember { RvPolicyPreviewState(if (start.pending) RvPolicyData.pending else emptyList()) }
+    var level by rememberSaveable { mutableStateOf(RvLogLevel.Info) }
+    var deadline by rememberSaveable { mutableStateOf<Long?>(null) }
+    val selectLevel = { next: RvLogLevel ->
+        level = next
+        deadline = if (next == RvLogLevel.Debug) SystemClock.elapsedRealtime() + RV_DEBUG_HOURS * 3_600_000L else null
+    }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(deadline, owner) {
+        val until = deadline ?: return@LaunchedEffect
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            delay(until - SystemClock.elapsedRealtime())
+            if (deadline == until) selectLevel(RvLogLevel.Info)
+        }
+    }
     // While connected the minute moves on each second.
     val running = run.status is Status.Running
     LaunchedEffect(running) { if (running) rvEverySample { run.second++ } }
@@ -187,7 +203,7 @@ private fun RvSample(options: RvMotionOptions, start: RvSampleStart, settings: R
         LocalRvRowActions provides actions,
     ) {
         RvBackToHome(stack, ACTIVITY, TABS.values.toSet()) { stack = listOf(ACTIVITY) }
-        RvStackHost(stack, onBack = pages.pop, options) { route -> RvSamplePage(route, run, options, settings, onSettings, policy, pages, start.launch == RvLaunch.Nodes) }
+        RvStackHost(stack, onBack = pages.pop, options) { route -> RvSamplePage(route, run, options, settings, onSettings, policy, pages, start.launch == RvLaunch.Nodes, level, selectLevel) }
         RvPermissionSheet(run.asks)
     }
 }
@@ -204,6 +220,8 @@ private fun RvSamplePage(
     policy: RvPolicyPreviewState,
     pages: RvSamplePages,
     picking: Boolean,
+    level: RvLogLevel,
+    selectLevel: (RvLogLevel) -> Unit,
 ) {
     when (route.substringBefore(':')) {
         TRAFFIC -> RvTrafficSample(run.activity(), RvData.session, onBack = pages.pop)
@@ -232,7 +250,7 @@ private fun RvSamplePage(
             RvNodeDetail(node, current = node.id == run.currentId, RvData.testTimes, onBack = pages.pop, onUse = { run.currentId = node.id }, onTest = {})
         }
 
-        SETTINGS -> SettingsPage(settings, onSettings, pages, route.substringAfter(':', ""))
+        SETTINGS -> SettingsPage(settings, onSettings, pages, route.substringAfter(':', ""), level)
 
         THEME -> RvThemeScreen(settings.appearance, { onSettings(settings.copy(appearance = it)) }, rvSystemSchemes(), RV_SAMPLE_THEME_PREVIEW, onBack = pages.pop)
 
@@ -243,7 +261,7 @@ private fun RvSamplePage(
 
         RvSettingsPreviewRoutes.LANGUAGE -> RvLanguageScreen(settings.language, rvSystemLanguage(), { onSettings(settings.copy(language = it)) }, onBack = pages.pop)
 
-        in RvSettingsPreviewRoutes.all -> RvSettingsPreview(route, pages.push, pages.pop)
+        in RvSettingsPreviewRoutes.all -> RvSettingsPreview(route, pages.push, pages.pop, level, selectLevel)
 
         in RvPolicyPreviewRoutes.all -> RvPolicyPreview(route, policy, settings, pages.push, pages.pop, pages.tab, run.nodes, run.subscriptions)
 
@@ -274,12 +292,9 @@ private fun OtherPage(route: String, run: RvSampleRun, options: RvMotionOptions,
     }
 }
 
-/**
- * 設定: its always-on row opens the system's VPN settings, 加到快速設定 adds the app's real tile ([rvQuickTile]),
- * DNS, 語言 and 檢視生效設定 push their pages, and 檢查更新 ends as `settings:<outcome>` says ([rvUpdateSample]).
- */
+/** 設定: always-on opens the system's VPN settings, the tile row adds [rvQuickTile], 檢查更新 ends as [outcome] says. */
 @Composable
-private fun SettingsPage(settings: RvSettingsState, onSettings: (RvSettingsState) -> Unit, pages: RvSamplePages, outcome: String) {
+private fun SettingsPage(settings: RvSettingsState, onSettings: (RvSettingsState) -> Unit, pages: RvSamplePages, outcome: String, level: RvLogLevel) {
     val context = LocalContext.current
     val tile = rvQuickTile(settings, onSettings)
     val update = rvUpdateSample(outcome)
@@ -297,7 +312,7 @@ private fun SettingsPage(settings: RvSettingsState, onSettings: (RvSettingsState
     )
     // Until the tile store answers only the page's background shows, so no row is inserted into a card already drawn.
     val added = tile.added ?: return RvSettingsLoading()
-    RvSettingsScreenSample(settings.copy(tileAdded = added), onChange = onSettings, onOpenTheme = { pages.push(THEME) }, onTab = pages.tab, routes = routes, update = update.update)
+    RvSettingsScreenSample(settings.copy(tileAdded = added), onChange = onSettings, onOpenTheme = { pages.push(THEME) }, onTab = pages.tab, routes = routes, update = update.update, logLevel = level)
 }
 
 /** 設定's 依 App, and 授權條款 with each licence's text (`license:<n>`). */
@@ -381,7 +396,7 @@ private fun ActivityPage(route: String, run: RvSampleRun, options: RvMotionOptio
                 run.activity(rememberShownSecond({ run.second }, look)), onAction, run.asks::connect, routes,
                 nodes = run.nodes, subscriptions = run.subscriptions, pull = look, hero = options.hero,
                 noSubscription = if (run.subscriptions.isEmpty()) add else null,
-                choices = policy.policy.choices,
+                choices = policy.choices.mapValues { it.value.tcpId },
             )
         },
         picker = { motion ->

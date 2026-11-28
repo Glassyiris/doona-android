@@ -76,11 +76,9 @@ internal fun RvEffectiveConfigPageSample(
     settings: RvSettingsState,
     onBack: () -> Unit,
     onRules: () -> Unit = {},
-    onCopy: () -> Unit = {},
-    onExport: () -> Unit = {},
     truncated: Boolean = false,
     banner: RvNotice? = null,
-) = RvEffectiveConfigPage(policy, onBack, onRules, onCopy, onExport, truncated, banner, rvSampleEffectiveConfig(settings).takeIf { banner == null }, settings.perApp)
+) = RvEffectiveConfigPage(policy, onBack, onRules, truncated = truncated, banner = banner, config = rvSampleEffectiveConfig(settings).takeIf { banner == null }, perApp = settings.perApp)
 
 /** 範本 on the sample: the page with every template [RvTemplateData] has. The page itself takes the list as a parameter. */
 @Composable

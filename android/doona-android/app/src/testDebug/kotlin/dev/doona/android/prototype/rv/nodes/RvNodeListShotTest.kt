@@ -119,7 +119,8 @@ class RvNodeListShotTest {
         val other = RvData.nodes.first { it.id != RvData.CURRENT_ID }
         compose.onAllNodesWithText(other.name).onFirst().performClick()
         compose.waitForIdle()
-        assertEquals(other.id, state.policy.group(RvPolicyData.main).selectedId)
+        assertEquals(other.id, state.choices[RvPolicyData.main.id]?.tcpId)
+        assertEquals(other.id, state.choices[RvPolicyData.main.id]?.udpId)
         assertEquals(1, popped)
     }
 
