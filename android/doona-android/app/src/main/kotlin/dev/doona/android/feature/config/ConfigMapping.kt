@@ -55,7 +55,7 @@ internal fun rvConfigState(config: HonkConfig, policies: HonkPolicyRead, dns: Ho
 
 /** A revision of honk's configuration db: `import`, `activate` (a restore) or `write` (an edit); honk keeps no names. */
 internal fun rvRevision(revision: HonkRevision): RvRevision = RvRevision(
-    rev = revision.revision.toInt(),
+    rev = revision.revision,
     appliedAtEpochMs = Instant.parse(revision.createdAt).toEpochMilli(),
     origin = when (revision.origin) {
         "import" -> RvRevisionOrigin.Import

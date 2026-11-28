@@ -95,10 +95,10 @@ internal enum class RvRevisionOrigin(@StringRes val label: Int) {
  */
 @Immutable
 internal data class RvRevision(
-    val rev: Int,
+    val rev: Long,
     val appliedAtEpochMs: Long,
     val origin: RvRevisionOrigin,
-    val restored: Int? = null,
+    val restored: Long? = null,
     val name: String? = null,
 ) {
     fun named(name: String?) = copy(name = name)
@@ -106,7 +106,7 @@ internal data class RvRevision(
 
 /** The rename sheet over 版本紀錄: the revision [rev] being named and the [name] typed so far. */
 @Immutable
-internal data class RvRevisionRename(val rev: Int, val name: String)
+internal data class RvRevisionRename(val rev: Long, val name: String)
 
 /**
  * What 匯入設定檔 shows after the picker: the picked [name]; refused at the budget (`source_limit`, before any parse: no

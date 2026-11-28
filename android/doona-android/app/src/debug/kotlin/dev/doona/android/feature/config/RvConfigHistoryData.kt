@@ -12,10 +12,10 @@ internal object RvConfigHistoryData {
     private const val DAY = 24 * HOUR
 
     /** The revisions the sample names. */
-    private const val HEAD = 9
-    private const val HOME = 7
-    private const val ROUTER = 6
-    private const val FIRST = 1
+    const val HEAD = 9L
+    private const val HOME = 7L
+    private const val ROUTER = 6L
+    private const val FIRST = 1L
 
     /** The applied revisions, newest first; the app keeps the latest ten, and there are nine. */
     val revisions = listOf(

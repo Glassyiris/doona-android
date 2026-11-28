@@ -33,8 +33,8 @@ class ConfigHistoryViewModelTest {
         val vm = ConfigHistoryViewModel(honk, now = { RvSampleConfig.NOW }, reads = Dispatchers.Unconfined)
         vm.retry()
         val history = checkNotNull(vm.uiState.value.value)
-        assertEquals(RvSampleConfig.HEAD, history.headRev)
-        assertEquals((RvSampleConfig.HEAD downTo 1).toList(), history.revisions.map { it.rev })
+        assertEquals(RvSampleConfig.HEAD.toLong(), history.headRev)
+        assertEquals((RvSampleConfig.HEAD.toLong() downTo 1).toList(), history.revisions.map { it.rev })
         assertEquals(RvSampleConfig.history.map { it.appliedAtEpochMs }, history.revisions.map { it.appliedAtEpochMs })
         assertEquals(RvRevisionOrigin.Restore, history.revisions[1].origin)
         assertEquals(RvRevisionOrigin.Import, history.revisions.last().origin)
@@ -68,21 +68,42 @@ class ConfigHistoryViewModelTest {
         }
         assertEquals(ErrorCode.WriteFailed, vm.exportNotice.value.failure)
         assertNull(vm.uiState.value.failure)
-        assertEquals(RvSampleConfig.HEAD, vm.uiState.value.value?.headRev)
+        assertEquals(RvSampleConfig.HEAD.toLong(), vm.uiState.value.value?.headRev)
         assertNull(vm.exported.value)
     }
 
     @Test
     fun aRevisionWithoutSourceTextCanStillBeRestored() = runTest {
-        val vm = ConfigRevisionViewModel(honk, 8, reads = UnconfinedTestDispatcher(testScheduler))
+        val path = "/api/v1/x-honk/config/revisions"
+        val rows = honk.call("GET", path, null).body.replace(Regex("""("(?:active|revision|parent)"\s*:\s*)(\d+)""")) { it.groupValues[1] + (2147483640L + it.groupValues[2].toLong()) }
+        honk.on("GET", path, 200, rows)
+        val history = ConfigHistoryViewModel(honk, reads = Dispatchers.Unconfined).also { it.retry() }
+        val selected = checkNotNull(history.uiState.value.value).revisions[1].rev
+        honk.on("POST", "$path/2147483648/activate", 202, dev.doona.android.honk.HonkFixtures.body("config-replace/queued"))
+        val vm = ConfigRevisionViewModel(honk, selected, reads = UnconfinedTestDispatcher(testScheduler))
         val view = checkNotNull(vm.uiState.value.value)
         assertEquals(RvRevisionOrigin.Restore, view.revision.origin)
         assertNull(view.files)
-        assertEquals(RvSampleConfig.HEAD, view.headRev)
+        assertEquals(2147483649L, view.headRev)
         vm.restore()
         advanceUntilIdle()
         assertTrue(vm.restored.value)
-        assertTrue(honk.calls.any { it.method == "POST" && it.path == "/api/v1/x-honk/config/revisions/8/activate" })
+        assertEquals("$path/2147483648/activate", honk.calls.last { it.method == "POST" }.path)
+    }
+
+    @Test
+    fun fileModeCanExportButTemporaryUnavailabilityIsAReadFailure() {
+        val path = "/api/v1/x-honk/config/revisions"
+        honk.on("GET", path, 404, """{"error":{"code":"capability_not_supported","message":"Configuration sources are unavailable","details":null},"request_id":"r1"}""")
+        val vm = ConfigHistoryViewModel(honk, reads = Dispatchers.Unconfined).also { it.retry() }
+        val history = checkNotNull(vm.uiState.value.value)
+        assertNull(history.headRev)
+        assertTrue(history.revisions.isEmpty())
+        vm.export()
+        assertEquals(RvSampleConfig.exported, vm.exported.value)
+        honk.on("GET", path, 503, dev.doona.android.honk.HonkFixtures.body("errors/temporarily-unavailable"))
+        vm.retry()
+        assertEquals(ErrorCode.Busy, vm.uiState.value.failure)
     }
 
     @Test
@@ -102,14 +123,6 @@ class ConfigHistoryViewModelTest {
         assertEquals(emptyList<RvSkipped>(), state.skipped)
     }
 
-    @Test
-    fun anUnreadablePickedFileLeavesTheConfigurationUntouched() {
-        val vm = ConfigOverviewViewModel(honk, reads = Dispatchers.Unconfined)
-        vm.import(null)
-        assertEquals(RvConfigImport.Failed(null), vm.imported.value)
-        assertTrue(honk.calls.none { it.method != "GET" })
-    }
-}
     @Test
     fun theOverviewKeepsOmissionsWithoutLocationsAndIgnoresNormalizations() {
         val content = "dns {\n routing {\n request {\n# first\rsecond\nsub(x) -> reject\r\nunknown(x) -> reject\nsip(bad) -> reject\nsip(192.0.2.17/24) -> reject\n }\n }\n}"
@@ -131,3 +144,11 @@ class ConfigHistoryViewModelTest {
         }
     }
 
+    @Test
+    fun anUnreadablePickedFileLeavesTheConfigurationUntouched() {
+        val vm = ConfigOverviewViewModel(honk, reads = Dispatchers.Unconfined)
+        vm.import(null)
+        assertEquals(RvConfigImport.Failed(null), vm.imported.value)
+        assertTrue(honk.calls.none { it.method != "GET" })
+    }
+}

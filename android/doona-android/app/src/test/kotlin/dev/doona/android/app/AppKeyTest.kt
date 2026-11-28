@@ -19,7 +19,7 @@ class AppKeyTest {
         GroupEditKey("g-Proxy"), MainNodeChoiceKey, RulesKey, RuleEditKey("traffic:0"), RuleEditKey(null), TemplateKey, ServiceRulesKey, TemplateImpactKey("t-1"), EffectiveConfigKey, RouteTraceKey, SubscriptionsKey, SubAddKey,
         SubDetailKey("s-1"), PerAppKey, ReportKey, AboutKey, LanguageKey, IntervalKey, LabKey, ThemeKey, DnsKey, DnsServersKey, DnsRulesKey, DnsRuleEditKey("request", "dns_request:0"), DnsRuleEditKey("response", null), LicensesKey,
         LicenseTextKey("0"), LogLevelKey, GeoIntervalKey, ConfigKey, ConfigTemplateKey, ConfigSkippedKey, ConfigSourceKey("config.dae"),
-        ConfigHistoryKey, ConfigRevisionKey(9),
+        ConfigHistoryKey, ConfigRevisionKey(2147483648L),
     )
 
     @Test
@@ -41,8 +41,8 @@ class AppKeyTest {
     fun aKeyCarriesOnlyIds() {
         keys.forEach { key ->
             val fields = key::class.java.declaredFields.filterNot { java.lang.reflect.Modifier.isStatic(it.modifiers) }
-            // An id is a string, or a configuration revision's number (schema 4's `rev`).
-            fields.forEach { assertTrue("$key: ${it.name} is ${it.type}", it.type == String::class.java || it.type == Int::class.javaPrimitiveType) }
+            // An id is a string, a line number, or a configuration revision's number (honk's 64-bit `revision`).
+            fields.forEach { assertTrue("$key: ${it.name} is ${it.type}", it.type in listOf(String::class.java, Int::class.javaPrimitiveType, Long::class.javaPrimitiveType)) }
         }
     }
 }

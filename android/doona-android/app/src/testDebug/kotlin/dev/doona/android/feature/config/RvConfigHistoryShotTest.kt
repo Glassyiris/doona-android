@@ -190,15 +190,15 @@ class RvConfigHistoryShotTest {
 
     @Test
     fun aRevisionOpensItsDiff() {
-        var opened = 0
-        compose.setContent { Themed { RvConfigHistoryPage(RvConfigHistoryData.revisions, RvConfigData.REV, RV_NOW, onBack = {}, onRevision = { opened = it }) } }
+        var opened = 0L
+        compose.setContent { Themed { RvConfigHistoryPage(RvConfigHistoryData.revisions, RvConfigHistoryData.HEAD, RV_NOW, onBack = {}, onRevision = { opened = it }) } }
         compose.onNodeWithText("第 6 版").performScrollTo().performClick()
-        assertEquals(6, opened)
+        assertEquals(6L, opened)
     }
 
     @Test
     fun aNamedRevisionShowsItsNameAndAnUnnamedOneItsNumber() {
-        compose.setContent { Themed { RvConfigHistoryPage(RvConfigHistoryData.named, RvConfigData.REV, RV_NOW, onBack = {}) } }
+        compose.setContent { Themed { RvConfigHistoryPage(RvConfigHistoryData.named, RvConfigHistoryData.HEAD, RV_NOW, onBack = {}) } }
         compose.onNodeWithText("家用").assertExists()
         compose.onNodeWithText("第 7 版").assertDoesNotExist()
         compose.onNodeWithText("第 8 版").assertExists()
@@ -207,7 +207,7 @@ class RvConfigHistoryShotTest {
     @Test
     fun aLongPressOffersRenameWhichOpensTheSheetOnThatRevision() {
         var asked: RvRevisionRename? = null
-        compose.setContent { Themed { RvConfigHistoryPage(RvConfigHistoryData.named, RvConfigData.REV, RV_NOW, onBack = {}, onRename = { asked = it }) } }
+        compose.setContent { Themed { RvConfigHistoryPage(RvConfigHistoryData.named, RvConfigHistoryData.HEAD, RV_NOW, onBack = {}, onRename = { asked = it }) } }
         compose.onNodeWithText("家用").performScrollTo().performTouchInput { longClick() }
         compose.onNodeWithText(RENAME).performClick()
         assertEquals(RvRevisionRename(7, "家用"), asked)
@@ -233,24 +233,24 @@ class RvConfigHistoryShotTest {
 
     @Test
     fun savingAnEmptyNameTakesTheNameAway() {
-        var saved: Pair<Int, String?>? = null
+        var saved: Pair<Long, String?>? = null
         var rename by mutableStateOf<RvRevisionRename?>(RvRevisionRename(7, "  "))
         compose.setContent {
-            Themed { RvConfigHistoryPage(RvConfigHistoryData.named, RvConfigData.REV, RV_NOW, onBack = {}, rename = rename, onRename = { rename = it }, onSaveName = { rev, name -> saved = rev to name }) }
+            Themed { RvConfigHistoryPage(RvConfigHistoryData.named, RvConfigHistoryData.HEAD, RV_NOW, onBack = {}, rename = rename, onRename = { rename = it }, onSaveName = { rev, name -> saved = rev to name }) }
         }
         compose.onNodeWithText(SAVE).performClick()
-        assertEquals(7 to null, saved)
+        assertEquals(7L to null, saved)
         assertEquals(null, rename)
     }
 
     @Test
     fun savingANameTrimsIt() {
-        var saved: Pair<Int, String?>? = null
+        var saved: Pair<Long, String?>? = null
         compose.setContent {
-            Themed { RvConfigHistoryPage(RvConfigHistoryData.named, RvConfigData.REV, RV_NOW, onBack = {}, rename = RvRevisionRename(8, " 回家前 "), onSaveName = { rev, name -> saved = rev to name }) }
+            Themed { RvConfigHistoryPage(RvConfigHistoryData.named, RvConfigHistoryData.HEAD, RV_NOW, onBack = {}, rename = RvRevisionRename(8, " 回家前 "), onSaveName = { rev, name -> saved = rev to name }) }
         }
         compose.onNodeWithText(SAVE).performClick()
-        assertEquals(8 to "回家前", saved)
+        assertEquals(8L to "回家前", saved)
     }
 
     /** The whole path from the list: the row's menu, the sheet's field typed into, 儲存, and the row titled by the name. */
@@ -262,7 +262,7 @@ class RvConfigHistoryShotTest {
             Themed {
                 RvConfigHistoryPage(
                     revisions,
-                    RvConfigData.REV,
+                    RvConfigHistoryData.HEAD,
                     RV_NOW,
                     onBack = {},
                     rename = rename,
@@ -382,7 +382,7 @@ class RvConfigHistoryShotTest {
     private fun Themed(content: @Composable () -> Unit) = RvTheme(seedColorScheme(Seed.Cyan.argb, false), false, content)
 
     @Composable
-    private fun History(banner: RvNotice? = null) = RvConfigHistoryPage(RvConfigHistoryData.revisions, RvConfigData.REV, RV_NOW, onBack = {}, banner = banner)
+    private fun History(banner: RvNotice? = null) = RvConfigHistoryPage(RvConfigHistoryData.revisions, RvConfigHistoryData.HEAD, RV_NOW, onBack = {}, banner = banner)
 
     /** The list under 匯出設定檔's sheet, as the sheet's window draws it. */
     @Composable
@@ -401,16 +401,16 @@ class RvConfigHistoryShotTest {
     private fun Import(state: RvImportState) = RvConfigImportPage(state, onBack = {})
 
     @Composable
-    private fun Named() = RvConfigHistoryPage(RvConfigHistoryData.named, RvConfigData.REV, RV_NOW, onBack = {})
+    private fun Named() = RvConfigHistoryPage(RvConfigHistoryData.named, RvConfigHistoryData.HEAD, RV_NOW, onBack = {})
 
     @Composable
-    private fun LongNamed() = RvConfigHistoryPage(longNamed, RvConfigData.REV, RV_NOW, onBack = {})
+    private fun LongNamed() = RvConfigHistoryPage(longNamed, RvConfigHistoryData.HEAD, RV_NOW, onBack = {})
 
     @Composable
-    private fun RevisionLongNamed() = RvConfigRevisionPage(longNamed.first { it.rev == RvConfigData.REV }, emptyList(), RV_NOW, onBack = {})
+    private fun RevisionLongNamed() = RvConfigRevisionPage(longNamed.first { it.rev == RvConfigHistoryData.HEAD }, emptyList(), RV_NOW, onBack = {})
 
     /** The named revisions with the head's name long enough to take several lines at every font size. */
-    private val longNamed = RvConfigHistoryData.named.map { if (it.rev == RvConfigData.REV) it.named(LONG_NAME) else it }
+    private val longNamed = RvConfigHistoryData.named.map { if (it.rev == RvConfigHistoryData.HEAD) it.named(LONG_NAME) else it }
 
     /** Where the menu's card goes: set by [placeMenu] once the list is laid out. */
     private var menuAt by mutableStateOf(DpOffset.Zero)
@@ -440,12 +440,12 @@ class RvConfigHistoryShotTest {
     }
 
     @Composable
-    private fun Revision(rev: Int) {
+    private fun Revision(rev: Long) {
         var restored by remember { mutableStateOf(false) }
         if (restored) History() else RvConfigRevisionPage(revision(rev), listOf(RvConfigHistoryData.restoreDiff), RV_NOW, onBack = {}, onRestore = { restored = true })
     }
 
-    private fun revision(rev: Int) = RvConfigHistoryData.named.first { it.rev == rev }
+    private fun revision(rev: Long) = RvConfigHistoryData.named.first { it.rev == rev }
 
     /** Revision 8's page under the rename sheet its 名稱 row opens (no name yet), as the sheet's window draws it. */
     @Composable
@@ -475,8 +475,8 @@ class RvConfigHistoryShotTest {
         const val LONG_NAME = "東京出差兩週：影音、AI 與遊戲走日本節點，GitHub 與 Slack 直連，其餘照家用設定"
         const val RENAME = "重新命名"
         const val NAME = "名稱"
-        const val UNNAMED = 8
-        const val HOME = 7
+        const val UNNAMED = 8L
+        const val HOME = 7L
         const val SAVE = "儲存"
         const val TYPED = "回家前"
     }

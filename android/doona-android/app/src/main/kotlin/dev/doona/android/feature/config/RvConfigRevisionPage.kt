@@ -42,7 +42,7 @@ internal fun RvConfigRevisionPage(
     onOpen: (String, RvDiffAt) -> Unit = { _, _ -> },
     rename: RvRevisionRename? = null,
     onRename: ((RvRevisionRename?) -> Unit)? = null,
-    onSaveName: ((Int, String?) -> Unit)? = null,
+    onSaveName: ((Long, String?) -> Unit)? = null,
     banner: RvNotice? = null,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
@@ -96,7 +96,7 @@ internal fun RvConfigRevisionPage(
  * it); 儲存 gives [onSaveName] the name trimmed, or null for an empty field, which takes the name away.
  */
 @Composable
-internal fun RvRevisionRenameSheet(rename: RvRevisionRename?, onRename: ((RvRevisionRename?) -> Unit)?, onSaveName: ((Int, String?) -> Unit)?) {
+internal fun RvRevisionRenameSheet(rename: RvRevisionRename?, onRename: ((RvRevisionRename?) -> Unit)?, onSaveName: ((Long, String?) -> Unit)?) {
     RvConfirmSheet(
         visible = rename != null,
         title = stringResource(R.string.rv_sub_rename),

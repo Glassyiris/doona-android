@@ -103,13 +103,13 @@ class AppRvConfigShotTest {
         }
         compose.onNodeWithText("第 8 版").performScrollTo().performClick()
         val updated = HonkFixtures.body("revisions/rv-config").replace("\"active\": 9", "\"active\": 10").replace("\"revision\": 9", "\"revision\": 10")
-        honk.on("GET", "/api/v1/x-honk/config/revisions", 503, HonkFixtures.body("errors/snapshot-unavailable"))
+        honk.on("GET", "/api/v1/x-honk/config/revisions", 503, HonkFixtures.body("errors/temporarily-unavailable"))
         compose.onNodeWithText("復原").performClick()
         compose.waitUntil(5_000) { history.uiState.value.failure != null }
         compose.onNodeWithText("無法讀取設定檔").assertExists()
         honk.on("GET", "/api/v1/x-honk/config/revisions", 200, updated)
         compose.onNodeWithText("重試").performClick()
-        compose.waitUntil(5_000) { history.uiState.value.value?.headRev == 10 }
+        compose.waitUntil(5_000) { history.uiState.value.value?.headRev == 10L }
         compose.onNodeWithText("第 10 版").assertExists()
         compose.onNodeWithText("使用中").assertExists()
         assertEquals(1, honk.calls.count { it.path.endsWith("/8/activate") })
@@ -281,7 +281,7 @@ class AppRvConfigShotTest {
 
     private companion object {
         const val APP = "app-rv"
-        const val UNNAMED = 8
+        const val UNNAMED = 8L
         const val PICKED = "router.dae"
 
         /** A pick past honk's check budget, and one within it (the sample tree's entry). */

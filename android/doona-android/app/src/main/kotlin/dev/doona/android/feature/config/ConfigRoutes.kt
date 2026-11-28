@@ -63,7 +63,7 @@ internal class ConfigRoutes(
     val skipped: () -> Unit = {},
     val effective: () -> Unit = {},
     val history: () -> Unit = {},
-    val revision: (Int) -> Unit = {},
+    val revision: (Long) -> Unit = {},
     val template: () -> Unit = {},
 )
 
@@ -337,7 +337,7 @@ internal fun ConfigHistoryRoute(viewModel: ConfigHistoryViewModel, onBack: () ->
 }
 
 @Composable
-internal fun ConfigRevisionRoute(api: NativeApi, rev: Int, onBack: () -> Unit, onRestored: () -> Unit) =
+internal fun ConfigRevisionRoute(api: NativeApi, rev: Long, onBack: () -> Unit, onRestored: () -> Unit) =
     ConfigRevisionRoute(viewModel<ConfigRevisionViewModel>(key = "rev-$rev", factory = ConfigRevisionViewModel.factory(api, rev)), onBack, onRestored)
 
 /** A revision's page; [onRestored] runs once 還原 made a new head. */

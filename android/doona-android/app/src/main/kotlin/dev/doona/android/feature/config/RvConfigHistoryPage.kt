@@ -48,14 +48,14 @@ import dev.doona.android.designsystem.rv.rvKeepTail
 @Composable
 internal fun RvConfigHistoryPage(
     revisions: List<RvRevision>,
-    headRev: Int,
+    headRev: Long?,
     nowEpochMs: Long,
     onBack: () -> Unit,
-    onRevision: (Int) -> Unit = {},
+    onRevision: (Long) -> Unit = {},
     onExport: () -> Unit = {},
     rename: RvRevisionRename? = null,
     onRename: ((RvRevisionRename?) -> Unit)? = null,
-    onSaveName: ((Int, String?) -> Unit)? = null,
+    onSaveName: ((Long, String?) -> Unit)? = null,
     banner: RvNotice? = null,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
@@ -64,6 +64,7 @@ internal fun RvConfigHistoryPage(
         RvLargeTitle(title, titleBlock, insets)
         RvGutter(banner = banner) {
             RvCard {
+                if (revisions.isEmpty()) RvSettingsRow(stringResource(R.string.rv_config_no_revisions))
                 revisions.forEach { revision ->
                     val renameRevision = onRename?.let { { it(RvRevisionRename(revision.rev, revision.name.orEmpty())) } }
                     RevisionRow(revision, revision.rev == headRev, nowEpochMs, onRevision, renameRevision)
@@ -83,7 +84,7 @@ internal fun rvRevisionMenu(onRename: (() -> Unit)?): List<RvMenuItem> =
     listOf(RvMenuItem(stringResource(R.string.rv_sub_rename), R.drawable.rv_sym_edit, enabled = onRename != null, onClick = { onRename?.invoke() }))
 
 @Composable
-private fun RevisionRow(revision: RvRevision, head: Boolean, nowEpochMs: Long, onRevision: (Int) -> Unit, onRename: (() -> Unit)?) {
+private fun RevisionRow(revision: RvRevision, head: Boolean, nowEpochMs: Long, onRevision: (Long) -> Unit, onRename: (() -> Unit)?) {
     val number = stringResource(R.string.rv_config_revision, revision.rev)
     // honk-gap:rev-restored-from
     val origin = stringResource(revision.origin.label, revision.restored?.toString() ?: RV_NO_VALUE)

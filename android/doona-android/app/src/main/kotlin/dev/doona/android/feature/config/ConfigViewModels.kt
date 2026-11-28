@@ -164,7 +164,7 @@ internal sealed interface RvConfigImport {
 
 /** 版本紀錄's content: the revisions newest first and the active one. */
 @Immutable
-internal data class RvHistory(val revisions: List<RvRevision>, val headRev: Int, val nowEpochMs: Long)
+internal data class RvHistory(val revisions: List<RvRevision>, val headRev: Long?, val nowEpochMs: Long)
 
 /**
  * 版本紀錄: honk's configuration db (`GET /x-honk/config/revisions`). 匯出設定檔 hands honk's export of the accepted
@@ -181,8 +181,13 @@ internal class ConfigHistoryViewModel(
     val exportNotice = _exportNotice.asStateFlow()
 
     override suspend fun load(): RvHistory {
-        val history = NativeRevisions(api).revisions()
-        return RvHistory(history.revisions.map(::rvRevision), history.active?.toInt() ?: 0, now())
+        val history = try {
+            NativeRevisions(api).revisions()
+        } catch (error: EngineException) {
+            if (error.code != ErrorCode.Unsupported) throw error
+            return RvHistory(emptyList(), null, now())
+        }
+        return RvHistory(history.revisions.map(::rvRevision), history.active, now())
     }
 
     fun export() {
@@ -214,12 +219,12 @@ internal class ConfigHistoryViewModel(
 
 /** One revision's page: the revision and the files restoring it changes against the active one, line by line. */
 @Immutable
-internal data class RvRevisionView(val revision: RvRevision, val files: List<RvDiffFile>?, val nowEpochMs: Long, val headRev: Int?)
+internal data class RvRevisionView(val revision: RvRevision, val files: List<RvDiffFile>?, val nowEpochMs: Long, val headRev: Long?)
 
 /** honk lists revision files by hash, without their text. Restoring activates the revision as a new head. */
 internal class ConfigRevisionViewModel(
     private val api: NativeApi,
-    private val rev: Int,
+    private val rev: Long,
     private val now: () -> Long = System::currentTimeMillis,
     reads: CoroutineDispatcher = Dispatchers.IO,
 ) : ConfigReadViewModel<RvRevisionView>(reads) {
@@ -232,21 +237,21 @@ internal class ConfigRevisionViewModel(
 
     override suspend fun load(): RvRevisionView {
         val history = NativeRevisions(api).revisions()
-        val revision = history.revisions.firstOrNull { it.revision == rev.toLong() } ?: throw EngineException(ErrorCode.NotFound)
+        val revision = history.revisions.firstOrNull { it.revision == rev } ?: throw EngineException(ErrorCode.NotFound)
         // honk-gap:rev-content
-        val head = history.active?.toInt()
+        val head = history.active
         return RvRevisionView(rvRevision(revision), if (rev == head) emptyList() else null, now(), head)
     }
 
     fun restore() {
         attempt {
-            NativeRevisions(api).activate(rev.toLong())
+            NativeRevisions(api).activate(rev)
             _restored.value = true
         }
     }
 
     companion object {
-        fun factory(api: NativeApi, rev: Int): ViewModelProvider.Factory = viewModelFactory { initializer { ConfigRevisionViewModel(api, rev) } }
+        fun factory(api: NativeApi, rev: Long): ViewModelProvider.Factory = viewModelFactory { initializer { ConfigRevisionViewModel(api, rev) } }
     }
 }
 

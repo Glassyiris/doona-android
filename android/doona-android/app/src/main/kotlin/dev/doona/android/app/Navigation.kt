@@ -106,7 +106,7 @@ data class ConfigSourceKey(val path: String, val line: Int = 0) : AppKey
 data object ConfigHistoryKey : AppKey
 
 @Serializable
-data class ConfigRevisionKey(val rev: Int) : AppKey
+data class ConfigRevisionKey(val rev: Long) : AppKey
 
 @Serializable
 data object SubscriptionsKey : AppKey
