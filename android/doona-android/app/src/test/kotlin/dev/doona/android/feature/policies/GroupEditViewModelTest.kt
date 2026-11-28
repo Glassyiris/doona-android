@@ -2,6 +2,7 @@ package dev.doona.android.feature.policies
 
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.honk.HonkFixtures
+import dev.doona.android.honk.HonkGroupOptions
 import dev.doona.android.honk.HonkGroupPolicy
 import dev.doona.android.honk.PolicyHonkFixtures
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +14,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -60,14 +60,44 @@ class GroupEditViewModelTest {
     }
 
     @Test
-    fun `a change made elsewhere is busy and the page stays`() = runTest {
-        honk.on("PATCH", "/api/v1/groups/group-proxy/config", 409, HonkFixtures.body("errors/snapshot-unavailable"))
+    fun `a stale revision reads the group again before it writes, keeping only what the user changed`() = runTest {
+        honk.on("PATCH", "/api/v1/groups/group-proxy/config", 412, HonkFixtures.body("errors/stale-revision"))
+        val vm = GroupEditViewModel(honk, "group-proxy", io = io)
+        val draft = checkNotNull(vm.uiState.value.draft)
+        vm.change(draft.copy(config = draft.config.copy(finalOutbound = "block")))
+        vm.apply()
+        advanceUntilIdle()
+        assertEquals(ErrorCode.Conflict, vm.uiState.value.writeFailure)
+        val elsewhere = HonkFixtures.body("groups/group-proxy").replace("\"config_revision\": \"17\"", "\"config_revision\": \"18\"").replace("\"default_member_id\": null", "\"default_member_id\": \"group-jp\"")
+        honk.on("GET", "/api/v1/groups/group-proxy", 200, elsewhere)
+        vm.retryWrite()
+        advanceUntilIdle()
+        assertEquals(1, honk.calls.count { it.method == "PATCH" })
+        assertEquals(null, vm.uiState.value.writeFailure)
+        assertEquals(HonkGroupOptions("group-jp", "block"), vm.uiState.value.draft?.config)
+        honk.on("PATCH", "/api/v1/groups/group-proxy/config", 202, HonkFixtures.body("group-config/patch-queued"))
+        vm.apply()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.done)
+        val patch = honk.calls.last { it.method == "PATCH" }
+        assertEquals("\"18\"", patch.headers["If-Match"])
+        assertEquals("""[{"op":"test","path":"/config/final_outbound","value":"direct"},{"op":"replace","path":"/config/final_outbound","value":"block"}]""", patch.body)
+    }
+
+    @Test
+    fun `a change honk could not take now is sent again, and a group gone leaves`() = runTest {
+        honk.on("PATCH", "/api/v1/groups/group-proxy/config", 503, HonkFixtures.body("errors/temporarily-unavailable"))
         val vm = GroupEditViewModel(honk, "group-proxy", io = io)
         val draft = checkNotNull(vm.uiState.value.draft)
         vm.change(draft.copy(config = draft.config.copy(finalOutbound = "block")))
         vm.apply()
         advanceUntilIdle()
         assertEquals(ErrorCode.Busy, vm.uiState.value.writeFailure)
-        assertFalse(vm.uiState.value.done)
+        honk.on("PATCH", "/api/v1/groups/group-proxy/config", 404, HonkFixtures.body("errors/group-not-found"))
+        vm.retryWrite()
+        advanceUntilIdle()
+        val patches = honk.calls.filter { it.method == "PATCH" }
+        assertEquals(listOf(patches[0].body, patches[0].body), patches.map { it.body })
+        assertTrue(vm.uiState.value.done)
     }
 }

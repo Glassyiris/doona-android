@@ -21,9 +21,11 @@
     <string name="rv_reason_dns_failed">DNS 查询失败。</string>
     <string name="rv_reason_storage_full">手机存储空间不足。</string>
     <string name="rv_reason_write_failed">无法写入 doona 的数据文件。</string>
-    <string name="rv_reason_conflict">已先应用较新的配置文件。</string>
+    <string name="rv_reason_conflict">读取后配置文件已更改。</string>
     <string name="rv_reason_source_limit">文件过多或过大。</string>
     <string name="rv_reason_non_native_source">这不是 honk 配置文件。</string>
     <string name="rv_reason_activation_failed">配置文件无法启用。</string>
+    <string name="rv_reason_unconfirmed">honk 未确认这项更改，更改可能已经生效。</string>
+    <string name="rv_reason_publication_degraded">新节点已应用，但 honk 的运行状态异常。</string>
     <string name="rv_sentences">%1$s%2$s</string>
 </resources>

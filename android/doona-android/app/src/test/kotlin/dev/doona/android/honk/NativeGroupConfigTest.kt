@@ -32,13 +32,15 @@ class NativeGroupConfigTest {
     }
 
     @Test
-    fun nothingChangedSendsNothingAndAFailedTestIsBusy() = runTest {
+    fun nothingChangedSendsNothingAndAFailedTestOrAStaleRevisionIsAConflict() = runTest {
         val groups = NativeGroupConfig(honk)
         val before = groups.read("group-proxy")
         groups.write("group-proxy", before, before)
         assertTrue(honk.calls.none { it.method == "PATCH" })
-        honk.on("PATCH", "/api/v1/groups/group-proxy/config", 409, HonkFixtures.body("errors/snapshot-unavailable"))
-        val failure = runCatching { groups.write("group-proxy", before, before.copy(config = HonkGroupOptions(null, "block"))) }.exceptionOrNull()
-        assertEquals(ErrorCode.Busy, (failure as EngineException).code)
+        val after = before.copy(config = HonkGroupOptions(null, "block"))
+        honk.on("PATCH", "/api/v1/groups/group-proxy/config", 409, HonkFixtures.body("errors/state-conflict"))
+        assertEquals(ErrorCode.Conflict, (runCatching { groups.write("group-proxy", before, after) }.exceptionOrNull() as EngineException).code)
+        honk.on("PATCH", "/api/v1/groups/group-proxy/config", 412, HonkFixtures.body("errors/stale-revision"))
+        assertEquals(ErrorCode.Conflict, (runCatching { groups.write("group-proxy", before, after) }.exceptionOrNull() as EngineException).code)
     }
 }

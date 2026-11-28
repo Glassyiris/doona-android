@@ -1,0 +1,18 @@
+{
+  "operation_id": "op-config-01",
+  "kind": "reload",
+  "status": "failed",
+  "created_at": "2026-11-22T06:00:00Z",
+  "started_at": "2026-11-22T06:00:00Z",
+  "finished_at": "2026-11-22T06:00:01Z",
+  "result": null,
+  "error": {
+    "code": "store_unavailable",
+    "message": "Configuration is active but was not recorded",
+    "details": {
+      "committed": true,
+      "written": false,
+      "active_generation_id": "honk-local:43"
+    }
+  }
+}

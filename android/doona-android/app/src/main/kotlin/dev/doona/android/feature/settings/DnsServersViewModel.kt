@@ -22,6 +22,7 @@ import dev.doona.android.feature.policies.dnsRulesNaming
 import dev.doona.android.feature.policies.honkUpstreams
 import dev.doona.android.feature.policies.upstreamAdded
 import dev.doona.android.feature.policies.upstreamRemoved
+import dev.doona.android.feature.rereads
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeConfig
 import dev.doona.android.honk.NativeRouting
@@ -66,7 +67,9 @@ internal class DnsServersViewModel(private val api: NativeApi, private val io: C
         viewModelScope.launch { load() }
     }
 
+    /** Reads the servers again, the failure of the last change dismissed. */
     fun retry() {
+        state.update { it.copy(failure = null) }
         viewModelScope.launch { load() }
     }
 
@@ -154,8 +157,8 @@ internal fun DnsServersRoute(api: NativeApi, onBack: () -> Unit, onRules: () -> 
 @Composable
 private fun failureBanner(failure: DnsServersFailure, viewModel: DnsServersViewModel, onRules: () -> Unit): RvNotice = when (failure) {
     is DnsServersFailure.Refused -> rvDeleteRefusedBanner(failure.name, failure.rules, onRules)
-    is DnsServersFailure.Remove -> changeBanner(stringResource(R.string.rv_list_delete_failed_title, failure.name), failure.code) { viewModel.remove(failure.name) }
-    is DnsServersFailure.Create -> changeBanner(stringResource(R.string.rv_list_create_failed_title, failure.server.name), failure.code) { viewModel.create(failure.server) }
+    is DnsServersFailure.Remove -> changeBanner(stringResource(R.string.rv_list_delete_failed_title, failure.name), failure.code) { if (failure.code.rereads) viewModel.retry() else viewModel.remove(failure.name) }
+    is DnsServersFailure.Create -> changeBanner(stringResource(R.string.rv_list_create_failed_title, failure.server.name), failure.code) { if (failure.code.rereads) viewModel.retry() else viewModel.create(failure.server) }
 }
 
 /** A change honk did not take, so nothing changed: its title, why, and 重試, which makes it again. */

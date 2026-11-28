@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "state_conflict",
+    "message": "Group patch test failed",
+    "details": null
+  },
+  "request_id": "request-write-4"
+}

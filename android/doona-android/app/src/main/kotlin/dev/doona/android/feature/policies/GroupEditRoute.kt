@@ -53,6 +53,6 @@ internal fun GroupEditRoute(viewModel: GroupEditViewModel, onBack: () -> Unit, o
         onApply = viewModel::apply,
         onOpenSource = { ui.source?.let(onOpenSource) },
         onPick = { picking = it },
-        banner = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::apply) },
+        banner = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retryWrite) },
     )
 }

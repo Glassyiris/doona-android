@@ -14,6 +14,7 @@ fun ErrorCode.messageRes(): Int = when (this) {
     ErrorCode.InvalidArgument -> R.string.error_invalid_argument
     ErrorCode.NotFound -> R.string.error_not_found
     ErrorCode.Unsupported, ErrorCode.DuplicateProviderName, ErrorCode.RequestTooLarge, ErrorCode.ProbeIncomplete -> reasonRes()
+    ErrorCode.Unconfirmed, ErrorCode.PublicationDegraded -> reasonRes()
     ErrorCode.FetchFailed -> R.string.error_fetch_failed
     ErrorCode.TooLarge -> R.string.error_too_large
     ErrorCode.ParseFailed -> R.string.error_parse_failed
@@ -53,7 +54,12 @@ fun ErrorCode.reasonRes(): Int = when (this) {
     ErrorCode.SourceLimit -> R.string.rv_reason_source_limit
     ErrorCode.NonNativeSource -> R.string.rv_reason_non_native_source
     ErrorCode.ActivationFailed -> R.string.rv_reason_activation_failed
+    ErrorCode.Unconfirmed -> R.string.rv_reason_unconfirmed
+    ErrorCode.PublicationDegraded -> R.string.rv_reason_publication_degraded
 }
+
+/** Whether a write that failed with this code may have met a change, its own or another's: read before writing again. */
+val ErrorCode.rereads: Boolean get() = this == ErrorCode.Conflict || this == ErrorCode.Unconfirmed
 
 /** A failure banner's line: why [code] failed, then [after], what stayed the same. */
 @Composable

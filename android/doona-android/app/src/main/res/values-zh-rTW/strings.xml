@@ -58,7 +58,7 @@
     <string name="error_dns_failed">DNS 查詢失敗</string>
     <string name="error_storage_full">儲存空間不足</string>
     <string name="error_write_failed">無法寫入資料檔</string>
-    <string name="error_conflict">設定檔已有較新的版本</string>
+    <string name="error_conflict">讀取後設定檔已變更</string>
     <string name="error_source_limit">檔案過多或過大</string>
     <string name="error_non_native_source">不是 honk 設定檔</string>
     <string name="error_activation_failed">設定檔無法啟用</string>

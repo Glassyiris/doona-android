@@ -46,6 +46,7 @@ import dev.doona.android.feature.model.RvRuleSource
 import dev.doona.android.feature.model.rvTemplate
 import dev.doona.android.feature.policies.RvTemplateRow
 import dev.doona.android.feature.policies.TemplateViewModel
+import dev.doona.android.feature.rereads
 import dev.doona.android.feature.settings.changeBanner
 import dev.doona.android.honk.NativeApi
 import kotlinx.coroutines.Dispatchers
@@ -346,7 +347,7 @@ internal fun ConfigRevisionRoute(viewModel: ConfigRevisionViewModel, onBack: () 
     val restored by viewModel.restored.collectAsStateWithLifecycle()
     LaunchedEffect(restored) { if (restored) onRestored() }
     val view = ui.value ?: return ConfigWaitPage(R.string.rv_config_history, onBack, readFailed(ui.failure, viewModel::retry))
-    val banner = ui.failure?.let { changeBanner(stringResource(R.string.rv_config_restore_failed), it, viewModel::restore) }
+    val banner = ui.failure?.let { changeBanner(stringResource(R.string.rv_config_restore_failed), it, if (it.rereads) viewModel::retry else viewModel::restore) }
     val restore = if (view.revision.rev == view.headRev) null else viewModel::restore
     RvConfigRevisionPage(view.revision, view.files, view.nowEpochMs, onBack, restore, banner = banner)
 }

@@ -1,6 +1,5 @@
 package dev.doona.android.honk
 
-import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -26,8 +25,9 @@ internal class NativeGroupConfig(private val api: NativeApi) {
     /**
      * Writes what [after] changes from [before], the config read. Each changed field is first tested for its value in
      * [before], and `If-Match` carries the revision [before] was read at, so a change made elsewhere since the read fails
-     * as [ErrorCode.Busy] (honk's 409 or 412) and is not overwritten. A reload that fails is [ErrorCode.InvalidArgument].
-     * Nothing changed sends nothing.
+     * as [ErrorCode.Conflict] (honk's 409 or 412) and is not overwritten; a group honk no longer has is
+     * [ErrorCode.NotFound]. A reload that fails is [ErrorCode.InvalidArgument], or [ErrorCode.Unconfirmed] when it may
+     * have landed. Nothing changed sends nothing.
      */
     suspend fun write(id: String, before: HonkGroupConfig, after: HonkGroupConfig) {
         val patch = buildJsonArray {
@@ -42,9 +42,8 @@ internal class NativeGroupConfig(private val api: NativeApi) {
         }
         if (patch.isEmpty()) return
         val headers = mapOf("Content-Type" to "application/json-patch+json", "If-Match" to "\"${before.revision}\"")
-        val reply = api.expect("PATCH", "/api/v1/groups/$id/config", patch.toString(), ErrorCode.Busy, headers)
-        val href = nativeJson.parseToJsonElement(reply).jsonObject["href"]?.jsonPrimitive?.content ?: return
-        if (api.finished(href).status == OperationStatus.Failed) throw EngineException(ErrorCode.InvalidArgument)
+        val reply = api.expect("PATCH", "/api/v1/groups/$id/config", patch.toString(), ErrorCode.Conflict, headers)
+        api.changed(nativeJson.parseToJsonElement(reply).jsonObject["href"]?.jsonPrimitive?.content ?: return)
     }
 
     private fun op(op: String, path: String, value: JsonElement): JsonObject = buildJsonObject {

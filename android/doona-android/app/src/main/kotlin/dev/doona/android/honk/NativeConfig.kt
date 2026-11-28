@@ -1,6 +1,5 @@
 package dev.doona.android.honk
 
-import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -21,7 +20,8 @@ internal class NativeConfig(private val api: NativeApi) {
 
     /**
      * Replaces [source] with [content] and waits for honk's reload. A source changed since it was read fails with
-     * [ErrorCode.Busy], so the caller reads again; text honk does not accept fails with [ErrorCode.InvalidArgument].
+     * [ErrorCode.Busy], so the caller reads again; text honk does not accept fails with [ErrorCode.InvalidArgument]; a
+     * change that may have landed anyway with [ErrorCode.Unconfirmed].
      */
     suspend fun replace(source: HonkSource, content: String) {
         replace(source.id, source.sha256, content)
@@ -31,8 +31,7 @@ internal class NativeConfig(private val api: NativeApi) {
     suspend fun replace(id: String, sha256: String, content: String) {
         val body = buildJsonObject { put("content", content) }.toString()
         val accepted = api.expect("PUT", "/api/v1/config/sources/$id", body, headers = mapOf("If-Match" to "\"$sha256\""))
-        val operation = nativeJson.decodeFromString(OperationAccepted.serializer(), accepted).href
-        if (api.finished(operation).status == OperationStatus.Failed) throw EngineException(ErrorCode.InvalidArgument)
+        api.changed(nativeJson.decodeFromString(OperationAccepted.serializer(), accepted).href)
     }
 
     /**

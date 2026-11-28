@@ -172,7 +172,9 @@ interface Engine {
  * Codes shared with the core (`plans/v1/core-api.md`). Raw details never reach the UI: they may hold subscription URLs.
  * [LocalNetwork]: the failed connection or download went to an address on the local network, which Android 17 lets doona
  * reach only with the `ACCESS_LOCAL_NETWORK` permission (ARCH D26). [StorageFull], [WriteFailed]: `state.json` was not
- * written, as the disk or the app's quota is full, or for another I/O error.
+ * written, as the disk or the app's quota is full, or for another I/O error. [Unconfirmed]: a write honk may have
+ * taken although it failed, so it is read again before it is sent again. [PublicationDegraded]: honk published a
+ * provider's new nodes but runs degraded.
  */
 enum class ErrorCode {
     Unsupported,
@@ -195,6 +197,8 @@ enum class ErrorCode {
     SourceLimit,
     NonNativeSource,
     ActivationFailed,
+    Unconfirmed,
+    PublicationDegraded,
 }
 
 class EngineException(val code: ErrorCode) : Exception(code.name)

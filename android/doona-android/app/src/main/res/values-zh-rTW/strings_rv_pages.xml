@@ -27,6 +27,7 @@
     <string name="rv_add_user_agent">User-Agent（選填）</string>
     <string name="rv_add_not_subscription">這個連結回傳的內容不是訂閱。</string>
     <string name="rv_sub_failed_title">無法更新 %1$s</string>
+    <string name="rv_sub_degraded_title">%1$s 已更新</string>
     <plurals name="rv_sub_kept_nodes">
         <item quantity="other">仍使用上次取得的 %1$d 個節點。</item>
     </plurals>

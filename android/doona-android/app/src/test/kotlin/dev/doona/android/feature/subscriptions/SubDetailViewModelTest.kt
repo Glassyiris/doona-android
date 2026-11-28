@@ -166,6 +166,19 @@ class SubDetailViewModelTest {
     }
 
     @Test
+    fun `new nodes honk published while degraded are said applied, with the count read again`() = runTest {
+        honk.on("POST", "/api/v1/providers/s1/refresh", 202, HonkFixtures.body("operations/provider-refresh-accepted"))
+        honk.on("GET", "/api/v1/operations/op-refresh", 200, HonkFixtures.body("operations/provider-refresh-degraded"))
+        val vm = detail()
+        assertEquals(32, vm.uiState.value.sub?.nodes)
+        honk.on("GET", "/api/v1/providers", 200, HonkFixtures.body("providers/rv-sample").replaceFirst("\"node_count\": 32", "\"node_count\": 7"))
+        vm.update()
+        advanceUntilIdle()
+        assertEquals(RvSubDetailFailure.Update(ErrorCode.PublicationDegraded), vm.uiState.value.sheet.failed)
+        assertEquals(7, vm.uiState.value.sub?.nodes)
+    }
+
+    @Test
     fun `an update whose fetch fails says why`() = runTest {
         honk.on("POST", "/api/v1/providers/s1/refresh", 202, HonkFixtures.body("operations/provider-refresh-accepted"))
         honk.on("GET", "/api/v1/operations/op-refresh", 200, HonkFixtures.body("operations/provider-refresh-failed"))

@@ -2,7 +2,6 @@ package dev.doona.android.honk
 
 import android.content.Context
 import dev.doona.android.R
-import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -22,8 +21,7 @@ internal class NativeRevisions(private val api: NativeApi) {
      */
     suspend fun activate(revision: Long) {
         val accepted = api.expect("POST", "/api/v1/x-honk/config/revisions/$revision/activate", "{}")
-        val operation = nativeJson.decodeFromString(OperationAccepted.serializer(), accepted).href
-        if (api.finished(operation).status == OperationStatus.Failed) throw EngineException(ErrorCode.InvalidArgument)
+        api.changed(nativeJson.decodeFromString(OperationAccepted.serializer(), accepted).href)
     }
 
     /** Goes back to the newest revision older than the active one; false when there is none. */

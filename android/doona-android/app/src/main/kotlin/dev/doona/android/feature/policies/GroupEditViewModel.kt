@@ -10,8 +10,10 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.rereads
 import dev.doona.android.honk.HonkConfig
 import dev.doona.android.honk.HonkGroupConfig
+import dev.doona.android.honk.HonkGroupOptions
 import dev.doona.android.honk.HonkSource
 import dev.doona.android.honk.MemberKind
 import dev.doona.android.honk.NativeApi
@@ -21,6 +23,7 @@ import dev.doona.android.honk.daeCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +38,7 @@ internal data class RvGroupMember(val id: String, val name: String, val group: B
 /**
  * What the group editor shows: the group's [name] and [members] as honk lists them, the file that writes them
  * ([source]), and the policy, `default` and `final` as read ([read]) and as changed ([draft]); null until read. Why a
- * write or the read failed; [done] once honk took the change.
+ * write or the read failed; [done] once honk took the change, or the group is gone.
  */
 @Immutable
 internal data class GroupEditUiState(
@@ -64,13 +67,27 @@ internal class GroupEditViewModel(
 ) : ViewModel() {
     private val state = MutableStateFlow(GroupEditUiState())
     val uiState: StateFlow<GroupEditUiState> = state.asStateFlow()
+    private var reading: Job? = null
 
     init {
         retry()
     }
 
-    fun retry() {
-        viewModelScope.launch { load() }
+    fun retry() = read()
+
+    /**
+     * The write banner's 重試: a change honk could not take now is sent again; one that met a change made elsewhere, or
+     * that honk may have taken, reads the group again first, keeping what the user changed.
+     */
+    fun retryWrite() {
+        val read = state.value.read
+        val draft = state.value.draft
+        if (state.value.writeFailure?.rereads == true && read != null && draft != null) read(read to draft) else apply()
+    }
+
+    private fun read(edit: Pair<HonkGroupConfig, HonkGroupConfig>? = null) {
+        reading?.cancel()
+        reading = viewModelScope.launch { load(edit) }
     }
 
     fun change(draft: HonkGroupConfig) = state.update { it.copy(draft = draft) }
@@ -86,12 +103,14 @@ internal class GroupEditViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                state.update { it.copy(writeFailure = error.errorCode()) }
+                val code = error.errorCode()
+                state.update { if (code == ErrorCode.NotFound) it.copy(done = true) else it.copy(writeFailure = code) }
             }
         }
     }
 
-    private suspend fun load() {
+    /** Reads the group; with [edit], the config read and the draft, the draft keeps only the fields the user changed. */
+    private suspend fun load(edit: Pair<HonkGroupConfig, HonkGroupConfig>? = null) {
         try {
             val next = withContext(io) {
                 val read = HonkPolicyRead.read(api)
@@ -104,7 +123,7 @@ internal class GroupEditViewModel(
                     outbounds = nodes.values.map { it.name } + read.groups.filter { it.id != groupId }.map { it.name },
                     source = groupSource(NativeConfig(api).config(), group.name),
                     read = config,
-                    draft = config,
+                    draft = edit?.let { (before, draft) -> kept(config, before, draft) } ?: config,
                 )
             }
             state.value = next
@@ -120,6 +139,12 @@ internal class GroupEditViewModel(
             initializer { GroupEditViewModel(api, groupId) }
         }
     }
+}
+
+/** [fresh] with the fields [draft] changed from [before] laid over it. */
+private fun kept(fresh: HonkGroupConfig, before: HonkGroupConfig, draft: HonkGroupConfig): HonkGroupConfig {
+    fun <T> pick(field: (HonkGroupConfig) -> T): T = if (field(draft) != field(before)) field(draft) else field(fresh)
+    return fresh.copy(policy = pick { it.policy }, config = HonkGroupOptions(pick { it.config.defaultMemberId }, pick { it.config.finalOutbound }))
 }
 
 /** The path of the file whose top-level `group { }` block writes the group [name], else the entry file. */

@@ -29,6 +29,7 @@
     <string name="rv_add_user_agent">User-Agent (optional)</string>
     <string name="rv_add_not_subscription">This link did not return a subscription.</string>
     <string name="rv_sub_failed_title">Could not update %1$s</string>
+    <string name="rv_sub_degraded_title">%1$s updated</string>
     <plurals name="rv_sub_kept_nodes">
         <item quantity="one">The node from the last update stays in use.</item>
         <item quantity="other">The %1$d nodes from the last update stay in use.</item>

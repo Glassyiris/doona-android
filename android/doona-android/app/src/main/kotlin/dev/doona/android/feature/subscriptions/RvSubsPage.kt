@@ -166,16 +166,20 @@ internal fun RvSubsPage(
 
 /**
  * The banner of a subscription whose last update failed, an error: why ([code]), that it keeps its last nodes, and 重試
- * updates it again.
+ * updates it again. New nodes honk published while it runs degraded are a warning that says so; an update honk did not
+ * confirm says only that. Neither claims a node count: the page's own count is read again.
  */
 @Composable
 internal fun rvFailedBanner(sub: RvSubscription, code: ErrorCode, onRetry: () -> Unit) = RvNotice(
-    RvNoticeKind.Error,
-    stringResource(R.string.rv_sub_failed_title, sub.name),
-    if (code == ErrorCode.FetchFailed && sub.lastFetchError != null) {
-        stringResource(R.string.rv_sentences, stringResource(R.string.rv_recent_fetch_error, stringResource(sub.lastFetchError.reasonRes())), pluralStringResource(R.plurals.rv_sub_kept_nodes, sub.nodes, sub.nodes))
-    } else {
-        rvReasonLine(code, pluralStringResource(R.plurals.rv_sub_kept_nodes, sub.nodes, sub.nodes))
+    if (code == ErrorCode.PublicationDegraded) RvNoticeKind.Warning else RvNoticeKind.Error,
+    stringResource(if (code == ErrorCode.PublicationDegraded) R.string.rv_sub_degraded_title else R.string.rv_sub_failed_title, sub.name),
+    when {
+        code == ErrorCode.PublicationDegraded || code == ErrorCode.Unconfirmed -> stringResource(code.reasonRes())
+
+        code == ErrorCode.FetchFailed && sub.lastFetchError != null ->
+            stringResource(R.string.rv_sentences, stringResource(R.string.rv_recent_fetch_error, stringResource(sub.lastFetchError.reasonRes())), pluralStringResource(R.plurals.rv_sub_kept_nodes, sub.nodes, sub.nodes))
+
+        else -> rvReasonLine(code, pluralStringResource(R.plurals.rv_sub_kept_nodes, sub.nodes, sub.nodes))
     },
     stringResource(R.string.rv_retry),
     onRetry,

@@ -37,6 +37,20 @@ class NativeConfigTest {
     }
 
     @Test
+    fun aChangeHonkMayHaveTakenIsUnconfirmed() = runTest {
+        val config = NativeConfig(honk)
+        val source = config.config().sources.single()
+        honk.on("GET", "/api/v1/operations/op-config-01", 200, HonkFixtures.body("operations/config-store-unavailable"))
+        assertEquals(ErrorCode.Unconfirmed, failure { config.replace(source, "") })
+        honk.on("GET", "/api/v1/operations/op-config-01", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        assertEquals(ErrorCode.Unconfirmed, failure { config.replace(source, "") })
+        honk.on("PUT", "/api/v1/config/sources/source-main", 503, HonkFixtures.body("errors/config-written-unavailable"))
+        assertEquals(ErrorCode.Unconfirmed, failure { config.replace(source, "") })
+        honk.on("PUT", "/api/v1/config/sources/source-main", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        assertEquals(ErrorCode.Busy, failure { config.replace(source, "") })
+    }
+
+    @Test
     fun readsDatabaseRevisionsAboveIntRangeAndKeepsFileRevisionsNull() {
         val body = HonkFixtures.body("config/rv-config")
         val config = NativeConfig(honk)

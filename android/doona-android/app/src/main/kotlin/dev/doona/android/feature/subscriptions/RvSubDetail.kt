@@ -98,7 +98,9 @@ internal fun RvSubDetail(
         bottomAction = { RvPrimaryButton(stringResource(R.string.rv_sub_update_now), onUpdate) },
     ) { titleBlock ->
         RvLargeTitle(sub.name, titleBlock, insets)
-        RvGutter(banner = readFailure ?: state.failed?.let { rvSubDetailBanner(sub, it, onUpdate, onUserAgent, onDelete) }) { KeyStats(sub) }
+        // honk's published nodes stay said when the read after them failed.
+        val degraded = (state.failed as? RvSubDetailFailure.Update)?.takeIf { it.code == ErrorCode.PublicationDegraded }
+        RvGutter(banner = degraded?.let { rvFailedBanner(sub, it.code, onUpdate) } ?: readFailure ?: state.failed?.let { rvSubDetailBanner(sub, it, onUpdate, onUserAgent, onDelete) }) { KeyStats(sub) }
         RvSectionTitle(stringResource(R.string.rv_sub_updates), Modifier.padding(horizontal = RvSpace.gutter))
         RvGutter { UpdatesCard(sub.userAgent ?: RV_NO_VALUE.takeIf { readFailure != null }) { onChange(state.copy(sheet = RvSubSheet.UserAgent, userAgent = sub.userAgent.orEmpty())) } }
         RvSectionTitle(stringResource(R.string.rv_sub_section), Modifier.padding(horizontal = RvSpace.gutter))

@@ -96,7 +96,8 @@ internal class NativeCatalog(private val api: NativeApi) {
     private suspend fun <T> resource(body: String, serializer: KSerializer<T>, fetchId: String? = null): T {
         val json = nativeJson.parseToJsonElement(body).jsonObject
         if ("operation_id" !in json) return nativeJson.decodeFromJsonElement(serializer, json)
-        val operation = api.finished(nativeJson.decodeFromJsonElement(OperationAccepted.serializer(), json).href)
+        val href = nativeJson.decodeFromJsonElement(OperationAccepted.serializer(), json).href
+        val operation = if (fetchId == null) api.finished(href) else unconfirmed { api.finished(href) }
         if (operation.status == OperationStatus.Failed) {
             val failure = checkNotNull(operation.error)
             // A refresh's failed fetch names its stage only in the provider's last_error.
@@ -117,7 +118,8 @@ internal class NativeCatalog(private val api: NativeApi) {
 
 /**
  * A failed fetch names its stage; one that fetched text honk could not read is [ErrorCode.ParseFailed]. An operation
- * whose change honk could not record in its configuration store (`store_unavailable`) is [ErrorCode.WriteFailed].
+ * whose change honk could not record in its configuration store (`store_unavailable`) is [ErrorCode.WriteFailed]; a
+ * refresh whose new nodes honk published while it runs degraded is [ErrorCode.PublicationDegraded].
  */
 internal fun SafeError.errorCode(): ErrorCode = when {
     code == "fetch_failed" -> when ((details?.get("stage") as? JsonPrimitive)?.content) {
@@ -129,6 +131,8 @@ internal fun SafeError.errorCode(): ErrorCode = when {
     code == "route_unavailable" -> ErrorCode.FetchFailed
 
     code == "store_unavailable" -> ErrorCode.WriteFailed
+
+    code == "publication_degraded" -> ErrorCode.PublicationDegraded
 
     else -> ErrorCode.Internal
 }

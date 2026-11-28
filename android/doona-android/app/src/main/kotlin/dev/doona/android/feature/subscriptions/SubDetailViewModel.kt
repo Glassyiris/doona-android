@@ -94,7 +94,7 @@ internal class SubDetailViewModel(
 
     /** Updates through honk (重試 on the banner, again); a refusal shows the banner, saying why. */
     fun update() = call({ code ->
-        if (code == ErrorCode.FetchFailed || code == ErrorCode.ParseFailed || code == ErrorCode.TooLarge) load()
+        if (code == ErrorCode.FetchFailed || code == ErrorCode.ParseFailed || code == ErrorCode.TooLarge || code == ErrorCode.PublicationDegraded) load()
         RvSubDetailFailure.Update(code)
     }, then = { load() }) { catalog.refreshProvider(id) }
 

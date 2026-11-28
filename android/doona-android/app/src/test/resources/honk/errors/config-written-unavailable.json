@@ -1,0 +1,12 @@
+{
+  "error": {
+    "code": "temporarily_unavailable",
+    "message": "Configuration coordinator is unavailable",
+    "details": {
+      "committed": false,
+      "written": true,
+      "stage": "engine_unavailable"
+    }
+  },
+  "request_id": "request-write-3"
+}
