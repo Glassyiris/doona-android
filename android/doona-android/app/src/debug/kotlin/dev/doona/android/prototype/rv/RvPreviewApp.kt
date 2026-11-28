@@ -315,12 +315,12 @@ private fun SettingsPage(settings: RvSettingsState, onSettings: (RvSettingsState
     RvSettingsScreenSample(settings.copy(tileAdded = added), onChange = onSettings, onOpenTheme = { pages.push(THEME) }, onTab = pages.tab, routes = routes, update = update.update, logLevel = level)
 }
 
-/** 設定's 依 App, and 授權條款 with each licence's text (`license:<n>`). */
+/** 設定's 依 App, and 授權條款 (其他元件 at `licenses:others`) with each licence's text (`license:<n>`). */
 @Composable
 private fun AboutAppsPage(route: String, settings: RvSettingsState, onSettings: (RvSettingsState) -> Unit, pages: RvSamplePages) {
     when (route.substringBefore(':')) {
         PERAPP -> PerAppPage(route, settings, onSettings, pages)
-        LICENSES -> RvLicensesScreen(onOpen = { pages.push("$LICENSE:$it") }, onBack = pages.pop)
+        LICENSES -> RvLicensesScreen(onOpen = { pages.push("$LICENSE:$it") }, onBack = pages.pop, onOthers = { pages.push("$LICENSES:$OTHERS") }, others = route == "$LICENSES:$OTHERS")
         else -> rvLicenseEntries().getOrNull(route.substringAfter(':').toInt())?.let { RvLicenseText(it, onBack = pages.pop) }
     }
 }
@@ -591,6 +591,7 @@ private const val REPORT_FAILED = "failed"
 internal const val PERAPP = "perapp"
 internal const val LICENSES = "licenses"
 internal const val LICENSE = "license"
+private const val OTHERS = "others"
 internal const val CONNECTIONS = "connections"
 internal const val CONNECTION = "connection"
 internal const val GALLERY = "gallery"

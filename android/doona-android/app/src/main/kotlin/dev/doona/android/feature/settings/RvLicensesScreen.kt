@@ -13,6 +13,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
@@ -72,32 +73,48 @@ internal data class RvLicense(
 }
 
 internal object RvLicenses {
-    fun all(assets: AssetManager): List<RvLicense> {
+    /** The curated rows, each a component or family: its name on the page, and the index names it covers. */
+    private val CURATED = mapOf(
+        "AndroidX" to "androidx.*",
+        "BoringSSL" to "BoringSSL",
+        "Bootstrap Icons" to "Bootstrap Icons brand marks",
+        "circle-flags" to "circle-flags",
+        "honk" to "honk-*",
+        "Inter" to "Inter",
+        "Jetpack Compose" to "androidx.compose.*",
+        "Kotlin" to "org.jetbrains.kotlin:kotlin-stdlib",
+        "kotlinx.coroutines" to "org.jetbrains.kotlinx:kotlinx-coroutines-*",
+        "kotlinx.serialization" to "org.jetbrains.kotlinx:kotlinx-serialization-*",
+        "Material Symbols" to "Material Symbols Rounded",
+        "Noto Sans TC" to "Noto Sans TC",
+        "serde" to "serde",
+        "tokio" to "tokio",
+    )
+
+    fun all(assets: AssetManager): List<RvLicense> = read(assets) { entries, ranges ->
+        CURATED.map { (name, pattern) -> license(name, entries.filter { covers(pattern, it.getString("name")) }, ranges) }
+    }
+
+    /** 其他元件: every component no curated row covers, by name, its versions in one row (owner, q-licenses-rest 2026-11-29). */
+    fun rest(assets: AssetManager): List<RvLicense> = read(assets) { entries, ranges ->
+        entries.filter { entry -> CURATED.values.none { covers(it, entry.getString("name")) } }
+            .groupBy { it.getString("name") }
+            .toSortedMap(String.CASE_INSENSITIVE_ORDER)
+            .map { (name, matches) -> license(name, matches, ranges) }
+    }
+
+    /** How many curated rows there are: the brand marks' place in [rvLicenseEntries]. */
+    val curatedCount: Int get() = CURATED.size
+
+    private fun covers(pattern: String, id: String) = if (pattern.endsWith('*')) id.startsWith(pattern.dropLast(1)) else id == pattern
+
+    private fun license(name: String, entries: List<JSONObject>, ranges: JSONObject) =
+        RvLicense(name, entries.map { it.getString("license") }.distinct().joinToString(" / "), entries, ranges)
+
+    private fun <T> read(assets: AssetManager, rows: (List<JSONObject>, JSONObject) -> T): T {
         val index = JSONObject(assets.open("licenses/index.json").bufferedReader().use { it.readText() })
         val components = index.getJSONArray("components")
-        val entries = List(components.length(), components::getJSONObject)
-        return mapOf(
-            "AndroidX" to "androidx.*",
-            "BoringSSL" to "BoringSSL",
-            "Bootstrap Icons" to "Bootstrap Icons brand marks",
-            "circle-flags" to "circle-flags",
-            "honk" to "honk-*",
-            "Inter" to "Inter",
-            "Jetpack Compose" to "androidx.compose.*",
-            "Kotlin" to "org.jetbrains.kotlin:kotlin-stdlib",
-            "kotlinx.coroutines" to "org.jetbrains.kotlinx:kotlinx-coroutines-*",
-            "kotlinx.serialization" to "org.jetbrains.kotlinx:kotlinx-serialization-*",
-            "Material Symbols" to "Material Symbols Rounded",
-            "Noto Sans TC" to "Noto Sans TC",
-            "serde" to "serde",
-            "tokio" to "tokio",
-        ).map { (name, pattern) ->
-            val matches = entries.filter {
-                val id = it.getString("name")
-                if (pattern.endsWith('*')) id.startsWith(pattern.dropLast(1)) else id == pattern
-            }
-            RvLicense(name, matches.map { it.getString("license") }.distinct().joinToString(" / "), matches, index.getJSONObject("ranges"))
-        }
+        return rows(List(components.length(), components::getJSONObject), index.getJSONObject("ranges"))
     }
 }
 
@@ -113,26 +130,42 @@ internal fun rvBrandMarks(): RvLicense = RvLicense(
     notice = R.string.rv_license_brand_marks_text,
 )
 
-/** The page's entries in its order: the components, then the brand marks. [RvLicensesScreen]'s `onOpen` indexes it. */
+/**
+ * Every entry with a text, in this order: the curated components, the brand marks, then 其他元件's components. Both
+ * pages' `onOpen` index it.
+ */
 @Composable
 internal fun rvLicenseEntries(): List<RvLicense> {
     val assets = LocalContext.current.assets
-    return remember(assets) { RvLicenses.all(assets) } + rvBrandMarks()
+    return remember(assets) { RvLicenses.all(assets) } + rvBrandMarks() + remember(assets) { RvLicenses.rest(assets) }
 }
 
 /**
- * 開放原始碼授權, a page of 設定's 關於, in DNS's language: one card of the components, each its name over its licence with no
- * glyph, as DNS's 自訂 row, and the brand marks last; a row opens its text ([onOpen], an index of [rvLicenseEntries]).
+ * 開放原始碼授權, a page of 設定's 關於, in DNS's language: one card of the curated components, each its name over its
+ * licence with no glyph, as DNS's 自訂 row, then 其他元件 with how many it holds ([onOthers]), and the brand marks last. A
+ * row opens its text ([onOpen], an index of [rvLicenseEntries]). With [others] the page is 其他元件's: its components'
+ * rows alone.
  */
 @Composable
-internal fun RvLicensesScreen(onOpen: (Int) -> Unit, onBack: () -> Unit) {
+internal fun RvLicensesScreen(onOpen: (Int) -> Unit, onBack: () -> Unit, onOthers: () -> Unit = {}, others: Boolean = false) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-    val title = stringResource(R.string.rv_settings_licenses)
+    val title = stringResource(if (others) R.string.rv_license_others else R.string.rv_settings_licenses)
     RvScrollPage(title, insets, onBack = onBack, end = RvPageEnd.Inset(RvSettingsSpace.bottom)) { titleBlock ->
         RvLargeTitle(title, titleBlock, insets)
         RvSettingsColumn {
             val entries = rvLicenseEntries()
-            RvSettingsCard { entries.forEachIndexed { i, it -> RvSettingsNavRow(it.name, null, { onOpen(i) }, it.license, titleKeepWords = false, subtitleKeepWords = false) } }
+            val brand = RvLicenses.curatedCount
+            val row: @Composable (Int) -> Unit = { i -> RvSettingsNavRow(entries[i].name, null, { onOpen(i) }, entries[i].license, titleKeepWords = false, subtitleKeepWords = false) }
+            RvSettingsCard {
+                if (others) {
+                    for (i in brand + 1 until entries.size) row(i)
+                } else {
+                    for (i in 0 until brand) row(i)
+                    val count = entries.size - brand - 1
+                    RvSettingsNavRow(stringResource(R.string.rv_license_others), null, onOthers, pluralStringResource(R.plurals.rv_license_others_count, count, count))
+                    row(brand)
+                }
+            }
         }
     }
 }

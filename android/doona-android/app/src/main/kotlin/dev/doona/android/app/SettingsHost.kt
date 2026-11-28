@@ -289,7 +289,8 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<N
         val context = LocalContext.current
         LabRoute(rememberSettingsStore(), onBack = { backStack.pop(key) }, onRestart = { restartApp(context) })
     }
-    entry<LicensesKey> { key -> RvLicensesScreen(onOpen = { backStack.push(LicenseTextKey(it.toString())) }, onBack = { backStack.pop(key) }) }
+    entry<LicensesKey> { key -> RvLicensesScreen(onOpen = { backStack.push(LicenseTextKey(it.toString())) }, onBack = { backStack.pop(key) }, onOthers = { backStack.push(OtherLicensesKey) }) }
+    entry<OtherLicensesKey> { key -> RvLicensesScreen(onOpen = { backStack.push(LicenseTextKey(it.toString())) }, onBack = { backStack.pop(key) }, others = true) }
     entry<LicenseTextKey> { key -> RvLicenseText(rvLicenseEntries()[key.index.toInt()], onBack = { backStack.pop(key) }) }
 }
 

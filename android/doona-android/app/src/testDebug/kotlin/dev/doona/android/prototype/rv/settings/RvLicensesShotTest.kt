@@ -28,7 +28,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * 授權條款 (`proto-rv-licenses-*`, the whole page at each font size) and tokio's licence as its text page opens it
+ * 授權條款 (`proto-rv-licenses-*`, the whole page at each font size), the first screen of its 其他元件
+ * (`proto-rv-licenses-others-*`), and tokio's licence as its text page opens it
  * (`proto-rv-license-text-*`, the phone's first screen), light, dark, fs115 and fs200; that a row opens its component's
  * text; that every component's text is in the assets; and how a licence file becomes paragraphs. The brand marks'
  * entry, last on the page, and its notice (`proto-rv-license-brand-marks-*`), also in English and Simplified Chinese.
@@ -55,6 +56,8 @@ class RvLicensesShotTest {
     @Test
     @Config(qualifiers = LONG_PAGE_FS200)
     fun licensesFs200() = compose.rvShot("licenses", dark = false, before = { assertWhole() }, fontScale = RV_FS200) { Licenses() }
+
+    @Test fun othersLight() = compose.rvShot("licenses-others", dark = false) { RvLicensesScreen(onOpen = {}, onBack = {}, others = true) }
 
     @Test fun textLight() = compose.rvShot("license-text", dark = false) { Tokio() }
 
@@ -92,14 +95,31 @@ class RvLicensesShotTest {
     @Test
     fun everyComponentHasItsText() {
         val assets = RuntimeEnvironment.getApplication().assets
-        for (license in RvLicenses.all(assets)) {
+        for (license in RvLicenses.all(assets) + RvLicenses.rest(assets)) {
             val text = license.text(assets)
             if (license.name == "tokio") assertTrue(text.contains("Copyright (c) Tokio Contributors"))
             if (license.name == "BoringSSL") assertTrue(text.contains("Neither the name of Google Inc."))
             if (license.name == "Kotlin") assertTrue(text.contains("org.jetbrains.kotlin:kotlin-stdlib: Apache-2.0 AND BSD-3-Clause AND BSL-1.0"))
             if (license.name == "AndroidX") assertTrue(text.contains("androidx.datastore:datastore-preferences-external-protobuf: BSD-3-Clause"))
+            if (license.name == "ring") assertTrue(text.contains("ring: Apache-2.0 AND ISC") && text.contains("ring: LICENSE-BoringSSL"))
             assertTrue("${license.name}'s text is empty", text.isNotBlank())
         }
+    }
+
+    /** 其他元件 opens the components no curated row covers: with the curated ones, every component of the index. */
+    @Test
+    @Config(qualifiers = LONG_PAGE)
+    fun theOtherComponentsRowListsTheRest() {
+        val assets = RuntimeEnvironment.getApplication().assets
+        var others = false
+        compose.setContent { RvTheme(seedColorScheme(Seed.Cyan.argb, false), false) { RvLicensesScreen(onOpen = {}, onBack = {}, onOthers = { others = true }) } }
+        compose.onNodeWithText("其他元件").performClick()
+        assertTrue(others)
+        val index = org.json.JSONObject(assets.open("licenses/index.json").bufferedReader().use { it.readText() }).getJSONArray("components")
+        val names = List(index.length()) { index.getJSONObject(it).getString("name") }.toSet()
+        val curated = RvLicenses.all(assets).flatMap { it.text(assets).split("\n\n") }
+        val covered = names.filter { name -> curated.any { it.startsWith("$name: ") } }.toSet()
+        assertEquals(names - covered, RvLicenses.rest(assets).map { it.name }.toSet())
     }
 
     /** The brand marks are the page's last entry; their text is the trademark notice, then each source with its licence. */
@@ -139,8 +159,8 @@ class RvLicensesShotTest {
 
     private companion object {
         /** As tall as the whole 授權條款 page at each font size, so its last row shows as the phone shows it. */
-        const val LONG_PAGE = "+h1464dp"
-        const val LONG_PAGE_FS115 = "+h1472dp"
-        const val LONG_PAGE_FS200 = "+h2042dp"
+        const val LONG_PAGE = "+h1546dp"
+        const val LONG_PAGE_FS115 = "+h1554dp"
+        const val LONG_PAGE_FS200 = "+h2149dp"
     }
 }

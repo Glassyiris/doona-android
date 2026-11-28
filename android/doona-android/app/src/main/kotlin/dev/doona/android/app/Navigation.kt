@@ -174,6 +174,10 @@ data object GeoIntervalKey : AppKey
 @Serializable
 data object LicensesKey : AppKey
 
+/** 其他元件 on 授權: the components no curated row covers. */
+@Serializable
+data object OtherLicensesKey : AppKey
+
 /** One licence's text, by its place in 授權's list. */
 @Serializable
 data class LicenseTextKey(val index: String) : AppKey

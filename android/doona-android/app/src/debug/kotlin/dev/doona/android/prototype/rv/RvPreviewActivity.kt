@@ -174,9 +174,9 @@ internal data class RvSampleStart(
             when (name) {
                 CONNECTION -> index in RvPolicyData.connections.indices
 
-                LICENSE -> index in 0..RvLicenses.all(context.assets).size
+                // Brand marks follow the curated components, then 其他元件's.
+                LICENSE -> index in 0..RvLicenses.all(context.assets).size + RvLicenses.rest(context.assets).size
 
-                // Brand marks follow the components.
                 policy.EDIT -> index in 0 until RvPolicyData.allRules.lastIndex
 
                 policy.RULE -> route == name || index in RvPolicyData.connections.indices
