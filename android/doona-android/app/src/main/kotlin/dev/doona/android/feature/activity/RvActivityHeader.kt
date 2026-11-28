@@ -66,6 +66,7 @@ import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvRouteMode
+import dev.doona.android.feature.nodes.ui.rvNodeTitle
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collectLatest
 
@@ -164,7 +165,7 @@ private fun MainNodeFigure(state: RvActivityState, mode: RvRouteMode, nodes: Lis
             RvHero(whole, figure?.removePrefix(whole).orEmpty())
             Spacer(Modifier.height(RvSpace.subGap))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RvSpace.tight)) {
-                RvText(node?.name ?: RV_NO_VALUE, Rv.type.sub, color = Rv.colors.textSecondary)
+                RvText(node?.let { rvNodeTitle(it.name, listed?.place) } ?: RV_NO_VALUE, Rv.type.sub, color = Rv.colors.textSecondary)
                 RvDelta(listed?.changeMs?.takeUnless { node.failed })
             }
         }

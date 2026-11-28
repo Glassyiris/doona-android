@@ -35,7 +35,6 @@ import dev.doona.android.designsystem.rv.RvConfirmSheet
 import dev.doona.android.designsystem.rv.RvControlCard
 import dev.doona.android.designsystem.rv.RvControlRow
 import dev.doona.android.designsystem.rv.RvEmptyState
-import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvGlassButton
 import dev.doona.android.designsystem.rv.RvGutter
@@ -80,9 +79,11 @@ import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.model.rvNodeGroups
 import dev.doona.android.feature.model.text
 import dev.doona.android.feature.nodes.ui.NODE_SEPARATOR
+import dev.doona.android.feature.nodes.ui.RvNodeDisc
 import dev.doona.android.feature.nodes.ui.RvNodeGroups
 import dev.doona.android.feature.nodes.ui.RvNodeListControls
 import dev.doona.android.feature.nodes.ui.rememberRvNodeTitles
+import dev.doona.android.feature.nodes.ui.rvNodeTitle
 
 /**
  * Where the 策略 tab leads: a group's page, the main node's picker, all rules, the template, a new rule, the other tabs,
@@ -257,7 +258,7 @@ private fun PolicySkeleton(state: RvPolicyState, profile: RvPolicyProfile?) {
             val main = profile?.main?.let(state::group)
             RvSkeletonCard {
                 RvSkeletonHeader(stringResource(R.string.rv_main_node))
-                RvSkeletonRow(0, RvSkeletonText.Mixed, RvSkeletonEnd.Latency, title = main?.selected?.name, subtitleText = main?.let { mainLine(it) }, titleKeepWords = false)
+                RvSkeletonRow(0, RvSkeletonText.Mixed, RvSkeletonEnd.Latency, title = main?.selected?.let { rvNodeTitle(it) }, subtitleText = main?.let { mainLine(it) }, titleKeepWords = false)
             }
             RvSkeletonCard {
                 RvSkeletonHeader(stringResource(R.string.rv_policy_groups))
@@ -270,7 +271,7 @@ private fun PolicySkeleton(state: RvPolicyState, profile: RvPolicyProfile?) {
                         chevron = true,
                         title = group?.name?.text(),
                         subtitleText = group?.let { groupLine(it) },
-                        endText = group?.selected?.name,
+                        endText = group?.selected?.let { rvNodeTitle(it) },
                         titleKeepWords = false,
                     )
                 }
@@ -303,8 +304,14 @@ private fun MainCard(main: RvPolicyGroup, onOpen: () -> Unit) {
             RvRow({ RvIconDisc(main.kind.glyph, current = true) }, main.name.text(), mainLine(main), onClick = onOpen, titleKeepWords = false)
         } else {
             RvRow(
-                { RvFlag(node.place.flag, RvSize.rowDisc, current = true) },
-                node.name,
+                {
+                    if (main.tcpLeaf?.place?.mapped == true && main.udpLeaf?.place?.mapped == true && main.tcpLeaf.place != main.udpLeaf.place) {
+                        RvIconDisc(main.kind.glyph, current = true)
+                    } else {
+                        RvNodeDisc(node, RvSize.rowDisc, current = true)
+                    }
+                },
+                rvNodeTitle(node),
                 mainLine(main),
                 onClick = onOpen,
                 titleKeepWords = false,

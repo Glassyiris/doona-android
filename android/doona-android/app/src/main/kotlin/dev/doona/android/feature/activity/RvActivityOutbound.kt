@@ -16,19 +16,22 @@ import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvChevron
 import dev.doona.android.designsystem.rv.RvChoiceLine
-import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvLatencyChange
 import dev.doona.android.designsystem.rv.RvMotion
+import dev.doona.android.designsystem.rv.RvNameDisc
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvSeeAll
 import dev.doona.android.designsystem.rv.RvSize
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.rememberRvFormat
+import dev.doona.android.designsystem.rv.rvShownName
 import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvRouteMode
+import dev.doona.android.feature.nodes.ui.RvNodeDisc
+import dev.doona.android.feature.nodes.ui.rvNodeTitle
 
 /**
  * The outbound card (item 24), in the 最快節點 card's rows, four at most: the mode, then in
@@ -50,8 +53,8 @@ internal fun OutboundCard(state: RvActivityState, mode: RvRouteMode, routes: RvA
             val listed = node?.let { at -> nodes.firstOrNull { it.id == at.id } }
             RvRow(
                 // The node in use: its flag carries the current node's check.
-                { RvFlag(listed?.place?.flag, RvSize.rowDisc, current = node != null) },
-                node?.name ?: RV_NO_VALUE,
+                { RvNameDisc(node?.let { rvShownName(it.name).mark }, listed?.place?.flag, current = node != null) },
+                node?.let { rvNodeTitle(it.name, listed?.place) } ?: RV_NO_VALUE,
                 stringResource(if (mode == RvRouteMode.Rule) R.string.rv_main_node else R.string.nav_nodes),
                 onClick = node?.let { at -> { routes.node(at.id) } },
                 titleKeepWords = false,
@@ -87,12 +90,12 @@ private fun RuleRow(rule: RvActivityRule, cards: RvActivityCards, routes: RvActi
     val line = when {
         rule.groupId == null -> direct
 
-        node == null -> udp?.let { stringResource(R.string.rv_network_node, stringResource(R.string.ui_udp), it.name) } ?: RV_NO_VALUE
+        node == null -> udp?.let { stringResource(R.string.rv_network_node, stringResource(R.string.ui_udp), rvNodeTitle(it)) } ?: RV_NO_VALUE
 
-        udp == null -> node.name
+        udp == null -> rvNodeTitle(node)
 
-        else -> stringResource(R.string.rv_network_node, stringResource(R.string.ui_tcp), node.name) + "\n" +
-            stringResource(R.string.rv_network_node, stringResource(R.string.ui_udp), udp.name)
+        else -> stringResource(R.string.rv_network_node, stringResource(R.string.ui_tcp), rvNodeTitle(node)) + "\n" +
+            stringResource(R.string.rv_network_node, stringResource(R.string.ui_udp), rvNodeTitle(udp))
     }
     val text = ruleRowText(rule.label, line, direct)
     RvRow(
@@ -100,7 +103,7 @@ private fun RuleRow(rule: RvActivityRule, cards: RvActivityCards, routes: RvActi
             when (ruleLead(rule.groupId, node, udp)) {
                 RuleLead.Direct -> RvIconDisc(R.drawable.rv_sym_arrow_right_alt)
                 RuleLead.GroupGlyph -> RvIconDisc(groupGlyph(rule.groupId?.let(cards.groupKind)))
-                RuleLead.Flag -> RvFlag((node ?: udp)?.place?.flag, RvSize.rowDisc)
+                RuleLead.Flag -> RvNodeDisc(checkNotNull(node ?: udp), RvSize.rowDisc)
             }
         },
         text.title,

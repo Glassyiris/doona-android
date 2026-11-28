@@ -25,10 +25,10 @@ import dev.doona.android.designsystem.rv.RvBarSpacer
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvChevron
 import dev.doona.android.designsystem.rv.RvChrome
-import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvHero
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvNameDisc
 import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvScrollPage
@@ -39,8 +39,10 @@ import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.rememberRvFormat
+import dev.doona.android.designsystem.rv.rvShownName
 import dev.doona.android.feature.model.RvRuleEnd
 import dev.doona.android.feature.nodes.ui.rvNodeLine
+import dev.doona.android.feature.nodes.ui.rvNodeTitle
 import dev.doona.android.feature.policies.kind
 import dev.doona.android.feature.policies.title
 
@@ -132,7 +134,7 @@ private fun PathCard(connection: RvConnection) {
         val node = connection.node
         if (group != null) RvRow({ RvIconDisc(group.kind.glyph) }, group.name, stringResource(group.kind.label), titleKeepWords = false)
         when {
-            node != null -> RvRow({ RvFlag(node.place.flag, RvSize.rowDisc) }, node.name, rvNodeLine(node.protocol, stringResource(node.place.label)), titleKeepWords = false)
+            node != null -> RvRow({ RvNameDisc(rvShownName(node.name).mark, node.place.flag) }, rvNodeTitle(node.name, node.place), rvNodeLine(node.protocol, stringResource(node.place.label)), titleKeepWords = false)
             connection.end == RvRuleEnd.Direct -> RvRow({ RvIconDisc(R.drawable.rv_sym_arrow_right_alt) }, stringResource(R.string.mode_direct), stringResource(R.string.rv_policy_no_proxy))
             connection.end != null -> RvRow({ RvIconDisc(R.drawable.rv_sym_block) }, connection.targetName().orEmpty(), null)
         }

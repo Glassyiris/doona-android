@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Dp
 import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvNameDisc
 import dev.doona.android.designsystem.rv.RvNameMark
+import dev.doona.android.designsystem.rv.RvPlace
 import dev.doona.android.designsystem.rv.rvMarkLabel
 import dev.doona.android.designsystem.rv.rvMarkName
 import dev.doona.android.designsystem.rv.rvShownName
@@ -23,9 +24,12 @@ import dev.doona.android.feature.model.RvNode
 
 /** The title of [node]'s row: its name without the emoji the disc draws, or, when nothing else is left, what the mark names. */
 @Composable
-internal fun rvNodeTitle(node: RvNode): String {
-    val shown = remember(node.name) { rvShownName(node.name) }
-    return shown.text.ifEmpty { rvMarkName(shown.mark, stringResource(node.place.label)) }
+internal fun rvNodeTitle(node: RvNode): String = rvNodeTitle(node.name, node.place)
+
+@Composable
+internal fun rvNodeTitle(name: String, place: RvPlace?): String {
+    val shown = remember(name) { rvShownName(name) }
+    return shown.text.ifEmpty { rvMarkName(shown.mark, place?.let { stringResource(it.label) } ?: name) }
 }
 
 /**

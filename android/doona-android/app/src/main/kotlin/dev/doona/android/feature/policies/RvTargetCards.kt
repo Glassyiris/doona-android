@@ -17,6 +17,7 @@ import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvDnsServer
 import dev.doona.android.feature.model.RvPolicyGroup
 import dev.doona.android.feature.model.text
+import dev.doona.android.feature.nodes.ui.rvNodeTitle
 
 // The radio cards of the rule forms: where a rule sends, and the DNS server a DNS rule asks.
 
@@ -47,7 +48,7 @@ private fun Target(group: RvPolicyGroup?, selected: Boolean, onSelect: () -> Uni
         { RvPolicyTarget(group) },
         group?.name?.text() ?: stringResource(R.string.mode_direct),
         selected,
-        if (group == null) stringResource(R.string.rv_policy_no_proxy) else group.selected?.name ?: stringResource(group.kind.label),
+        if (group == null) stringResource(R.string.rv_policy_no_proxy) else group.selected?.let { rvNodeTitle(it) } ?: stringResource(group.kind.label),
         titleKeepWords = false,
         subtitleKeepWords = false,
         onSelect = onSelect,

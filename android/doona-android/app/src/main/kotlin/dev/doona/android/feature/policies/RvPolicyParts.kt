@@ -9,7 +9,6 @@ import androidx.compose.ui.text.style.TextAlign
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
-import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvRowEndName
@@ -31,6 +30,8 @@ import dev.doona.android.feature.model.RvRuleMatch
 import dev.doona.android.feature.model.RvRuleSource
 import dev.doona.android.feature.model.RvRuleState
 import dev.doona.android.feature.model.text
+import dev.doona.android.feature.nodes.ui.RvNodeDisc
+import dev.doona.android.feature.nodes.ui.rvNodeTitle
 
 /**
  * Where a rule or a picked target sends traffic, as 活動's rule rows draw it: the flag of the node the group uses (its
@@ -41,8 +42,8 @@ internal fun RvPolicyTarget(group: RvPolicyGroup?) {
     val node = group?.selected
     when {
         group == null -> RvIconDisc(R.drawable.rv_sym_arrow_right_alt)
-        node == null -> RvIconDisc(group.kind.glyph)
-        else -> RvFlag(node.place.flag, RvSize.rowDisc)
+        node == null || (group.tcpLeaf?.place?.mapped == true && group.udpLeaf?.place?.mapped == true && group.tcpLeaf.place != group.udpLeaf.place) -> RvIconDisc(group.kind.glyph)
+        else -> RvNodeDisc(node, RvSize.rowDisc)
     }
 }
 
@@ -149,7 +150,7 @@ internal fun RvGroupRow(
         name,
         line,
         modifier,
-        titleEnd = { RvRowEndName(node?.name ?: RV_NO_VALUE) },
+        titleEnd = { RvRowEndName(node?.let { rvNodeTitle(it) } ?: RV_NO_VALUE) },
         // honk-gap:group-current-node
         subtitleEnd = { RvText(latencyText(node?.latencyMs), Rv.type.rowSub, color = latencyColor(node?.latencyMs), align = TextAlign.End) },
         trailing = rvRemoveTrailing(remove, removeLabel) ?: trailing,

@@ -22,7 +22,6 @@ import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCardHeader
 import dev.doona.android.designsystem.rv.RvFigure
 import dev.doona.android.designsystem.rv.RvFigureText
-import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvLatencyChange
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvSize
@@ -38,8 +37,10 @@ import dev.doona.android.feature.model.RvDay
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.nodes.ui.NODE_SEPARATOR
+import dev.doona.android.feature.nodes.ui.RvNodeDisc
 import dev.doona.android.feature.nodes.ui.RvSubscriptionRow
 import dev.doona.android.feature.nodes.ui.rvNodeLine
+import dev.doona.android.feature.nodes.ui.rvNodeTitle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -135,7 +136,7 @@ internal fun RvFastestCard(nodes: List<RvNode>, currentId: String, onOpen: () ->
         // A new test re-sorts the rows: each moves to its new place, keyed by its node.
         nodes.forEachIndexed { order, node ->
             key(node.id) {
-                RvRow({ RvFlag(node.place.flag, RvSize.rowDisc, current = node.id == currentId) }, node.name, rvNodeLine(node.protocol, stringResource(node.place.label)), Modifier.rvMoves(), titleKeepWords = false) {
+                RvRow({ RvNodeDisc(node, RvSize.rowDisc, current = node.id == currentId) }, rvNodeTitle(node), rvNodeLine(node.protocol, stringResource(node.place.label)), Modifier.rvMoves(), titleKeepWords = false) {
                     RvLatencyChange(node.latencyMs, node.changeMs, order = order)
                 }
             }
