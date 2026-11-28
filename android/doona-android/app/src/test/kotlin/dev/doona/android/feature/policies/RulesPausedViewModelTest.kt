@@ -32,7 +32,8 @@ import org.junit.Test
 class RulesPausedViewModelTest {
     private val io = UnconfinedTestDispatcher()
     private val config = HonkFixtures.body("config/rv-sample-hand")
-        .replace("# AI services.", "# $PAUSED")
+        .replace("# AI services.", "# doona:paused $PAUSED")
+        .replace("# Mainland China.", "# domain(suffix: example.org) -> block")
         .replace("# Block ads: answer ad domains with an empty reply.", "# qname(geosite:category-ads-all) -> reject")
     private val honk: FakeHonk = PolicyHonkFixtures.handWritten().apply {
         on("GET", "/api/v1/config", 200, config)
@@ -75,6 +76,7 @@ class RulesPausedViewModelTest {
             "Hong Kong(must)" to "Hong Kong",
             "港澳(must)" to "港澳",
             "Hong Kong (office)(must)" to "Hong Kong (office)",
+            "East -> West(must)" to "East -> West",
         )
         for ((target, name) in targets) {
             val text = config.replace(PAUSED, PAUSED.substringBefore(" ->") + " -> $target")
@@ -117,7 +119,7 @@ class RulesPausedViewModelTest {
     fun `停用 keeps a rule as a comment`() = runTest {
         RulesViewModel(honk, io = io).toggle(2)
 
-        assertEquals(before.toMutableList().also { it[62] = "    # domain(geosite:openai, geosite:anthropic) -> ai" }, written())
+        assertEquals(before.toMutableList().also { it[62] = "    # doona:paused domain(geosite:openai, geosite:anthropic) -> ai" }, written())
     }
 
     /** The text of config.dae the one PUT wrote, by line. */

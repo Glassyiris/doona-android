@@ -132,7 +132,7 @@ class RuleEditViewModelTest {
         vm.change(checkNotNull(vm.uiState.value.draft).copy(value = "example.org", enabled = false))
         vm.apply()
         advanceUntilIdle()
-        assertEquals(before.take(67) + "    # domain(suffix: example.org) -> direct" + before.drop(67), written())
+        assertEquals(before.take(67) + "    # doona:paused domain(suffix: example.org) -> direct" + before.drop(67), written())
     }
 
     @Test

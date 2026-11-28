@@ -8,13 +8,13 @@ import dev.doona.android.honk.HonkSourceAt
 import dev.doona.android.honk.daeCode
 
 /**
- * A rule paused on 全部規則: its line kept as the comment `# condition -> outbound` in a top-level `routing` block,
+ * A rule paused on 全部規則: its original text follows [PAUSED] in a top-level `routing` block,
  * which honk does not load, so its `GET /rules` does not list it (owner, q-rule-paused 2026-11-26).
  */
 internal class HonkPausedRule(val source: HonkSourceAt, val expression: String) {
     val outbound: String
         get() {
-            val target = topLevel(expression, "->").last()
+            val target = topLevel(daeCode(expression), "->").drop(1).joinToString(" -> ")
             return if (target.substringBefore('(').trimEnd() == "direct") "direct" else target.removeSuffix("(must)").trimEnd()
         }
 }
@@ -32,9 +32,12 @@ internal sealed interface HonkRuleEntry {
     }
 }
 
+/** The comment that marks a paused rule; plain comments, examples included, are never rules. */
+internal const val PAUSED = "# doona:paused "
+
 /**
- * Every paused rule in [config]'s files, file by file in line order: a comment line directly inside a top-level
- * `routing { }` whose text reads as a rule (a matcher call, an arrow, an outbound name). Plain comments stay out.
+ * Every paused rule in [config]'s files, file by file in line order: a [PAUSED] line directly inside a top-level
+ * `routing { }`.
  */
 // honk-gap:rule-paused
 internal fun pausedRules(config: HonkConfig): List<HonkPausedRule> = config.files.flatMap { source ->
@@ -44,7 +47,8 @@ internal fun pausedRules(config: HonkConfig): List<HonkPausedRule> = config.file
     source.content.lines().forEachIndexed { i, line ->
         val code = daeCode(line)
         if (routing && depth == 1 && code.isEmpty()) {
-            pausedText(line)?.let { found += HonkPausedRule(HonkSourceAt(source.path, source.id, i + 1, null), it) }
+            val raw = line.trim()
+            if (raw.startsWith(PAUSED)) found += HonkPausedRule(HonkSourceAt(source.path, source.id, i + 1, null), raw.substring(PAUSED.length))
         }
         if (depth == 0 && ROUTING_OPEN.matches(code)) routing = true
         depth += braces(code)
@@ -76,15 +80,8 @@ internal fun withPaused(rules: List<HonkRule>, paused: List<HonkPausedRule>): Li
 /** Where [rule] is paused in [config]; the line must still be its comment, else the file changed: [ErrorCode.Busy]. */
 internal fun pausedAt(config: HonkConfig, rule: HonkPausedRule): HonkStatementAt {
     val statement = statementAt(config, rule.source, null)
-    if (pausedText(statement.text) != rule.expression) throw EngineException(ErrorCode.Busy)
+    if (statement.text.trim() != PAUSED + rule.expression) throw EngineException(ErrorCode.Busy)
     return statement
-}
-
-/** The rule text of a comment line `# condition -> outbound`, or null when the comment is not a rule. */
-private fun pausedText(line: String): String? {
-    val text = line.trim().takeIf { it.startsWith("#") }?.removePrefix("#")?.trim() ?: return null
-    val parts = topLevel(text, "->")
-    return text.takeIf { parts.size == 2 && CONDITION.matches(parts[0]) && parts[1].isNotEmpty() }
 }
 
 /** How much [code] opens braces, outside quotes. */
@@ -103,4 +100,3 @@ private fun braces(code: String): Int {
 }
 
 private val ROUTING_OPEN = Regex("""routing\s*\{""")
-private val CONDITION = Regex("""!?[a-z_][a-z0-9_]*\s*\(.*\).*""", RegexOption.DOT_MATCHES_ALL)

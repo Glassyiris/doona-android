@@ -162,7 +162,7 @@ internal class RulesViewModel(
     private class Statement(val at: HonkStatementAt, val paused: String?) {
         fun removed() = at.removed()
 
-        fun toggled() = paused?.let(at::replaced) ?: at.paused()
+        fun toggled() = at.replaced(paused ?: PAUSED + at.text.trim())
     }
 
     companion object {

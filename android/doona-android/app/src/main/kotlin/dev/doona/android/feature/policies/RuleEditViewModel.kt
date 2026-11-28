@@ -248,7 +248,7 @@ private fun ruleText(draft: RvRuleDraft, condition: String?, read: HonkPolicyRea
 }
 
 /** A new rule turned off is written as a comment, as a paused one stays. */
-private fun paused(draft: RvRuleDraft, text: String) = if (draft.enabled) text else "# $text"
+private fun paused(draft: RvRuleDraft, text: String) = if (draft.enabled) text else PAUSED + text
 
 /**
  * A rule's page in the app: on [ruleId]'s rule, or a new one when it is null. It leaves ([onBack]) once a write landed;
