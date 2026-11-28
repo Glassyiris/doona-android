@@ -45,6 +45,7 @@ internal class NativeSettings(val api: NativeApi, private val zone: () -> ZoneId
                 },
             )
         }
+        // honk-gap:geo-updating
         while (true) {
             delay(poll)
             val now = api.geoData()

@@ -20,9 +20,8 @@ check_body() {
         def kept($text): boxes($text) | length > 0 and all(. == "x");
 
         gsub("\r\n"; "\n") |
-        gsub("(?:^|\\n) {0,3}(?<fence>(?<mark>[`~])\\k<mark>{2,})[^\\n]*\\n(?<code>(?:[^\\n]*\\n)*?) {0,3}\\k<fence>\\k<mark>*[ \\t]*(?=\\n|\\z)";
-            if (.code | trim) == "" then "\n" else "\n[fenced code]" end) |
-        gsub("<!--[\\s\\S]*?-->"; "") | . as $body |
+        gsub("<!--[\\s\\S]*?-->|(?:^|\\n) {0,3}(?<fence>(?<mark>[`~])\\k<mark>{2,})[^\\n]*\\n(?<code>(?:[^\\n]*\\n)*?) {0,3}\\k<fence>\\k<mark>*[ \\t]*(?=\\n|\\z)";
+            if .fence == null then "" elif (.code | trim) == "" then "\n" else "\n[fenced code]" end) | . as $body |
         ($kind == "issue" and (test(heading("###"; "What happened"); "i") or
             (test(heading("###"; "(?:Problem|Proposal)"); "i") | not))) as $bug |
         (if $kind == "issue" then section("###"; "Confirm") else . end) as $checks |

@@ -36,6 +36,7 @@ internal sealed interface HonkRuleEntry {
  * Every paused rule in [config]'s files, file by file in line order: a comment line directly inside a top-level
  * `routing { }` whose text reads as a rule (a matcher call, an arrow, an outbound name). Plain comments stay out.
  */
+// honk-gap:rule-paused
 internal fun pausedRules(config: HonkConfig): List<HonkPausedRule> = config.files.flatMap { source ->
     val found = mutableListOf<HonkPausedRule>()
     var depth = 0

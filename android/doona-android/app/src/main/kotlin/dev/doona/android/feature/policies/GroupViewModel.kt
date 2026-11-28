@@ -134,6 +134,7 @@ internal class GroupViewModel(
         testing.value = true
         perform(GroupAction.Test) {
             try {
+                // honk-gap:local-network: probes do not distinguish local-network denial.
                 withContext(io) { probes.groups(listOf(group)) }
             } finally {
                 testing.value = false

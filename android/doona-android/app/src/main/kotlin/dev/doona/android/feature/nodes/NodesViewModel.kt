@@ -137,6 +137,7 @@ class NodesViewModel internal constructor(
             try {
                 attempt(NodesAction.Test) {
                     withContext(io) {
+                        // honk-gap:local-network: probes do not distinguish local-network denial.
                         if (nodeId != null) probes.node(nodeId) else probes.groups(groups, nodes)
                     }
                 }

@@ -20,6 +20,7 @@ internal fun rvPolicyRule(rule: HonkRule, groups: Map<String, RvPolicyGroup>): R
 internal fun rvPolicyRule(rule: HonkPausedRule, groups: Map<String, RvPolicyGroup>): RvPolicyRule =
     rvPolicyRule(rvRuleMatch(ruleCondition(rule.expression)), rule.outbound, groups, RvRuleState.Off)
 
+// honk-gap:rule-bytes
 private fun rvPolicyRule(match: RvRuleMatch, outbound: String, groups: Map<String, RvPolicyGroup>, state: RvRuleState = RvRuleState.On): RvPolicyRule =
     when (outbound) {
         DIRECT -> RvPolicyRule(match, null, null, state)

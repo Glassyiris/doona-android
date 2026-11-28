@@ -134,6 +134,7 @@ private fun pageRoutes(routes: ActivityRoutes, test: () -> Unit) = RvActivityRou
     nodes = routes.nodes,
     node = routes.node,
     tab = routes.tab,
+    // honk-gap:native-mode: the native mode setter is gated.
     mode = null,
     rule = routes.rule,
     rules = routes.rules,

@@ -35,6 +35,7 @@ import java.text.NumberFormat
 internal fun RvScoreStatsCard(score: RvStatsScore) {
     val locale = LocalConfiguration.current.locales[0]
     val count = NumberFormat.getIntegerInstance(locale)
+    // honk-gap:score-evidence
     val ok = score.trialsOk
     val failed = score.trialsFailed
     val trials = if (ok != null && failed != null) ok + failed else null

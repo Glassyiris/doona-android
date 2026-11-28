@@ -226,6 +226,7 @@ jobs:
           tools/test-check-components.sh
           tools/check-layers.sh
           tools/check-samples.sh
+          python3 tools/check-honk-gaps.py
       - name: Check Kotlin format, lint, run the JVM tests and the screenshots
         working-directory: android/doona-android
         # The release job builds the native library and bundles Geo data; JVM checks need neither.

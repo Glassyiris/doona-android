@@ -111,6 +111,7 @@ internal fun honkCatalog(catalog: HonkCatalog): JsonObject = buildJsonObject {
         put("tested", catalog.nodes.count { n -> n.tcp()?.latencyMs != null })
         put("failed", catalog.nodes.count { n -> n.tcp()?.state == HealthState.Unavailable })
     }
+    // honk-gap:node-address: include endpoints only when available and disclosure is enabled.
     putJsonArray("nodeList") {
         catalog.nodes.take(MAX_LISTED_NODES).forEachIndexed { i, n ->
             addJsonObject {

@@ -86,7 +86,9 @@ internal class PoliciesViewModel(
      */
     fun onChange(next: RvPolicyState) {
         val shown = uiState.value
+        // honk-gap:node-order
         local.update { it.copy(nodeSort = next.nodeSort) }
+        // honk-gap:native-mode
         if (next.mode != shown.state.mode) perform(PolicyAction.Mode, reread = false) { engine.setMode(engineMode(next.mode)).getOrThrow() }
         val read = read.value ?: return
         if (next.blockAds != shown.state.blockAds) {
@@ -108,6 +110,7 @@ internal class PoliciesViewModel(
     /** Probes the members of every group. */
     fun testAll() {
         val groups = read.value?.policies?.groups ?: return
+        // honk-gap:local-network: probes do not distinguish local-network denial.
         perform(PolicyAction.TestAll) { NativeProbes(api).groups(groups) }
     }
 

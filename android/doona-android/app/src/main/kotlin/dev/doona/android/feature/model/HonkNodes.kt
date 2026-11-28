@@ -16,6 +16,7 @@ internal fun rvNode(node: Node, providers: Map<String, Provider>, places: NodePl
     val placed = places.of(node.name)
     val inline = node.isInline()
     val probe = node.latestProbe
+    // honk-gap:node-history
     val history = when (probe?.state) {
         HealthState.Healthy -> listOfNotNull(probe.latencyMs?.roundToInt())
         HealthState.Unavailable -> listOf(null)

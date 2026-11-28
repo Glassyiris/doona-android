@@ -91,6 +91,7 @@ internal fun RvRuleRow(rule: RvPolicyRule, modifier: Modifier = Modifier, end: S
     }
     val kind = rule.match.kind()
     val subtitle = listOfNotNull(kind, state).joinToString(SEPARATOR)
+    // honk-gap:rule-bytes: honk does not report per-rule counters.
     val bytes = rule.bytes?.takeIf { rule.state == RvRuleState.On }?.let { format.bytes(it).toString() } ?: RV_NO_VALUE
     val title = rule.match.title()
     val removeLabel = stringResource(R.string.rv_list_remove, title)
