@@ -13,7 +13,6 @@ import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
-import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
@@ -74,7 +73,7 @@ internal class DnsServersViewModel(private val api: NativeApi, private val io: C
     fun adding(draft: RvDnsServer?) = state.update { it.copy(adding = draft) }
 
     fun create(server: RvDnsServer) = change(DnsServersFailure.Create(server, ErrorCode.Internal)) {
-        val (source, text) = upstreamAdded(NativeConfig(api).config(), server.name, server.address) ?: throw EngineException(ErrorCode.InvalidArgument)
+        val (source, text) = upstreamAdded(NativeConfig(api).config(), server.name, server.address)
         NativeConfig(api).replace(source, text)
     }
 

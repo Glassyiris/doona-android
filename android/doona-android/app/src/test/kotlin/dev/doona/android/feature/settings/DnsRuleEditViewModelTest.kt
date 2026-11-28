@@ -134,6 +134,18 @@ class DnsRuleEditViewModelTest {
         assertTrue(written().any { "corp.example" in it })
     }
 
+    @Test
+    fun implicitDefaultCanBeSelectedWithoutDeclaringAnUpstream() = runTest {
+        honk.on("GET", "/api/v1/config", 200, HonkFixtures.body("config/editable"))
+        honk.on("GET", "/api/v1/dns/rules", 200, """{"generation_id":"generation-42","request":[{"rule_id":"i:42:dns_request:fallback","index":0,"kind":"fallback","expression":"fallback: default","action":"upstream","upstream":"default","source":null}],"response":[{"rule_id":"i:42:dns_response:fallback","index":0,"kind":"fallback","expression":"fallback: accept","action":"accept","upstream":null,"source":null}]}""")
+        val vm = DnsRuleEditViewModel(honk, RvDnsList.Query, null, io)
+        val name = vm.uiState.value.upstreams.single().name
+        vm.change(RvDnsRuleDraft(RvDnsList.Query, RvRuleDraft(RvMatchKind.Suffix, "corp.example", ""), RvDnsAction.Upstream, name))
+        vm.apply()
+        advanceUntilIdle()
+        assertEquals("routing {\n  fallback: direct\n}\ndns {\n    routing {\n        request {\n            qname(suffix: corp.example) -> default\n        }\n    }\n}\n", written().joinToString("\n"))
+    }
+
     private fun written(): List<String> = Json.parseToJsonElement(checkNotNull(honk.calls.single { it.method == "PUT" }.body)).jsonObject
         .getValue("content").jsonPrimitive.content.lines()
 }

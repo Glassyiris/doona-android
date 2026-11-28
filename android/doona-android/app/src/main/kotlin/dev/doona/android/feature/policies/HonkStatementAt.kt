@@ -5,6 +5,7 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.honk.HonkConfig
 import dev.doona.android.honk.HonkSource
 import dev.doona.android.honk.HonkSourceAt
+import dev.doona.android.honk.daeBlock
 import dev.doona.android.honk.daeCode
 
 /**
@@ -27,9 +28,6 @@ internal class HonkStatementAt(val source: HonkSource, val line: Int) {
 
     /** The file without the statement's line. */
     fun removed(): Pair<HonkSource, String> = source to lines.filterIndexed { i, _ -> i != line - 1 }.joinToString("\n")
-
-    /** The file with [text] on a line of its own before the statement (a new rule goes before the fallback). */
-    fun before(text: String): Pair<HonkSource, String> = before(listOf(text))
 
     /** The file with each of [texts] on a line of its own before the statement, in order. */
     fun before(texts: List<String>): Pair<HonkSource, String> = source to (lines.take(line - 1) + texts.map { indent + it + ending } + lines.drop(line - 1)).joinToString("\n")
@@ -90,4 +88,33 @@ internal fun statementLines(config: HonkConfig, at: HonkSourceAt?, expression: S
         if (got == want) return if (i == at.line - 1) null else (at.line - 1..i).map { it + 1 to lines[it].trimEnd() }
     }
     return null
+}
+
+/**
+ * The file with [texts] as new statements of the block at [path]: before the explicit [fallback], else last in the last
+ * file's block, made with whatever levels are missing at the end of the entry file when no file has one.
+ */
+internal fun insertStatements(config: HonkConfig, fallback: HonkSourceAt?, texts: List<String>, vararg path: String): Pair<HonkSource, String> {
+    val (source, text) = if (fallback != null) statementAt(config, fallback, null).before(texts) else appended(config, texts, path)
+    if (!source.writable) throw EngineException(ErrorCode.NonNativeSource)
+    return source to text
+}
+
+private fun appended(config: HonkConfig, texts: List<String>, path: Array<out String>): Pair<HonkSource, String> {
+    var lines = texts
+    for (depth in path.size downTo 1) {
+        val level = path.copyOfRange(0, depth)
+        val file = config.files.lastOrNull { daeBlock(it.content, *level) != null }
+        if (file == null) {
+            lines = listOf("${path[depth - 1]} {") + lines.map { "    $it" } + "}"
+            continue
+        }
+        val all = file.content.split('\n')
+        val close = daeBlock(file.content, *level)!!.last + 1
+        val ending = if (all[close].endsWith('\r')) "\r" else ""
+        val indent = all[close].takeWhile(Char::isWhitespace) + "    "
+        return file to (all.take(close) + lines.map { indent + it + ending } + all.drop(close)).joinToString("\n")
+    }
+    val main = config.main
+    return main to main.content + (if (main.content.isEmpty() || main.content.endsWith('\n')) "" else "\n") + lines.joinToString("\n", postfix = "\n")
 }

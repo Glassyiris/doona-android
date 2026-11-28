@@ -51,18 +51,17 @@ internal fun upstreamRemoved(upstream: HonkUpstream): String =
     upstream.source.content.lines().filterIndexed { index, _ -> index != upstream.line }.joinToString("\n")
 
 /**
- * The file and its new text with a server [name] at [address], going direct, added last to the first `dns.upstream`
- * block of [config]'s main and included files; null when none has one (honk then asks its built-in server).
+ * The file and its new text with a server [name] at [address], going direct, added last to the last `dns.upstream`
+ * block of [config]'s files (the block made when none has one). The first block keeps honk's built-in server too.
  */
-internal fun upstreamAdded(config: HonkConfig, name: String, address: String): Pair<HonkSource, String>? {
-    val source = upstreamFiles(config).firstOrNull { daeBlock(it.content, "dns", "upstream") != null } ?: return null
-    val body = checkNotNull(daeBlock(source.content, "dns", "upstream"))
-    val lines = source.content.lines().toMutableList()
-    val opener = lines[body.first - 1].takeWhile(Char::isWhitespace)
-    val indent = body.lastOrNull { daeCode(lines[it]).isNotEmpty() }?.let { lines[it].takeWhile(Char::isWhitespace) } ?: "$opener    "
-    lines.add(body.last + 1, indent + upstreamLine(name, address, null))
-    return source to lines.joinToString("\n")
+internal fun upstreamAdded(config: HonkConfig, name: String, address: String): Pair<HonkSource, String> {
+    val kept = builtInUpstream(config)?.takeIf { it.first != name }?.let { upstreamLine(it.first, it.second, null) }
+    return insertStatements(config, null, listOfNotNull(kept, upstreamLine(name, address, null)), "dns", "upstream")
 }
+
+/** honk's built-in server (name, address), which it asks while no file has a `dns.upstream` block, else null. */
+internal fun builtInUpstream(config: HonkConfig): Pair<String, String>? =
+    ("default" to "udp://223.5.5.5:53").takeIf { upstreamFiles(config).none { daeBlock(it.content, "dns", "upstream") != null } }
 
 private fun upstreamFiles(config: HonkConfig) = config.sources.filter { it.kind == "main" || it.kind == "include" }
 

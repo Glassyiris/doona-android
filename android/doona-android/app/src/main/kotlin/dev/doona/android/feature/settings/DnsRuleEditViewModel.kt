@@ -27,8 +27,10 @@ import dev.doona.android.feature.model.RvMatchKind
 import dev.doona.android.feature.policies.RvNativeRuleAt
 import dev.doona.android.feature.policies.RvRuleDraft
 import dev.doona.android.feature.policies.RvRuleFormFailed
+import dev.doona.android.feature.policies.builtInUpstream
 import dev.doona.android.feature.policies.formMatch
 import dev.doona.android.feature.policies.honkUpstreams
+import dev.doona.android.feature.policies.insertStatements
 import dev.doona.android.feature.policies.matchText
 import dev.doona.android.feature.policies.ruleCondition
 import dev.doona.android.feature.policies.statementAt
@@ -39,7 +41,6 @@ import dev.doona.android.honk.HonkSource
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeConfig
 import dev.doona.android.honk.NativeRouting
-import dev.doona.android.honk.daeBlock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +98,7 @@ internal class DnsRuleEditViewModel(
             if (rule == null) {
                 val text = dnsRuleText(draft, null).let { if (draft.match.enabled) it else "# $it" }
                 val fallback = statements(dns).lastOrNull { it.isFallback }?.source
-                if (fallback != null) statementAt(config, fallback, null).before(text) else appended(config, list, text)
+                insertStatements(config, fallback, listOf(text), "dns", "routing", if (list == RvDnsList.Query) "request" else "response")
             } else {
                 val line = statementAt(config, rule.source, rule.expression)
                 val condition = state.value.at?.statement?.let { ruleCondition(line.code) }
@@ -158,6 +159,7 @@ internal class DnsRuleEditViewModel(
             val (dns, config) = withContext(io) { NativeRouting(api).dnsRules() to NativeConfig(api).config() }
             if (config.generationId != dns.generationId) throw EngineException(ErrorCode.Busy)
             val upstreams = honkUpstreams(config).map { RvDnsServer(it.name, it.address) }
+                .ifEmpty { listOfNotNull(builtInUpstream(config)?.let { RvDnsServer(it.first, it.second) }) }
             val rule = ruleId?.let { rule(dns) ?: throw EngineException(ErrorCode.NotFound) }
             val rules = statements(dns).filterNot { it.isFallback }
             read = dns
@@ -212,27 +214,6 @@ private fun dnsRuleText(draft: RvDnsRuleDraft, condition: String?): String {
     return "${condition ?: matchText(draft.match.kind, draft.match.value, DOMAIN, ADDRESS)} -> $action"
 }
 
-/**
- * The first main or included file with a `dns { routing { } }` block, with [text] last in the [list]'s block there (the
- * block made when the file has none).
- */
-private fun appended(config: HonkConfig, list: RvDnsList, text: String): Pair<HonkSource, String> {
-    val name = if (list == RvDnsList.Query) "request" else "response"
-    val source = config.sources.firstOrNull { (it.kind == "main" || it.kind == "include") && daeBlock(it.content, "dns", "routing") != null }
-        ?: throw EngineException(ErrorCode.InvalidArgument)
-    val lines = source.content.lines()
-    val block = daeBlock(source.content, "dns", "routing", name)
-    val added = if (block != null) {
-        val end = block.last + 1
-        lines.take(end) + (lines[end].takeWhile(Char::isWhitespace) + INDENT + text) + lines.drop(end)
-    } else {
-        val end = daeBlock(source.content, "dns", "routing")!!.last + 1
-        val indent = lines[end].takeWhile(Char::isWhitespace) + INDENT
-        lines.take(end) + listOf("$indent$name {", "$indent$INDENT$text", "$indent}") + lines.drop(end)
-    }
-    return source to added.joinToString("\n")
-}
-
 /** A DNS rule's page in the app; it leaves ([onBack]) once a write landed, and a statement's line opens its file. */
 @Composable
 internal fun DnsRuleEditRoute(api: NativeApi, query: Boolean, ruleId: String?, onBack: () -> Unit, onOpenSource: (String, Int) -> Unit) {
@@ -264,4 +245,3 @@ internal fun DnsRuleEditRoute(api: NativeApi, query: Boolean, ruleId: String?, o
 /** A query matches its name; a response, its answer's addresses. */
 private const val DOMAIN = "qname"
 private const val ADDRESS = "ip"
-private const val INDENT = "    "

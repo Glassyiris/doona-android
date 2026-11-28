@@ -98,7 +98,7 @@ internal class RuleEditViewModel(
             val rule = rule(read)
             if (rule == null) {
                 val fallback = read.rules.rules.lastOrNull { it.isFallback }
-                statementAt(config, fallback?.source ?: read.rules.fallback.source, fallback?.expression ?: "fallback: ${read.rules.fallback.outbound}").before(paused(draft, ruleText(draft, null, read)))
+                insertStatements(config, fallback?.source ?: read.rules.fallback.source, listOf(paused(draft, ruleText(draft, null, read))), "routing")
             } else {
                 val line = statementAt(config, rule.source, rule.expression)
                 line.replaced(paused(draft, ruleText(draft, state.value.at?.statement?.let { ruleCondition(line.code) }, read)))

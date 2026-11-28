@@ -1,5 +1,6 @@
 package dev.doona.android.feature.policies
 
+import dev.doona.android.engine.EngineException
 import dev.doona.android.honk.HonkConfig
 import dev.doona.android.honk.HonkDnsRule
 import dev.doona.android.honk.HonkDnsRules
@@ -10,6 +11,7 @@ import dev.doona.android.honk.daeChildren
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -77,6 +79,25 @@ class HonkTemplatesTest {
         val written = checkNotNull(HonkRouting.of(config(bare))).withTemplate("gfw", setOf("proxy"))
         assertEquals("gfw", checkNotNull(HonkRouting.of(config(written))).template)
         assertEquals(daeChildren(HonkTemplates.text("gfw"), "group").map { it.first } - "proxy", daeChildren(written, "group").map { it.first })
+    }
+
+    @Test
+    fun firstDeclarationKeepsImplicitDnsAndUsesTheLastWritableBlock() {
+        val empty = config("")
+        assertEquals(listOf("default", "new"), honkUpstreams(config(upstreamAdded(empty, "new", "udp://1").second)).map { it.name })
+        assertEquals(listOf("default"), honkUpstreams(config(upstreamAdded(empty, "default", "udp://2").second)).map { it.name })
+        assertEquals("dns {\n    upstream {\n        new: 'udp://1'\n    }\n}", upstreamAdded(config("dns {\n    upstream {\n    }\n}"), "new", "udp://1").second)
+        for (name in listOf("request", "response")) {
+            assertEquals("dns {\n    routing {\n        $name {\n            match -> reject\n        }\n    }\n}\n", insertStatements(empty, null, listOf("match -> reject"), "dns", "routing", name).second)
+        }
+        val main = source("main", "routing {\n}")
+        val include = source("i", "routing {\r\n}\r\n", "include")
+        val (file, text) = insertStatements(HonkConfig(listOf(main, include), "g"), null, listOf("domain(a) -> direct"), "routing")
+        assertEquals(include, file)
+        assertEquals("routing {\r\n    domain(a) -> direct\r\n}\r\n", text)
+        assertEquals("routing {\n    domain(a) -> direct\n}\n", insertStatements(empty, null, listOf("domain(a) -> direct"), "routing").second)
+        val locked = HonkSource("i", "i.dae", "include", "hash", "routing {\n}", false, 1, "now")
+        assertThrows(EngineException::class.java) { insertStatements(HonkConfig(listOf(main, locked), "g"), null, listOf("domain(a) -> direct"), "routing") }
     }
 
     private fun config(text: String) = HonkConfig(listOf(source("main", text)), "g")

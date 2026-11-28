@@ -105,7 +105,7 @@ internal class ServiceRulesViewModel(
                     val fallback = read.rules.rules.lastOrNull { it.isFallback }?.source ?: read.rules.fallback.source
                     val config = NativeConfig(api).config()
                     if (config.generationId != read.rules.generationId) throw EngineException(ErrorCode.Busy)
-                    val (source, text) = statementAt(config, fallback, null).before(codes.map { "domain(geosite:$it) -> $main" })
+                    val (source, text) = insertStatements(config, fallback, codes.map { "domain(geosite:$it) -> $main" }, "routing")
                     NativeConfig(api).replace(source, text)
                 }
                 state.update { it.copy(done = true) }
