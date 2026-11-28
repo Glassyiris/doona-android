@@ -161,7 +161,7 @@ class AppRvPolicyShotTest {
         io: CoroutineDispatcher = Dispatchers.Unconfined,
     ) {
         val vm = remember { PoliciesViewModel(engine, honk(), clock = { SAMPLE_NOW }, io = io) }
-        PoliciesRoute(vm, onOpenGroup = {}, onOpenSubscriptions = onOpenSubscriptions)
+        PoliciesRoute(vm, onOpenGroup = { _, _ -> }, onOpenSubscriptions = onOpenSubscriptions)
     }
 
     /** The sample whose rules honk cannot read. */

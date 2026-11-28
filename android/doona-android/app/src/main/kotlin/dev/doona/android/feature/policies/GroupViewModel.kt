@@ -43,7 +43,8 @@ import kotlinx.coroutines.withContext
  * each change made here and on 重試 ([readGroup]); a read that fails keeps what is shown and says so with 重試. A tap
  * selects through honk (a pin on an automatic group) and the 分開選擇 switch clears or sets pins; the switch and 套用到
  * live here, as honk only knows each network's member. [clock] is now, for the subscriptions' end dates; [places] places
- * the nodes by name. honk reports no Score evidence, so the page gets none.
+ * the nodes by name. honk reports no Score evidence, so the page gets none. [seen] is the group as the page it was opened
+ * from had read it, which the page draws until the first read lands.
  */
 internal class GroupViewModel(
     private val api: NativeApi,
@@ -51,6 +52,7 @@ internal class GroupViewModel(
     private val clock: () -> Long = System::currentTimeMillis,
     private val places: NodePlaces = CoreNodePlaces,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    val seen: RvGroupContent? = null,
 ) : ViewModel() {
     private val catalog = NativeCatalog(api)
     private val probes = NativeProbes(api)
@@ -251,8 +253,8 @@ internal class GroupViewModel(
         /** A selection's source when a pin chose it. */
         private const val OVERRIDE = "override"
 
-        fun factory(api: NativeApi, groupId: String): ViewModelProvider.Factory = viewModelFactory {
-            initializer { GroupViewModel(api, groupId) }
+        fun factory(api: NativeApi, groupId: String, seen: RvGroupContent?): ViewModelProvider.Factory = viewModelFactory {
+            initializer { GroupViewModel(api, groupId, seen = seen) }
         }
     }
 }

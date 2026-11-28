@@ -19,26 +19,28 @@ import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.engine.Engine
 import dev.doona.android.feature.messageRes
+import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.text
+import dev.doona.android.feature.nodes.ui.RvApplyTo
 import dev.doona.android.honk.HonkGroupConfig
 import dev.doona.android.honk.HonkGroupOptions
 import dev.doona.android.honk.HonkGroupPolicy
 
 /**
  * The 策略 entry: builds the ViewModel and draws the RV page from its state while the screen is started. [onOpenGroup]
- * pushes a group's page and [onOpenSubscriptions] runs the empty state's 新增訂閱; [routes] carries the page's other
+ * pushes a group's page with what the profile shows of it ([groupContent]), and [onOpenSubscriptions] runs the empty state's 新增訂閱; [routes] carries the page's other
  * links (the main node's picker, all rules, the template, a new rule, the tabs, the search). The bar's two actions are the
  * ViewModel's, and a failed action shows as the page's banner with 重試 until an attempt succeeds (plan 8).
  */
 @Composable
-internal fun PoliciesRoute(engine: Engine, onOpenGroup: (String) -> Unit, onOpenSubscriptions: () -> Unit, routes: RvPolicyRoutes = RvPolicyRoutes()) {
+internal fun PoliciesRoute(engine: Engine, onOpenGroup: (String, RvGroupContent?) -> Unit, onOpenSubscriptions: () -> Unit, routes: RvPolicyRoutes = RvPolicyRoutes()) {
     val viewModel: PoliciesViewModel = viewModel(factory = PoliciesViewModel.factory(engine, nativeApi()))
     PoliciesRoute(viewModel, onOpenGroup, onOpenSubscriptions, routes)
 }
 
 /** 策略 on a given [viewModel]: the page as [PoliciesRoute] draws it, for a caller (a test) that makes its own. */
 @Composable
-internal fun PoliciesRoute(viewModel: PoliciesViewModel, onOpenGroup: (String) -> Unit, onOpenSubscriptions: () -> Unit, routes: RvPolicyRoutes = RvPolicyRoutes()) {
+internal fun PoliciesRoute(viewModel: PoliciesViewModel, onOpenGroup: (String, RvGroupContent?) -> Unit, onOpenSubscriptions: () -> Unit, routes: RvPolicyRoutes = RvPolicyRoutes()) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -77,7 +79,7 @@ internal fun PoliciesRoute(viewModel: PoliciesViewModel, onOpenGroup: (String) -
         ui.state,
         viewModel::onChange,
         RvPolicyRoutes(
-            group = onOpenGroup,
+            group = { id -> onOpenGroup(id, profile?.groupContent(id)) },
             mainNode = routes.mainNode,
             rules = routes.rules,
             template = routes.template,
@@ -95,6 +97,18 @@ internal fun PoliciesRoute(viewModel: PoliciesViewModel, onOpenGroup: (String) -
         configRev = ui.configRev,
         groupsEdit = RvListEdit(onAdd = { creating = true }, onRemove = viewModel::removeGroup),
     )
+}
+
+/**
+ * Group [id]'s page as this profile already read it, for that page to draw until its own read lands (owner, q-group-cold
+ * 2026-11-29): its nodes' subscriptions, and each network's member, found by the node it ends on.
+ */
+internal fun RvPolicyProfile.groupContent(id: String): RvGroupContent? {
+    val group = (listOfNotNull(main) + groups).firstOrNull { it.id == id } ?: return null
+    val udp = group.udpLeaf?.id?.let { leaf -> group.members.firstOrNull { it.id == leaf }?.id ?: group.groups.firstOrNull { it.node?.id == leaf }?.id } ?: group.selectedId
+    val held = group.members.mapNotNullTo(HashSet()) { it.subscriptionId }
+    val choice = RvApplyChoice(group.selectedId, udp, apart = udp != group.selectedId)
+    return RvGroupContent(group, subscriptions.filter { it.id in held }, choice, RvApplyTo.Tcp, group.kind == RvGroupKind.Score, nowEpochMs, tcpLeaf = group.tcpLeaf, udpLeaf = group.udpLeaf)
 }
 
 /** The banner of a failed [failure]: what failed over the engine's reason, and 重試 ([onRetry]). */

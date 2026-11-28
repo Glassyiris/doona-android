@@ -26,21 +26,23 @@ import dev.doona.android.feature.messageRes
 /**
  * A group's page, pushed over 策略: builds the ViewModel and draws [RvGroupPage] from its state while the screen is
  * started. A group honk no longer has, such as after a subscription update, leaves the page once read; before honk
- * has answered the first read the page is a skeleton under its name; a first read that fails shows its banner with 重試
- * under the name instead.
+ * has answered the first read the page draws [seen], the group as 策略's list read it, where a tap chooses nothing and
+ * 測試群組 is off; with no [seen] (another way in, or a restored page) it draws the name and 測試群組, off (owner,
+ * q-group-cold 2026-11-29). A first read that fails shows its banner with 重試 under the name instead.
  * [onNodeDetail] opens a node's detail (a wiring point: the 節點 lane's page). A member group is a row a tap chooses;
  * its own page opens from 策略's groups card, so this page opens none. [onEdit], when set, is the bar's 編輯: the group
  * editor (owner, q-group-edit-entry 2026-11-26).
  */
 @Composable
-fun GroupRoute(
+internal fun GroupRoute(
     groupId: String,
     onBack: () -> Unit,
     onNodeDetail: (String) -> Unit = {},
     onEdit: (() -> Unit)? = null,
     onMissing: () -> Unit = onBack,
+    seen: RvGroupContent? = null,
 ) {
-    val viewModel: GroupViewModel = viewModel(factory = GroupViewModel.factory(nativeApi(), groupId))
+    val viewModel: GroupViewModel = viewModel(factory = GroupViewModel.factory(nativeApi(), groupId, seen))
     GroupRoute(viewModel, groupId, onBack, onNodeDetail, onEdit, onMissing)
 }
 
@@ -52,6 +54,7 @@ internal fun GroupRoute(viewModel: GroupViewModel, groupId: String, onBack: () -
     val group = ui.group
     val choice = ui.choice
     val failure = ui.failure
+    val seen = viewModel.seen
     when {
         group != null && choice != null -> CompositionLocalProvider(LocalRvTesting provides ui.testing) {
             RvGroupPage(
@@ -62,6 +65,8 @@ internal fun GroupRoute(viewModel: GroupViewModel, groupId: String, onBack: () -
         }
 
         failure?.action == GroupAction.Read -> GroupUnread(groupId.removePrefix(GROUP_ID_PREFIX), onBack, groupBanner(failure, viewModel::retry))
+
+        ui.loading && seen != null -> RvGroupPage(seen, RvGroupActions(onBack, tap = {}, detail = onNodeDetail, apart = {}, test = null, edit = onEdit))
 
         ui.loading -> RvGroupSkeleton(groupId.removePrefix(GROUP_ID_PREFIX), onBack)
 

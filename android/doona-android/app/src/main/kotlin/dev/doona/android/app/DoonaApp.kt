@@ -59,7 +59,9 @@ import dev.doona.android.feature.policies.PoliciesRoute
 import dev.doona.android.feature.policies.RouteTraceRoute
 import dev.doona.android.feature.policies.RuleEditRoute
 import dev.doona.android.feature.policies.RulesRoute
+import dev.doona.android.feature.policies.RvGroupContent
 import dev.doona.android.feature.policies.RvPolicyRoutes
+import dev.doona.android.feature.policies.RvRuleDraft
 import dev.doona.android.feature.policies.RvRulesRoutes
 import dev.doona.android.feature.policies.ServiceRulesRoute
 import dev.doona.android.feature.policies.TemplateImpactRoute
@@ -122,6 +124,11 @@ internal fun DoonaApp(
         openNodeSheet = true
         backStack.push(SubscriptionsKey)
     }
+    // A rule 全部規則's 新增 holds, on its way from the rule's page back to the list (owner, q-rule-draft 2026-11-29).
+    var heldRule by remember { mutableStateOf<RvRuleDraft?>(null) }
+    // A group as 策略 read it, on its way to the group's page, which draws it until its own read (owner, q-group-cold
+    // 2026-11-29); only in memory, never in the GroupKey, which is restored with an id alone.
+    var seenGroup by remember { mutableStateOf<RvGroupContent?>(null) }
     val onTab: (Int) -> Unit = { backStack.selectTab(it) }
     val onReselect: () -> Boolean = { backStack.reselectTab() }
     // Held beside the root 活動 rather than in an entry: the pull-down and every 節點 page read one catalog, mapped once.
@@ -148,7 +155,10 @@ internal fun DoonaApp(
             entry<PoliciesKey> {
                 PoliciesRoute(
                     engine,
-                    onOpenGroup = { backStack.push(GroupKey(it)) },
+                    onOpenGroup = { id, seen ->
+                        seenGroup = seen
+                        backStack.push(GroupKey(id))
+                    },
                     onOpenSubscriptions = { backStack.push(SubscriptionsKey) },
                     routes = RvPolicyRoutes(
                         mainNode = { backStack.push(MainNodeChoiceKey) },
@@ -162,12 +172,16 @@ internal fun DoonaApp(
                 )
             }
             entry<GroupKey> { key ->
+                val seen = seenGroup?.takeIf { it.group.id == key.groupId }
+                // The page's ViewModel took it as it was built; another way in brings only the id.
+                if (seen != null) LaunchedEffect(Unit) { seenGroup = null }
                 GroupRoute(
                     key.groupId,
                     onBack = { backStack.pop(key) },
                     onNodeDetail = { backStack.push(NodeKey(it)) },
                     onEdit = { backStack.push(GroupEditKey(key.groupId)) },
                     onMissing = { if (backStack.lastOrNull() == key) backStack.selectTab(Tab.Policies) },
+                    seen = seen,
                 )
             }
             entry<GroupEditKey> { key -> GroupEditRoute(key.groupId, onBack = { backStack.pop(key) }, onOpenSource = { backStack.push(ConfigSourceKey(it)) }) }
@@ -179,10 +193,24 @@ internal fun DoonaApp(
                     onNew = { backStack.push(RuleEditKey(null)) },
                     onService = { backStack.push(ServiceRulesKey) },
                     routes = RvRulesRoutes(effective = { backStack.push(EffectiveConfigKey) }),
+                    held = heldRule,
+                    onHeld = { heldRule = null },
                 )
             }
             entry<RuleEditKey> { key ->
-                RuleEditRoute(key.ruleId, onBack = { backStack.pop(key) }, onOpenSource = { path, line -> backStack.push(ConfigSourceKey(path, line)) }, destination = key.destination)
+                val onHold: (RvRuleDraft) -> Unit = {
+                    heldRule = it
+                    backStack.pop(key)
+                }
+                // 新增 on 全部規則 holds the rule there; a new rule from anywhere else is written at once.
+                val holds = key.ruleId == null && backStack.getOrNull(backStack.indexOf(key) - 1) == RulesKey
+                RuleEditRoute(
+                    key.ruleId,
+                    onBack = { backStack.pop(key) },
+                    onOpenSource = { path, line -> backStack.push(ConfigSourceKey(path, line)) },
+                    destination = key.destination,
+                    onHold = onHold.takeIf { holds },
+                )
             }
             entry<TemplateKey> { key -> TemplateRoute(onBack = { backStack.pop(key) }, onReview = { backStack.push(TemplateImpactKey(it)) }) }
             entry<ServiceRulesKey> { key -> ServiceRulesRoute(onBack = { backStack.pop(key) }) }

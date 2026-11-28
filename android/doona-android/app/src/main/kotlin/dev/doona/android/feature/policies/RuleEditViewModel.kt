@@ -238,7 +238,7 @@ private fun ruleAt(rule: HonkRule, read: HonkPolicyRead, config: HonkConfig?): R
 }
 
 /** The rule's text: [condition] (a statement's own, or the form's match), the arrow, its target with `(must)` when set. */
-private fun ruleText(draft: RvRuleDraft, condition: String?, read: HonkPolicyRead): String {
+internal fun ruleText(draft: RvRuleDraft, condition: String?, read: HonkPolicyRead): String {
     val outbound = when (draft.targetId) {
         RV_DIRECT -> DIRECT
         RV_BLOCK -> BLOCK
@@ -248,14 +248,15 @@ private fun ruleText(draft: RvRuleDraft, condition: String?, read: HonkPolicyRea
 }
 
 /** A new rule turned off is written as a comment, as a paused one stays. */
-private fun paused(draft: RvRuleDraft, text: String) = if (draft.enabled) text else PAUSED + text
+internal fun paused(draft: RvRuleDraft, text: String) = if (draft.enabled) text else PAUSED + text
 
 /**
  * A rule's page in the app: on [ruleId]'s rule, or a new one when it is null. It leaves ([onBack]) once a write landed;
- * a line of a match the form cannot hold opens its file ([onOpenSource] with the file's path).
+ * a line of a match the form cannot hold opens its file ([onOpenSource] with the file's path). With [onHold] (新增 on
+ * 全部規則) 暫存 hands the new rule to it instead of writing.
  */
 @Composable
-internal fun RuleEditRoute(ruleId: String?, onBack: () -> Unit, onOpenSource: (String, Int) -> Unit, destination: String? = null) {
+internal fun RuleEditRoute(ruleId: String?, onBack: () -> Unit, onOpenSource: (String, Int) -> Unit, destination: String? = null, onHold: ((RvRuleDraft) -> Unit)? = null) {
     val viewModel: RuleEditViewModel = viewModel(factory = RuleEditViewModel.factory(nativeApi(), ruleId, destination))
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.done) { if (ui.done) onBack() }
@@ -266,10 +267,12 @@ internal fun RuleEditRoute(ruleId: String?, onBack: () -> Unit, onOpenSource: (S
         draft,
         viewModel::change,
         onBack = onBack,
-        onApply = { viewModel.apply() },
+        onApply = { if (onHold == null) viewModel.apply() else onHold(draft) },
         onDelete = viewModel::delete,
         targets = ui.targets,
         native = ui.at,
+        adding = ruleId == null,
+        holds = onHold != null,
         onMove = viewModel::move,
         onOpenSource = { at: RvDiffAt -> ui.at?.statement?.source?.let { onOpenSource(it, at.line) } },
         banner = failed ?: ui.readFailure?.let { readBanner(it, viewModel::retry) },

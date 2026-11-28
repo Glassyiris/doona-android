@@ -1,11 +1,13 @@
 package dev.doona.android.feature.policies
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,6 +26,7 @@ import dev.doona.android.designsystem.rv.RvGlassButton
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvLongPressMenu
+import dev.doona.android.designsystem.rv.RvMenu
 import dev.doona.android.designsystem.rv.RvMenuItem
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageHeader
@@ -68,7 +71,8 @@ internal class RvRulesRoutes(
  * or the rules could not be read) stands in [RvGutter]'s slot over the rules a failed reread kept, or in place of the
  * cards when none were kept; the title, the bar and the bottom action stay. While [loading] (the first read) a skeleton
  * of the rules card stands in for the cards, and they fade in over it. [removable] ends every rule but the last with
- * the remove control; new rules come from the bottom 新增 (q-add-primary).
+ * the remove control; new rules come from the bottom 新增 (q-add-primary), or while rules are held from the bar's 更多
+ * menu, 新增規則 and 新增服務規則 (owner, q-rule-draft 2026-11-29). While [applying] the held rules, nothing can apply, drop or add them.
  */
 @Composable
 internal fun RvRulesPage(
@@ -80,6 +84,7 @@ internal fun RvRulesPage(
     banner: RvNotice? = null,
     loading: Boolean = false,
     removable: Boolean = false,
+    applying: Boolean = false,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_policy_rules)
@@ -88,15 +93,35 @@ internal fun RvRulesPage(
         title,
         insets,
         onBack = onBack,
-        actions = if (editing) null else ({ glass -> RvGlassButton(glass, R.drawable.rv_sym_edit, reorder) { routes.edit(true) } }),
-        bottomAction = { BottomAction(pending.size, editing, routes) },
+        actions = if (editing) {
+            null
+        } else {
+            { glass ->
+                if (pending.isNotEmpty()) {
+                    var open by remember { mutableStateOf(false) }
+                    Box {
+                        RvGlassButton(glass, R.drawable.rv_sym_more_horiz, stringResource(R.string.rv_more)) { open = true }
+                        RvMenu(
+                            open,
+                            { open = false },
+                            listOf(
+                                RvMenuItem(stringResource(R.string.rv_policy_new_rule), R.drawable.rv_sym_edit, enabled = !applying, onClick = routes.newRule),
+                                RvMenuItem(stringResource(R.string.rv_service_add), R.drawable.rv_sym_apps, enabled = !applying, onClick = routes.service),
+                            ),
+                        )
+                    }
+                }
+                RvGlassButton(glass, R.drawable.rv_sym_edit, reorder) { routes.edit(true) }
+            }
+        },
+        bottomAction = { BottomAction(pending.size, editing, routes, applying) },
     ) { titleBlock ->
         val order: (@Composable ColumnScope.() -> Unit)? = if (!editing && banner == null) ({ RvCaption(stringResource(R.string.rv_policy_rules_order)) }) else null
         RvPageHeader(title, titleBlock, insets, caption = order)
         RvGutter(banner = banner) {
             if (banner != null && rules.isEmpty()) return@RvGutter
             RvSkeletonCards(loading, { RulesSkeleton() }) {
-                if (pending.isNotEmpty() && !editing) PendingCard(pending, routes.discard)
+                if (pending.isNotEmpty() && !editing) PendingCard(pending, routes.discard.takeUnless { applying })
                 RulesCard(rules, editing, routes, removable)
                 if (!editing) {
                     CountsCard(rules)
@@ -118,11 +143,11 @@ private fun RulesSkeleton() {
 
 /** The page's one action: 完成 while reordering, 套用 N 條 while rules are held, else 新增 with its menu of 規則 and 服務規則. */
 @Composable
-private fun BottomAction(held: Int, editing: Boolean, routes: RvRulesRoutes) {
+private fun BottomAction(held: Int, editing: Boolean, routes: RvRulesRoutes, applying: Boolean) {
     when {
         editing -> RvPrimaryButton(stringResource(R.string.rv_rules_done), { routes.edit(false) })
 
-        held > 0 -> RvPrimaryButton(pluralStringResource(R.plurals.rv_rules_apply_held, held, held), routes.apply)
+        held > 0 -> RvPrimaryButton(pluralStringResource(R.plurals.rv_rules_apply_held, held, held), routes.apply, enabled = !applying)
 
         // 新增 adds a rule or service rules (owner, q-service-rules 2026-11-26).
         else -> RvAddMenuButton(
@@ -137,7 +162,7 @@ private fun BottomAction(held: Int, editing: Boolean, routes: RvRulesRoutes) {
 
 /** Rules written but not applied yet (doona web's pending card): each as it will route, then a row that drops them. */
 @Composable
-private fun PendingCard(pending: List<RvPolicyRule>, onDiscard: () -> Unit) {
+private fun PendingCard(pending: List<RvPolicyRule>, onDiscard: (() -> Unit)?) {
     val held = stringResource(R.string.rv_rules_held)
     RvCard {
         RvCardHeader(stringResource(R.string.rv_rules_pending))

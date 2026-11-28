@@ -132,6 +132,7 @@
     <string name="rv_effective_copy">Copy</string>
     <string name="rv_effective_export">Export</string>
     <string name="rv_rule_edit_title">Edit rule</string>
+    <string name="rv_rule_edit_hold">Hold</string>
     <string name="rv_rule_edit_domain">Domain</string>
     <string name="rv_rule_edit_domain_hint" translatable="false">example.com</string>
     <string name="rv_rule_edit_cidr_hint" translatable="false">91.108.56.0/22</string>

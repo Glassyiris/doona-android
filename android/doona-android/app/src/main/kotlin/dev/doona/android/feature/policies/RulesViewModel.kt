@@ -11,7 +11,11 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.model.RV_BLOCK
+import dev.doona.android.feature.model.RvPolicyGroup
 import dev.doona.android.feature.model.RvPolicyRule
+import dev.doona.android.feature.model.RvRuleEnd
+import dev.doona.android.feature.model.RvRuleState
 import dev.doona.android.honk.HonkSource
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeConfig
@@ -38,7 +42,8 @@ internal sealed interface RulesFailure {
  * What 全部規則 shows: every rule in order ([rules], honk's ids in [ids], null for a paused rule, which honk does not
  * list), or why it cannot ([failure]); [loading]
  * until the first read ends. A failed read keeps the rules last read under its banner, and none before the first read.
- * [writeFailure] says why a removal or a pause did not land.
+ * [writeFailure] says why a removal, a pause or 套用 did not land. [pending] are the rules 新增 holds for one 套用, which
+ * is [applying] while it is on its way.
  */
 @Immutable
 internal data class RulesUiState(
@@ -47,6 +52,8 @@ internal data class RulesUiState(
     val ids: List<String?> = emptyList(),
     val failure: RulesFailure? = null,
     val writeFailure: ErrorCode? = null,
+    val pending: List<RvPolicyRule> = emptyList(),
+    val applying: Boolean = false,
 )
 
 /**
@@ -54,7 +61,8 @@ internal data class RulesUiState(
  * draws its first rows. When honk's last reload left its files unloaded, the rules it runs are not the ones written, so
  * none are listed. [load] reads on [io], at start, after its own writes and on 重試. A removal deletes the rule's line
  * from the file honk names, a pause keeps it as a comment; paused rules are read back from those comments
- * ([pausedRules]) and listed 已停用 where they are written, and turning one on writes its line back.
+ * ([pausedRules]) and listed 已停用 where they are written, and turning one on writes its line back. A rule from 新增 is
+ * held ([hold]) until 套用 writes every held rule in one change before the fallback (owner, q-rule-draft 2026-11-29).
  */
 internal class RulesViewModel(
     private val api: NativeApi,
@@ -66,6 +74,8 @@ internal class RulesViewModel(
     private var reading: Job? = null
     private var entries: Pair<String, List<HonkRuleEntry>>? = null
     private var failedWrite: (() -> Unit)? = null
+    private var seen: Pair<HonkPolicyRead, Map<String, RvPolicyGroup>>? = null
+    private var held: List<String> = emptyList()
 
     init {
         load()
@@ -86,7 +96,7 @@ internal class RulesViewModel(
         reading?.cancel()
         reading = viewModelScope.launch {
             val next = read()
-            state.update { next.copy(writeFailure = it.writeFailure) }
+            state.update { next.copy(writeFailure = it.writeFailure, pending = it.pending, applying = it.applying) }
         }
     }
 
@@ -95,6 +105,32 @@ internal class RulesViewModel(
 
     /** Pauses the rule at [index], or turns a paused one on again (its long-press menu's 停用 and 啟用). */
     fun toggle(index: Int) = write(index) { it.toggled() }
+
+    /** Holds [draft], a new rule, for the next 套用: its line goes after the rules held before it. */
+    fun hold(draft: RvRuleDraft) {
+        val (read, groups) = seen ?: return
+        held = held + paused(draft, ruleText(draft, null, read))
+        state.update { it.copy(pending = it.pending + heldRow(draft, groups)) }
+    }
+
+    /** 套用 N 條: one change of the fallback's file with every held rule before the fallback; they stay held until it lands. */
+    fun applyHeld() {
+        val (generation, _) = entries ?: return
+        val (read, _) = seen ?: return
+        if (held.isEmpty() || state.value.applying) return
+        val lines = held
+        state.update { it.copy(applying = true) }
+        write(generation, landed = { discard() }) { config ->
+            insertStatements(config, read.rules.rules.lastOrNull { it.isFallback }?.source ?: read.rules.fallback.source, lines, "routing")
+        }
+    }
+
+    /** 捨棄暫存的規則, except while 套用 is on its way. */
+    fun discard() {
+        if (state.value.applying) return
+        held = emptyList()
+        state.update { it.copy(pending = emptyList()) }
+    }
 
     private fun write(index: Int, edit: (Statement) -> Pair<HonkSource, String>) {
         val (generation, rows) = entries ?: return
@@ -109,7 +145,7 @@ internal class RulesViewModel(
         }
     }
 
-    private fun write(generation: String, prepared: Pair<HonkSource, String>? = null, candidate: (dev.doona.android.honk.HonkConfig) -> Pair<HonkSource, String>) {
+    private fun write(generation: String, prepared: Pair<HonkSource, String>? = null, landed: () -> Unit = {}, candidate: (dev.doona.android.honk.HonkConfig) -> Pair<HonkSource, String>) {
         failedWrite = null
         state.update { it.copy(writeFailure = null) }
         viewModelScope.launch {
@@ -124,15 +160,18 @@ internal class RulesViewModel(
                     native.replace(source, text)
                     true
                 }
-                if (!current) {
+                state.update { it.copy(applying = false) }
+                if (current) {
+                    landed()
+                } else {
                     failedWrite = ::retry
                     state.update { it.copy(writeFailure = ErrorCode.Busy) }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                failedWrite = { write(generation, edit, candidate) }
-                state.update { it.copy(writeFailure = error.errorCode()) }
+                failedWrite = { write(generation, edit, landed, candidate) }
+                state.update { it.copy(applying = false, writeFailure = error.errorCode()) }
             }
             load()
         }
@@ -148,6 +187,7 @@ internal class RulesViewModel(
                 if (config.generationId != read.rules.generationId) throw EngineException(ErrorCode.Busy)
                 val entries = withPaused(read.rules.rules, pausedRules(config)).also { this@RulesViewModel.entries = config.generationId to it }
                 val groups = read.policyGroups(read.nodes(places))
+                seen = read to groups
                 val rules = read.policyRules(groups, entries)
                 RulesUiState(loading = false, rules = rules, ids = entries.map { (it as? HonkRuleEntry.Loaded)?.rule?.id })
             }
@@ -166,6 +206,15 @@ internal class RulesViewModel(
     }
 
     companion object {
+        /** A held rule as the pending card lists it. */
+        private fun heldRow(draft: RvRuleDraft, groups: Map<String, RvPolicyGroup>) = RvPolicyRule(
+            rvRuleMatch(matchText(draft.kind, draft.value)),
+            groups[draft.targetId],
+            null,
+            if (draft.enabled) RvRuleState.On else RvRuleState.Off,
+            if (draft.targetId == RV_BLOCK) RvRuleEnd.Reject else RvRuleEnd.Direct,
+        )
+
         fun factory(api: NativeApi): ViewModelProvider.Factory = viewModelFactory {
             initializer { RulesViewModel(api) }
         }

@@ -1,6 +1,7 @@
 package dev.doona.android.feature.policies
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,8 +22,9 @@ import dev.doona.android.feature.settings.changeBanner
  * 全部規則 (查看全部 on 策略): builds the ViewModel on the app's [nativeApi] and draws the page from its state while the
  * screen is started, always editable. A rule opens its page ([onOpen] with honk's rule id), 新增's 規則 a new rule's
  * ([onNew]) and its 服務規則 新增服務規則 ([onService]); 刪除 and 停用 write honk's file here; the reorder mode is the page's own. Coming back to the page reads
- * again, since a rule's page may have changed the rules. Files honk did not load show their banner with 範本
- * ([onTemplate]); a failed read, with 重試.
+ * again, since a rule's page may have changed the rules; a new rule that page [held] joins the rules held for one
+ * 套用, and [onHeld] tells the caller it was taken. Files honk did not load show their banner with 範本 ([onTemplate]);
+ * a failed read, with 重試.
  */
 @Composable
 internal fun RulesRoute(
@@ -32,8 +34,16 @@ internal fun RulesRoute(
     onNew: () -> Unit,
     onService: () -> Unit,
     routes: RvRulesRoutes = RvRulesRoutes(),
+    held: RvRuleDraft? = null,
+    onHeld: () -> Unit = {},
 ) {
     val viewModel: RulesViewModel = viewModel(factory = RulesViewModel.factory(nativeApi()))
+    LaunchedEffect(held) {
+        if (held != null) {
+            viewModel.hold(held)
+            onHeld()
+        }
+    }
     RulesRoute(viewModel, onBack, onTemplate, onOpen, onNew, routes, onService)
 }
 
@@ -53,7 +63,7 @@ internal fun RulesRoute(
     RvReadOnReturn(viewModel::load)
     RvRulesPage(
         ui.rules,
-        pending = emptyList(),
+        pending = ui.pending,
         editing = editing,
         onBack = onBack,
         routes = RvRulesRoutes(
@@ -63,14 +73,15 @@ internal fun RulesRoute(
             edit = { editing = it },
             newRule = onNew,
             service = onService,
-            apply = routes.apply,
-            discard = routes.discard,
+            apply = viewModel::applyHeld,
+            discard = viewModel::discard,
             effective = routes.effective,
         ),
         banner = ui.failure?.let { rulesBanner(it, onTemplate, viewModel::retry) }
             ?: ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retryWrite) },
         loading = ui.loading,
         removable = true,
+        applying = ui.applying,
     )
 }
 

@@ -38,7 +38,8 @@ import org.robolectric.annotation.GraphicsMode
  * Samples of a native honk rule's page (brief p14, config plan row 17): the approved rule page (`proto-rv-rule-edit-*`)
  * with the config's own groups in 送往 plus 拒絕, 所有模式都生效 (`must`) under 啟用 (pause and resume), and 位置 (move).
  * `rule-native` is a rule the form can represent; `rule-native-source` one it cannot (`&&`), shown as its source lines,
- * which open the editor there; `rule-native-paused` a paused `block` rule with `must`, first in its list.
+ * which open the editor there; `rule-native-paused` a paused `block` rule with `must`, first in its list; `rule-new`
+ * a new rule from 全部規則, held for one 套用.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -113,9 +114,15 @@ class RvNativeRuleShotTest {
     }
 
     @Test
-    fun blockIsATargetOfANativeRule() {
+    fun newRuleCanSwitchFamiliesAndBlockInAllModes() {
         var draft by mutableStateOf(OPENAI)
-        compose.setContent { Themed { RvRuleEditPage(draft, { draft = it }, {}, {}, {}, RvNativeSample.targets, MIDDLE) } }
+        compose.setContent { Themed { RvRuleEditPage(draft, { draft = it }, {}, {}, {}, RvNativeSample.targets, adding = true) } }
+        compose.onNodeWithText("位址").performClick()
+        assertEquals(RvMatchKind.Cidr, draft.kind)
+        compose.onNodeWithText("網域").performClick()
+        assertEquals(RvMatchKind.Suffix, draft.kind)
+        compose.onNodeWithText("所有模式都生效").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(true, draft.must)
         compose.onNodeWithText("拒絕").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(RV_BLOCK, draft.targetId)
     }
@@ -146,6 +153,13 @@ class RvNativeRuleShotTest {
         false,
         content,
     )
+
+    /** 新增 on 全部規則: 網域 or 位址 over the kinds, 拒絕 and 所有模式都生效, and 暫存 at the bottom (q-rule-new-kinds, q-rule-draft). */
+    @Test
+    fun newLight() = compose.rvShot("rule-new", dark = false) {
+        var draft by remember { mutableStateOf(RvRuleDraft(RvMatchKind.Suffix, "", "g-美國")) }
+        RvRuleEditPage(draft, { draft = it }, onBack = {}, onApply = {}, onDelete = {}, targets = RvNativeSample.targets, adding = true, holds = true)
+    }
 
     /** The page over [start], held here as a route would hold it, at [at]. */
     @Composable

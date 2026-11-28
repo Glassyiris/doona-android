@@ -49,7 +49,7 @@ internal fun OldShellApp(engine: Engine, installedApps: InstalledApps, start: Li
                     FirstRunGate(engine, rememberSubscriptionImports(nativeApi()), onAdd = {}, frame = { it() }) {}
                 }
                 entry<PoliciesKey> {
-                    PoliciesRoute(engine, onOpenGroup = { backStack.add(GroupKey(it)) }, onOpenSubscriptions = { backStack.add(SubscriptionsKey) })
+                    PoliciesRoute(engine, onOpenGroup = { id, _ -> backStack.add(GroupKey(id)) }, onOpenSubscriptions = { backStack.add(SubscriptionsKey) })
                 }
                 entry<GroupKey> { key ->
                     GroupRoute(key.groupId, onBack = { backStack.pop(key) })

@@ -116,6 +116,7 @@
     <string name="rv_effective_copy">複製</string>
     <string name="rv_effective_export">匯出</string>
     <string name="rv_rule_edit_title">編輯規則</string>
+    <string name="rv_rule_edit_hold">暫存</string>
     <string name="rv_rule_edit_domain">網域</string>
     <string name="rv_rule_edit_need_domain">請輸入網域</string>
     <string name="rv_rule_edit_need_cidr">請輸入 IP 範圍</string>

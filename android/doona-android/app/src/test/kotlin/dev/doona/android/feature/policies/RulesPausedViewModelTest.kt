@@ -1,6 +1,8 @@
 package dev.doona.android.feature.policies
 
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.model.RV_BLOCK
+import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvMatchKind
 import dev.doona.android.feature.model.RvRuleMatch
 import dev.doona.android.feature.model.RvRuleState
@@ -120,6 +122,31 @@ class RulesPausedViewModelTest {
         RulesViewModel(honk, io = io).toggle(2)
 
         assertEquals(before.toMutableList().also { it[62] = "    # doona:paused domain(geosite:openai, geosite:anthropic) -> ai" }, written())
+    }
+
+    @Test
+    fun `新增 holds rules until one 套用 writes them all before the fallback`() = runTest {
+        val vm = RulesViewModel(honk, io = io)
+        honk.on("PUT", "/api/v1/config/sources/source-main", 503, HonkFixtures.body("errors/snapshot-unavailable"))
+        vm.hold(RvRuleDraft(RvMatchKind.Suffix, "a.example", RV_DIRECT))
+        vm.hold(RvRuleDraft(RvMatchKind.Cidr, "203.0.113.0/24", RV_BLOCK, must = true))
+        assertEquals(0, honk.calls.count { it.method == "PUT" })
+        assertEquals(2, vm.uiState.value.pending.size)
+        assertEquals(7, vm.uiState.value.rules.size)
+
+        vm.applyHeld()
+        assertEquals(2, vm.uiState.value.pending.size)
+        honk.on("PUT", "/api/v1/config/sources/source-main", 202, HonkFixtures.body("config-replace/queued"))
+        honk.calls.clear()
+        vm.retryWrite()
+        io.scheduler.advanceUntilIdle()
+
+        val fallback = before.indexOfFirst { it.trim().startsWith("fallback:") }
+        val indent = before[fallback].takeWhile(Char::isWhitespace)
+        val lines = listOf("domain(suffix: a.example) -> direct", "dip(203.0.113.0/24) -> block(must)").map { indent + it }
+        assertEquals(before.toMutableList().also { it.addAll(fallback, lines) }, written())
+        assertNull(vm.uiState.value.writeFailure)
+        assertEquals(emptyList<Any>(), vm.uiState.value.pending)
     }
 
     /** The text of config.dae the one PUT wrote, by line. */

@@ -68,14 +68,14 @@ import dev.doona.android.feature.nodes.ui.matches
 import dev.doona.android.feature.nodes.ui.rememberRvNodeTitles
 import dev.doona.android.feature.nodes.ui.rvNodeChips
 
-/** A group page's taps: back, a node's row ([tap]) and its detail ([detail]), the switch, 套用到, and 測試群組. */
+/** A group page's taps: back, a node's row ([tap]) and its detail ([detail]), the switch, 套用到, and 測試群組 (off when null). */
 internal class RvGroupActions(
     val back: () -> Unit = {},
     val tap: ((String) -> Unit)? = {},
     val detail: (String) -> Unit = {},
     val apart: (Boolean) -> Unit = {},
     val apply: (RvApplyTo) -> Unit = {},
-    val test: () -> Unit = {},
+    val test: (() -> Unit)? = {},
     val edit: (() -> Unit)? = null,
 )
 
@@ -152,7 +152,7 @@ internal fun RvGroupPage(
         modifier,
         onBack = actions.back,
         actions = actions.edit?.let { onEdit -> { glass -> RvGlassButton(glass, R.drawable.rv_sym_edit, edit, onEdit) } },
-        bottomAction = { RvPrimaryButton(stringResource(R.string.rv_policy_test_group), actions.test) },
+        bottomAction = { RvPrimaryButton(stringResource(R.string.rv_policy_test_group), actions.test ?: {}, enabled = actions.test != null) },
     ) { titleBlock ->
         RvPageHeader(name, titleBlock, insets, caption = {
             Caption(group, content.score)

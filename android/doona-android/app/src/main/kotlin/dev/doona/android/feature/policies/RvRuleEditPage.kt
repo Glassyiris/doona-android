@@ -94,7 +94,7 @@ private val NO_VALUE = setOf(RvMatchKind.GeoIpCn, RvMatchKind.Private)
 
 /** The slider's two sets of kinds: a domain's three, as the quick rule offers them, and an address's three. */
 private val DOMAIN_KINDS = listOf(RvMatchKind.Full, RvMatchKind.Suffix, RvMatchKind.Keyword)
-internal val ADDRESS_KINDS = listOf(RvMatchKind.Cidr, RvMatchKind.GeoIpCn, RvMatchKind.Private)
+private val ADDRESS_KINDS = listOf(RvMatchKind.Cidr, RvMatchKind.GeoIpCn, RvMatchKind.Private)
 private val CIDR = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})/(\d|[12]\d|3[0-2])""")
 private val CIDR6 = Regex("""[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*/(\d|[1-9]\d|1[01]\d|12[0-8])""")
 private val DOMAIN = Regex("""[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*""")
@@ -107,7 +107,9 @@ private val DOMAIN = Regex("""[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*""")
  * which asks first; and 套用 floating at the bottom, off while the value is wrong. A [native] honk statement adds 拒絕
  * to 送往, 所有模式都生效 (`must`) under 啟用 (which pauses and resumes it) and 位置 with 上移 and 下移 ([onMove] gets the
  * new place); a match the form cannot represent is shown as its source lines instead of the slider, and a line opens
- * the editor there ([onOpenSource]). A [banner] (a write honk did not take, a failed read) heads the page.
+ * the editor there ([onOpenSource]). A new rule ([adding]) adds 拒絕 and 所有模式都生效 too, and over the kind slider
+ * the DNS response page's choice of 網域 or 位址 (owner, q-rule-new-kinds 2026-11-29); with [holds] its button is 暫存.
+ * A [banner] (a write honk did not take, a failed read) heads the page.
  */
 @Composable
 internal fun RvRuleEditPage(
@@ -121,12 +123,14 @@ internal fun RvRuleEditPage(
     onMove: (Int) -> Unit = {},
     onOpenSource: (RvDiffAt) -> Unit = {},
     banner: RvNotice? = null,
+    adding: Boolean = false,
+    holds: Boolean = false,
 ) {
-    val form = RvRuleForm(stringResource(R.string.rv_rule_edit_title), draft, onChange, native, must = native != null)
+    val form = RvRuleForm(stringResource(R.string.rv_rule_edit_title), draft, onChange, native, must = adding || native != null, apply = if (holds) R.string.rv_rule_edit_hold else R.string.rv_policy_apply)
     RvRuleFormPage(form, onBack, onApply, onDelete, onMove, onOpenSource, banner) { toggles ->
         RvSectionTitle(stringResource(R.string.rv_policy_send_to), Modifier.padding(horizontal = RvSpace.gutter))
         RvGutter {
-            RvTargetCard(targets, draft.targetId, block = native != null) { onChange(draft.copy(targetId = it)) }
+            RvTargetCard(targets, draft.targetId, block = form.must) { onChange(draft.copy(targetId = it)) }
             toggles()
         }
     }
@@ -134,7 +138,7 @@ internal fun RvRuleEditPage(
 
 /**
  * What a rule's page shows around its action: the [title], the [draft]'s match, and with [must] the 所有模式都生效 row
- * under 啟用; [privateLine] says what a private range covers in this list.
+ * under 啟用; [privateLine] says what a private range covers in this list; [apply] names the bottom button.
  */
 @Immutable
 internal class RvRuleForm(
@@ -145,6 +149,7 @@ internal class RvRuleForm(
     val must: Boolean,
     @param:StringRes val privateLine: Int = R.string.rv_rule_edit_private_line,
     @param:StringRes val suffixLine: Int = R.string.rv_rule_raw_suffix_line,
+    @param:StringRes val apply: Int = R.string.rv_policy_apply,
 )
 
 /**
@@ -176,7 +181,7 @@ internal fun RvRuleFormPage(
         bottomAction = if (sourceOnly) {
             null
         } else {
-            { RvPrimaryButton(stringResource(R.string.rv_policy_apply), onApply, enabled = statement != null || draft.problem == null) }
+            { RvPrimaryButton(stringResource(form.apply), onApply, enabled = statement != null || draft.problem == null) }
         },
     ) { titleBlock ->
         RvLargeTitle(form.title, titleBlock, insets)
@@ -246,6 +251,15 @@ private fun Position(at: RvNativeRuleAt, onMove: (Int) -> Unit) {
     RvFootnote(stringResource(R.string.rv_rule_edit_position_line, at.index, at.count))
 }
 
+/** 網域 or 位址 over the kind slider: a switch starts the other set on 網域後綴 or IP 範圍, with no value. */
+@Composable
+internal fun RvMatchFamily(draft: RvRuleDraft, onChange: (RvRuleDraft) -> Unit) {
+    val address = draft.kind in ADDRESS_KINDS
+    RvSegmented(listOf(stringResource(R.string.rv_policy_kind_domain), stringResource(R.string.rv_dns_server_address)), if (address) 1 else 0, { index ->
+        if ((index == 1) != address) onChange(draft.copy(kind = if (index == 1) RvMatchKind.Cidr else RvMatchKind.Suffix, value = ""))
+    })
+}
+
 /**
  * The kind slider over the three kinds of the rule's set, the value field when the kind takes one, and the line under
  * them; the slider sits [RvSpace.controlStack] over the field, two controls stacked in one.
@@ -256,6 +270,10 @@ private fun MatchFields(form: RvRuleForm) {
     val onChange = form.onChange
     val kinds = if (draft.kind in DOMAIN_KINDS) DOMAIN_KINDS else ADDRESS_KINDS
     Column(Modifier.padding(horizontal = RvSpace.gutter)) {
+        if (form.must && form.native == null) {
+            RvMatchFamily(draft, onChange)
+            Spacer(Modifier.height(RvSpace.controlStack))
+        }
         RvSegmented(kinds.map { stringResource(it.label) }, kinds.indexOf(draft.kind), { onChange(draft.copy(kind = kinds[it])) })
         Spacer(Modifier.height(RvSpace.controlStack))
         val problem = draft.problem?.let { stringResource(it) }
