@@ -85,12 +85,14 @@
     <string name="rv_config_export_title">导出配置文件？</string>
     <string name="rv_config_export_done">已导出配置文件</string>
     <string name="rv_config_export_failed">无法导出配置文件</string>
-    <string name="rv_config_export_body">文件可能含有密码和密钥。</string>
+    <string name="rv_config_export_denied">完整归档含有 honk 的 API 密钥，honk 不提供给此应用，请改为导出可移植版本。</string>
+    <string name="rv_config_rename_failed">无法重命名版本</string>
+    <string name="rv_config_export_body">两种都是单个 .dae 文件，含有节点的密码和密钥，以及订阅网址。</string>
     <string name="rv_config_export_confirm">导出</string>
     <string name="rv_config_export_archive">完整归档</string>
-    <string name="rv_config_export_archive_line">每个文件原样保留。</string>
+    <string name="rv_config_export_archive_line">另含 honk 的 API 密钥。</string>
     <string name="rv_config_export_portable">可移植版本</string>
-    <string name="rv_config_export_portable_line">在另一台设备上也能直接加载。</string>
+    <string name="rv_config_export_portable_line">不含 honk 的 API 密钥。</string>
     <string name="rv_config_export_refused_title">无法导出可移植版本</string>
     <string name="rv_config_export_refused_reason">配置文件用到范围外的文件：%1$s。</string>
     <string name="rv_config_export_archive_action">改为导出完整归档</string>

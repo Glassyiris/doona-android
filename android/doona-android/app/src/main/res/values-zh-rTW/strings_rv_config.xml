@@ -85,12 +85,14 @@
     <string name="rv_config_export_title">匯出設定檔？</string>
     <string name="rv_config_export_done">已匯出設定檔</string>
     <string name="rv_config_export_failed">無法匯出設定檔</string>
-    <string name="rv_config_export_body">檔案可能含有密碼與金鑰。</string>
+    <string name="rv_config_export_denied">完整封存含有 honk 的 API 金鑰，honk 不提供給這個 App，請改為匯出可攜版本。</string>
+    <string name="rv_config_rename_failed">無法重新命名版本</string>
+    <string name="rv_config_export_body">兩種都是單一 .dae 檔案，含有節點的密碼與金鑰，以及訂閱網址。</string>
     <string name="rv_config_export_confirm">匯出</string>
     <string name="rv_config_export_archive">完整封存</string>
-    <string name="rv_config_export_archive_line">每個檔案原樣保留。</string>
+    <string name="rv_config_export_archive_line">另含 honk 的 API 金鑰。</string>
     <string name="rv_config_export_portable">可攜版本</string>
-    <string name="rv_config_export_portable_line">在另一台裝置上也能直接載入。</string>
+    <string name="rv_config_export_portable_line">不含 honk 的 API 金鑰。</string>
     <string name="rv_config_export_refused_title">無法匯出可攜版本</string>
     <string name="rv_config_export_refused_reason">設定檔用到範圍外的檔案：%1$s。</string>
     <string name="rv_config_export_archive_action">改為匯出完整封存</string>

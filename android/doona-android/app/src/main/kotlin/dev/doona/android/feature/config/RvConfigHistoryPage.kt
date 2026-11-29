@@ -76,8 +76,6 @@ internal fun RvConfigHistoryPage(
     RvRevisionRenameSheet(rename, onRename, onSaveName)
 }
 
-// honk-gap:rev-name
-
 /** The menu a revision's row opens on a long press: 重新命名. */
 @Composable
 internal fun rvRevisionMenu(onRename: (() -> Unit)?): List<RvMenuItem> =

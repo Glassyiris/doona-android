@@ -64,8 +64,10 @@ internal class ConfigOverviewViewModel(
     /** How the last 匯入 ended, until its banner is read. */
     val imported: StateFlow<RvConfigImport?> = _imported.asStateFlow()
 
-    override suspend fun load(): RvConfigState =
-        rvConfigState(NativeConfig(api).config(), HonkPolicyRead.read(api), NativeRouting(api).dnsRules(), now())
+    override suspend fun load(): RvConfigState {
+        val native = NativeConfig(api)
+        return rvConfigState(native.config(), HonkPolicyRead.read(api), NativeRouting(api).dnsRules(), now()).copy(canCreate = native.capabilities().create)
+    }
 
     /**
      * 匯入: honk checks [text] as the entry file ([NativeConfig.validate]); a file it accepts replaces the entry file and
@@ -132,6 +134,24 @@ internal class ConfigOverviewViewModel(
         }
     }
 
+    /**
+     * 新增檔案: honk adds the empty file at [path] where an include of the files already loads it, and reloads; the page
+     * then reads again.
+     */
+    fun createFile(path: String) {
+        _writeFailure.value = null
+        viewModelScope.launch(reads) {
+            try {
+                NativeConfig(api).create(path, "")
+                retry()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _writeFailure.value = error.errorCode()
+            }
+        }
+    }
+
     companion object {
         fun factory(api: NativeApi): ViewModelProvider.Factory = viewModelFactory { initializer { ConfigOverviewViewModel(api) } }
     }
@@ -162,13 +182,13 @@ internal sealed interface RvConfigImport {
     data class Failed(val code: ErrorCode?) : RvConfigImport
 }
 
-/** 版本紀錄's content: the revisions newest first and the active one. */
+/** 版本紀錄's content: the revisions newest first and the active one; [canRename], honk names revisions. */
 @Immutable
-internal data class RvHistory(val revisions: List<RvRevision>, val headRev: Long?, val nowEpochMs: Long)
+internal data class RvHistory(val revisions: List<RvRevision>, val headRev: Long?, val nowEpochMs: Long, val canRename: Boolean = false)
 
 /**
  * 版本紀錄: honk's configuration db (`GET /x-honk/config/revisions`). 匯出設定檔 hands honk's export of the accepted
- * files ([exported], one inlined document whichever kind the sheet chose) on for the picker to write.
+ * files ([exported], one inlined document of the kind the sheet chose) on for the picker to write.
  */
 internal class ConfigHistoryViewModel(
     private val api: NativeApi,
@@ -187,12 +207,30 @@ internal class ConfigHistoryViewModel(
             if (error.code != ErrorCode.Unsupported) throw error
             return RvHistory(emptyList(), null, now())
         }
-        return RvHistory(history.revisions.map(::rvRevision), history.active, now())
+        return RvHistory(history.revisions.map(::rvRevision), history.active, now(), NativeConfig(api).capabilities().rename)
     }
 
-    fun export() {
+    fun export(kind: ExportKind = ExportKind.Portable) {
         exportNoticeSeen()
-        attempt(onFailure = { _exportNotice.value = ConfigRead(failure = it) }) { _exported.value = NativeConfig(api).export() }
+        attempt(onFailure = { _exportNotice.value = ConfigRead(failure = it) }) { _exported.value = NativeConfig(api).export(kind == ExportKind.Archive) }
+    }
+
+    private val _renameFailure = MutableStateFlow<ErrorCode?>(null)
+
+    /** Why the last 重新命名 did not land, until its banner is read. */
+    val renameFailure: StateFlow<ErrorCode?> = _renameFailure.asStateFlow()
+
+    /** 重新命名: names revision [rev] [name], or takes its name away for null; the list then reads again. */
+    fun rename(rev: Long, name: String?) {
+        _renameFailure.value = null
+        attempt(onFailure = { _renameFailure.value = it }) {
+            NativeRevisions(api).rename(rev, name)
+            state.value = ConfigRead(load())
+        }
+    }
+
+    fun renameSeen() {
+        _renameFailure.value = null
     }
 
     /** The export's banner was read. */
@@ -217,11 +255,17 @@ internal class ConfigHistoryViewModel(
     }
 }
 
-/** One revision's page: the revision and the files restoring it changes against the active one, line by line. */
+/**
+ * One revision's page: the revision and the files restoring it changes against the active one, line by line (null when
+ * honk could not hand their text over); [canRename], honk names revisions.
+ */
 @Immutable
-internal data class RvRevisionView(val revision: RvRevision, val files: List<RvDiffFile>?, val nowEpochMs: Long, val headRev: Long?)
+internal data class RvRevisionView(val revision: RvRevision, val files: List<RvDiffFile>?, val nowEpochMs: Long, val headRev: Long?, val canRename: Boolean = false)
 
-/** honk lists revision files by hash, without their text. Restoring activates the revision as a new head. */
+/**
+ * honk lists revisions without their text; the page reads the stored files of this one and of the head when it opens,
+ * and keeps only their diff. Restoring activates the revision as a new head.
+ */
 internal class ConfigRevisionViewModel(
     private val api: NativeApi,
     private val rev: Long,
@@ -236,11 +280,43 @@ internal class ConfigRevisionViewModel(
     }
 
     override suspend fun load(): RvRevisionView {
-        val history = NativeRevisions(api).revisions()
+        val native = NativeRevisions(api)
+        val history = native.revisions()
         val revision = history.revisions.firstOrNull { it.revision == rev } ?: throw EngineException(ErrorCode.NotFound)
-        // honk-gap:rev-content
         val head = history.active
-        return RvRevisionView(rvRevision(revision), if (rev == head) emptyList() else null, now(), head)
+        val files = when (head) {
+            rev -> emptyList()
+
+            null -> null
+
+            // A diff honk cannot hand over leaves 「—」, and 還原 still works.
+            else -> try {
+                rvRestoreDiff(native.revision(head).files, native.revision(rev).files)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return RvRevisionView(rvRevision(revision), files, now(), head, NativeConfig(api).capabilities().rename)
+    }
+
+    private val _renameFailure = MutableStateFlow<ErrorCode?>(null)
+
+    /** Why the last 重新命名 did not land, until its banner is read. */
+    val renameFailure: StateFlow<ErrorCode?> = _renameFailure.asStateFlow()
+
+    /** 重新命名: names this revision [name], or takes its name away for null; the page then reads again. */
+    fun rename(name: String?) {
+        _renameFailure.value = null
+        attempt(onFailure = { _renameFailure.value = it }) {
+            NativeRevisions(api).rename(rev, name)
+            state.value = ConfigRead(load())
+        }
+    }
+
+    fun renameSeen() {
+        _renameFailure.value = null
     }
 
     fun restore() {

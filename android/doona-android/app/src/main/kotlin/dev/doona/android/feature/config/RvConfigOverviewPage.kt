@@ -48,7 +48,7 @@ import java.time.ZoneId
  * that includes it, its lines and what was skipped in it; 內容, the summary's counts, ending in 檢視生效設定 (the running
  * projection); 相容性, the skipped and partly applied records with the way into their list; 版本, history and import.
  * With [edit] each include ends with the remove control (the entry keeps its place empty: it cannot go) and 新增檔案
- * ends the files' card; a removal or a new file is a draft, shown as its change before it applies. [addFile] is the new file's sheet while it is open;
+ * ends the files' card; a removal is a draft, shown as its change before it applies. [addFile] is the new file's sheet while it is open;
  * a [banner] (a removal the phone could not stage) heads the sections.
  * Without [edit] the page is the approved one.
  */
@@ -177,9 +177,9 @@ private fun FilesCard(state: RvConfigState, onFile: (String) -> Unit, editing: R
 }
 
 /**
- * The new file's sheet (新增檔案): its [path] relative to the entry, which gets the line that includes it.
- * [onPath] types into it and with null closes it; [onCreate] takes a path that is relative, names a `.dae` file and is
- * not in the tree yet.
+ * The new file's sheet (新增檔案): its [path] relative to the entry, which loads only where a file already includes that
+ * path. [onPath] types into it and with null closes it; [onCreate] takes a path that is relative, names a `.dae` file and
+ * is not in the tree yet; null while honk takes no new file.
  */
 @Immutable
 internal class RvConfigAddFile(val path: String, val onPath: (String?) -> Unit, val onCreate: ((String) -> Unit)?)
@@ -187,12 +187,11 @@ internal class RvConfigAddFile(val path: String, val onPath: (String?) -> Unit, 
 @Composable
 private fun AddFileSheet(state: RvConfigState, add: RvConfigAddFile?) {
     val path = add?.path?.trim().orEmpty()
-    val entry = state.files.firstOrNull { it.parent == null }?.path.orEmpty()
     val valid = path.endsWith(DAE) && !path.startsWith("/") && ".." !in path.split('/') && state.files.none { it.path == path }
     RvConfirmSheet(
         visible = add != null,
         title = stringResource(R.string.rv_config_file_new),
-        body = stringResource(R.string.rv_config_file_new_body, entry),
+        body = stringResource(R.string.rv_config_file_new_body),
         confirm = stringResource(R.string.rv_list_create),
         dismiss = stringResource(R.string.rv_cancel),
         onConfirm = {

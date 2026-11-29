@@ -3,6 +3,7 @@ package dev.doona.android.feature.config
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.fake.RvSampleConfig
 import dev.doona.android.honk.PolicyHonkFixtures
+import dev.doona.android.honk.revisionNameAccepted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -118,7 +119,8 @@ class ConfigHistoryViewModelTest {
         val state = checkNotNull(vm.uiState.value.value)
         assertEquals(RvSampleConfig.HEAD.toLong(), state.rev)
         assertEquals(listOf("config.dae", "nodes.dae", "nodes/office.dae", "rules/cn.dae", "rules/lan.dae", "dns.dae"), state.files.map { it.path })
-        assertEquals(listOf(null) + List(5) { "config.dae" }, state.files.map { it.parent })
+        assertEquals(listOf(null, "config.dae", "nodes.dae", "config.dae", "config.dae", "config.dae"), state.files.map { it.parent })
+        assertTrue(state.canCreate)
         assertEquals(RvSampleConfig.appliedTimes.first(), state.appliedAtEpochMs)
         assertEquals(emptyList<RvSkipped>(), state.skipped)
     }
@@ -142,6 +144,53 @@ class ConfigHistoryViewModelTest {
             assertEquals(if (firstLine == null) null else "dns.dae", skipped.first().source)
             assertEquals(if (firstLine == null) "" else "sub(x) -> reject", skipped.first().text)
         }
+    }
+
+    @Test
+    fun aRevisionShowsWhatRestoringItChangesAndIsNamedOnlyWithANameHonkTakes() = runTest {
+        val vm = ConfigRevisionViewModel(honk, 8, reads = UnconfinedTestDispatcher(testScheduler))
+        val view = checkNotNull(vm.uiState.value.value)
+        assertTrue(view.canRename)
+        val file = checkNotNull(view.files).single()
+        assertEquals("config.dae", file.source)
+        val changed = file.hunks.flatten().filter { it.kind != dev.doona.android.designsystem.rv.RvDiffKind.Same }
+        assertEquals(listOf("    filter: name(keyword: 'JP')", "    filter: name(keyword: 'US')"), changed.map { it.text })
+        honk.on("PATCH", "/api/v1/x-honk/config/revisions/8", 200, "{}")
+        vm.rename("回家前")
+        vm.rename(null)
+        advanceUntilIdle()
+        assertEquals(listOf("""{"name":"回家前"}""", """{"name":null}"""), honk.calls.filter { it.method == "PATCH" }.map { it.body })
+        assertNull(vm.renameFailure.value)
+        assertTrue(revisionNameAccepted("回".repeat(128)))
+        assertTrue(!revisionNameAccepted("回".repeat(129)) && !revisionNameAccepted("a\u0085b") && !revisionNameAccepted(""))
+    }
+
+    @Test
+    fun anArchiveHonkKeepsFromTheAppSaysSoAndExportsNothingElse() {
+        val vm = ConfigHistoryViewModel(honk, reads = Dispatchers.Unconfined)
+        vm.export(ExportKind.Archive)
+        assertEquals(RvSampleConfig.exported, vm.exported.value)
+        vm.exportHandled(null)
+        honk.on("GET", "/api/v1/x-honk/config/export?kind=archive", 403, """{"error":{"code":"permission_denied","message":"Permission denied."},"request_id":"r1"}""")
+        vm.export(ExportKind.Archive)
+        assertEquals(ErrorCode.SecretInContent, vm.exportNotice.value.failure)
+        assertNull(vm.exported.value)
+        assertEquals(listOf("/api/v1/x-honk/config/export?kind=archive", "/api/v1/x-honk/config/export?kind=archive"), honk.calls.filter { "export" in it.path }.map { it.path })
+    }
+
+    @Test
+    fun aNewFileWaitsForHonksReloadAndAFileNoIncludeLoadsIsRefused() = runTest {
+        val vm = ConfigOverviewViewModel(honk, reads = UnconfinedTestDispatcher(testScheduler))
+        vm.retry()
+        vm.createFile("rules/new.dae")
+        advanceUntilIdle()
+        assertEquals("""{"path":"rules/new.dae","content":""}""", honk.calls.single { it.method == "POST" && it.path == "/api/v1/config/sources" }.body)
+        assertTrue(honk.calls.any { it.path == "/api/v1/operations/op-config-01" })
+        assertNull(vm.writeFailure.value)
+        honk.on("POST", "/api/v1/config/sources", 422, """{"error":{"code":"unsupported_value","message":"Source is not included.","details":null},"request_id":"r1"}""")
+        vm.createFile("other/new.dae")
+        advanceUntilIdle()
+        assertEquals(ErrorCode.InvalidArgument, vm.writeFailure.value)
     }
 
     @Test

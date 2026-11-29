@@ -31,7 +31,7 @@
     </plurals>
     <string name="rv_list_delete_refused_action">View rules</string>
     <string name="rv_config_file_new">Create file</string>
-    <string name="rv_config_file_new_body">A line that includes it is added to %1$s. You see the change before it applies.</string>
+    <string name="rv_config_file_new_body">It starts empty and loads only if a file already includes this path.</string>
     <string name="rv_config_file_new_placeholder" translatable="false">rules/new.dae</string>
     <string name="rv_list_create">Create</string>
     <string name="rv_config_file_delete_body">Confirm to remove the include from %1$s immediately. The file stays on disk.</string>

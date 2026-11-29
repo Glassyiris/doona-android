@@ -356,16 +356,15 @@ class RvConfigHistoryShotTest {
     fun partialEn() = compose.rvShot("config-export-partial-en", dark = false) { Banner(refused = false) }
 
     @Test
-    fun theSheetOffersBothKindsAndExportsThePortableOneHonkMakes() {
+    fun theSheetExportsTheKindChosen() {
         var kind by mutableStateOf(ExportKind.Portable)
         var exported: ExportKind? = null
         compose.setContent {
             Themed { Column { RvConfigExportContent(kind, { kind = it }, { exported = kind }, {}) } }
         }
-        compose.onNodeWithText("完整封存").assertIsNotEnabled()
         compose.onNodeWithText("完整封存").performClick()
         compose.onNodeWithText("匯出").performClick()
-        assertEquals(ExportKind.Portable, exported)
+        assertEquals(ExportKind.Archive, exported)
     }
 
     @Test

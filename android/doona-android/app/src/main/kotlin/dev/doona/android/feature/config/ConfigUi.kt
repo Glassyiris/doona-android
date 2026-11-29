@@ -44,7 +44,7 @@ internal data class RvSkipped(val text: String, val source: String?, val line: I
 
 /**
  * The configuration as the overview shows it: the applied revision [rev] and when it was applied, the files, the
- * summary and the omissions honk reported; [nowEpochMs] says which day is today.
+ * summary and the omissions honk reported; [nowEpochMs] says which day is today; [canCreate], honk takes a new include.
  */
 @Immutable
 internal data class RvConfigState(
@@ -54,6 +54,7 @@ internal data class RvConfigState(
     val summary: RvConfigSummary,
     val skipped: List<RvSkipped>,
     val nowEpochMs: Long,
+    val canCreate: Boolean = false,
 ) {
     /** How many of [skipped] lie in [path]. */
     fun skippedIn(path: String): Int = skipped.count { it.source == path }

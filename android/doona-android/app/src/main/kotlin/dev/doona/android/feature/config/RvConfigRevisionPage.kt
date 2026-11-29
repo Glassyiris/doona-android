@@ -24,6 +24,7 @@ import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSourceDiff
 import dev.doona.android.designsystem.rv.RvTextField
 import dev.doona.android.designsystem.rv.RvWhole
+import dev.doona.android.honk.revisionNameAccepted
 
 /**
  * One revision, opened from its 版本紀錄 row: its number as the
@@ -67,7 +68,6 @@ internal fun RvConfigRevisionPage(
                     { RvIconDisc(R.drawable.rv_sym_edit) },
                     stringResource(R.string.rv_sub_name),
                     revision.name ?: stringResource(R.string.rv_config_unnamed),
-                    // honk-gap:rev-name
                     onClick = onRename?.let { { it(RvRevisionRename(revision.rev, revision.name.orEmpty())) } },
                     subtitleKeepWords = false,
                     // The user's own name is shown whole (owner, q-s1125c-vname).
@@ -93,7 +93,8 @@ internal fun RvConfigRevisionPage(
 
 /**
  * The rename sheet over 版本紀錄 and a revision's page: open while [rename] is set ([onRename] types into and closes
- * it); 儲存 gives [onSaveName] the name trimmed, or null for an empty field, which takes the name away.
+ * it); 儲存 gives [onSaveName] the name trimmed, or null for an empty field, which takes the name away. 儲存 waits for a
+ * name honk takes ([revisionNameAccepted]).
  */
 @Composable
 internal fun RvRevisionRenameSheet(rename: RvRevisionRename?, onRename: ((RvRevisionRename?) -> Unit)?, onSaveName: ((Long, String?) -> Unit)?) {
@@ -108,7 +109,7 @@ internal fun RvRevisionRenameSheet(rename: RvRevisionRename?, onRename: ((RvRevi
             onRename?.invoke(null)
         },
         onDismiss = { onRename?.invoke(null) },
-        confirmEnabled = onSaveName != null,
+        confirmEnabled = onSaveName != null && rename?.name?.trim()?.let { it.isEmpty() || revisionNameAccepted(it) } == true,
     ) { rename?.let { RvRevisionNameField(it) { name -> onRename?.invoke(it.copy(name = name)) } } }
 }
 

@@ -171,8 +171,7 @@ internal fun ConfigOverviewRoute(viewModel: ConfigOverviewViewModel, onBack: () 
         onImport = { picker.launch(arrayOf("*/*")) },
         onTemplate = routes.template,
         edit = RvListEdit(onAdd = { newPath = "" }, onRemove = viewModel::removeFile),
-        // honk-gap:config-create
-        addFile = newPath?.let { RvConfigAddFile(it, { path -> newPath = path }, null) },
+        addFile = newPath?.let { RvConfigAddFile(it, { path -> newPath = path }, viewModel::createFile.takeIf { config.canCreate }) },
         banner = readFailed(ui.failure, viewModel::retry) ?: imported?.let { importBanner(it, viewModel::importSeen) { picker.launch(arrayOf("*/*")) } }
             ?: writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retry) },
     )
@@ -291,8 +290,9 @@ internal fun ConfigHistoryRoute(api: NativeApi, onBack: () -> Unit, routes: Conf
     ConfigHistoryRoute(viewModel<ConfigHistoryViewModel>(factory = ConfigHistoryViewModel.factory(api)), onBack, routes)
 
 /**
- * 版本紀錄; 匯出設定檔 asks first, since the files can carry credentials, and which kind (honk makes the portable one
- * alone: [HONK_EXPORT_KINDS]), then stages honk's export; an export banner's action reopens the sheet.
+ * 版本紀錄; 匯出設定檔 asks first, since the file carries credentials, and which kind, then stages honk's export of that
+ * kind; an export banner's action reopens the sheet. 重新命名 is there while honk names revisions; a rename honk refused
+ * says so, and its action reopens the sheet on the name tried.
  */
 @Composable
 internal fun ConfigHistoryRoute(viewModel: ConfigHistoryViewModel, onBack: () -> Unit, routes: ConfigRoutes, confirmExport: Boolean = false) {
@@ -314,23 +314,53 @@ internal fun ConfigHistoryRoute(viewModel: ConfigHistoryViewModel, onBack: () ->
             picker.launch("honk.dae")
         }
     }
+    val renameFailure by viewModel.renameFailure.collectAsStateWithLifecycle()
+    var rename by remember { mutableStateOf<RvRevisionRename?>(null) }
+    var tried by remember { mutableStateOf<RvRevisionRename?>(null) }
     val history = ui.value?.takeIf { ui.failure == null } ?: return ConfigWaitPage(R.string.rv_config_history, onBack, readFailed(ui.failure, viewModel::retry))
-    val banner = notice.failure?.let { changeBanner(stringResource(R.string.rv_config_export_failed), it) { asking = true } } ?: rvExportBanner(
-        notice.value,
-        onArchive = {
-            viewModel.exportNoticeSeen()
-            asking = true
+    val banner = notice.failure?.let { exportFailed(it) { asking = true } }
+        ?: renameFailure?.let {
+            renameFailed(it) {
+                viewModel.renameSeen()
+                rename = tried
+            }
+        }
+        ?: rvExportBanner(
+            notice.value,
+            onArchive = {
+                viewModel.exportNoticeSeen()
+                asking = true
+            },
+            onSeen = viewModel::exportNoticeSeen,
+        )
+    RvConfigHistoryPage(
+        history.revisions,
+        history.headRev,
+        history.nowEpochMs,
+        onBack,
+        routes.revision,
+        { asking = true },
+        rename = rename,
+        onRename = if (history.canRename) ({ rename = it }) else null,
+        onSaveName = if (history.canRename) {
+            (
+                { rev, name ->
+                    tried = RvRevisionRename(rev, name.orEmpty())
+                    viewModel.rename(rev, name)
+                }
+                )
+        } else {
+            null
         },
-        onSeen = viewModel::exportNoticeSeen,
+        banner = banner,
     )
-    RvConfigHistoryPage(history.revisions, history.headRev, history.nowEpochMs, onBack, routes.revision, { asking = true }, banner = banner)
     RvConfigExportSheet(
         visible = asking,
         kind = kind,
         onKind = { kind = it },
         onExport = {
             asking = false
-            viewModel.export()
+            viewModel.export(it)
         },
         onDismiss = { asking = false },
     )
@@ -340,16 +370,56 @@ internal fun ConfigHistoryRoute(viewModel: ConfigHistoryViewModel, onBack: () ->
 internal fun ConfigRevisionRoute(api: NativeApi, rev: Long, onBack: () -> Unit, onRestored: () -> Unit) =
     ConfigRevisionRoute(viewModel<ConfigRevisionViewModel>(key = "rev-$rev", factory = ConfigRevisionViewModel.factory(api, rev)), onBack, onRestored)
 
-/** A revision's page; [onRestored] runs once 還原 made a new head. */
+/** A revision's page; [onRestored] runs once 還原 made a new head. 重新命名 is as on 版本紀錄. */
 @Composable
 internal fun ConfigRevisionRoute(viewModel: ConfigRevisionViewModel, onBack: () -> Unit, onRestored: () -> Unit) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val restored by viewModel.restored.collectAsStateWithLifecycle()
+    val renameFailure by viewModel.renameFailure.collectAsStateWithLifecycle()
+    var rename by remember { mutableStateOf<RvRevisionRename?>(null) }
+    var tried by remember { mutableStateOf<RvRevisionRename?>(null) }
     LaunchedEffect(restored) { if (restored) onRestored() }
     val view = ui.value ?: return ConfigWaitPage(R.string.rv_config_history, onBack, readFailed(ui.failure, viewModel::retry))
     val banner = ui.failure?.let { changeBanner(stringResource(R.string.rv_config_restore_failed), it, if (it.rereads) viewModel::retry else viewModel::restore) }
+        ?: renameFailure?.let {
+            renameFailed(it) {
+                viewModel.renameSeen()
+                rename = tried
+            }
+        }
     val restore = if (view.revision.rev == view.headRev) null else viewModel::restore
-    RvConfigRevisionPage(view.revision, view.files, view.nowEpochMs, onBack, restore, banner = banner)
+    RvConfigRevisionPage(
+        view.revision,
+        view.files,
+        view.nowEpochMs,
+        onBack,
+        restore,
+        rename = rename,
+        onRename = if (view.canRename) ({ rename = it }) else null,
+        onSaveName = if (view.canRename) {
+            (
+                { rev, name ->
+                    tried = RvRevisionRename(rev, name.orEmpty())
+                    viewModel.rename(name)
+                }
+                )
+        } else {
+            null
+        },
+        banner = banner,
+    )
+}
+
+/** A rename honk refused; [onRetry] reopens the sheet on the name tried. */
+@Composable
+private fun renameFailed(code: ErrorCode, onRetry: () -> Unit): RvNotice = changeBanner(stringResource(R.string.rv_config_rename_failed), code, onRetry)
+
+/** An export that failed; an archive honk keeps from a caller that has not signed in says so. [onRetry] reopens the sheet. */
+@Composable
+private fun exportFailed(code: ErrorCode, onRetry: () -> Unit): RvNotice = if (code == ErrorCode.SecretInContent) {
+    RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_export_failed), stringResource(R.string.rv_config_export_denied), stringResource(R.string.rv_retry), onRetry, titleKeepWords = false)
+} else {
+    changeBanner(stringResource(R.string.rv_config_export_failed), code, onRetry)
 }
 
 @Composable

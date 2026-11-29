@@ -30,7 +30,7 @@
     </plurals>
     <string name="rv_list_delete_refused_action">查看规则</string>
     <string name="rv_config_file_new">新建文件</string>
-    <string name="rv_config_file_new_body">会在 %1$s 加上引入这个文件的一行，应用前会先显示变更。</string>
+    <string name="rv_config_file_new_body">新文件内容为空，只有现有文件已引入这个路径时才会加载。</string>
     <string name="rv_list_create">新建</string>
     <string name="rv_config_file_delete_body">确认后会立即从 %1$s 移除这项引用，文件仍会保留。</string>
     <string name="rv_config_file_delete_body_nested">确认后会立即从 %1$s 移除这项引用。文件及其引入的 %2$s 仍会保留。</string>

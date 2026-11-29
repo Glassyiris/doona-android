@@ -94,12 +94,14 @@
     <string name="rv_config_export_title">Export configuration?</string>
     <string name="rv_config_export_done">Configuration exported</string>
     <string name="rv_config_export_failed">Could not export configuration</string>
-    <string name="rv_config_export_body">The files can hold passwords and keys.</string>
+    <string name="rv_config_export_denied">A full archive holds honk\'s API secret, which honk does not give this app. Export the portable copy instead.</string>
+    <string name="rv_config_rename_failed">Couldn’t rename the revision</string>
+    <string name="rv_config_export_body">Both kinds are one .dae file with node passwords, keys and subscription URLs.</string>
     <string name="rv_config_export_confirm">Export</string>
     <string name="rv_config_export_archive">Full archive</string>
-    <string name="rv_config_export_archive_line">Every file as applied.</string>
+    <string name="rv_config_export_archive_line">Also keeps honk\'s API secret.</string>
     <string name="rv_config_export_portable">Portable copy</string>
-    <string name="rv_config_export_portable_line">Loads as is on another device.</string>
+    <string name="rv_config_export_portable_line">Leaves out honk\'s API secret.</string>
     <string name="rv_config_export_refused_title">Can’t export a portable copy</string>
     <string name="rv_config_export_refused_reason">The configuration uses files outside it: %1$s.</string>
     <string name="rv_config_export_archive_action">Export the full archive</string>

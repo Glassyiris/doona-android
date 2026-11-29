@@ -1,23 +1,21 @@
 package dev.doona.android.feature.config
 
+import dev.doona.android.designsystem.rv.RvDiffFile
 import dev.doona.android.feature.policies.HonkPolicyRead
 import dev.doona.android.feature.policies.honkUpstreams
 import dev.doona.android.honk.HonkConfig
 import dev.doona.android.honk.HonkDnsRules
 import dev.doona.android.honk.HonkRevision
+import dev.doona.android.honk.HonkRevisionFile
 import java.time.Instant
 
 /** The text of the UTF-8 bytes `[start, end)` of [text]. */
 internal fun rvSpanText(text: String, start: Int, end: Int): String = text.encodeToByteArray().decodeToString(start, end)
 
-/**
- * honk's files as the pages list them: the entry, then the includes in load order. honk does not say which file names
- * an include, so each sits under the entry.
- */
+/** honk's files as the pages list them: the entry, then the includes in load order, each under the file that names it. */
 internal fun rvConfigFiles(config: HonkConfig): List<RvConfigFile> {
-    val entry = config.main
-    // honk-gap:config-entry
-    return config.files.map { RvConfigFile(it.path, if (it === entry) null else entry.path, it.lineCount) }
+    val paths = config.sources.associate { it.id to it.path }
+    return config.files.map { RvConfigFile(it.path, it.parentId?.let(paths::get), it.lineCount) }
 }
 
 /**
@@ -53,7 +51,7 @@ internal fun rvConfigState(config: HonkConfig, policies: HonkPolicyRead, dns: Ho
     nowEpochMs = nowEpochMs,
 )
 
-/** A revision of honk's configuration db: `import`, `activate` (a restore) or `write` (an edit); honk keeps no names. */
+/** A revision of honk's configuration db: `import`, `activate` (a restore) or `write` (an edit), and its name. */
 internal fun rvRevision(revision: HonkRevision): RvRevision = RvRevision(
     rev = revision.revision,
     appliedAtEpochMs = Instant.parse(revision.createdAt).toEpochMilli(),
@@ -62,4 +60,15 @@ internal fun rvRevision(revision: HonkRevision): RvRevision = RvRevision(
         "activate" -> RvRevisionOrigin.Restore
         else -> RvRevisionOrigin.Edit
     },
+    name = revision.name,
 )
+
+/**
+ * What restoring [target] changes against the [head]'s stored files, one diff per file that differs, the head's files
+ * first; a file one side lacks is empty there. Null when a file is past the preview budget.
+ */
+internal fun rvRestoreDiff(head: List<HonkRevisionFile>, target: List<HonkRevisionFile>): List<RvDiffFile>? {
+    val before = head.associate { it.path to it.content }
+    val after = target.associate { it.path to it.content }
+    return (before.keys + after.keys).flatMap { path -> rvLineDiff(path, before[path].orEmpty(), after[path].orEmpty()) ?: return null }
+}
