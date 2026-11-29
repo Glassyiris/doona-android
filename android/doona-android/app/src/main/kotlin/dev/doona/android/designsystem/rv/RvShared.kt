@@ -20,8 +20,23 @@ internal class RvShared(val layout: SharedTransitionScope, val page: AnimatedVis
 
 internal val LocalRvShared = compositionLocalOf<RvShared?> { null }
 
-/** True on a page a hard-cut tab switch is showing: its hero art fades in. The page host provides it. */
-internal val LocalRvTabEntry = staticCompositionLocalOf { false }
+/**
+ * On a page a tab switch is showing, the id of the tab it came from (an `RV_NAV_*` value), else null: its hero art
+ * fades in and its nav's pill slides over from that tab. The page host provides it.
+ */
+internal val LocalRvTabEntry = staticCompositionLocalOf<Int?> { null }
+
+/**
+ * Makes each tab's floating nav one element, so the bar holds still while a tab switch moves the pages under it. Only
+ * the tab roots draw the bar, so only a change of tab matches it. Outside the host it does nothing.
+ */
+@Composable
+internal fun Modifier.rvSharedNav(): Modifier {
+    val shared = LocalRvShared.current ?: return this
+    return with(shared.layout) { this@rvSharedNav.sharedElement(rememberSharedContentState(NAV_KEY), shared.page) }
+}
+
+private const val NAV_KEY = "nav"
 
 /**
  * Makes the search pill and the search page's field one element (brief rv-gestures G7): with the push it moves and

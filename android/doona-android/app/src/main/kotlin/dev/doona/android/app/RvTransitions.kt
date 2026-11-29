@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
 // RV's page transitions (rv-gestures T1/T2, S1/S2, G7), shared by the app's NavDisplay ([RvNavHost]) and the design
 // sandbox's stack host, so both move alike.
 
-/** How a tab switch looks: T1 a hard cut with the hero art fading in (the default), T2 a cross-fade of the whole page. */
+/** How a tab switch looks in the design sandbox: T1 a hard cut with the hero art fading in (its default), T2 a cross-fade of the whole page. */
 internal enum class RvTabMotion(val code: String) { Cut("T1"), Fade("T2") }
 
 /** How a page is pushed and popped: S1 a cross-fade with a slight zoom (the default), S2 Material's shared axis X. */
@@ -102,13 +102,14 @@ internal fun Scene<*>.rvTop(): NavKey? = entries.lastOrNull()?.let(::rvKeyOf)
 internal fun Scene<*>.rvTab(): Tab = currentTab((previousEntries + entries).mapNotNull(::rvKeyOf))
 
 /**
- * The app's move from one scene to the next ([forward] for a push, else a pop, predictive or not): a cut when the tab
- * changes (活動 stays at the bottom of the stack, so a tab switch can look like a push, and the tab of each side tells
- * them apart), the search page's rise, else S1's zoom. At animator scale 0 nothing moves.
+ * The app's move from one scene to the next ([forward] for a push, else a pop, predictive or not): when the tab changes,
+ * S2's slide in the floating nav's order, the new tab coming in from its side (活動 stays at the bottom of the stack,
+ * so a tab switch can look like a push, and the tab of each side tells them apart); the search page's rise; else S1's
+ * zoom. At animator scale 0 nothing moves.
  */
 internal fun AnimatedContentTransitionScope<Scene<NavKey>>.rvSceneMove(motion: RvMotionScale, shift: Int, forward: Boolean): ContentTransform = when {
     motion.instant -> EnterTransition.None togetherWith ExitTransition.None
-    initialState.rvTab() != targetState.rvTab() -> rvTabSwitch(RvTabMotion.Cut, motion)
+    initialState.rvTab() != targetState.rvTab() -> rvAxisMove(motion, shift, forward = targetState.rvTab() > initialState.rvTab())
     initialState.rvTop() == NodeSearchKey || targetState.rvTop() == NodeSearchKey -> rvSearchMove(motion, shift, forward)
     else -> rvZoomMove(motion, forward)
 }

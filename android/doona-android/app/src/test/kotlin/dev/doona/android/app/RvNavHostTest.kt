@@ -35,6 +35,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.doona.android.designsystem.rv.LocalRvTabEntry
+import dev.doona.android.designsystem.rv.RV_NAV_ACTIVITY
+import dev.doona.android.designsystem.rv.RV_NAV_POLICY
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvPullDown
@@ -69,7 +71,7 @@ class RvNavHostTest {
     private lateinit var back: OnBackPressedDispatcher
     private var pull: RvPullState? = null
     private val cleared = mutableListOf<String>()
-    private val tabEntries = mutableListOf<Pair<String, Boolean>>()
+    private val tabEntries = mutableListOf<Pair<String, Int?>>()
     private var serial = 0
     private var routesRules = true
 
@@ -94,7 +96,7 @@ class RvNavHostTest {
     /**
      * A page showing [name] and the serial number of its saved state (a fresh state takes the next number, a restored
      * one keeps its own), with a ViewModel that records when it is cleared. Each time it comes into composition it
-     * records whether it came by a tab switch.
+     * records the tab a tab switch brought it from, if one did.
      */
     @Composable
     private fun Page(name: String) {
@@ -410,16 +412,29 @@ class RvNavHostTest {
     }
 
     @Test
-    fun aTabSwitchIsACutNotAPush() {
+    fun aTabSwitchSlidesInTabOrderNotAsAPush() {
         start(ActivityKey)
         compose.mainClock.autoAdvance = false
+        compose.runOnIdle { stack.selectTab(Tab.Settings) }
+        assertTrue("a tab to the right comes in from the right", leftWhileComingIn("settings") > 0f)
         compose.runOnIdle { stack.selectTab(Tab.Policies) }
-        val cut = framesTogether("activity", "policies")
-        assertTrue("a tab switch shows both pages only while the frames catch up: $cut", cut <= CUT_FRAMES)
+        assertTrue("a tab to the left comes in from the left", leftWhileComingIn("policies") < 0f)
+        compose.runOnIdle { back.onBackPressed() }
+        assertTrue("back on a tab root goes left, to 活動", leftWhileComingIn("activity") < 0f)
+        compose.runOnIdle { stack.selectTab(Tab.Policies) }
+        frames(SETTLE_FRAMES)
 
         compose.runOnIdle { stack.push(GroupKey("g")) }
         val push = framesTogether("policies", "group g")
         assertTrue("a push cross-fades for its whole $PUSH_FRAMES frames: $push", push >= PUSH_FRAMES)
+    }
+
+    /** The left edge of [name]'s page a few frames into the move bringing it in, which then runs to its end. */
+    private fun leftWhileComingIn(name: String): Float {
+        frames(PIPELINE_FRAMES + 2)
+        val left = compose.onNodeWithText(name, substring = true).fetchSemanticsNode().boundsInRoot.left
+        frames(SETTLE_FRAMES)
+        return left
     }
 
     /** Advances the clock [n] frames, letting the main looper's work between them run, as it does on a phone. */
@@ -453,7 +468,7 @@ class RvNavHostTest {
         assertEquals("the tab is the root above 活動, not the last root key", Tab.Policies, currentTab(stack))
         val push = framesTogether("group g", "settings")
         assertTrue("played as a push, not a tab switch: $push", push >= PUSH_FRAMES)
-        assertEquals(listOf("settings" to false), tabEntries)
+        assertEquals(listOf("settings" to null), tabEntries)
     }
 
     @Test
@@ -493,7 +508,7 @@ class RvNavHostTest {
         onUi { back.onBackPressed() }
         onUi { back.onBackPressed() }
         // 活動 at launch; 策略 by a tab switch; a pushed page; 策略 again by a pop; 活動 by back from a tab root.
-        val expected = listOf("activity" to false, "policies" to true, "group g" to false, "policies" to false, "activity" to true)
+        val expected = listOf("activity" to null, "policies" to RV_NAV_ACTIVITY, "group g" to null, "policies" to null, "activity" to RV_NAV_POLICY)
         assertEquals(expected, tabEntries)
     }
 
@@ -526,14 +541,10 @@ private class Probe(val name: String, private val cleared: MutableList<String>) 
 }
 
 /**
- * Frames between a change of the stack and the new page's first frame, and as many again before a cut's old page has
- * left: NavDisplay's scene state, its transition and AnimatedContent each take a frame (measured: the new page shows on
- * the 3rd frame, the old one leaves 2 frames later).
+ * Frames between a change of the stack and the new page's first frame: NavDisplay's scene state, its transition and
+ * AnimatedContent each take a frame (measured: the new page shows on the 3rd frame).
  */
 private const val PIPELINE_FRAMES = 3
-
-/** The most frames a cut may show both pages: [PIPELINE_FRAMES] and one more for rounding, as [PUSH_FRAMES] allows one less. */
-private const val CUT_FRAMES = PIPELINE_FRAMES + 1
 
 /** The frames of a push ([RvMotion.PUSH_MS], 130 ms) at 16 ms a frame, less one for rounding. */
 private const val PUSH_FRAMES = (RvMotion.PUSH_MS / 16) - 1

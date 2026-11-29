@@ -2,9 +2,9 @@ package dev.doona.android.designsystem.rv
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +35,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
@@ -75,7 +79,8 @@ internal val LocalRvNav = staticCompositionLocalOf { RV_NAV }
 /**
  * The floating bottom bar (measured §9): a glass capsule [RvChrome.navInset] in from the sides and [rvNavBottom] above
  * the screen's edge, a filled glyph over a label for each of [LocalRvNav]'s tabs, the one whose id is [selected] on a
- * flat opaque pill; a larger font makes the label's line, and so the capsule, taller ([rvNavLabelLine]), never cutting
+ * flat opaque pill, which a tab switch slides over from the last tab ([LocalRvTabEntry]) while the bar holds still
+ * ([rvSharedNav]); a larger font makes the label's line, and so the capsule, taller ([rvNavLabelLine]), never cutting
  * a glyph. [onSelect] gets a tab's id. While [scroll], the page's, moves its content up, it shrinks to icons
  * only, 336 x 52 dp, centred and almost opaque, as Revolut's bar does. Tapping the [selected] tab again first goes to
  * [onReselect], which returns true when it has handled the tap (the app pops back to the tab's root); otherwise the
@@ -112,8 +117,13 @@ internal fun RvFloatingNav(
         }
     }
     val grow = rvNavLabelGrowth()
-    BoxWithConstraints(modifier.fillMaxWidth().padding(bottom = rvNavBottom(insets)), contentAlignment = Alignment.BottomCenter) {
-        val items = LocalRvNav.current
+    // The selected tab's pill: on a page a tab switch brings in, it slides over from the tab the switch came from.
+    val items = LocalRvNav.current
+    val at = items.indexOfFirst { it.id == selected }.toFloat()
+    val from = items.indexOfFirst { it.id == LocalRvTabEntry.current }.takeIf { it >= 0 }?.toFloat() ?: at
+    val pill = remember { Animatable(from) }
+    LaunchedEffect(at) { pill.animateTo(at, motion.tween(RvMotion.AXIS_MS)) }
+    BoxWithConstraints(modifier.rvSharedNav().fillMaxWidth().padding(bottom = rvNavBottom(insets)), contentAlignment = Alignment.BottomCenter) {
         // The labels' one size, from the open capsule's tabs ([rvRowFit]); a label folding away may shrink alone.
         val tab = (maxWidth - RvChrome.navInset * 2 - RvChrome.navPillInset * 2) / items.size
         val labelStyle = rvRowFit(items.map { stringResource(it.label) }, Rv.type.navLabel, tab - RvNavSize.labelInset * 2)
@@ -136,9 +146,13 @@ internal fun RvFloatingNav(
                 .rvGlass(glass, CircleShape, { lerp(tint.over, tint.solid, shrink.value) }, tint.solid)
                 .then(rim)
                 .padding(RvChrome.navPillInset)
+                .drawBehind {
+                    val w = size.width / items.size
+                    translate(left = pill.value * w) { drawOutline(CircleShape.createOutline(Size(w, size.height), layoutDirection, this), colors.navPill) }
+                }
                 .selectableGroup(),
         ) {
-            LocalRvNav.current.forEach { item -> NavItem(item, item.id == selected, { shrink.value }, labelStyle, Modifier.weight(1f)) { pick(item.id) } }
+            items.forEach { item -> NavItem(item, item.id == selected, { shrink.value }, labelStyle, Modifier.weight(1f)) { pick(item.id) } }
         }
     }
 }
@@ -151,13 +165,11 @@ internal fun RvFloatingNav(
 private fun NavItem(item: RvNavItem, selected: Boolean, shrink: () -> Float, labelStyle: TextStyle, modifier: Modifier, onClick: () -> Unit) {
     val colors = Rv.colors
     val ink = if (selected) colors.text else colors.textSecondary
-    val pill = if (selected) Modifier.background(colors.navPill) else Modifier
     val label = stringResource(item.label)
     Column(
         modifier
             .fillMaxHeight()
             .clip(CircleShape)
-            .then(pill)
             .selectable(selected, interactionSource = null, indication = rvPressIndication(CircleShape), role = Role.Tab, onClick = onClick)
             // The tab's one name, whether or not its label is composed: a collapsed bar draws icons only. A content
             // description is read in place of the text it merges with, so the name is not read twice.

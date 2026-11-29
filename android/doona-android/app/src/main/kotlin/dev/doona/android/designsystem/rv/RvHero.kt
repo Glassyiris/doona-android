@@ -13,11 +13,11 @@ import androidx.compose.runtime.remember
  */
 internal enum class RvHeroSwipe(val code: String) { Off("H0"), On("H1") }
 
-/** The hero art's alpha: from 0 up over [RvMotion.HERO_FADE_MS] on a page a hard-cut tab switch just showed, else 1. */
+/** The hero art's alpha: from 0 up over [RvMotion.HERO_FADE_MS] on a page a tab switch just showed, else 1. */
 @Composable
 internal fun rvHeroArt(): () -> Float {
     val motion = Rv.motion
-    val entering = LocalRvTabEntry.current && !motion.instant
+    val entering = LocalRvTabEntry.current != null && !motion.instant
     val alpha = remember { Animatable(if (entering) 0f else 1f) }
     LaunchedEffect(alpha) { alpha.animateTo(1f, motion.tween(RvMotion.HERO_FADE_MS, LinearEasing)) }
     return { alpha.value }

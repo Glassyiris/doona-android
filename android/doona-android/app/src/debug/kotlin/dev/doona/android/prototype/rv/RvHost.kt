@@ -132,7 +132,9 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, options: RvMot
     SharedTransitionLayout(modifier) {
         transition.AnimatedContent(transitionSpec = { backEdge?.let { back(options, motion, shift, margin, it) } ?: move(options, motion, shift) }, contentKey = { it.last() }) { shown ->
             seen += shown.last()
-            val entering = options.tab == RvTabMotion.Cut && shown == transition.targetState && transition.currentState.first() != shown.first()
+            val left = transition.currentState.first()
+            val entering = TABS.entries.firstOrNull { it.value == left }?.key
+                ?.takeIf { options.tab == RvTabMotion.Cut && shown == transition.targetState && left != shown.first() }
             holder.SaveableStateProvider(shown.last()) {
                 val shared = RvShared(this@SharedTransitionLayout, this, rvPopMs(options.push))
                 CompositionLocalProvider(LocalRvTabEntry provides entering, LocalRvShared provides shared) {

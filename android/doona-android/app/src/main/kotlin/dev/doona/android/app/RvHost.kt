@@ -46,7 +46,7 @@ import dev.doona.android.designsystem.rv.RvShared
  * pull-down's picker on 活動) registers after the host, so it closes first.
  *
  * Every entry shares one [SharedTransitionLayout] ([LocalRvShared]); the floating nav shows the app's three tabs
- * ([LocalRvNav]); a tab root a hard-cut tab switch is showing gets [LocalRvTabEntry].
+ * ([LocalRvNav]); a tab root a tab switch is showing gets the tab it came from ([LocalRvTabEntry]).
  */
 @Composable
 internal fun RvNavHost(backStack: MutableList<NavKey>, modifier: Modifier = Modifier, entries: EntryProviderScope<NavKey>.() -> Unit) {
@@ -102,13 +102,13 @@ private fun rvKeyed(key: NavKey, entry: NavEntry<NavKey>): NavEntry<NavKey> = Na
 private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) = NavEntryDecorator<NavKey> { entry ->
     val shared = RvShared(layout, LocalNavAnimatedContentScope.current, RvMotion.PUSH_MS)
     val key = rvKeyOf(entry)
-    val entering = moves.tabSwitch && key == moves.top
+    val from = moves.from?.takeIf { key == moves.top }?.navId
     val move = LocalNavAnimatedContentScope.current.transition
     if (key != null && move.currentState == EnterExitState.Visible && move.targetState == EnterExitState.Visible) {
         SideEffect { moves.show(key) }
     }
     if (key != null) DisposableEffect(key) { onDispose { moves.left(key) } }
-    CompositionLocalProvider(LocalRvShared provides shared, LocalRvTabEntry provides entering) {
+    CompositionLocalProvider(LocalRvShared provides shared, LocalRvTabEntry provides from) {
         Trace.beginSection(TRACE_PAGE)
         entry.Content()
         Trace.endSection()
@@ -116,12 +116,12 @@ private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) =
 }
 
 /**
- * Whether the last change of the back stack switched tabs, and the key it left on [top]. The host updates it as it
+ * The tab the last change of the back stack switched from ([from], null if it stayed on its tab), and the key it left on [top]. The host updates it as it
  * composes, before the page the change brings in composes; seeing the same stack again changes nothing, so a
  * composition run twice gives the same answer. A page read again later (a pop back to a tab root) is no tab switch.
  */
 private class RvTabMoves(private var stack: List<NavKey>) {
-    var tabSwitch = false
+    var from: Tab? = null
         private set
     val top: NavKey get() = stack.last()
 
@@ -158,7 +158,7 @@ private class RvTabMoves(private var stack: List<NavKey>) {
 
     fun see(now: List<NavKey>) {
         if (now == stack) return
-        tabSwitch = currentTab(now) != currentTab(stack)
+        from = currentTab(stack).takeIf { it != currentTab(now) }
         stack = now
     }
 }
