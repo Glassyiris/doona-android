@@ -94,45 +94,54 @@ internal class SubscriptionImports(
         // honk-gap:local-network
         return withContext(io) {
             val catalog = NativeCatalog(api)
-            current.value.stale?.let { stale ->
-                try {
-                    catalog.removeProvider(stale)
-                } catch (error: EngineException) {
-                    if (error.code != ErrorCode.NotFound) throw error
-                }
-                current.update { it.copy(stale = null) }
-            }
-            // A provider kept from a failed first fetch is fetched again, unless honk no longer has it.
-            val kept = current.value.providerId?.let { id ->
-                try {
-                    catalog.provider(id)
-                } catch (error: EngineException) {
-                    if (error.code != ErrorCode.NotFound) throw error
-                    current.update { it.copy(providerId = null) }
-                    null
-                }
-            }
-            val name = request.name ?: subscriptionHost(request.url)
-            val listed = { catalog.providers().firstOrNull { it.kind == ProviderKind.Subscription && it.name == name } }
-            val provider = kept ?: (if (lostCreate) listed() else null) ?: try {
-                catalog.addProvider(name, request.url, request.userAgent)
-            } catch (error: EngineException) {
-                // honk took the create; a name honk lists now is the provider it made.
-                if (error.code != ErrorCode.Unconfirmed) throw error
-                runCatching(listed).getOrNull() ?: throw error
-            }
+            val provider = catalog.target(request, lostCreate)
             current.update { it.copy(providerId = provider.id) }
             try {
                 catalog.refreshProvider(provider.id) to false
             } catch (error: EngineException) {
                 when (error.code) {
                     ErrorCode.NotFound -> current.update { it.copy(providerId = null) }
+
                     // honk published the new nodes: the subscription is added, and only its count is read again.
                     ErrorCode.PublicationDegraded -> return@withContext (runCatching { catalog.provider(provider.id) }.getOrNull() ?: provider) to true
+
                     else -> Unit
                 }
                 throw error
             }
+        }
+    }
+
+    /**
+     * The provider [request] fetches, once the stale one is gone: the one kept from a failed first fetch while honk has
+     * it, the one a lost create made, found by its name, or a new one.
+     */
+    private suspend fun NativeCatalog.target(request: ImportRequest, lostCreate: Boolean): Provider {
+        current.value.stale?.let { stale ->
+            try {
+                removeProvider(stale)
+            } catch (error: EngineException) {
+                if (error.code != ErrorCode.NotFound) throw error
+            }
+            current.update { it.copy(stale = null) }
+        }
+        val kept = current.value.providerId?.let { id ->
+            try {
+                provider(id)
+            } catch (error: EngineException) {
+                if (error.code != ErrorCode.NotFound) throw error
+                current.update { it.copy(providerId = null) }
+                null
+            }
+        }
+        val name = request.name ?: subscriptionHost(request.url)
+        val listed = { providers().firstOrNull { it.kind == ProviderKind.Subscription && it.name == name } }
+        return kept ?: (if (lostCreate) listed() else null) ?: try {
+            addProvider(name, request.url, request.userAgent)
+        } catch (error: EngineException) {
+            // honk took the create; a name honk lists now is the provider it made.
+            if (error.code != ErrorCode.Unconfirmed) throw error
+            runCatching(listed).getOrNull() ?: throw error
         }
     }
 
