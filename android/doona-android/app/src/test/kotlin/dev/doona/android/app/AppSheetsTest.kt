@@ -1,11 +1,14 @@
 package dev.doona.android.app
 
+import android.provider.Settings
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.doona.android.R
+import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.rvSystemScheme
 import dev.doona.android.feature.localnetwork.LocalNetworkAccess
@@ -25,7 +28,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 
-/** The permission explanation and the local network prompt from one host: one sheet at a time, the other after it. */
+/**
+ * The permission explanation and the local network prompt from one host: one sheet at a time, the other after it, once
+ * the first has closed all the way, so there is never a second scrim; with animations off the next one follows at once.
+ */
 @RunWith(AndroidJUnit4::class)
 class AppSheetsTest {
     @get:Rule
@@ -36,7 +42,14 @@ class AppSheetsTest {
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
     @After
-    fun stop() = scope.cancel()
+    fun stop() {
+        scope.cancel()
+        animatorScale(1f)
+    }
+
+    private fun animatorScale(scale: Float) = Settings.Global.putFloat(RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, scale)
+
+    private fun dialogs() = compose.onAllNodes(isDialog()).fetchSemanticsNodes().size
 
     private fun show() = compose.setContent {
         RvTheme(rvSystemScheme(false), dark = false) { AppSheets(asks, onStep = {}, LocalNetworkHost(access, request = {}, openSettings = {})) }
@@ -80,5 +93,42 @@ class AppSheetsTest {
         compose.onNodeWithText(text(R.string.rv_lan_ask_body)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.rv_perm_vpn_body)).assertExists()
         assertEquals(Permission.Vpn, asks.showing.value)
+    }
+
+    @Test
+    fun theWaitingPromptRisesOnlyOnceTheFirstSheetHasFallen() {
+        asks.connect(consentNeeded = true)
+        askLocalNetwork()
+        show()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText(text(R.string.rv_cancel)).performClick()
+        repeat((RvMotion.MENU_OUT_MS / FRAME_MS).toInt()) {
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals("one sheet, one scrim, while the first falls", 1, dialogs())
+        }
+        compose.mainClock.advanceTimeBy(RvMotion.MENU_MS * 2L)
+        compose.onNodeWithText(text(R.string.rv_perm_vpn_body)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.rv_lan_ask_body)).assertExists()
+        assertEquals(1, dialogs())
+    }
+
+    @Test
+    fun withAnimationsOffTheWaitingPromptFollowsAtOnce() {
+        animatorScale(0f)
+        asks.connect(consentNeeded = true)
+        askLocalNetwork()
+        show()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText(text(R.string.rv_cancel)).performClick()
+        repeat(HANDOVER_FRAMES) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithText(text(R.string.rv_perm_vpn_body)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.rv_lan_ask_body)).assertExists()
+    }
+
+    private companion object {
+        const val FRAME_MS = 16L
+        const val HANDOVER_FRAMES = 3
     }
 }

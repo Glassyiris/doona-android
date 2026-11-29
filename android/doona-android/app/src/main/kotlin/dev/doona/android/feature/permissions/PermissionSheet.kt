@@ -36,23 +36,23 @@ internal fun Permission.text(): RvPromptText = when (this) {
 
 /**
  * The explanation in RV's confirm sheet while [showing] is set: 繼續 runs [onConfirm], the other action [onDismiss], and
- * back or a tap above it [onDismissRequest].
+ * back or a tap above it [onDismissRequest]; [onGone] once it has closed all the way.
  */
 @Composable
-internal fun PermissionSheet(showing: Permission?, onConfirm: () -> Unit, onDismiss: () -> Unit, onDismissRequest: () -> Unit = onDismiss) {
+internal fun PermissionSheet(showing: Permission?, onConfirm: () -> Unit, onDismiss: () -> Unit, onDismissRequest: () -> Unit = onDismiss, onGone: (() -> Unit)? = null) {
     // The sheet keeps its last words while it falls; a plain holder, since only a new explanation changes them.
     val last = remember { arrayOf(Permission.Vpn) }
     if (showing != null) last[0] = showing
     val text = last[0].text()
-    RvConfirmSheet(showing != null, text.title, text.body, text.confirm, text.dismiss, onConfirm, onDismiss, onDismissRequest = onDismissRequest)
+    RvConfirmSheet(showing != null, text.title, text.body, text.confirm, text.dismiss, onConfirm, onDismiss, onDismissRequest = onDismissRequest, onGone = onGone)
 }
 
 /**
  * [PermissionSheet] over the app for [asks]; 繼續 hands [PermissionAsks.confirm]'s step to [onStep]. Not [visible], the
- * explanation waits off screen while another sheet is up.
+ * explanation waits off screen while another sheet is up. [onGone] once the sheet has closed all the way.
  */
 @Composable
-fun PermissionPrompts(asks: PermissionAsks, visible: Boolean = true, onStep: (PermissionStep) -> Unit) {
+fun PermissionPrompts(asks: PermissionAsks, visible: Boolean = true, onGone: (() -> Unit)? = null, onStep: (PermissionStep) -> Unit) {
     val showing by asks.showing.collectAsStateWithLifecycle()
-    PermissionSheet(showing.takeIf { visible }, onConfirm = { onStep(asks.confirm()) }, onDismiss = asks::dismiss, onDismissRequest = asks::close)
+    PermissionSheet(showing.takeIf { visible }, onConfirm = { onStep(asks.confirm()) }, onDismiss = asks::dismiss, onDismissRequest = asks::close, onGone = onGone)
 }

@@ -2,7 +2,9 @@ package dev.doona.android.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.doona.android.feature.localnetwork.LocalNetworkHost
 import dev.doona.android.feature.localnetwork.LocalNetworkPrompts
@@ -16,21 +18,24 @@ private enum class AppSheet { Permission, LocalNetwork }
 /**
  * The sheets about Android's permissions over every page, from this one host: the permission explanations of [asks]
  * ([PermissionPrompts], 繼續 handing its step to [onStep]) and [localNetwork]'s prompts ([LocalNetworkPrompts]). One
- * shows at a time, so an answer is never hidden under the other sheet: the one up stays until it closes while the other
- * waits; when both wait, the permission goes first, since it carries the user's own 連線.
+ * shows at a time, so an answer is never hidden under the other sheet: the one up keeps the screen while it stands and
+ * until its sheet has closed all the way, while the other waits, so there is never more than one scrim; when both wait,
+ * the permission goes first, since it carries the user's own 連線.
  */
 @Composable
 fun AppSheets(asks: PermissionAsks, onStep: (PermissionStep) -> Unit, localNetwork: LocalNetworkHost?) {
     val permission by asks.showing.collectAsStateWithLifecycle()
     val lan = localNetwork?.let { it.access.prompt.collectAsStateWithLifecycle().value }
-    // A plain holder: it changes only with the two states read above, each of which recomposes this.
-    val up = remember { arrayOf<AppSheet?>(null) }
-    up[0] = when {
-        up[0] == AppSheet.LocalNetwork && lan != null -> AppSheet.LocalNetwork
-        permission != null -> AppSheet.Permission
-        lan != null -> AppSheet.LocalNetwork
-        else -> null
+    // The sheet holding the screen: shown, or still on its way out after its question went.
+    var up by remember { mutableStateOf<AppSheet?>(null) }
+    if (up == null) {
+        up = when {
+            permission != null -> AppSheet.Permission
+            lan != null -> AppSheet.LocalNetwork
+            else -> null
+        }
     }
-    PermissionPrompts(asks, visible = up[0] == AppSheet.Permission, onStep = onStep)
-    localNetwork?.let { LocalNetworkPrompts(it, visible = up[0] == AppSheet.LocalNetwork) }
+    val gone = { up = null }
+    PermissionPrompts(asks, visible = up == AppSheet.Permission, onGone = gone, onStep = onStep)
+    localNetwork?.let { LocalNetworkPrompts(it, visible = up == AppSheet.LocalNetwork, onGone = gone) }
 }

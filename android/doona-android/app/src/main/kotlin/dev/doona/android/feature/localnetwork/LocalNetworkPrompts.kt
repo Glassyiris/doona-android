@@ -17,10 +17,10 @@ class LocalNetworkHost(val access: LocalNetworkAccess, val request: () -> Unit, 
  * the system's question unless the reason was withdrawn meanwhile, and back or a tap outside it closes it without a
  * refusal; the refusal's confirm button opens the app's settings page, where the user can still allow access, and an
  * action that waits on the refusal waits for the user to come back. It is RV's confirm sheet ([RvLanSheet]). Not
- * [visible], the prompt waits off screen while another sheet is up.
+ * [visible], the prompt waits off screen while another sheet is up. [onGone] once the sheet has closed all the way.
  */
 @Composable
-fun LocalNetworkPrompts(host: LocalNetworkHost, visible: Boolean = true) {
+fun LocalNetworkPrompts(host: LocalNetworkHost, visible: Boolean = true, onGone: (() -> Unit)? = null) {
     val prompt by host.access.prompt.collectAsStateWithLifecycle()
     RvLanSheet(
         prompt.takeIf { visible },
@@ -50,5 +50,6 @@ fun LocalNetworkPrompts(host: LocalNetworkHost, visible: Boolean = true) {
                 null -> Unit
             }
         },
+        onGone = onGone,
     )
 }

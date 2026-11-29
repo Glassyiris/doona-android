@@ -31,13 +31,13 @@ internal fun LocalNetworkPrompt.text(): RvPromptText = when (this) {
 
 /**
  * The prompt in the confirm sheet while [prompt] is set: 繼續 or 開啟設定 runs [onConfirm], the secondary pill
- * [onDismiss], and back or a tap above the sheet [onDismissRequest].
+ * [onDismiss], and back or a tap above the sheet [onDismissRequest]; [onGone] once it has closed all the way.
  */
 @Composable
-internal fun RvLanSheet(prompt: LocalNetworkPrompt?, onConfirm: () -> Unit, onDismiss: () -> Unit, onDismissRequest: () -> Unit = onDismiss) {
+internal fun RvLanSheet(prompt: LocalNetworkPrompt?, onConfirm: () -> Unit, onDismiss: () -> Unit, onDismissRequest: () -> Unit = onDismiss, onGone: (() -> Unit)? = null) {
     // The sheet keeps its last words while it falls; a plain holder, since only a new prompt changes them.
     val last = remember { arrayOf(LocalNetworkPrompt.Ask) }
     if (prompt != null) last[0] = prompt
     val text = last[0].text()
-    RvConfirmSheet(prompt != null, text.title, text.body, text.confirm, text.dismiss, onConfirm, onDismiss, onDismissRequest = onDismissRequest)
+    RvConfirmSheet(prompt != null, text.title, text.body, text.confirm, text.dismiss, onConfirm, onDismiss, onDismissRequest = onDismissRequest, onGone = onGone)
 }
