@@ -49,7 +49,6 @@ import dev.doona.android.prototype.rv.nodes.RvNodePickerSample
 import dev.doona.android.prototype.rv.nodes.sampleNodesPage
 import dev.doona.android.prototype.rv.policy.RvEffectiveConfigPageSample
 import dev.doona.android.prototype.rv.policy.RvPolicyData
-import dev.doona.android.prototype.rv.policy.RvPolicyGroupPage
 import dev.doona.android.prototype.rv.policy.RvPolicyRulePage
 import dev.doona.android.prototype.rv.policy.RvPolicyScreenSample
 import dev.doona.android.prototype.rv.policy.RvQuickRule
@@ -113,12 +112,6 @@ class RvLayoutTest {
 
     @Test
     fun policyDirect() = measure("policy-direct", Top.Tab) { RvPolicyScreenSample(RvPolicyState(mode = RvRouteMode.Direct), onChange = {}) }
-
-    @Test
-    fun groupSelect() = measure("policy-group-select", Top.Title) { RvPolicyGroupPage(RvPolicyData.streaming, onBack = {}, onSelect = {}, onTest = {}) }
-
-    @Test
-    fun groupAuto() = measure("policy-group-auto", Top.Title) { RvPolicyGroupPage(RvPolicyData.auto, onBack = {}, onSelect = {}, onTest = {}) }
 
     @Test
     fun picker() = measure("policy-picker", Top.Title) {

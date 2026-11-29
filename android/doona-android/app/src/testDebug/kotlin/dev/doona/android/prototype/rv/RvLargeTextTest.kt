@@ -49,10 +49,11 @@ import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.nodes.RvNodePickerPageSample
 import dev.doona.android.prototype.rv.nodes.RvNodePickerSample
 import dev.doona.android.prototype.rv.policy.RvPolicyData
-import dev.doona.android.prototype.rv.policy.RvPolicyGroupPage
 import dev.doona.android.prototype.rv.policy.RvPolicyRulePage
 import dev.doona.android.prototype.rv.policy.RvPolicyScreenSample
 import dev.doona.android.prototype.rv.policy.RvQuickRule
+import dev.doona.android.prototype.rv.samples.RvGroupFullPage
+import dev.doona.android.prototype.rv.samples.RvGroupFullSample
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -417,7 +418,7 @@ class RvLargeTextTest {
             { RvActivityScreenSample(rvSampleActivity().copy(mode = Mode.Direct), onAction = {}, onConnect = {}) },
             { RvPolicyScreenSample(RvPolicyState(mode = RvRouteMode.Rule), onChange = {}) },
             { RvPolicyRulePage(connection, RvQuickRule(), onChange = {}, onBack = {}, onApply = {}) },
-            { RvPolicyGroupPage(RvPolicyData.streaming, onBack = {}, onSelect = {}, onTest = {}) },
+            { RvGroupFullPage(RvGroupFullSample.two, apart = false) },
             { RvNodePickerSample(RvData.nodes, RvData.subscriptions, RvData.CURRENT_ID, onPick = {}, onDetail = {}, onClose = {}) },
             { RvNodePickerPageSample(RvData.nodes, RvData.subscriptions, RvData.CURRENT_ID, RvNodeSort.Region, onSort = {}, onPick = {}, onBack = {}, onTest = {}, onSearch = {}) },
         )

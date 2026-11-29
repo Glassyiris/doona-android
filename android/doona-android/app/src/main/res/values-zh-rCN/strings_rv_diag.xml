@@ -129,7 +129,7 @@
     <string name="rv_diag_expires">到期 %s</string>
     <string name="rv_diag_stale_until">过期后可用至 %s</string>
     <string name="rv_diag_dns_log_caption">已保留 %1$d 条记录 / 已加载 %2$d 条</string>
-    <string name="rv_diag_stats_caption">已加载 %1$d 条 / 未命中缓存 %2$d 条 / 上游查询 %3$d 条</string>
+    <string name="rv_diag_stats_caption">已加载 %1$d 条，共 %4$d 条 / 未命中缓存 %2$d 条 / 上游查询 %3$d 条</string>
     <string name="rv_diag_events_caption">最近 %d 条，新事件在前 / 已连接 / 可从上次位置续传</string>
     <plurals name="rv_diag_flows_retained">
         <item quantity="other">已保留 %d 条流程</item>

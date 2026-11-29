@@ -43,8 +43,9 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
- * DNS 統計 (doona web's DNS › 統計, `features/dns/Analysis.tsx`), over the loaded page of `GET /dns/log` and the cache's
- * `usage` from `GET /dns/cache`. The caption counts what was loaded, missed the cache and went upstream. Then the web's
+ * DNS 統計 (doona web's DNS › 統計, `features/dns/Analysis.tsx`), over the loaded pages of `GET /dns/log` and the cache's
+ * `usage` from `GET /dns/cache`. The caption counts what was loaded out of the [retained] records honk keeps, what missed
+ * the cache and what went upstream. Then the web's
  * cards in the library's parts: its fact strip as key-stats rows (中位數, P95, 快取命中率, 失敗率 of the uncached);
  * 上游查詢的延遲, the web's beeswarm as the library's latency dots ([RvLatencySpread]) on the web's log axis, each lookup
  * that reached an upstream in its outcome's colour, the outcomes' key,
@@ -56,6 +57,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun RvDnsStatsScreen(
     records: List<RvDnsLogRecord>,
+    retained: Int,
     cache: RvDnsCacheUsage?,
     byDomain: Boolean,
     onByDomain: (Boolean) -> Unit,
@@ -71,7 +73,7 @@ internal fun RvDnsStatsScreen(
     RvDiagPage(
         stringResource(R.string.rv_diag_dns_statistics),
         onBack,
-        caption = stringResource(R.string.rv_diag_stats_caption, s.loaded, s.loaded - s.cached, upstream),
+        caption = stringResource(R.string.rv_diag_stats_caption, s.loaded, s.loaded - s.cached, upstream, retained),
     ) {
         RvGutter {
             RvCard {

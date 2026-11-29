@@ -9,7 +9,8 @@ import dev.doona.android.feature.nodes.RvNodePickerPage
 import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.nodes.RvNodePickerPageSample
 import dev.doona.android.prototype.rv.policy.RvPolicyData
-import dev.doona.android.prototype.rv.policy.RvPolicyGroupPage
+import dev.doona.android.prototype.rv.samples.RvGroupFullPage
+import dev.doona.android.prototype.rv.samples.RvGroupFullSample
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -19,7 +20,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The node rows of a policy group's page (`proto-rv-policy-group-testing-*`, the whole page as `-policy-group-select-*`)
+ * The node rows of a policy group's page (`proto-rv-policy-group-testing-*`, the app's RvGroupPage on the s1125d sample)
  * and of the main node's picker (`-policy-picker-testing-*`) while a latency test of every node runs
  * ([LocalRvTesting]): the pull-down picker's form, a busy bar in place of the latency and its change. Each light, dark,
  * fs115 and fs200, at animator scale 0, so the bars rest half full. 測試此群組 and 測試延遲 have no busy form and keep
@@ -74,13 +75,13 @@ class RvNodeRowsTestingShotTest {
 
     @Composable
     private fun Group() = CompositionLocalProvider(LocalRvTesting provides true) {
-        RvPolicyGroupPage(RvPolicyData.streaming, onBack = {}, onSelect = {}, onTest = {})
+        RvGroupFullPage(RvGroupFullSample.two, apart = false)
     }
 
     private companion object {
-        /** Windows as tall as the group page whole, so one capture holds it to its end (measured: 1123.5, 1126 and 1520 dp). */
-        const val GROUP = "+h1124dp"
-        const val GROUP_FS115 = "+h1126dp"
-        const val GROUP_FS200 = "+h1774dp"
+        /** Windows as tall as the group page whole, so one capture holds it to its end (measured: 1612.5, 1730 and 2959.5 dp). */
+        const val GROUP = "+h1613dp"
+        const val GROUP_FS115 = "+h1730dp"
+        const val GROUP_FS200 = "+h2960dp"
     }
 }

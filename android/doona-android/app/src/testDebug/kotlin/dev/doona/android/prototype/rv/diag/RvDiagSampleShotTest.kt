@@ -201,7 +201,7 @@ class RvDiagSampleShotTest {
     @Test
     fun dnsStatisticsUseTheLoadedRecords() {
         compose.rvContent(dark = false) { RvDnsStatsSample() }
-        compose.onNodeWithText("已載入 8 筆 / 未命中快取 6 筆 / 上游查詢 6 筆", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("已載入 8 筆，共 8 筆 / 未命中快取 6 筆 / 上游查詢 6 筆", useUnmergedTree = true).assertExists()
         compose.onNode(hasText("P95") and hasText("5,000 ms")).assertExists()
     }
 

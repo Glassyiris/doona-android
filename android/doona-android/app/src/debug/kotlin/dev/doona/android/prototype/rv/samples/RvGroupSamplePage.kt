@@ -57,7 +57,7 @@ import dev.doona.android.feature.policies.RvApplyChoice
 
 /**
  * A selector group's page for the samples of nbtap and nbmany, built only from the library's parts and the policy page's
- * own grammar (`RvPolicyGroupPage`): the back disc and the group's name as the title, the kind and node count, the node in
+ * own grammar: the back disc and the group's name as the title, the kind and node count, the node in
  * use in the status chip, then the nodes fastest first, the chosen one badged.
  *
  * With [choice] given, 分開選擇 TCP 與 UDP stands in 目前使用中 as it does on the approved netsel-b page: the chip is

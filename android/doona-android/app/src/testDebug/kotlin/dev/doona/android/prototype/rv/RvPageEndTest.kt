@@ -44,9 +44,10 @@ import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.data.rvTestTimes
 import dev.doona.android.prototype.rv.nodes.sampleNodesPage
 import dev.doona.android.prototype.rv.policy.RvPolicyData
-import dev.doona.android.prototype.rv.policy.RvPolicyGroupPage
 import dev.doona.android.prototype.rv.policy.RvPolicyScreenSample
 import dev.doona.android.prototype.rv.policy.RvServiceRulesPage
+import dev.doona.android.prototype.rv.samples.RvGroupFullPage
+import dev.doona.android.prototype.rv.samples.RvGroupFullSample
 import dev.doona.android.prototype.rv.settings.RvSettingsScreenSample
 import dev.doona.android.prototype.rv.settings.rvAboutRoutes
 import dev.doona.android.prototype.rv.settings.rvPerAppActions
@@ -140,7 +141,7 @@ class RvPageEndTest {
             Page("依 App") { RvPerAppScreen(rvPerAppLookSample(""), rvPerAppActions(), onBack = {}) },
             Page("回報問題") { RvReportScreen(RvReportBuild.Ready(RvRedaction()), rvSampleReport, RvRedaction(), {}, onBack = {}, actions = rvReportActions()) },
             Page("規則") { RvRulesPage(RvPolicyData.allRules, emptyList(), editing = false, onBack = {}) },
-            Page("策略群組") { RvPolicyGroupPage(RvPolicyData.streaming, onBack = {}, onSelect = {}, onTest = {}) },
+            Page("策略群組") { RvGroupFullPage(RvGroupFullSample.two, apart = false) },
         ),
     )
 

@@ -50,6 +50,20 @@ internal fun NativeApi.dnsLog(cursor: String? = null): RvDnsLogPage {
     return RvDnsLogPage(dto.records.map(DnsRecordDto::toRecord), dto.total, dto.nextCursor)
 }
 
+/**
+ * DNS 統計's records: honk keeps no statistics, so up to [pages] pages of `GET /dns/log` from the newest, as one page
+ * whose [RvDnsLogPage.retained] says how many honk keeps.
+ */
+internal fun NativeApi.dnsLogPages(pages: Int): RvDnsLogPage {
+    var page = dnsLog()
+    val records = page.records.toMutableList()
+    repeat(pages - 1) {
+        page = dnsLog(page.next ?: return@repeat)
+        records += page.records
+    }
+    return RvDnsLogPage(records, page.retained, page.next)
+}
+
 /** `GET /dns/cache`: the unexpired entries and the cache's usage. */
 internal fun NativeApi.dnsCache(): RvDnsCache {
     val dto = read("GET", "/api/v1/dns/cache", DnsCacheDto.serializer())

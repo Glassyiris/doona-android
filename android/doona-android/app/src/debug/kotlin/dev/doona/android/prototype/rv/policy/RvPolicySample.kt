@@ -86,21 +86,11 @@ internal fun RvTemplatePageSample(current: RvTemplate, selected: RvTemplate, onS
     RvTemplatePage(current, selected, onSelect, onBack, onReview, RvTemplateData.all)
 
 /**
- * 串流 (a selector) for the samples of choosing TCP and UDP apart: [shared] with the switch off, Taipei 04 on both
- * networks; [apart] with the switch on, Taipei 04 on TCP and Hong Kong 01 on UDP; [asked], the node whose network the
- * samples ask for; [rules], 活動's rule groups with 串流 apart; [rulesOneRegion], the same with UDP on another node in
- * TCP's region.
+ * 串流 (a selector) for 活動's samples of choosing TCP and UDP apart: [rules], 活動's rule groups with 串流 on Taipei 04
+ * for TCP and Hong Kong 01 for UDP; [rulesOneRegion], the same with UDP on another node in TCP's region.
  */
 internal object RvNetworkSample {
     val group: RvPolicyGroup = RvPolicyData.streaming
-    val shared = RvNetworkChoice(group.selectedId, group.selectedId, apart = false)
-    val apart = RvNetworkChoice(group.selectedId, UDP_NODE, apart = true)
-
-    /** The switch on with both networks on one node, as after a tap that picked it for both. */
-    val apartSame = RvNetworkChoice(group.selectedId, group.selectedId, apart = true)
-
-    /** The fastest node neither network chose: the first such row on 節點's card. */
-    val asked: RvNode = group.byLatency.first { !apart.chosen(it.id) }
 
     val rules: List<RvRuleOutbound> = rulesWithUdp(UDP_NODE)
     val rulesOneRegion: List<RvRuleOutbound> = rulesWithUdp(group.members.first { it.place == group.selected!!.place && it.id != group.selectedId }.id)

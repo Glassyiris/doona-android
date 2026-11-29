@@ -49,6 +49,7 @@ internal fun RvDnsRecordSample(record: RvDnsLogRecord = RvDiagData.dnsLog.first(
 @Composable
 internal fun RvDnsStatsSample(byDomain: Boolean = true) = RvDnsStatsScreen(
     RvDiagData.dnsLog,
+    RvDiagData.dnsLog.size,
     RvDnsCacheUsage(RvDiagData.CACHE_ENTRIES.toLong(), RvDiagData.CACHE_CAPACITY.toLong(), positive = true, negative = true, persistent = false),
     byDomain,
     onByDomain = {},

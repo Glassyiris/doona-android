@@ -26,12 +26,12 @@ import kotlinx.coroutines.withContext
 // The diagnostic pages on honk's routes. Each page reads once when it opens; a failed read keeps the page's frame with
 // the failure and 重試, never an empty list. Streams (日誌檢視, 事件) are off until the native API carries SSE.
 
-/** Where the diagnostic pages lead outside themselves: a connection, a new rule for a destination, and DNS 組態. */
+/** Where the diagnostic pages lead outside themselves: a connection, a new rule for a destination (null: none), and DNS 組態. */
 internal class DiagNav(
     val onPage: (RvDiagPageKind) -> Unit,
     val onFlow: (String) -> Unit,
     val onConnection: (String) -> Unit,
-    val onAddRule: (String) -> Unit,
+    val onAddRule: (String?) -> Unit,
     val onDnsConfig: () -> Unit,
 )
 
@@ -62,11 +62,14 @@ internal fun DiagPageRoute(api: NativeApi, page: RvDiagPageKind, nav: DiagNav, o
     }
 }
 
-/** A flow by honk's [id] (`GET /flows/{id}`): 檢視連線 opens its connection, 新增規則 starts a rule for its target. */
+/**
+ * A flow by honk's [id] (`GET /flows/{id}`): 檢視連線 opens its connection, 新增規則 starts a rule for its target, or an
+ * empty one when honk gives no host or address (the target is then the flow's id).
+ */
 @Composable
 internal fun DiagFlowRoute(api: NativeApi, id: String, nav: DiagNav, onBack: () -> Unit) {
     DiagRead(stringResource(R.string.rv_diag_flows), onBack, { api.flow(id) }) { flow, _ ->
-        RvFlowDetailScreen(flow, onBack, nav.onConnection, onAddRule = { nav.onAddRule(flow.target) })
+        RvFlowDetailScreen(flow, onBack, nav.onConnection, onAddRule = { nav.onAddRule(flow.target.takeIf { it != flow.id }) })
     }
 }
 
@@ -173,14 +176,18 @@ private fun DnsLogRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
     }
 }
 
-/** DNS 統計 over the retained log's first page and the cache's usage. */
+/** DNS 統計 over the retained log's newest [STATS_PAGES] pages and the cache's usage. */
 @Composable
 private fun DnsStatsRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
-    DiagRead(stringResource(R.string.rv_diag_dns_statistics), onBack, { api.dnsLog().records to api.dnsCache().usage }) { (records, usage), _ ->
+    // honk-gap:dns-stats: honk keeps no DNS statistics, so the counts cover the pages read.
+    DiagRead(stringResource(R.string.rv_diag_dns_statistics), onBack, { api.dnsLogPages(STATS_PAGES) to api.dnsCache().usage }) { (log, usage), _ ->
         var byDomain by rememberSaveable { mutableStateOf(true) }
-        RvDnsStatsScreen(records, usage, byDomain, { byDomain = it }, onBack, nav.onDnsConfig, onViewCache = { nav.onPage(RvDiagPageKind.DnsCache) })
+        RvDnsStatsScreen(log.records, log.retained, usage, byDomain, { byDomain = it }, onBack, nav.onDnsConfig, onViewCache = { nav.onPage(RvDiagPageKind.DnsCache) })
     }
 }
+
+/** How many pages of the DNS log DNS 統計 reads: 1,000 records at honk's page of 200. */
+private const val STATS_PAGES = 5
 
 /**
  * [read] on `Dispatchers.IO` when the page opens and again on each reload: [content] gets the value and the reload; until

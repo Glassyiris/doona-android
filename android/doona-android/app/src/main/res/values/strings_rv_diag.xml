@@ -129,7 +129,7 @@
     <string name="rv_diag_expires">expires %s</string>
     <string name="rv_diag_stale_until">stale until %s</string>
     <string name="rv_diag_dns_log_caption">%1$d retained / %2$d loaded</string>
-    <string name="rv_diag_stats_caption">%1$d loaded / %2$d uncached / %3$d sent upstream</string>
+    <string name="rv_diag_stats_caption">%1$d of %4$d loaded / %2$d uncached / %3$d sent upstream</string>
     <string name="rv_diag_events_caption">Latest %d, newest first / Connected / Resumable</string>
     <plurals name="rv_diag_flows_retained">
         <item quantity="one">%d flow retained</item>
