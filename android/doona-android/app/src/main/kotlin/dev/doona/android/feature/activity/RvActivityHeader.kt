@@ -57,7 +57,6 @@ import dev.doona.android.designsystem.rv.RvSteadyInline
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.figure
-import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.designsystem.rv.rvActionRowFit
 import dev.doona.android.designsystem.rv.rvGlidingRate
 import dev.doona.android.designsystem.rv.rvHeroArt
@@ -132,18 +131,17 @@ private fun HeroFigure(ticking: State<RvActivityState>, mode: RvRouteMode, modif
 @Composable
 private fun HeroLines(ticking: State<RvActivityState>, mode: RvRouteMode) {
     val state = ticking.value
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // As wide as the page, so a rate line's centred place in it changes with the line's width and the line glides there.
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         RvFadeThrough(stringResource(state.status.label) + SEPARATOR + stringResource(mode.label), "caption", alignment = Alignment.TopCenter) { RvText(it, Rv.type.caption) }
         Spacer(Modifier.height(RvSpace.tight))
         val down = rvGlidingRate(state.liveRate(state.downRate), state.status)
         val spoken = stringResource(R.string.rv_a11y_download, down.toString())
-        val format = rememberRvFormat()
-        val widest = remember(format) { format.widestRates() }
-        RvSteadyHero(down, widest, spoken)
+        RvSteadyHero(down, spoken)
         Spacer(Modifier.height(RvSpace.subGap))
         // The hero is the download rate, so the line under it carries the other direction only (N-10).
         val up = rvGlidingRate(state.liveRate(state.upRate), state.status)
-        RvSteadyInline(R.drawable.rv_sym_arrow_upward, up, widest, Rv.colors.textSecondary, Rv.type.sub, stringResource(R.string.rv_a11y_upload, up.toString()))
+        RvSteadyInline(R.drawable.rv_sym_arrow_upward, up, Rv.colors.textSecondary, Rv.type.sub, stringResource(R.string.rv_a11y_upload, up.toString()))
     }
 }
 

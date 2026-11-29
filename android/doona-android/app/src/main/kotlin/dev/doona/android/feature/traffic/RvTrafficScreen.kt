@@ -83,7 +83,7 @@ internal fun RvTrafficScreen(state: RvTrafficState, onRange: (Int) -> Unit, onBa
             Column(Modifier.padding(horizontal = RvSpace.gutter)) {
                 // The live rate glides; a scrubbed second shows at once, as the finger moves.
                 val glided = rvGlidingRate(if (state.sessionStart == null) 0.0 else live?.toDouble(), key = upload to state.sessionStart)
-                Hero(if (at == null) glided else sample?.let { format.liveRate(it) } ?: RvAmount(RV_NO_VALUE, ""), at, upload, format)
+                Hero(if (at == null) glided else sample?.let { format.liveRate(it) } ?: RvAmount(RV_NO_VALUE, ""), at, upload)
             }
             Spacer(Modifier.height(RvSpace.chartGap))
             key(upload, state.sessionStart) {
@@ -114,10 +114,9 @@ internal fun RvTrafficScreen(state: RvTrafficState, onRange: (Int) -> Unit, onBa
  * point's time [at]. A screen reader hears which direction the rate is for (q-a11y-wording), as on 活動.
  */
 @Composable
-private fun Hero(rate: RvAmount, at: String?, upload: Boolean, format: RvFormat) {
+private fun Hero(rate: RvAmount, at: String?, upload: Boolean) {
     val spoken = stringResource(direction(upload), rate.toString())
-    val widest = remember(format) { format.widestRates() }
-    RvSteadyCardFigure(rate, widest, spoken)
+    RvSteadyCardFigure(rate, spoken)
     Spacer(Modifier.height(RvSpace.subGap))
     RvText(at ?: stringResource(R.string.rv_now), Rv.type.sub, color = Rv.colors.textSecondary)
 }
