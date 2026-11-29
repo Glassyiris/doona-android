@@ -1,7 +1,5 @@
 package dev.doona.android.feature.connections
 
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,9 +10,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.doona.android.R
-import dev.doona.android.designsystem.rv.LocalFrameInsets
-import dev.doona.android.designsystem.rv.RvLargeTitle
-import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.settings.readBanner
@@ -61,21 +56,16 @@ internal fun ConnectionRoute(model: ConnectionsViewModel, id: String, session: L
         LaunchedEffect(session, id) { onBack() }
         return
     }
-    if (connection == null) {
-        val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-        val title = stringResource(R.string.rv_nav_connections)
-        RvScrollPage(title, insets, onBack = onBack) { block ->
-            RvLargeTitle(snapshot?.error?.let { stringResource(it.messageRes()) } ?: title, block, insets)
-        }
-        return
-    }
+    // Before the list is read the page stands with its bar over 連線 (or why the list could not be read), and the
+    // connection fades in under the same bar once it is.
     RvConnectionDetail(
         connection,
         onBack = onBack,
         closeNotice = closeNotice(notice),
         onClose = if (model.canClose(id)) ({ model.close(session, id) }) else null,
-        onNewRule = { onNewRule(if (connection.hasDomain) connection.host else connection.host + if (':' in connection.host) "/128" else "/32") },
+        onNewRule = { connection?.let { onNewRule(if (it.hasDomain) it.host else it.host + if (':' in it.host) "/128" else "/32") } },
         nowEpochMs = ui.nowEpochMs,
+        pending = snapshot?.error?.let { stringResource(it.messageRes()) } ?: stringResource(R.string.rv_nav_connections),
     )
 }
 

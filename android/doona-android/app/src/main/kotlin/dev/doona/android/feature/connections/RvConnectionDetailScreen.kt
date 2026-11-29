@@ -28,12 +28,14 @@ import dev.doona.android.designsystem.rv.RvChrome
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvHero
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvNameDisc
 import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSectionTitle
 import dev.doona.android.designsystem.rv.RvSize
+import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvText
@@ -55,26 +57,36 @@ import dev.doona.android.honk.wide
  * when it started, how long it has run, its bytes each way); its path from the app through the rule and the group to
  * the node, one row each as the other pages draw them (直連 ends at the arrow); 新增規則 alone in its card, the row 規則
  * draws for it, which opens the quick rule from this connection; and 關閉連線 alone in the last card with its glyph in
- * the error hue, as 訂閱's 刪除訂閱. The bar holds only the back disc: nothing on the page belongs in a menu.
+ * the error hue, as 訂閱's 刪除訂閱. The bar holds only the back disc: nothing on the page belongs in a menu. Opened
+ * before the list is read ([connection] null), the page has the same bar over [pending] as its large title (連線, or why
+ * the list could not be read), and the connection's own parts fade in in its place once it is.
  */
 @Composable
 internal fun RvConnectionDetail(
-    connection: RvConnection,
+    connection: RvConnection?,
     onBack: () -> Unit,
     onClose: (() -> Unit)?,
     onNewRule: () -> Unit,
     nowEpochMs: Long,
     closeNotice: String? = null,
+    pending: String = stringResource(R.string.rv_nav_connections),
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-    RvScrollPage(connection.title, insets, onBack = onBack) { titleBlock ->
-        Header(connection, titleBlock, insets)
-        RvGutter { StatsCard(connection, nowEpochMs) }
-        RvSectionTitle(stringResource(R.string.rv_conn_path), Modifier.padding(horizontal = RvSpace.gutter))
-        RvGutter {
-            PathCard(connection)
-            RvCard { RvAddRow(stringResource(R.string.rv_policy_new_rule), onNewRule) }
-            RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_close, destructive = true) }, stringResource(R.string.rv_conn_close), closeNotice, onClick = onClose) }
+    RvScrollPage(connection?.title ?: stringResource(R.string.rv_nav_connections), insets, onBack = onBack) { titleBlock ->
+        RvSkeletonFade(connection == null, { Column(Modifier.fillMaxWidth()) { RvLargeTitle(pending, titleBlock, insets) } }, Modifier.fillMaxWidth(), Alignment.TopStart) {
+            // Gone while it fades back out (the list read again without it), it leaves an empty page until the page goes.
+            if (connection != null) {
+                Column(Modifier.fillMaxWidth()) {
+                    Header(connection, titleBlock, insets)
+                    RvGutter { StatsCard(connection, nowEpochMs) }
+                    RvSectionTitle(stringResource(R.string.rv_conn_path), Modifier.padding(horizontal = RvSpace.gutter))
+                    RvGutter {
+                        PathCard(connection)
+                        RvCard { RvAddRow(stringResource(R.string.rv_policy_new_rule), onNewRule) }
+                        RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_close, destructive = true) }, stringResource(R.string.rv_conn_close), closeNotice, onClick = onClose) }
+                    }
+                }
+            }
         }
     }
 }
@@ -98,7 +110,8 @@ private fun Header(connection: RvConnection, titleBlock: Modifier, insets: Windo
         RvAppDisc(connection.packageName, size = RvSize.headerDisc)
         Spacer(Modifier.height(RvSpace.discToLabel))
         RvText(connection.title, Rv.type.rowTitle, titleBlock.semantics { heading() }, align = TextAlign.Center)
-        RvHero(format.bytes(connection.totalBytes))
+        // The bytes cross-fade as the figure shown changes, as the list's row does.
+        RvValueFade(format.bytes(connection.totalBytes), Alignment.TopCenter) { RvHero(it) }
         RvText(endpoint, Rv.type.rowSub, color = secondary, align = TextAlign.Center, maxLines = Int.MAX_VALUE, keepWords = false)
         if (!connection.hasDomain) RvText(stringResource(R.string.rv_conn_no_domain), Rv.type.rowSub, color = secondary, align = TextAlign.Center)
     }
