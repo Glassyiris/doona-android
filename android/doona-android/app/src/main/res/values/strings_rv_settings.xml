@@ -16,6 +16,7 @@
 
     <string name="rv_settings_group_subscription">Subscriptions</string>
     <string name="rv_settings_auto_update">Auto-update</string>
+    <string name="rv_settings_auto_update_sub">Off pauses scheduled updates; each interval is kept.</string>
     <string name="rv_settings_update_interval">Update interval</string>
 
     <string name="rv_settings_group_appearance">Appearance</string>

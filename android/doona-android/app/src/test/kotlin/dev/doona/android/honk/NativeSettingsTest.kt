@@ -33,10 +33,12 @@ class NativeSettingsTest {
     }
 
     @Test
-    fun honksLastFailedAttemptShowsAsAFailure() {
+    fun honksLastFailedAttemptShowsAsAFailureAndAnUpdateUnderWayAsOne() {
         api.on("GET", "/api/v1/geodata", 200, SettingsHonk.geoData(error = SettingsHonk.GEODATA_ERROR))
-
         assertEquals(RvGeoUpdate.Failed, utc.geoData().update)
+
+        api.now("GET", "/api/v1/geodata", 200, RUNNING)
+        assertEquals(RvGeoUpdate.Updating, utc.geoData().update)
     }
 
     @Test
@@ -71,11 +73,13 @@ class NativeSettingsTest {
     }
 
     @Test
-    fun anUpdateAlreadyRunningIsFollowedAndARefusalThrows() = runTest {
+    fun anUpdateAlreadyRunningIsFollowedUntilHonkReportsNoneAndARefusalThrows() = runTest {
         api.on("GET", "/api/v1/geodata", 200, SettingsHonk.GEODATA)
-            .on("GET", "/api/v1/geodata", 200, SettingsHonk.geoData(checked = "2026-08-15T10:00:09Z", updated = "2026-08-15T10:00:08Z"))
+            .on("GET", "/api/v1/geodata", 200, RUNNING)
+            .on("GET", "/api/v1/geodata", 200, SettingsHonk.GEODATA.replace("3f5a9c1e", "0a1b2c3d"))
             .on("POST", "/api/v1/geodata/update", 409, SettingsHonk.GEODATA_IN_FLIGHT)
         assertEquals(RvGeoUpdate.Updated, utc.updateGeo(1.seconds).update)
+        assertEquals("read before, while running, after", 3, api.calls.count { it.path == "/api/v1/geodata" })
 
         val refusing = SettingsHonk()
             .on("GET", "/api/v1/geodata", 200, SettingsHonk.GEODATA)
@@ -126,6 +130,19 @@ class NativeSettingsTest {
     }
 
     @Test
+    fun theSubscriptionSwitchIsHonksOnlyWhileHonkKeepsOne() {
+        api.on("GET", "/api/v1/runtime/settings", 200, SettingsHonk.RUNTIME_SETTINGS)
+            .on("PATCH", "/api/v1/runtime/settings", 200, SettingsHonk.RUNTIME_SETTINGS)
+        assertEquals(true, utc.subscriptionAutoUpdate())
+        utc.setSubscriptionAutoUpdate(false)
+        assertEquals(Json.parseToJsonElement("""{"subscriptions":{"auto_update":false}}"""), Json.parseToJsonElement(api.calls.last().body!!))
+
+        val settings = Json.parseToJsonElement(SettingsHonk.RUNTIME_SETTINGS).jsonObject
+        api.now("GET", "/api/v1/runtime/settings", 200, JsonObject(settings - "subscriptions").toString())
+        assertNull("no state database", utc.subscriptionAutoUpdate())
+    }
+
+    @Test
     fun theLogLevelIsARuntimePatchAndARefusalThrows() {
         api.on("PATCH", "/api/v1/runtime/settings", 200, SettingsHonk.RUNTIME_SETTINGS)
             .on("PATCH", "/api/v1/runtime/settings", 422, "")
@@ -137,3 +154,6 @@ class NativeSettingsTest {
         assertEquals(ErrorCode.InvalidArgument, thrown.code)
     }
 }
+
+/** `geodata/loaded` while honk runs an update. */
+private val RUNNING = SettingsHonk.GEODATA.replace("\"updating\": false", "\"updating\": true")

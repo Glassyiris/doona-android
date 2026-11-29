@@ -108,7 +108,7 @@ internal fun RvSettingsScreen(
         }
         RvSettingsColumn {
             ConnectionGroup(state, onChange, routes, perAppLoaded)
-            SubscriptionGroup(routes.interval)
+            SubscriptionGroup(state, onChange, routes.interval)
             AppearanceGroup(state, onOpenTheme, routes.language)
             AdvancedGroup(state, routes, configRev, dnsLoaded, logLevel)
             RvUpdateGroup(version, update, routes.checkUpdate, geoData, routes.geoUpdate, routes.lab, state.geoInterval, routes.geoInterval)
@@ -216,13 +216,21 @@ private fun ConnectionGroup(state: RvSettingsState, onChange: (RvSettingsState) 
 }
 
 @Composable
-private fun SubscriptionGroup(onOpenInterval: () -> Unit) {
+private fun SubscriptionGroup(state: RvSettingsState, onChange: (RvSettingsState) -> Unit, onOpenInterval: () -> Unit) {
     RvSettingsSection(stringResource(R.string.rv_settings_group_subscription))
     RvSettingsCard {
-        // honk-gap:sub-interval
-        RvSettingsRow(stringResource(R.string.rv_settings_auto_update), Modifier.semantics { disabled() }, R.drawable.rv_sym_rss_feed) {
-            RvText(RV_NO_VALUE, Rv.type.rowValue, color = Rv.colors.textSecondary)
+        val auto = state.subscriptionAutoUpdate
+        if (auto != null) {
+            RvSwitchRow(R.drawable.rv_sym_rss_feed, stringResource(R.string.rv_settings_auto_update), auto, stringResource(R.string.rv_settings_auto_update_sub)) {
+                onChange(state.copy(subscriptionAutoUpdate = it))
+            }
+        } else {
+            // honk keeps the switch only with its state database.
+            RvSettingsRow(stringResource(R.string.rv_settings_auto_update), Modifier.semantics { disabled() }, R.drawable.rv_sym_rss_feed) {
+                RvText(RV_NO_VALUE, Rv.type.rowValue, color = Rv.colors.textSecondary)
+            }
         }
+        // honk-gap:sub-interval
         RvSettingsNavRow(
             stringResource(R.string.rv_settings_update_interval),
             R.drawable.rv_sym_schedule,

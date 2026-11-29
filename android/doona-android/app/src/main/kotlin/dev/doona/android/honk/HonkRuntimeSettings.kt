@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * honk's `RuntimeSettings` (`GET /api/v1/runtime/settings`), the part the app reads: [geodata] is there when honk's
- * geodata sources are configurable. Fields the app has no use for are skipped.
+ * geodata sources are configurable, [subscriptions] when honk has its state database. Fields the app has no use for are skipped.
  */
 @Serializable
 internal class RuntimeSettings(val geodata: GeoDataSettings? = null, val subscriptions: SubscriptionSettings? = null)

@@ -81,4 +81,5 @@ internal data class RvSettingsState(
     val tileAdded: Boolean = true,
     val tileSheet: Boolean = false,
     val geoInterval: RvGeoInterval? = null,
+    val subscriptionAutoUpdate: Boolean? = null,
 )

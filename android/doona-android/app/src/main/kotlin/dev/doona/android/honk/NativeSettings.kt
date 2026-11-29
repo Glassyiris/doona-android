@@ -21,14 +21,25 @@ import kotlin.time.Duration
  * `Dispatchers.IO`.
  */
 internal class NativeSettings(val api: NativeApi, private val zone: () -> ZoneId = ZoneId::systemDefault) {
-    /** The loaded data's date, null when honk reports none, and [RvGeoUpdate.Failed] while honk's last attempt failed. */
-    fun geoData(): RvGeoData = api.geoData().let { it.toRv(if (it.lastError != null) RvGeoUpdate.Failed else RvGeoUpdate.Idle) }
+    /**
+     * The loaded data's date, null when honk reports none; [RvGeoUpdate.Updating] while honk runs an update, asked here
+     * or scheduled, and [RvGeoUpdate.Failed] while honk's last attempt failed.
+     */
+    fun geoData(): RvGeoData = api.geoData().let {
+        it.toRv(
+            when {
+                it.updating -> RvGeoUpdate.Updating
+                it.lastError != null -> RvGeoUpdate.Failed
+                else -> RvGeoUpdate.Idle
+            },
+        )
+    }
 
     /**
      * Asks honk to update the data and follows the operation honk accepted to its end: failed, a replaced file
      * ([RvGeoUpdate.Updated]) or the same bytes ([RvGeoUpdate.Latest]). An update honk is already running (409) names
-     * no operation, so it is followed by reading the data every [poll] until honk reports an attempt finished after
-     * this one was asked; any other refusal throws.
+     * no operation, so it is followed by reading the data every [poll] until honk no longer reports one `updating`; any
+     * other refusal throws.
      */
     suspend fun updateGeo(poll: Duration): RvGeoData {
         val before = api.geoData()
@@ -45,15 +56,14 @@ internal class NativeSettings(val api: NativeApi, private val zone: () -> ZoneId
                 },
             )
         }
-        // honk-gap:geo-updating
         while (true) {
             delay(poll)
             val now = api.geoData()
-            if (now.lastCheckedAt == before.lastCheckedAt) continue
+            if (now.updating) continue
             return now.toRv(
                 when {
                     now.lastError != null -> RvGeoUpdate.Failed
-                    now.lastUpdatedAt != before.lastUpdatedAt -> RvGeoUpdate.Updated
+                    now.assets.map { it.sha256 } != before.assets.map { it.sha256 } -> RvGeoUpdate.Updated
                     else -> RvGeoUpdate.Latest
                 },
             )
@@ -92,6 +102,15 @@ internal class NativeSettings(val api: NativeApi, private val zone: () -> ZoneId
             }
         },
     )
+
+    /**
+     * Whether honk fetches subscriptions on their intervals; null when honk keeps no such switch, which needs its state
+     * database. Off pauses the scheduled fetches only: each interval stays, and 立即更新 still fetches.
+     */
+    fun subscriptionAutoUpdate(): Boolean? = api.read("GET", SETTINGS, RuntimeSettings.serializer()).subscriptions?.autoUpdate
+
+    /** Turns honk's scheduled subscription fetches on or off; honk keeps the choice in its state database. */
+    fun setSubscriptionAutoUpdate(on: Boolean) = patch(buildJsonObject { putJsonObject("subscriptions") { put("auto_update", on) } })
 
     /** Sets the level honk logs at until it restarts or activates a configuration; the configuration file keeps its own. */
     fun setLogLevel(level: RvLogLevel) = patch(buildJsonObject { putJsonObject("log") { put("level", level.name.lowercase()) } })

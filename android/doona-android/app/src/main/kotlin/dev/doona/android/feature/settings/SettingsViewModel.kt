@@ -85,6 +85,7 @@ internal class SettingsViewModel(
                     tileAdded = prefs.tileAdded,
                     geoInterval = local.geoInterval,
                     tileSheet = local.tileSheet,
+                    subscriptionAutoUpdate = local.subscriptionAutoUpdate,
                 ),
                 perAppLoaded = loaded,
                 dnsLoaded = local.dnsServer != null,
@@ -106,6 +107,15 @@ internal class SettingsViewModel(
     fun onChange(drawn: RvSettingsState, changed: RvSettingsState) {
         if (changed.notifyOnDrop != drawn.notifyOnDrop) setNotification(changed.notifyOnDrop)
         if (changed.tileSheet != drawn.tileSheet) local.update { it.copy(tileSheet = changed.tileSheet) }
+        changed.subscriptionAutoUpdate?.takeIf { it != drawn.subscriptionAutoUpdate }?.let(::setSubscriptionAutoUpdate)
+    }
+
+    /** Turns honk's scheduled subscription fetches [on] or off; a refusal turns the switch back. */
+    private fun setSubscriptionAutoUpdate(on: Boolean) {
+        local.update { it.copy(subscriptionAutoUpdate = on) }
+        viewModelScope.launch {
+            if (runCatching { withContext(io) { honk.setSubscriptionAutoUpdate(on) } }.isFailure) local.update { it.copy(subscriptionAutoUpdate = !on) }
+        }
     }
 
     /** The system's answer to 加到快速設定: an added tile hides the row (the store records it), a failed request opens the sheet. */
@@ -166,6 +176,10 @@ internal class SettingsViewModel(
             if (geoJob?.isActive == true) return@launch
             local.update { it.copy(geo = read?.first, geoInterval = read?.second, geoAsked = null) }
         }
+        viewModelScope.launch {
+            val auto = runCatching { withContext(io) { honk.subscriptionAutoUpdate() } }.getOrNull()
+            local.update { it.copy(subscriptionAutoUpdate = auto) }
+        }
     }
 
     private fun geoData(local: Local): RvGeoData {
@@ -191,8 +205,8 @@ internal class SettingsViewModel(
     /**
      * What the ViewModel itself holds: the language as last read, the tile sheet, the fallback DNS server ([dnsServer],
      * null until read), honk's geo data as last read (null while honk does not answer), its schedule ([geoInterval],
-     * null until honk first answers), the update's own outcome while it runs or after it failed ([geoAsked]), and
-     * where 檢查更新 stands ([update]).
+     * null until honk first answers), the update's own outcome while it runs or after it failed ([geoAsked]), honk's
+     * switch for scheduled subscription fetches (null while honk has none), and where 檢查更新 stands ([update]).
      */
     private data class Local(
         val language: RvLanguage,
@@ -202,6 +216,7 @@ internal class SettingsViewModel(
         val geo: RvGeoData? = null,
         val geoInterval: RvGeoInterval? = null,
         val geoAsked: RvGeoUpdate? = null,
+        val subscriptionAutoUpdate: Boolean? = null,
         val update: RvUpdate = RvUpdate.Idle,
     )
 
