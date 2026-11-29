@@ -5,9 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
@@ -105,14 +109,20 @@ internal fun RvAddNodeSheet(sheet: RvAddNodeSheet?, actions: RvInlineActions, re
             if (sheet?.clipboard == true && sheet.text.isEmpty()) {
                 RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_content_paste) }, stringResource(R.string.rv_add_clipboard), null, onClick = actions.paste) }
             }
+            // An error can come after the user scrolled down to 加入群組 and tapped 新增 (honk refused the add): the
+            // field and its message are brought into view whenever one appears.
+            val message = error(check)
+            val reveal = remember { BringIntoViewRequester() }
+            LaunchedEffect(message) { if (message != null) reveal.bringIntoView() }
             Column(Modifier.padding(top = RvSpace.tight)) {
                 RvTextField(
                     sheet?.text.orEmpty(),
                     actions.edit,
                     stringResource(R.string.rv_addnode_link),
+                    Modifier.bringIntoViewRequester(reveal),
                     placeholder = RV_NODE_LINK_PLACEHOLDER,
                     supporting = supporting(check),
-                    error = error(check),
+                    error = message,
                     enabled = sheet?.adding != true,
                     keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     lines = LINK_LINES,
