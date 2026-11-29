@@ -55,8 +55,8 @@ import kotlin.math.abs
 /**
  * 已用流量, Revolut's 'Spent' card: the range's bytes in both directions, the change against the range before by the
  * same point (yesterday, the week before; a month has none), and the range stacked by direction in the right part of the
- * card over its legend, by the hour as 活動's 今日用量 draws the day (N-11) or by the day. The app-side daily history
- * backs it in v0.1. Bytes are not counted by subscription, so while one is picked its tag says 全部訂閱.
+ * card over its legend, by the hour as 活動's 今日用量 draws the day (N-11) or by the day. honk's bytes per hour back
+ * it. Bytes are not counted by subscription, so while one is picked its tag says 全部訂閱.
  */
 @Composable
 internal fun RvSpentCard(state: RvStatsState) {
@@ -69,7 +69,6 @@ internal fun RvSpentCard(state: RvStatsState) {
             Column(Modifier.weight(1f - RvStatsSize.SPENT_CHART_SHARE)) {
                 RvCardHeader(stringResource(R.string.rv_stats_used), tag = scope)
                 Column(Modifier.padding(horizontal = RvSpace.rowPadding)) {
-                    // honk-gap:daily-usage
                     RvStatsFigure(day?.let { format.bytes(it.total).figure() } ?: RvFigure(RV_NO_VALUE, ""))
                     Spacer(Modifier.height(RvSpace.tight))
                     val before = if (period != null) period.before else state.yesterdaySoFar

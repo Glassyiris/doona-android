@@ -11,8 +11,10 @@ import dev.doona.android.feature.model.RvSubscription
 
 /**
  * What the 統計 page shows, and where it comes from ([rvStatsState] maps honk's reads):
- * - [today]: hourly bytes and connections so far, or null when daily usage is unavailable.
- * - [yesterdaySoFar]: yesterday's bytes by the same time of day; null, since honk keeps none.
+ * - [today]: honk's bytes by the local hour so far, with no connections (honk counts none by the hour), or null while
+ *   honk stores no usage or its read failed.
+ * - [yesterdaySoFar]: yesterday's bytes by the same time of day; null, because honk's hours do not split at that time,
+ *   so the change would not be exact.
  * - [subscriptions]: the quota and expiry of honk's providers.
  * - [nodes] and [selectedId]: honk's nodes with their last probe, and the node the main group's TCP selection ends on.
  * - [nowHour]: the local time of day in hours (10.4 at 10:24), where today's running total ends.
@@ -20,8 +22,8 @@ import dev.doona.android.feature.model.RvSubscription
  *   card's empty state) before any byte or any read.
  * - [score]: honk's Score groups and what each chose per network; null when no group uses Score.
  * - [period]: 本週 or 本月 by the day; null for 今天.
- * - [daily]: whether the usage by the day is kept; honk keeps none yet, so 已用流量 and the paged tiles show their empty
- *   state (owner, 2026-11-27, keep-1127) and 分流比例 says 本次啟動; only the prototype's sample has it.
+ * - [daily]: whether 分流比例 counts by the day; honk counts it since it started, so it says 本次啟動 (owner, 2026-11-27,
+ *   keep-1127); only the prototype's sample has it.
  * - [subscriptionId]: the subscription the chip picked, null for all. It narrows the cards the catalog can split
  *   ([shownSubscriptions], [shownNodes]); traffic is counted for all subscriptions together, so the traffic cards stay
  *   at all of them and say so (unwired-rows 4.4, reduced).
@@ -50,10 +52,10 @@ internal class RvStatsState(
 }
 
 /**
- * 本週 or 本月 by the day: [days] from the range's first day to today, which is still filling, with no connections (the
- * app keeps only bytes for past days); [slots] days in the whole range (7, or the month's length); [now] where the
- * running total ends, in days; [before] the week before by the same point, null for a month, because the 31 days kept
- * do not reach back over the month before.
+ * 本週 or 本月 by the day: [days] from the range's first day to today, which is still filling, with no connections (honk
+ * counts none by the hour), or null without honk's usage; [slots] days in the whole range (7, or the month's length);
+ * [now] where the running total ends, in days; [before] the week before by the same point, null because honk's hours do
+ * not split at the time of day now.
  */
 @Immutable
 internal class RvStatsPeriod(val days: RvDay?, val slots: Int, val now: Float, val before: Long?)

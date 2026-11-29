@@ -11,6 +11,9 @@ import dev.doona.android.engine.Status
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.model.RvDay
+import dev.doona.android.feature.model.rvUsageDays
+import dev.doona.android.feature.model.rvUsageToday
 import dev.doona.android.honk.HonkModeTarget
 import dev.doona.android.honk.HonkRule
 import dev.doona.android.honk.HonkRuntimeMode
@@ -43,8 +46,8 @@ import java.time.ZoneId
 
 /**
  * 活動's state holder. [ui] maps honk to the RV page: its profile (subscriptions, nodes, groups, rules) and its mode read
- * by [load], the rules' bytes read every [USAGE_MS] and the traffic every [tickMs] while someone collects [ui], and not
- * otherwise; the lists are mapped on [work]. The mode is honk's while it publishes one, else the [engine]'s, and switches
+ * by [load], the rules' bytes and today's usage read every [USAGE_MS] and the traffic every [tickMs] while someone
+ * collects [ui], and not otherwise; the lists are mapped on [work]. The mode is honk's while it publishes one, else the [engine]'s, and switches
  * only while honk says it is writable ([modeWritable]); the tunnel's status and disconnecting stay with [engine]. It never
  * connects: that needs the activity for the VPN consent, so the page's connect goes to the route. A latency test probes
  * every node through honk and reads the profile again. A failed mode switch or test stays as [RvActivityUi.failure]
@@ -75,12 +78,17 @@ class ActivityViewModel internal constructor(
     /** Each profile with its nodes, mapped once per read, not on each outbound read. */
     private val profileNodes = profile.map { it to honkActivityNodes(it?.getOrNull(), places) }
 
-    /** The rules with their bytes, read now and every [USAGE_MS] while collected; a failed read keeps the last one. */
-    private val ruleBytes: Flow<List<HonkRule>?> = flow {
-        var last: List<HonkRule>? = null
+    /**
+     * The rules with their bytes and today's bytes by the local hour, read now and every [USAGE_MS] while collected; a
+     * failed read keeps the last one.
+     */
+    private val usage: Flow<Pair<List<HonkRule>?, RvDay?>> = flow {
+        var rules: List<HonkRule>? = null
+        var today: RvDay? = null
         while (true) {
-            last = runCatching { routing.rules().rules }.getOrNull() ?: last
-            emit(last)
+            rules = runCatching { routing.rules().rules }.getOrNull() ?: rules
+            today = runCatching { rvUsageToday(rvUsageDays(runtime.usage(), zone()), Instant.ofEpochMilli(clock()).atZone(zone())) }.getOrNull() ?: today
+            emit(rules to today)
             delay(USAGE_MS)
         }
     }.flowOn(io).distinctUntilChanged()
@@ -113,9 +121,9 @@ class ActivityViewModel internal constructor(
     internal val modeWritable: StateFlow<Boolean> = native.map { it?.writable == true }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val lists =
-        combine(profileNodes, mode, ruleBytes) { (result, nodes), (mode, pin), rules ->
+        combine(profileNodes, mode, usage) { (result, nodes), (mode, pin), (rules, today) ->
             val now = clock()
-            activityCatalog(ActivityData(result?.getOrNull(), mode, rules, now, hourOf(now, zone()), pin), nodes) to result?.exceptionOrNull()?.errorCode()
+            activityCatalog(ActivityData(result?.getOrNull(), mode, rules, now, hourOf(now, zone()), pin, today), nodes) to result?.exceptionOrNull()?.errorCode()
         }.flowOn(work)
 
     private val signals = combine(online, refusals.vpn, refusals.notifications, ::ActivitySignals)
@@ -184,7 +192,7 @@ class ActivityViewModel internal constructor(
     private class Flags(val ready: Boolean, val crash: Boolean, val failure: RvActivityFailure?, val signals: ActivitySignals)
 
     companion object {
-        /** How often 活動 reads the bytes per outbound while it is shown. */
+        /** How often 活動 reads the rules' bytes and today's usage while it is shown. */
         const val USAGE_MS = 5_000L
 
         /** honk samples its traffic once a second. */

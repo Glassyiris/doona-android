@@ -39,7 +39,7 @@ import java.text.NumberFormat
 
 /**
  * The 統計 page in the language of Revolut's Analytics page: the back disc and the large title, the subscription
- * and range chips, then the cards: 已用流量 and the paged tiles (the app-side daily history), 訂閱流量 (the
+ * and range chips, then the cards: 已用流量 and the paged tiles (honk's bytes per hour), 訂閱流量 (the
  * subscriptions' quota), 節點分布 (node names and flags), 延遲分布 (latency results), 分流比例 and the tools. Where
  * each figure comes from is noted on [RvStatsState], not on the page (N-14). With a Score group ([RvStatsState.score]), a
  * 綜合評分 card follows 延遲分布. The chips open menus of the subscriptions ([onSubscription], null for all) and of the
@@ -95,7 +95,7 @@ private fun Chips(state: RvStatsState, onSubscription: (String?) -> Unit, onRang
  * 下載, 上傳 and 連線次數 as Revolut's paged half tiles: two side by side, as far apart as 活動's pair, and the third's edge
  * at the screen's edge, which says the row scrolls, and the pager's dots under them (owner, 2026-11-24 01:33). 下載 and
  * 上傳 are the range's bytes each way, by the hour today and by the day in 本週 and 本月; 連線次數 is the flows opened
- * today, which past days do not keep, so in a longer range its tag says 今天.
+ * today, which honk does not count by the hour, so it shows its empty state, and in a longer range its tag says 今天.
  */
 @Composable
 private fun DayTiles(state: RvStatsState) {
@@ -108,9 +108,9 @@ private fun DayTiles(state: RvStatsState) {
     val flows = state.today?.connections
     val count = flows?.sum()?.let { NumberFormat.getIntegerInstance(locale).format(it) }
     val tiles = listOf(
-        // honk-gap:daily-usage
         RvDayTile(stringResource(R.string.ui_download), bytes?.let { format.bytes(it.downTotal).figure() } ?: RvFigure(RV_NO_VALUE, ""), bytes?.down, Rv.colors.down.line, slots = slots, quiet = quiet),
         RvDayTile(stringResource(R.string.ui_upload), bytes?.let { format.bytes(it.upTotal).figure() } ?: RvFigure(RV_NO_VALUE, ""), bytes?.up, Rv.colors.up.line, slots = slots, quiet = quiet),
+        // honk-gap:daily-usage
         RvDayTile(
             stringResource(R.string.rv_stats_connections),
             RvFigure(count ?: RV_NO_VALUE, ""),

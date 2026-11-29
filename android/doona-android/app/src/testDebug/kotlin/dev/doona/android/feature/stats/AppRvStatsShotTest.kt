@@ -278,8 +278,10 @@ class AppRvStatsShotTest {
     /** The sample with its HK group on Score: one group, so the card shows no group name. */
     private fun scoring(): FakeHonk = ActivityHonkFixtures.sample().scoring()
 
-    /** The sample on a fresh install: no provider, and no node probed yet. */
-    private fun quiet(): FakeHonk = ActivityHonkFixtures.sample().untested()
+    /** The sample on a fresh install: no provider, no node probed yet, and no usage, as honk without its state database answers. */
+    private fun quiet(): FakeHonk = ActivityHonkFixtures.sample().untested().apply {
+        on("GET", ActivityHonkFixtures.USAGE_PATH, 404, """{"error":{"code":"capability_not_supported","message":"Traffic usage storage is unavailable"},"request_id":"r1"}""")
+    }
 
     private companion object {
         val SHOTS: String = System.getProperty("doona.shots") ?: "src/test/screenshots"

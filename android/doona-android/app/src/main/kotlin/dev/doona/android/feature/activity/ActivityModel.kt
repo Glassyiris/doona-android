@@ -5,6 +5,7 @@ import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Mode
 import dev.doona.android.engine.Status
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.model.RvDay
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvRouteMode
 import dev.doona.android.feature.model.RvSubscription
@@ -24,7 +25,8 @@ import dev.doona.android.honk.TrafficHistory
 /**
  * What 活動's lists are mapped from, read far less often than the second's traffic: honk's [profile] (null until read),
  * the [mode], the running rules with the bytes each carried since its configuration was applied ([rules], null until
- * read), now, and the group or node honk pins 全域 to ([pin]).
+ * read), now, the group or node honk pins 全域 to ([pin]) and today's bytes by the local hour ([today], null until read
+ * or while honk stores none).
  */
 internal class ActivityData(
     val profile: HonkProfile?,
@@ -33,6 +35,7 @@ internal class ActivityData(
     val nowEpochMs: Long,
     val nowHour: Float,
     val pin: HonkModeTarget? = null,
+    val today: RvDay? = null,
 )
 
 /**
@@ -87,8 +90,8 @@ internal fun honkActivityNodes(profile: HonkProfile?, places: NodePlaces): Activ
 /**
  * Maps [data] to 活動's lists over [profileNodes], the same profile's nodes. The main node is what the main group's TCP
  * selection ends on (the group the rules fall back to); in Global, the pinned node or the node the pinned group's TCP
- * selection ends on, where honk pins one; none in Direct. honk keeps no usage by the day, so 今日用量 has
- * no bytes and yesterday none by now.
+ * selection ends on, where honk pins one; none in Direct. 今日用量 is honk's bytes today; it compares with no
+ * yesterday, because honk's hours do not split at the time of day now.
  */
 internal fun activityCatalog(data: ActivityData, profileNodes: ActivityNodes): ActivityCatalog {
     val profile = data.profile
@@ -100,7 +103,7 @@ internal fun activityCatalog(data: ActivityData, profileNodes: ActivityNodes): A
     val pinned = if (pin?.kind == "node") pin.id else pin?.let { groups[it.id] }?.runtime?.selection?.tcp?.resolvedLeafNodeId
     val mainLeaf = (pinned ?: main?.runtime?.selection?.tcp?.resolvedLeafNodeId)?.let(byId::get)
     val cards = RvActivityCards(
-        today = null, // honk-gap:daily-usage
+        today = data.today,
         nowHour = data.nowHour,
         yesterdayByNow = null,
         nowEpochMs = data.nowEpochMs,

@@ -10,6 +10,7 @@ import dev.doona.android.feature.activity.readHonkProfile
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.subscriptions.refreshAsking
+import dev.doona.android.honk.HonkUsage
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeProbes
@@ -39,9 +40,10 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 
 /**
- * The 統計 page: reads honk's profile ([api]: providers, nodes, groups, rules) and its bytes per outbound by [load] and maps it with [rvStatsState]
- * by the chips' picks (the range, the subscription) on [work]. honk keeps no usage to poll, so nothing is read while the
- * page stays open. A read that fails keeps the last answer. The tools probe every group's members and refresh every
+ * The 統計 page: reads honk's profile ([api]: providers, nodes, groups, rules), its bytes per outbound and its bytes per
+ * hour by [load] and maps them with [rvStatsState] by the chips' picks (the range, the subscription) and the local days
+ * of [zone] on [work]. Nothing is read again while the page stays open, until a tool runs. A read that fails keeps the
+ * last answer. The tools probe every group's members and refresh every
  * provider, then read the profile again; a tool that fails leaves its [failure] until it next succeeds. A week starts on
  * [firstDay], the locale's.
  */
@@ -59,14 +61,15 @@ internal class StatsViewModel(
     private val probes = NativeProbes(api)
     private val runtime = NativeRuntime(api)
     private val outbounds = MutableStateFlow<List<OutboundTraffic>?>(null)
+    private val usage = MutableStateFlow<HonkUsage?>(null)
     private val profile = MutableStateFlow<HonkProfile?>(null)
     private var reading: Job? = null
 
     private val range = MutableStateFlow(RvStatsRange.Today)
     private val subscription = MutableStateFlow<String?>(null)
 
-    val uiState: StateFlow<RvStatsState> = combine(profile, outbounds, range, subscription) { profile, outbounds, range, subscription ->
-        rvStatsState(StatsInput(profile, clock(), zone(), range, subscription, firstDay(), outbounds))
+    val uiState: StateFlow<RvStatsState> = combine(profile, outbounds, usage, range, subscription) { profile, outbounds, usage, range, subscription ->
+        rvStatsState(StatsInput(profile, clock(), zone(), range, subscription, firstDay(), outbounds, usage))
     }
         .flowOn(work)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), rvStatsState(StatsInput(null, clock(), zone(), firstDay = firstDay())))
@@ -78,12 +81,13 @@ internal class StatsViewModel(
     /** The last tool that failed, shown as a banner until that tool next succeeds. */
     val failure: StateFlow<StatsFailure?> = failed.asStateFlow()
 
-    /** Reads honk's profile and its bytes per outbound; a failed read keeps the last one. */
+    /** Reads honk's profile, its bytes per outbound and its bytes per hour; a failed read keeps the last one. */
     fun load() {
         reading?.cancel()
         reading = viewModelScope.launch {
             withContext(io) { runCatching { readHonkProfile(catalog, routing) } }.onSuccess { profile.value = it }
             withContext(io) { runCatching { runtime.outbounds() } }.onSuccess { outbounds.value = it }
+            withContext(io) { runCatching { runtime.usage() } }.onSuccess { usage.value = it }
         }
     }
 

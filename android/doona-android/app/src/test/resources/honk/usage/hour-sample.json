@@ -1,0 +1,44 @@
+{
+  "observed_at": "2026-11-22T10:24:00.000Z",
+  "granularity": "hour",
+  "tz_offset_minutes": 0,
+  "retention_days": 90,
+  "buckets": [
+    {
+      "bucket_start": "2026-11-22T00:00:00.000Z",
+      "date": null,
+      "upload_bytes": "9418230",
+      "download_bytes": "142318604"
+    },
+    {
+      "bucket_start": "2026-11-22T01:00:00.000Z",
+      "date": null,
+      "upload_bytes": "86302117",
+      "download_bytes": "38207551"
+    },
+    {
+      "bucket_start": "2026-11-22T07:00:00.000Z",
+      "date": null,
+      "upload_bytes": "7150938",
+      "download_bytes": "96441027"
+    },
+    {
+      "bucket_start": "2026-11-22T08:00:00.000Z",
+      "date": null,
+      "upload_bytes": "17236965",
+      "download_bytes": "273501481"
+    },
+    {
+      "bucket_start": "2026-11-22T09:00:00.000Z",
+      "date": null,
+      "upload_bytes": "70886402",
+      "download_bytes": "979552804"
+    },
+    {
+      "bucket_start": "2026-11-22T10:00:00.000Z",
+      "date": null,
+      "upload_bytes": "42088207",
+      "download_bytes": "648039033"
+    }
+  ]
+}

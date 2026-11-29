@@ -1,7 +1,12 @@
 package dev.doona.android.feature.model
 
 import androidx.compose.runtime.Immutable
+import dev.doona.android.honk.HonkUsage
 import java.math.BigInteger
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /**
  * One day by the hour from midnight, oldest first; the last hour is the current one, still filling. The lists are
@@ -23,6 +28,30 @@ internal data class RvDay private constructor(val down: List<Long>, val up: List
     companion object {
         operator fun invoke(down: List<Long>, up: List<Long>, connections: List<Int>?) = RvDay(down.toList(), up.toList(), connections?.toList())
     }
+}
+
+/**
+ * honk's hour buckets ([usage]) as local days in [zone], each of [HOURS_PER_DAY] hours. A bucket goes wholly to the local
+ * date and hour its start falls in, so a UTC hour that straddles a local half hour (+05:30) is not split, and the hour a
+ * DST change repeats holds both. honk counts no connections by the hour, so the days have none.
+ */
+internal fun rvUsageDays(usage: HonkUsage, zone: ZoneId): Map<LocalDate, RvDay> {
+    val days = HashMap<LocalDate, Pair<LongArray, LongArray>>()
+    for (bucket in usage.buckets) {
+        val start = OffsetDateTime.parse(bucket.bucketStart).atZoneSameInstant(zone)
+        val (down, up) = days.getOrPut(start.toLocalDate()) { LongArray(HOURS_PER_DAY) to LongArray(HOURS_PER_DAY) }
+        down[start.hour] += bucket.downloadBytes.toLong()
+        up[start.hour] += bucket.uploadBytes.toLong()
+    }
+    // honk-gap:daily-usage
+    return days.mapValues { (_, bytes) -> RvDay(bytes.first.asList(), bytes.second.asList(), null) }
+}
+
+/** [now]'s day of [days] from midnight through its current hour, which is still filling; zero where honk stored nothing. */
+internal fun rvUsageToday(days: Map<LocalDate, RvDay>, now: ZonedDateTime): RvDay {
+    val day = days[now.toLocalDate()]
+    val hours = now.hour + 1
+    return RvDay(day?.down?.take(hours) ?: List(hours) { 0L }, day?.up?.take(hours) ?: List(hours) { 0L }, null)
 }
 
 /**
@@ -72,3 +101,4 @@ internal data class RvSplit(val proxyBytes: BigInteger, val directBytes: BigInte
 }
 
 private const val MS_PER_SECOND = 1_000L
+private const val HOURS_PER_DAY = 24

@@ -6,9 +6,9 @@ import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
 
 /**
- * honk's runtime counters through its native API: the traffic it sees now, the samples it keeps of it, and the bytes per
- * outbound. honk keeps at most [HISTORY_SECONDS] of samples and starts every counter again when it restarts. Every call
- * blocks in [NativeApi]: run them on `Dispatchers.IO`.
+ * honk's runtime counters through its native API: the traffic it sees now, the samples it keeps of it, the bytes per
+ * outbound and the bytes per hour it stores. honk keeps at most [HISTORY_SECONDS] of samples and starts every counter
+ * but the hourly usage again when it restarts. Every call blocks in [NativeApi]: run them on `Dispatchers.IO`.
  */
 internal class NativeRuntime(private val api: NativeApi) {
     fun traffic(): RuntimeTraffic = api.read("GET", "/api/v1/runtime", RuntimeDto.serializer()).traffic.toTraffic()
@@ -22,6 +22,9 @@ internal class NativeRuntime(private val api: NativeApi) {
 
     /** The bytes each outbound carried since honk's counters started, in honk's order. */
     fun outbounds(): List<OutboundTraffic> = api.read("GET", "/api/v1/runtime/outbounds", OutboundsDto.serializer()).outbounds.map(OutboundDto::toOutbound)
+
+    /** The bytes honk stored per UTC hour, oldest first, over the days it keeps; a 404 when it stores none. */
+    fun usage(): HonkUsage = api.read("GET", "/api/v1/x-honk/runtime/usage?granularity=hour", HonkUsage.serializer())
 
     /** The mode honk runs and the target Global is pinned to; a 404 while honk has no runtime that publishes it. */
     fun mode(): HonkRuntimeMode = api.read("GET", MODE, HonkRuntimeMode.serializer())

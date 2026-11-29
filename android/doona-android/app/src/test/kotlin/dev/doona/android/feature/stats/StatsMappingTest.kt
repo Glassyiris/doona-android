@@ -3,9 +3,12 @@ package dev.doona.android.feature.stats
 import dev.doona.android.feature.activity.HonkProfile
 import dev.doona.android.feature.activity.readHonkProfile
 import dev.doona.android.feature.model.RvSplit
+import dev.doona.android.feature.model.rvUsageDays
 import dev.doona.android.honk.ActivityHonkFixtures
 import dev.doona.android.honk.ActivityHonkFixtures.scoring
 import dev.doona.android.honk.FakeHonk
+import dev.doona.android.honk.HonkUsage
+import dev.doona.android.honk.HonkUsageBucket
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeRouting
 import dev.doona.android.honk.OutboundKind
@@ -15,6 +18,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -31,7 +35,8 @@ class StatsMappingTest {
         subscriptionId: String? = null,
         firstDay: DayOfWeek = DayOfWeek.MONDAY,
         outbounds: List<OutboundTraffic>? = null,
-    ) = StatsInput(profile, SAMPLE_NOW, zone, range, subscriptionId, firstDay, outbounds)
+        usage: HonkUsage? = null,
+    ) = StatsInput(profile, SAMPLE_NOW, zone, range, subscriptionId, firstDay, outbounds, usage)
 
     @Test
     fun `the sample's providers, nodes and main node, without daily data`() {
@@ -68,6 +73,23 @@ class StatsMappingTest {
         val state = rvStatsState(input(zone = ZoneId.of("Asia/Kolkata")))
         // 10:24 UTC is 15:54 in Kolkata (UTC+05:30): hour 15, 54 minutes in, not 24.
         assertEquals(15.9f, state.nowHour, 1e-4f)
+    }
+
+    @Test
+    fun `honk's hours go wholly to the local date and hour they start in`() {
+        fun usage(vararg starts: String) = HonkUsage(starts.map { HonkUsageBucket(it, null, uploadBytes = "1", downloadBytes = "10") })
+        // Berlin falls back at 03:00 CEST on 2026-10-25: 00:00Z and 01:00Z both start at 02:00 local, and add up.
+        val berlin = rvUsageDays(usage("2026-10-24T21:00:00.000Z", "2026-10-24T22:00:00.000Z", "2026-10-25T00:00:00.000Z", "2026-10-25T01:00:00.000Z"), ZoneId.of("Europe/Berlin"))
+        assertEquals(10L, berlin.getValue(LocalDate.parse("2026-10-24")).down[23])
+        val fallBack = berlin.getValue(LocalDate.parse("2026-10-25"))
+        assertEquals(listOf(10L, 0L, 20L, 0L), fallBack.down.take(4))
+        assertEquals(2L, fallBack.up[2])
+        assertNull(fallBack.connections)
+        // Kolkata is UTC+05:30: 18:00Z starts at 23:30 and stays whole on the 21st; 04:00Z is the 22nd's 09:30, hour 9.
+        val kolkata = rvUsageDays(usage("2026-11-21T18:00:00.000Z", "2026-11-22T04:00:00.000Z"), ZoneId.of("Asia/Kolkata"))
+        assertEquals(10L, kolkata.getValue(LocalDate.parse("2026-11-21")).down[23])
+        val today = rvStatsState(input(zone = ZoneId.of("Asia/Kolkata"), usage = usage("2026-11-21T18:00:00.000Z", "2026-11-22T04:00:00.000Z"))).today!!
+        assertEquals("midnight to 15:54, the 22nd's 09:30 hour alone", List(16) { if (it == 9) 10L else 0L }, today.down)
     }
 
     @Test

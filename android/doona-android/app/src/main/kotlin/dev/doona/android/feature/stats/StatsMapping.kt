@@ -4,13 +4,17 @@ import dev.doona.android.feature.activity.HonkProfile
 import dev.doona.android.feature.activity.honkActivityNodes
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.model.RvDay
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvScorePick
 import dev.doona.android.feature.model.RvSplit
+import dev.doona.android.feature.model.rvUsageDays
+import dev.doona.android.feature.model.rvUsageToday
 import dev.doona.android.feature.subscriptions.rvSubscription
 import dev.doona.android.honk.Group
 import dev.doona.android.honk.GroupSelection
 import dev.doona.android.honk.HealthState
+import dev.doona.android.honk.HonkUsage
 import dev.doona.android.honk.OutboundKind
 import dev.doona.android.honk.OutboundTraffic
 import dev.doona.android.honk.PolicyKind
@@ -18,12 +22,14 @@ import dev.doona.android.honk.ProviderKind
 import dev.doona.android.honk.Transport
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
 /**
  * What the 統計 page reads from honk at one instant, and what its chips picked; [profile] is null until the first read
- * answers, and [outbounds] (the bytes per outbound since honk started) until its first read does. A week starts on [firstDay], the locale's.
+ * answers, [outbounds] (the bytes per outbound since honk started) until its first read does, and [usage] (honk's bytes
+ * per hour) until its first read does or while honk stores none. A week starts on [firstDay], the locale's.
  */
 internal class StatsInput(
     val profile: HonkProfile?,
@@ -33,11 +39,14 @@ internal class StatsInput(
     val subscriptionId: String? = null,
     val firstDay: DayOfWeek = DayOfWeek.MONDAY,
     val outbounds: List<OutboundTraffic>? = null,
+    val usage: HonkUsage? = null,
 )
 
 /**
  * honk's profile as the 統計 page's model. Pure: the same input gives the same page. [places] tells where a node is from
- * its name. honk keeps no usage by the day, so the traffic cards show their empty state (q-usage, q-direct-proxy).
+ * its name. The traffic cards draw honk's bytes per hour by the phone's local days; without them they show their empty
+ * state (q-usage). Nothing is compared with yesterday or the week before: honk's hours do not split at the time of day
+ * now, so such a change would not be exact.
  */
 internal fun rvStatsState(input: StatsInput, places: NodePlaces = CoreNodePlaces): RvStatsState {
     val profile = input.profile
@@ -45,9 +54,10 @@ internal fun rvStatsState(input: StatsInput, places: NodePlaces = CoreNodePlaces
     val providers = profile?.providers.orEmpty().filter { it.kind == ProviderKind.Subscription }
     val now = Instant.ofEpochMilli(input.nowEpochMs).atZone(input.zone)
     val main = profile?.groups?.firstOrNull { it.name == profile.mainGroup }
+    val days = input.usage?.let { rvUsageDays(it, input.zone) }
     return RvStatsState(
         range = input.range,
-        today = null, // honk-gap:daily-usage
+        today = days?.let { rvUsageToday(it, now) },
         yesterdaySoFar = null,
         subscriptions = providers.map { rvSubscription(it) },
         nodes = nodes,
@@ -56,7 +66,7 @@ internal fun rvStatsState(input: StatsInput, places: NodePlaces = CoreNodePlaces
         nowEpochMs = input.nowEpochMs,
         nowHour = now.toLocalTime().toSecondOfDay().toFloat() / SECONDS_PER_HOUR,
         score = rvStatsScore(profile?.groups.orEmpty(), nodes),
-        period = rvPeriod(input),
+        period = rvPeriod(input, days),
         // A subscription deleted since it was picked leaves the chip at all of them.
         subscriptionId = input.subscriptionId?.takeIf { id -> providers.any { it.id == id } },
     )
@@ -74,9 +84,10 @@ private fun rvSplit(outbounds: List<OutboundTraffic>): RvSplit? {
 }
 
 /**
- * The local calendar bounds of 本週 or 本月, even without daily usage.
+ * 本週 or 本月 by the local day: each of [days]' totals from the range's first day through today, and the range's local
+ * calendar bounds even without [days].
  */
-private fun rvPeriod(input: StatsInput): RvStatsPeriod? {
+private fun rvPeriod(input: StatsInput, days: Map<LocalDate, RvDay>?): RvStatsPeriod? {
     val now = Instant.ofEpochMilli(input.nowEpochMs).atZone(input.zone)
     val date = now.toLocalDate()
     val (first, slots) = when (input.range) {
@@ -84,9 +95,9 @@ private fun rvPeriod(input: StatsInput): RvStatsPeriod? {
         RvStatsRange.Week -> date.with(TemporalAdjusters.previousOrSame(input.firstDay)) to DAYS_PER_WEEK
         RvStatsRange.Month -> date.withDayOfMonth(1) to date.lengthOfMonth()
     }
-    val past = generateSequence(first) { it.plusDays(1) }.takeWhile { it < date }.count()
-    // honk-gap:daily-usage
-    return RvStatsPeriod(null, slots, past + now.toLocalTime().toSecondOfDay().toFloat() / SECONDS_PER_DAY, before = null)
+    val dates = generateSequence(first) { it.plusDays(1) }.takeWhile { it <= date }.toList()
+    val bytes = days?.let { RvDay(dates.map { d -> it[d]?.downTotal ?: 0L }, dates.map { d -> it[d]?.upTotal ?: 0L }, null) }
+    return RvStatsPeriod(bytes, slots, dates.size - 1 + now.toLocalTime().toSecondOfDay().toFloat() / SECONDS_PER_DAY, before = null)
 }
 
 /**

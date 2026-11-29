@@ -65,7 +65,6 @@ internal fun RvUsageCard(day: RvDay?, nowHour: Float, yesterdayByNow: Long?) {
                 Column {
                     RvText(stringResource(R.string.rv_today_usage), type.cardTitle, color = colors.textSecondary)
                     Spacer(Modifier.height(RvSpace.tight))
-                    // honk-gap:daily-usage
                     RvFigureText(day?.let { format.bytes(it.total).figure() } ?: RvFigure(RV_NO_VALUE, ""), type.cardValue, type.cardUnit)
                     if (change != null) {
                         val compare = if (change < 0) R.string.rv_less_than_yesterday else R.string.rv_more_than_yesterday

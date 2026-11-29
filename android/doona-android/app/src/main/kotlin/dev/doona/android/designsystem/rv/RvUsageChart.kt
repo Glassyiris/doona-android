@@ -36,7 +36,6 @@ internal fun RvUsageLegend(day: RvDay?, modifier: Modifier = Modifier) {
     val format = rememberRvFormat()
     val colors = Rv.colors
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(RvUsageSize.legendItemGap)) {
-        // honk-gap:daily-usage
         RvLegendItem(colors.down.line, "${stringResource(R.string.ui_download)} ${day?.let { format.bytes(it.downTotal).unbroken() } ?: RV_NO_VALUE}")
         RvLegendItem(colors.up.line, "${stringResource(R.string.ui_upload)} ${day?.let { format.bytes(it.upTotal).unbroken() } ?: RV_NO_VALUE}")
     }

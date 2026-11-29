@@ -9,17 +9,20 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 /**
- * honk as 活動 reads it: the RV sample profile ([HonkFixtures.rvSample]) with the sample's traffic now, its last minute
- * and its bytes per outbound (the `-sample.json` files of `honk/runtime`). Each change keeps honk's response schema.
+ * honk as 活動 reads it: the RV sample profile ([HonkFixtures.rvSample]) with the sample's traffic now, its last minute,
+ * its bytes per outbound (the `-sample.json` files of `honk/runtime`) and today's bytes per hour (`usage/hour-sample`,
+ * the sample day's hours to 10:24 UTC; honk stored none before it). Each change keeps honk's response schema.
  */
 internal object ActivityHonkFixtures {
     const val HERO_HISTORY_PATH = "/api/v1/runtime/traffic/history?window_seconds=60&max_points=60"
     const val PROBES_PATH = "/api/v1/probes"
+    const val USAGE_PATH = "/api/v1/x-honk/runtime/usage?granularity=hour"
 
     fun sample(long: Boolean = false): FakeHonk = HonkFixtures.rvSample(long).apply {
         on("GET", HonkExamples.RUNTIME_PATH, OK, HonkExamples.fixture("runtime/runtime-sample.json"))
         on("GET", HERO_HISTORY_PATH, OK, HonkExamples.fixture("runtime/traffic-history-minute-sample.json"))
         on("GET", HonkExamples.OUTBOUNDS_PATH, OK, HonkExamples.fixture("runtime/outbounds-sample.json"))
+        on("GET", USAGE_PATH, OK, HonkFixtures.body("usage/hour-sample"))
     }
 
     /**
@@ -35,6 +38,7 @@ internal object ActivityHonkFixtures {
         on("GET", HonkExamples.RUNTIME_PATH, OK, HonkExamples.fixture("runtime/runtime-sample.json"))
         on("GET", HERO_HISTORY_PATH, OK, HonkExamples.fixture("runtime/traffic-history-minute-sample.json"))
         on("GET", HonkExamples.OUTBOUNDS_PATH, OK, HonkExamples.fixture("runtime/outbounds-sample.json"))
+        on("GET", USAGE_PATH, OK, HonkFixtures.body("usage/hour-sample"))
     }
 
     /** honk not running: no traffic now and no samples, as a stopped tunnel leaves it; the profile stays readable. */
