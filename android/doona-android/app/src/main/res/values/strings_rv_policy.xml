@@ -55,7 +55,7 @@
     <string name="rv_policy_matched">Matched rule</string>
     <string name="rv_policy_via">Now through</string>
     <string name="rv_policy_match_by">Match by</string>
-    <string name="rv_policy_match_full">Full domain</string>
+    <string name="rv_policy_match_full">Exact</string>
     <string name="rv_policy_match_suffix">Suffix</string>
     <string name="rv_policy_match_keyword">Keyword</string>
     <string name="rv_policy_match_full_line">Only %1$s</string>
@@ -193,7 +193,7 @@
     <string name="rv_group_no_match">No matching nodes</string>
     <string name="rv_group_empty">This group has no nodes</string>
     <string name="rv_group_empty_line">Add nodes to this group in the configuration.</string>
-    <string name="rv_group_apart">Choose separately for TCP and UDP</string>
+    <string name="rv_group_apart">Split TCP/UDP</string>
     <string name="rv_policy_reject">Reject</string>
     <string name="rv_policy_target_missing">Group not found</string>
     <string name="rv_policy_read_failed">Could not read the policies</string>
