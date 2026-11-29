@@ -19,6 +19,7 @@ import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvPageHeader
 import dev.doona.android.designsystem.rv.RvPrimaryButton
 import dev.doona.android.designsystem.rv.RvScrollPage
+import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSourceDiff
 import dev.doona.android.designsystem.rv.RvSourceField
 import dev.doona.android.designsystem.rv.RvSourceMark
@@ -30,11 +31,13 @@ import dev.doona.android.designsystem.rv.rvKeepTail
  * include, then the file in [RvSourceField]. The caller owns the text ([value]); [draft] is the text honk last
  * validated, and its diagnostic is marked on its span only while [value] is still that text: an edit moves the spans,
  * so after one the mark goes and 檢視變更 validates the text again as it is. 搜尋 sits in the bar; 檢視變更 floats at
- * the foot and validates, then shows the diff; it waits while the diagnostic stands.
+ * the foot and validates, then shows the diff; it waits while the diagnostic stands. Before the first read ([draft]
+ * null) the page is its title over the read's [failure]; the file fades in under the same title, with 搜尋 and
+ * 檢視變更, once read.
  */
 @Composable
 internal fun RvConfigSourcePage(
-    draft: RvSourceDraft,
+    draft: RvSourceDraft?,
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     onBack: () -> Unit,
@@ -46,24 +49,28 @@ internal fun RvConfigSourcePage(
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_config_source)
-    val diagnostic = draft.diagnostic?.takeIf { value.text == draft.text }
+    val diagnostic = draft?.diagnostic?.takeIf { value.text == draft.text }
     val marks = diagnostic?.let { listOf(RvSourceMark(it.start, it.end, it.name?.let { name -> stringResource(R.string.rv_config_unknown_group, name) } ?: stringResource(R.string.rv_config_invalid_here))) }.orEmpty()
     RvScrollPage(
         title,
         insets,
         onBack = onBack,
-        actions = { glass -> RvGlassButton(glass, R.drawable.rv_sym_search, stringResource(R.string.rv_config_search), onSearch) },
-        bottomAction = { RvPrimaryButton(stringResource(R.string.rv_template_review), onReview, enabled = diagnostic == null) },
+        actions = draft?.let { { glass -> RvGlassButton(glass, R.drawable.rv_sym_search, stringResource(R.string.rv_config_search), onSearch) } },
+        bottomAction = draft?.let { { RvPrimaryButton(stringResource(R.string.rv_template_review), onReview, enabled = diagnostic == null) } },
         actionScrim = true,
     ) { titleBlock ->
         RvPageHeader(
             title,
             titleBlock,
             insets,
-            caption = { RvCaption(stringResource(R.string.rv_config_draft_base, draft.baseRev ?: RV_NO_VALUE)) },
-            control = { RvFilterChip(draft.path, onPickFile) },
+            caption = if (draft == null) null else ({ RvCaption(stringResource(R.string.rv_config_draft_base, draft.baseRev ?: RV_NO_VALUE)) }),
+            control = draft?.let { { RvFilterChip(it.path, onPickFile) } },
         )
-        RvGutter(banner = failure) { RvSourceField(value, onValueChange, draft.path, marks = marks, revealRequest = searchRequest) }
+        RvGutter(banner = failure) {
+            RvSkeletonFade(draft == null && failure == null, {}) {
+                if (draft != null) RvSourceField(value, onValueChange, draft.path, marks = marks, revealRequest = searchRequest)
+            }
+        }
     }
 }
 

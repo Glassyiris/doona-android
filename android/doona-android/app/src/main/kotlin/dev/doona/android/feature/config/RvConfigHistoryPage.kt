@@ -26,6 +26,7 @@ import dev.doona.android.designsystem.rv.RvPrimaryButton
 import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSettingsNavRow
 import dev.doona.android.designsystem.rv.RvSettingsRow
+import dev.doona.android.designsystem.rv.RvSkeletonCards
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatusChip
 import dev.doona.android.designsystem.rv.RvWhole
@@ -43,11 +44,12 @@ import dev.doona.android.designsystem.rv.rvKeepTail
  * a shortcut, which opens [RvRevisionRenameSheet] on [rename] ([onRename] opens, types into and closes it; [onSaveName]
  * gets the name trimmed, or null to take it away). 匯出設定檔 follows in its own card
  * (`GET /x-honk/config/export`, behind the picker and a confirmation, since the files can carry credentials); [banner] says what the
- * last export left out or refused ([rvExportBanner]).
+ * last export left out or refused ([rvExportBanner]). Before the first read ([revisions] null) the page is its title
+ * over the read's failure in [banner]; the cards fade in under the same title once read.
  */
 @Composable
 internal fun RvConfigHistoryPage(
-    revisions: List<RvRevision>,
+    revisions: List<RvRevision>?,
     headRev: Long?,
     nowEpochMs: Long,
     onBack: () -> Unit,
@@ -63,14 +65,18 @@ internal fun RvConfigHistoryPage(
     RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
         RvLargeTitle(title, titleBlock, insets)
         RvGutter(banner = banner) {
-            RvCard {
-                if (revisions.isEmpty()) RvSettingsRow(stringResource(R.string.rv_config_no_revisions))
-                revisions.forEach { revision ->
-                    val renameRevision = onRename?.let { { it(RvRevisionRename(revision.rev, revision.name.orEmpty())) } }
-                    RevisionRow(revision, revision.rev == headRev, nowEpochMs, onRevision, renameRevision)
+            RvSkeletonCards(revisions == null && banner == null, {}) {
+                if (revisions != null) {
+                    RvCard {
+                        if (revisions.isEmpty()) RvSettingsRow(stringResource(R.string.rv_config_no_revisions))
+                        revisions.forEach { revision ->
+                            val renameRevision = onRename?.let { { it(RvRevisionRename(revision.rev, revision.name.orEmpty())) } }
+                            RevisionRow(revision, revision.rev == headRev, nowEpochMs, onRevision, renameRevision)
+                        }
+                    }
+                    RvCard { RvSettingsNavRow(stringResource(R.string.rv_config_export), R.drawable.rv_sym_ios_share, onExport) }
                 }
             }
-            RvCard { RvSettingsNavRow(stringResource(R.string.rv_config_export), R.drawable.rv_sym_ios_share, onExport) }
         }
     }
     RvRevisionRenameSheet(rename, onRename, onSaveName)

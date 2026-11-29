@@ -2,8 +2,6 @@ package dev.doona.android.feature.config
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,20 +17,16 @@ import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.doona.android.R
-import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.RvBannerSlot
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvDiffKind
-import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvPrimaryButton
 import dev.doona.android.designsystem.rv.RvRadioRow
-import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSearchField
-import dev.doona.android.designsystem.rv.RvSettingsNavRow
 import dev.doona.android.designsystem.rv.RvSettingsRadioCard
 import dev.doona.android.designsystem.rv.RvSheet
 import dev.doona.android.designsystem.rv.RvStatRow
@@ -105,18 +99,6 @@ private fun readFailed(failure: ErrorCode?, retry: () -> Unit): RvNotice? = fail
     RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_read_failed), stringResource(it.messageRes()), stringResource(R.string.rv_retry), retry)
 }
 
-/** A configuration page before its first read: its title, and the failure of that read. */
-@Composable
-private fun ConfigWaitPage(title: Int, onBack: () -> Unit, banner: RvNotice?, content: @Composable () -> Unit = {}) {
-    val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-    val text = stringResource(title)
-    RvScrollPage(text, insets, onBack = onBack) { titleBlock ->
-        RvLargeTitle(text, titleBlock, insets)
-        RvBannerSlot(banner)
-        content()
-    }
-}
-
 @Composable
 internal fun ConfigOverviewRoute(api: NativeApi, onBack: () -> Unit, routes: ConfigRoutes) =
     ConfigOverviewRoute(viewModel<ConfigOverviewViewModel>(factory = ConfigOverviewViewModel.factory(api)), onBack, routes)
@@ -155,9 +137,8 @@ internal fun ConfigOverviewRoute(viewModel: ConfigOverviewViewModel, onBack: () 
             viewModel.import(result.getOrNull(), (result.exceptionOrNull() as? EngineException)?.code)
         }
     }
-    val config = ui.value ?: return ConfigWaitPage(R.string.rv_config_title, onBack, readFailed(ui.failure, viewModel::retry)) {
-        RvSettingsNavRow(stringResource(R.string.rv_policy_template), R.drawable.rv_sym_rule, routes.template)
-    }
+    // One page from the first wait on: before the read it is the title, the read's failure and 範本.
+    val config = ui.value
     RvConfigOverviewPage(
         config,
         onBack,
@@ -168,7 +149,7 @@ internal fun ConfigOverviewRoute(viewModel: ConfigOverviewViewModel, onBack: () 
         onImport = { picker.launch(arrayOf("*/*")) },
         onTemplate = routes.template,
         edit = RvListEdit(onAdd = { newPath = "" }, onRemove = viewModel::removeFile),
-        addFile = newPath?.let { RvConfigAddFile(it, { path -> newPath = path }, viewModel::createFile.takeIf { config.canCreate }) },
+        addFile = newPath?.takeIf { config != null }?.let { RvConfigAddFile(it, { path -> newPath = path }, viewModel::createFile.takeIf { config?.canCreate == true }) },
         banner = readFailed(ui.failure, viewModel::retry) ?: imported?.let { importBanner(it, viewModel::importSeen) { picker.launch(arrayOf("*/*")) } }
             ?: writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retry) },
     )
@@ -212,8 +193,8 @@ internal fun ConfigSkippedRoute(api: NativeApi, onBack: () -> Unit, onOpen: (Str
 internal fun ConfigSkippedRoute(viewModel: ConfigOverviewViewModel, onBack: () -> Unit, onOpen: (String, Int) -> Unit) {
     LaunchedEffect(viewModel) { viewModel.retry() }
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    val config = ui.value ?: return ConfigWaitPage(R.string.rv_rules_skipped, onBack, readFailed(ui.failure, viewModel::retry))
-    RvConfigSkippedPage(config, onBack) { onOpen(checkNotNull(it.source), checkNotNull(it.line)) }
+    val config = ui.value
+    RvConfigSkippedPage(config, onBack, readFailed(ui.failure, viewModel::retry).takeIf { config == null }) { onOpen(checkNotNull(it.source), checkNotNull(it.line)) }
 }
 
 /** The source editor's ViewModel for the file at [path], open at [line]: the editor's and its diff's, which is a step of it. */
@@ -232,7 +213,20 @@ internal fun ConfigSourceRoute(api: NativeApi, path: String, line: Int, onBack: 
 @Composable
 internal fun ConfigSourceRoute(viewModel: ConfigSourceViewModel, onBack: () -> Unit, onDiff: () -> Unit, onFile: (String) -> Unit) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    val draft = ui.draft ?: return ConfigWaitPage(R.string.rv_config_source, onBack, readFailed(ui.failure, viewModel::reload))
+    val draft = ui.draft
+    val path = draft?.path
+    var picking by rememberSaveable(path) { mutableStateOf(false) }
+    // Open and the text typed apart, so the sheet keeps its text while it falls.
+    var searching by remember(path) { mutableStateOf(false) }
+    var query by remember(path) { mutableStateOf("") }
+    var searchRequest by remember(path) { mutableIntStateOf(0) }
+    // One page from the first wait on: before the read it is the title over the read's failure.
+    val failure = readFailed(ui.failure, if (draft == null) viewModel::reload else viewModel::review)
+    RvConfigSourcePage(draft, ui.value, viewModel::onValueChange, onBack, { picking = true }, {
+        query = ""
+        searching = true
+    }, viewModel::review, failure, searchRequest)
+    if (draft == null) return
     // Opened once per review: the editor shows again under the diff while that leaves, the review still held.
     var diffShown by rememberSaveable(draft.path) { mutableStateOf(false) }
     val reviewed = ui.diff != null
@@ -240,10 +234,6 @@ internal fun ConfigSourceRoute(viewModel: ConfigSourceViewModel, onBack: () -> U
         if (reviewed && !diffShown) onDiff()
         diffShown = reviewed
     }
-    var picking by rememberSaveable(draft.path) { mutableStateOf(false) }
-    var query by remember(draft.path) { mutableStateOf<String?>(null) }
-    var searchRequest by remember(draft.path) { mutableIntStateOf(0) }
-    RvConfigSourcePage(draft, ui.value, viewModel::onValueChange, onBack, { picking = true }, { query = "" }, viewModel::review, readFailed(ui.failure, viewModel::review), searchRequest)
     RvSheet(picking, { picking = false }, stringResource(R.string.rv_config_files)) {
         RvSettingsRadioCard {
             ui.paths.forEach { path ->
@@ -255,14 +245,13 @@ internal fun ConfigSourceRoute(viewModel: ConfigSourceViewModel, onBack: () -> U
         }
     }
     val search = stringResource(R.string.rv_config_search)
-    RvSheet(query != null, { query = null }, search) {
-        val term = query.orEmpty()
-        val start = if (term.isEmpty()) -1 else ui.value.text.indexOf(term, ignoreCase = true)
-        RvSearchField(null, term, { query = it }, hint = search)
+    RvSheet(searching, { searching = false }, search) {
+        val start = if (query.isEmpty()) -1 else ui.value.text.indexOf(query, ignoreCase = true)
+        RvSearchField(null, query, { query = it }, hint = search)
         RvPrimaryButton(search, {
-            viewModel.onValueChange(ui.value.copy(selection = TextRange(start, start + term.length)))
+            viewModel.onValueChange(ui.value.copy(selection = TextRange(start, start + query.length)))
             searchRequest++
-            query = null
+            searching = false
         }, enabled = start >= 0)
     }
 }
@@ -336,32 +325,37 @@ internal fun ConfigHistoryRoute(viewModel: ConfigHistoryViewModel, onBack: () ->
     val renameFailure by viewModel.renameFailure.collectAsStateWithLifecycle()
     var rename by remember { mutableStateOf<RvRevisionRename?>(null) }
     var tried by remember { mutableStateOf<RvRevisionRename?>(null) }
-    val history = ui.value?.takeIf { ui.failure == null } ?: return ConfigWaitPage(R.string.rv_config_history, onBack, readFailed(ui.failure, viewModel::retry))
-    val banner = notice.failure?.let { exportFailed(it) { asking = true } }
-        ?: renameFailure?.let {
-            renameFailed(it) {
-                viewModel.renameSeen()
-                rename = tried
+    // One page from the first wait on; a failed read shows its banner alone, as before, under the same title.
+    val history = ui.value?.takeIf { ui.failure == null }
+    val banner = if (history == null) {
+        readFailed(ui.failure, viewModel::retry)
+    } else {
+        notice.failure?.let { exportFailed(it) { asking = true } }
+            ?: renameFailure?.let {
+                renameFailed(it) {
+                    viewModel.renameSeen()
+                    rename = tried
+                }
             }
-        }
-        ?: rvExportBanner(
-            notice.value,
-            onArchive = {
-                viewModel.exportNoticeSeen()
-                asking = true
-            },
-            onSeen = viewModel::exportNoticeSeen,
-        )
+            ?: rvExportBanner(
+                notice.value,
+                onArchive = {
+                    viewModel.exportNoticeSeen()
+                    asking = true
+                },
+                onSeen = viewModel::exportNoticeSeen,
+            )
+    }
     RvConfigHistoryPage(
-        history.revisions,
-        history.headRev,
-        history.nowEpochMs,
+        history?.revisions,
+        history?.headRev,
+        history?.nowEpochMs ?: 0L,
         onBack,
         routes.revision,
         { asking = true },
-        rename = rename,
-        onRename = if (history.canRename) ({ rename = it }) else null,
-        onSaveName = if (history.canRename) {
+        rename = rename.takeIf { history != null },
+        onRename = if (history?.canRename == true) ({ rename = it }) else null,
+        onSaveName = if (history?.canRename == true) {
             (
                 { rev, name ->
                     tried = RvRevisionRename(rev, name.orEmpty())
@@ -374,7 +368,7 @@ internal fun ConfigHistoryRoute(viewModel: ConfigHistoryViewModel, onBack: () ->
         banner = banner,
     )
     RvConfigExportSheet(
-        visible = asking,
+        visible = asking && history != null,
         kind = kind,
         onKind = { kind = it },
         onExport = {
@@ -398,25 +392,30 @@ internal fun ConfigRevisionRoute(viewModel: ConfigRevisionViewModel, onBack: () 
     var rename by remember { mutableStateOf<RvRevisionRename?>(null) }
     var tried by remember { mutableStateOf<RvRevisionRename?>(null) }
     LaunchedEffect(restored) { if (restored) onRestored() }
-    val view = ui.value ?: return ConfigWaitPage(R.string.rv_config_history, onBack, readFailed(ui.failure, viewModel::retry))
-    val banner = ui.failure?.let { changeBanner(stringResource(R.string.rv_config_restore_failed), it, if (it.rereads) viewModel::retry else viewModel::restore) }
-        ?: renameFailure?.let {
-            renameFailed(it) {
-                viewModel.renameSeen()
-                rename = tried
+    // One page from the first wait on: before the read it is the title over the read's failure.
+    val view = ui.value
+    val banner = if (view == null) {
+        readFailed(ui.failure, viewModel::retry)
+    } else {
+        ui.failure?.let { changeBanner(stringResource(R.string.rv_config_restore_failed), it, if (it.rereads) viewModel::retry else viewModel::restore) }
+            ?: renameFailure?.let {
+                renameFailed(it) {
+                    viewModel.renameSeen()
+                    rename = tried
+                }
             }
-        }
+    }
     // Nothing to restore once its content is known to match the head; an unknown diff ([files] null) keeps 還原.
-    val restore = if (view.files?.isEmpty() == true) null else viewModel::restore
+    val restore = if (view == null || view.files?.isEmpty() == true) null else viewModel::restore
     RvConfigRevisionPage(
-        view.revision,
-        view.files,
-        view.nowEpochMs,
+        view?.revision,
+        view?.files,
+        view?.nowEpochMs ?: 0L,
         onBack,
         restore,
-        rename = rename,
-        onRename = if (view.canRename) ({ rename = it }) else null,
-        onSaveName = if (view.canRename) {
+        rename = rename.takeIf { view != null },
+        onRename = if (view?.canRename == true) ({ rename = it }) else null,
+        onSaveName = if (view?.canRename == true) {
             (
                 { rev, name ->
                     tried = RvRevisionRename(rev, name.orEmpty())

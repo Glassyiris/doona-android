@@ -1,12 +1,16 @@
 package dev.doona.android.feature.config
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -21,6 +25,7 @@ import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvConfirmSheet
 import dev.doona.android.designsystem.rv.RvFootnote
 import dev.doona.android.designsystem.rv.RvGutter
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.designsystem.rv.RvNotice
@@ -32,6 +37,7 @@ import dev.doona.android.designsystem.rv.RvSectionTitle
 import dev.doona.android.designsystem.rv.RvSeeAll
 import dev.doona.android.designsystem.rv.RvSettingsAddRow
 import dev.doona.android.designsystem.rv.RvSettingsNavRow
+import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvSwitchRow
@@ -50,11 +56,12 @@ import java.time.ZoneId
  * With [edit] each include ends with the remove control (the entry keeps its place empty: it cannot go) and 新增檔案
  * ends the files' card; a removal is a draft, shown as its change before it applies. [addFile] is the new file's sheet while it is open;
  * a [banner] (a removal the phone could not stage) heads the sections.
- * Without [edit] the page is the approved one.
+ * Without [edit] the page is the approved one. Before the first read ([state] null) the page is its title, the read's
+ * failure in [banner], and 範本's row; the sections fade in over it under the same title once read.
  */
 @Composable
 internal fun RvConfigOverviewPage(
-    state: RvConfigState,
+    state: RvConfigState?,
     onBack: () -> Unit,
     onFile: (String) -> Unit = {},
     onSkipped: () -> Unit = {},
@@ -68,24 +75,44 @@ internal fun RvConfigOverviewPage(
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_config_title)
-    val applied = rvConfigWhen(state.appliedAtEpochMs, state.nowEpochMs)
+    val template: @Composable () -> Unit = { RvSettingsNavRow(stringResource(R.string.rv_policy_template), R.drawable.rv_sym_rule, onTemplate) }
     RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
-        RvPageHeader(title, titleBlock, insets, caption = { RvCaption(stringResource(R.string.rv_config_applied, state.rev ?: RV_NO_VALUE, applied)) })
+        val applied = if (state == null) "" else rvConfigWhen(state.appliedAtEpochMs, state.nowEpochMs)
+        val caption: (@Composable ColumnScope.() -> Unit)? = if (state == null) null else ({ RvCaption(stringResource(R.string.rv_config_applied, state.rev ?: RV_NO_VALUE, applied)) })
+        RvPageHeader(title, titleBlock, insets, caption = caption)
         // A refused edit's [banner] heads the sections; the files' title then keeps its gap above.
-        RvBannerSlot(banner, RvSpace.none)
-        RvSectionTitle(stringResource(R.string.rv_config_files), Modifier.padding(horizontal = RvSpace.gutter), first = banner == null)
-        RvGutter { FilesCard(state, onFile, edit) }
-        RvConfigSection(R.string.rv_config_contents) { ContentsCard(state.summary, onEffective) }
-        RvConfigSection(R.string.rv_config_compat) { CompatCard(state, onSkipped) }
-        RvConfigSection(R.string.rv_settings_version) {
-            RvCard {
-                RvSettingsNavRow(stringResource(R.string.rv_config_history), R.drawable.rv_sym_schedule, onHistory)
-                RvSettingsNavRow(stringResource(R.string.rv_config_import), R.drawable.rv_sym_download, onImport)
-                RvSettingsNavRow(stringResource(R.string.rv_policy_template), R.drawable.rv_sym_rule, onTemplate)
-            }
+        RvBannerSlot(banner, if (state == null) RvSpace.cardGap else RvSpace.none)
+        // Until the first read only 範本 stands under the title; the sections then fade in over it.
+        RvSkeletonFade(state == null && banner == null, template) {
+            Column(Modifier.fillMaxWidth()) { if (state == null) template() else OverviewSections(state, banner == null, onFile, onSkipped, onEffective, onHistory, onImport, edit, onTemplate) }
         }
     }
     AddFileSheet(state, addFile)
+}
+
+@Composable
+private fun OverviewSections(
+    state: RvConfigState,
+    first: Boolean,
+    onFile: (String) -> Unit,
+    onSkipped: () -> Unit,
+    onEffective: () -> Unit,
+    onHistory: () -> Unit,
+    onImport: () -> Unit,
+    edit: RvListEdit?,
+    onTemplate: () -> Unit,
+) {
+    RvSectionTitle(stringResource(R.string.rv_config_files), Modifier.padding(horizontal = RvSpace.gutter), first = first)
+    RvGutter { FilesCard(state, onFile, edit) }
+    RvConfigSection(R.string.rv_config_contents) { ContentsCard(state.summary, onEffective) }
+    RvConfigSection(R.string.rv_config_compat) { CompatCard(state, onSkipped) }
+    RvConfigSection(R.string.rv_settings_version) {
+        RvCard {
+            RvSettingsNavRow(stringResource(R.string.rv_config_history), R.drawable.rv_sym_schedule, onHistory)
+            RvSettingsNavRow(stringResource(R.string.rv_config_import), R.drawable.rv_sym_download, onImport)
+            RvSettingsNavRow(stringResource(R.string.rv_policy_template), R.drawable.rv_sym_rule, onTemplate)
+        }
+    }
 }
 
 @Composable
@@ -136,7 +163,8 @@ internal fun RvConfigSection(title: Int, content: @Composable () -> Unit) {
 private fun FilesCard(state: RvConfigState, onFile: (String) -> Unit, editing: RvListEdit?) {
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     RvCard {
-        state.files.forEach { file ->
+        // A file added or removed comes or goes as a row, known by its path.
+        RvItems(state.files, { it.path }) { file ->
             val remove = editing?.let { RvRowRemove(if (file.parent == null) null else ({ deleting = file.path })) }
             val origin = file.parent?.let { stringResource(R.string.rv_config_included_by, it) } ?: stringResource(R.string.rv_config_entry)
             val skipped = state.skippedIn(file.path)
@@ -157,11 +185,15 @@ private fun FilesCard(state: RvConfigState, onFile: (String) -> Unit, editing: R
         }
         if (editing != null) RvSettingsAddRow(stringResource(R.string.rv_config_file_new), editing.onAdd, disc = false)
     }
-    val target = deleting?.let { path -> state.files.firstOrNull { it.path == path } }
-    val nested = target?.let { state.includedUnder(it.path) }.orEmpty().joinToString(stringResource(R.string.rv_effective_list_separator))
+    // The sheet keeps naming the last file asked about while it falls; a plain holder, since only a new question changes it.
+    val asked = remember { arrayOfNulls<Pair<RvConfigFile, List<String>>>(1) }
+    val live = deleting?.let { path -> state.files.firstOrNull { it.path == path } }
+    if (live != null) asked[0] = live to state.includedUnder(live.path)
+    val target = asked[0]?.first
+    val nested = asked[0]?.second.orEmpty().joinToString(stringResource(R.string.rv_effective_list_separator))
     val parent = target?.parent.orEmpty()
     RvConfirmSheet(
-        visible = target != null,
+        visible = live != null,
         title = stringResource(R.string.rv_config_file_remove_title, target?.path.orEmpty()),
         body = if (nested.isEmpty()) stringResource(R.string.rv_config_file_delete_body, parent) else stringResource(R.string.rv_config_file_delete_body_nested, parent, nested),
         confirm = stringResource(R.string.rv_rule_delete_confirm),
@@ -185,9 +217,14 @@ private fun FilesCard(state: RvConfigState, onFile: (String) -> Unit, editing: R
 internal class RvConfigAddFile(val path: String, val onPath: (String?) -> Unit, val onCreate: ((String) -> Unit)?)
 
 @Composable
-private fun AddFileSheet(state: RvConfigState, add: RvConfigAddFile?) {
-    val path = add?.path?.trim().orEmpty()
-    val valid = path.endsWith(DAE) && !path.startsWith("/") && ".." !in path.split('/') && state.files.none { it.path == path }
+private fun AddFileSheet(state: RvConfigState?, add: RvConfigAddFile?) {
+    // The sheet keeps drawing its last form while it falls; visible reads [add] itself. A plain holder, since only an
+    // open sheet changes it.
+    val last = remember { arrayOfNulls<RvConfigAddFile>(1) }
+    if (add != null) last[0] = add
+    val form = add ?: last[0]
+    val path = form?.path?.trim().orEmpty()
+    val valid = path.endsWith(DAE) && !path.startsWith("/") && ".." !in path.split('/') && state?.files.orEmpty().none { it.path == path }
     RvConfirmSheet(
         visible = add != null,
         title = stringResource(R.string.rv_config_file_new),
@@ -199,10 +236,10 @@ private fun AddFileSheet(state: RvConfigState, add: RvConfigAddFile?) {
             add?.onPath(null)
         },
         onDismiss = { add?.onPath(null) },
-        confirmEnabled = valid && add?.onCreate != null,
+        confirmEnabled = valid && form?.onCreate != null,
         bodyKeepWords = false,
     ) {
-        add?.let {
+        form?.let {
             val name = stringResource(R.string.rv_config_file_new)
             RvTextField(it.path, { text -> it.onPath(text) }, label = null, name = name, placeholder = stringResource(R.string.rv_config_file_new_placeholder))
         }
