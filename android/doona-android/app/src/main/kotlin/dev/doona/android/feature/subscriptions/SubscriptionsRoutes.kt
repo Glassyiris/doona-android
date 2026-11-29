@@ -96,7 +96,7 @@ internal fun SubscriptionsRoute(
         RvRowActions(deleteNode = nodes::delete.takeIf { inline.canManage }, copyLink = { id -> nodes.copyLink(id, context::copySensitive) })
     }
     CompositionLocalProvider(LocalRvUpdating provides state.updating, LocalRvRowActions provides rowActions) {
-        RvSubsPage(state.page, actions, loading = readError == null && (state.loading || inline.loading), extra = { RvInlineCard(inline.nodes, inlineActions) }, extraKeepsPage = readError != null || inline.nodes.isNotEmpty(), banner = banner, addNode = inlineActions.add, removable = true)
+        RvSubsPage(state.page, actions, loading = readError == null && (state.loading || inline.loading), extra = { RvInlineCard(inline.nodes, inlineActions) }, extraKeepsPage = readError != null || inline.nodes.isNotEmpty(), extraShown = inline.nodes.isNotEmpty(), banner = banner, addNode = inlineActions.add, removable = true)
         RvAddNodeSheet(inline.sheet, inlineActions, inline.readError?.let { changeBanner(stringResource(R.string.rv_failed_read_nodes), it, nodes::load) }, inline.hopNodes)
         RvNodeDeleteSheet(inline.nodes.firstOrNull { it.id == inline.deletingId }, inlineActions)
     }

@@ -97,7 +97,8 @@ internal class RvSubsActions(
  * bar's 更新所有訂閱 and the floating 新增訂閱 give way to the empty state, which carries the one 新增訂閱. While [loading]
  * (before the engine is ready) the cards are skeletons of subscription cards ([SubsSkeleton]), and the cards fade in
  * over them in place; the title and the bar's actions are there from the start. [extra] (the 組態內 card) follows the
- * subscription cards once they are loaded; [extraKeepsPage] keeps the page for it when there is no subscription (nodes
+ * subscription cards once they are loaded, as the list's last row while [extraShown] (leaving, it draws what it last
+ * showed); [extraKeepsPage] keeps the page for it when there is no subscription (nodes
  * added by hand), with nothing to update. [addNode] puts 新增節點 beside the empty state's 新增訂閱, the only way to add a
  * node before there is one (owner, q-p5d-empty 2026-11-26). [banner] (what the last add or node delete did) takes the banner's place first.
  * With [removable] each subscription's row ends with the remove control, which asks in the same sheet; 新增訂閱 stays
@@ -110,6 +111,7 @@ internal fun RvSubsPage(
     loading: Boolean = false,
     extra: (@Composable () -> Unit)? = null,
     extraKeepsPage: Boolean = false,
+    extraShown: Boolean = extra != null,
     banner: RvNotice? = null,
     addNode: (() -> Unit)? = null,
     removable: Boolean = false,
@@ -145,11 +147,12 @@ internal fun RvSubsPage(
                 } else {
                     { RvEmptyState(stringResource(R.string.rv_empty_subscription), stringResource(R.string.rv_empty_subscription_line), null, {}) }
                 }
-                RvItems(state.subscriptions, { it.id }, RvSpace.cardGap, emptyState) { sub ->
-                    SubscriptionCard(sub, actions, state.nowEpochMs, if (removable) RvRowRemove { actions.delete(sub.id) } else null)
+                // The 組態內 card is the list's last row, so it comes and goes with its gap as a card does.
+                val rows: List<Any> = state.subscriptions + listOfNotNull(EXTRA.takeIf { extra != null && extraShown })
+                RvItems(rows, { if (it is RvSubscription) it.id else EXTRA }, RvSpace.cardGap, emptyState) { row ->
+                    if (row is RvSubscription) SubscriptionCard(row, actions, state.nowEpochMs, if (removable) RvRowRemove { actions.delete(row.id) } else null) else extra?.invoke()
                 }
             }
-            if (!loading && !empty) extra?.invoke()
         }
     }
     val deleting = state.subscriptions.firstOrNull { it.id == state.deletingId }
@@ -164,6 +167,9 @@ internal fun RvSubsPage(
         titleKeepWords = false,
     )
 }
+
+/** The key of [RvSubsPage]'s row for its extra card. */
+private val EXTRA = Any()
 
 /**
  * Failures after which the last nodes honk published are still the ones in use: honk refused the new ones, fetched

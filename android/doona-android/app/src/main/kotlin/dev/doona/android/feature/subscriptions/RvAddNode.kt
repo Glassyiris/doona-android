@@ -26,6 +26,7 @@ import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCheckRow
 import dev.doona.android.designsystem.rv.RvConfirmSheet
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvRow
@@ -67,11 +68,17 @@ internal class RvInlineActions(
  */
 @Composable
 internal fun RvInlineCard(nodes: List<RvNode>, actions: RvInlineActions) {
-    if (nodes.isEmpty()) return
+    // The page's list takes the card away with its last node; meanwhile it keeps drawing that node. A plain holder, since
+    // only a new list of nodes changes it.
+    val last = remember { arrayOf(nodes) }
+    if (nodes.isNotEmpty()) last[0] = nodes
+    val shown = last[0]
+    if (shown.isEmpty()) return
     RvCard {
-        RvRow({ RvIconDisc(R.drawable.rv_sym_link) }, stringResource(R.string.rv_inline_source), pluralStringResource(R.plurals.rv_nodes_nodes, nodes.size, nodes.size))
-        nodes.forEachIndexed { order, node ->
-            RvNodePickRow(node, stringResource(node.place.label), current = false, order = order, onPick = actions.openNode, onDetail = actions.openNode, pickInMenu = false)
+        RvRow({ RvIconDisc(R.drawable.rv_sym_link) }, stringResource(R.string.rv_inline_source), pluralStringResource(R.plurals.rv_nodes_nodes, shown.size, shown.size))
+        // A node added or deleted comes or goes as a row, by its id; the others keep their rows.
+        RvItems(shown, { it.id }) { node ->
+            RvNodePickRow(node, stringResource(node.place.label), current = false, order = shown.indexOf(node), onPick = actions.openNode, onDetail = actions.openNode, pickInMenu = false)
         }
     }
 }
@@ -85,9 +92,15 @@ internal fun RvInlineCard(nodes: List<RvNode>, actions: RvInlineActions) {
  */
 @Composable
 internal fun RvAddNodeSheet(sheet: RvAddNodeSheet?, actions: RvInlineActions, readFailure: RvNotice? = null, hopNodes: List<RvNode> = emptyList()) {
+    // The sheet keeps drawing its last form while it falls, the chain's or the link's; visible reads [sheet] itself. A
+    // plain holder, since only a new form changes it.
+    val last = remember { arrayOfNulls<RvAddNodeSheet>(1) }
+    if (sheet != null) last[0] = sheet
+    val form = sheet ?: last[0]
     val title = stringResource(R.string.rv_addnode)
-    val check = sheet?.check ?: RvAddNodeCheck.None
-    val chain = sheet?.chain == true
+    val check = form?.check ?: RvAddNodeCheck.None
+    val chain = form?.chain == true
+    val groupsError = form?.groupsError?.let { code -> RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_group_read_failed), stringResource(code.messageRes()), stringResource(R.string.rv_retry), actions.retryGroups) }
     RvConfirmSheet(
         visible = sheet != null,
         title = title,
@@ -96,17 +109,17 @@ internal fun RvAddNodeSheet(sheet: RvAddNodeSheet?, actions: RvInlineActions, re
         dismiss = stringResource(R.string.rv_cancel),
         onConfirm = actions.confirmAdd,
         onDismiss = actions.close,
-        confirmEnabled = (if (chain) sheet.chainReady else check.addable) && sheet?.adding != true,
+        confirmEnabled = (if (chain) form.chainReady else check.addable) && form?.adding != true,
         extra = {
             RvSegmented(listOf(stringResource(R.string.rv_sub_link), stringResource(R.string.rv_node_chain)), if (chain) 1 else 0, { actions.tab(it == 1) })
             if (chain) {
-                ChainHops(sheet, hopNodes, actions)
-                readFailure?.let { RvBanner(it) }
-                if (sheet.chainReady && sheet.groups.isNotEmpty()) GroupPicks(sheet, actions.pick)
+                ChainHops(form, hopNodes, actions)
+                SheetBanner(readFailure)
+                if (form.chainReady && form.groups.isNotEmpty()) GroupPicks(form, actions.pick)
                 return@RvConfirmSheet
             }
             // As 新增訂閱's form: the clipboard's row, then the field a little below it.
-            if (sheet?.clipboard == true && sheet.text.isEmpty()) {
+            if (form?.clipboard == true && form.text.isEmpty()) {
                 RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_content_paste) }, stringResource(R.string.rv_add_clipboard), null, onClick = actions.paste) }
             }
             // An error can come after the user scrolled down to 加入群組 and tapped 新增 (honk refused the add): the
@@ -116,14 +129,14 @@ internal fun RvAddNodeSheet(sheet: RvAddNodeSheet?, actions: RvInlineActions, re
             LaunchedEffect(message) { if (message != null) reveal.bringIntoView() }
             Column(Modifier.padding(top = RvSpace.tight)) {
                 RvTextField(
-                    sheet?.text.orEmpty(),
+                    form?.text.orEmpty(),
                     actions.edit,
                     stringResource(R.string.rv_addnode_link),
                     Modifier.bringIntoViewRequester(reveal),
                     placeholder = RV_NODE_LINK_PLACEHOLDER,
                     supporting = supporting(check),
                     error = message,
-                    enabled = sheet?.adding != true,
+                    enabled = form?.adding != true,
                     keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     lines = LINK_LINES,
                 )
@@ -135,12 +148,24 @@ internal fun RvAddNodeSheet(sheet: RvAddNodeSheet?, actions: RvInlineActions, re
                 RvStatRow(stringResource(R.string.rv_addnode_preview_skipped), RV_NO_VALUE)
                 RvStatRow(stringResource(R.string.rv_addnode_preview_error), RV_NO_VALUE)
             }
-            readFailure?.let { RvBanner(it) }
-            sheet?.groupsError?.let { code -> RvBanner(RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_group_read_failed), stringResource(code.messageRes()), stringResource(R.string.rv_retry), actions.retryGroups)) }
-            if (check.addable && sheet != null && sheet.groups.isNotEmpty()) GroupPicks(sheet, actions.pick)
+            SheetBanner(readFailure)
+            SheetBanner(groupsError)
+            if (check.addable && form != null && form.groups.isNotEmpty()) GroupPicks(form, actions.pick)
         },
     )
 }
+
+/**
+ * A banner in the sheet on the sheet's own edges: it comes and goes as a page's banner does ([RvBannerSlot]'s row), so
+ * what follows moves instead of jumping.
+ */
+@Composable
+private fun SheetBanner(notice: RvNotice?) {
+    RvItems(listOfNotNull(notice), { SHEET_BANNER }) { RvBanner(it) }
+}
+
+/** [SheetBanner]'s one row. */
+private val SHEET_BANNER = Any()
 
 /**
  * 加入群組: a check row for each of honk's groups, by its name. A group that takes every node is checked and held, saying
