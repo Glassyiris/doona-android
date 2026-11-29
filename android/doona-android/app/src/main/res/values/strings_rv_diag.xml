@@ -70,7 +70,7 @@
     <string name="rv_diag_outbounds">Outbounds</string>
     <string name="rv_diag_overview">Overview</string>
     <string name="rv_diag_status">Status</string>
-    <string name="rv_diag_configuration">Configuration</string>
+    <string name="rv_diag_configuration">Configuration revision</string>
     <string name="rv_diag_uptime">Uptime</string>
     <string name="rv_diag_cpu">CPU</string>
     <string name="rv_diag_last_reload">Last reload</string>

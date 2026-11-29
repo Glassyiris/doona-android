@@ -24,7 +24,7 @@
     <string name="rv_diag_without_expired">不含已到期</string>
     <string name="rv_diag_match_names">比對網域</string>
     <string name="rv_diag_clear_all_cache">清除全部快取</string>
-    <string name="rv_diag_dns_log">DNS 記錄</string>
+    <string name="rv_diag_dns_log">DNS 日誌</string>
     <string name="rv_diag_all_devices">全部裝置</string>
     <string name="rv_diag_domain_contains">網域包含</string>
     <string name="rv_diag_load_older_records">載入較舊記錄</string>
@@ -41,10 +41,10 @@
     <string name="rv_diag_outcomes">回應結果</string>
     <string name="rv_diag_from_the_cache">命中快取</string>
     <string name="rv_diag_cached">快取</string>
-    <string name="rv_diag_nxdomain">無此名</string>
+    <string name="rv_diag_nxdomain">NXDOMAIN</string>
     <string name="rv_diag_from_the_cache_2">快取命中</string>
     <string name="rv_diag_answered_upstream">上游回答</string>
-    <string name="rv_diag_no_such_name">查無此名</string>
+    <string name="rv_diag_no_such_name">網域不存在</string>
     <string name="rv_diag_top_queries">查詢排行</string>
     <string name="rv_diag_devices">裝置</string>
     <string name="rv_diag_domains">網域</string>
@@ -74,7 +74,7 @@
     <string name="rv_diag_uptime">運作時間</string>
     <string name="rv_diag_cpu">CPU 使用率</string>
     <string name="rv_diag_last_reload">上次重載</string>
-    <string name="rv_diag_succeeded">已完成</string>
+    <string name="rv_diag_succeeded">成功</string>
     <string name="rv_diag_engine">引擎</string>
     <string name="rv_diag_full_observability">完整可觀測</string>
     <string name="rv_diag_build">建置</string>
@@ -109,7 +109,7 @@
     <string name="rv_diag_export_status_json">匯出狀態 JSON</string>
     <string name="rv_diag_reload">重載</string>
     <string name="rv_diag_logs">日誌檢視</string>
-    <string name="rv_diag_engine_records_info_and_above_streaming">引擎記錄：資訊及以上 / 串流中</string>
+    <string name="rv_diag_engine_records_info_and_above_streaming">引擎日誌：資訊及以上 / 串流中</string>
     <string name="rv_diag_info_and_above">資訊及以上</string>
     <string name="rv_diag_all_targets">全部模組</string>
     <string name="rv_diag_log_activity">日誌時間分布</string>
@@ -172,6 +172,6 @@
     <string name="rv_diag_query_failed">無法查詢</string>
     <string name="rv_diag_flush_failed">無法清除快取</string>
     <string name="rv_diag_routing">路由中</string>
-    <string name="rv_diag_dialing">撥號中</string>
+    <string name="rv_diag_dialing">連線中</string>
     <string name="rv_diag_unknown">未知</string>
 </resources>

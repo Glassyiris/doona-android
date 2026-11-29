@@ -50,9 +50,9 @@
     <string name="rv_redact_ip_sub">本机的公网和局域网 IP</string>
     <string name="rv_redact_domains">访问的域名</string>
     <string name="rv_redact_domains_sub">连接和 DNS 查询中的域名</string>
-    <string name="rv_redact_apps">App 名称</string>
+    <string name="rv_redact_apps">应用名称</string>
     <string name="rv_redact_apps_sub">每个连接所属的应用</string>
-    <string name="rv_redact_footer">脱敏越多，问题越可能无法解答。报告不含订阅网址和 Token。</string>
+    <string name="rv_redact_footer">脱敏越多，越难查出问题。报告不含订阅网址和 Token。</string>
     <string name="rv_report_github">在 GitHub 报告</string>
     <string name="rv_report_share">分享文件</string>
     <string name="rv_report_building">正在生成诊断报告…</string>
@@ -60,6 +60,6 @@
     <string name="rv_geo_interval_weekly">每周</string>
     <string name="rv_geo_interval_default">默认</string>
     <string name="rv_geo_interval_custom">自定义更新计划</string>
-    <string name="rv_geo_interval_unavailable">不支持自动更新</string>
+    <string name="rv_geo_interval_unavailable">自动更新不可用</string>
     <string name="rv_geo_interval_footer">仅在连接时更新，下载路由由 honk 配置决定。</string>
 </resources>

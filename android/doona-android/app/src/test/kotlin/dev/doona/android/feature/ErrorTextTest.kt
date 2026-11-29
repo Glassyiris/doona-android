@@ -55,7 +55,7 @@ class ErrorTextTest {
             ErrorCode.FetchFailed to "The subscription could not be downloaded.",
             ErrorCode.TooLarge to "Its content is too large.",
             ErrorCode.RequestTooLarge to "The request is too large.",
-            ErrorCode.ParseFailed to "Its content could not be read.",
+            ErrorCode.ParseFailed to "Its content could not be parsed.",
             ErrorCode.NoNodes to "It has no nodes.",
             ErrorCode.Busy to "Another change is in progress.",
             ErrorCode.Internal to "doona hit an internal error.",

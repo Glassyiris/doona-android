@@ -12,7 +12,7 @@
     <string name="rv_recent_fetch_error">Last fetch failed: %1$s</string>
     <string name="rv_reason_fetch_failed">The subscription could not be downloaded.</string>
     <string name="rv_reason_too_large">Its content is too large.</string>
-    <string name="rv_reason_parse_failed">Its content could not be read.</string>
+    <string name="rv_reason_parse_failed">Its content could not be parsed.</string>
     <string name="rv_reason_no_nodes">It has no nodes.</string>
     <string name="rv_reason_busy">Another change is in progress.</string>
     <string name="rv_reason_internal">doona hit an internal error.</string>

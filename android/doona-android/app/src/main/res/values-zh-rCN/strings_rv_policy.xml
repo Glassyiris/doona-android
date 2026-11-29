@@ -185,7 +185,7 @@
     <string name="rv_dns_action_server">指定服务器</string>
     <string name="rv_dns_action_accept">接受</string>
     <string name="rv_dns_action_requery">重新查询</string>
-    <string name="rv_dns_query_reject_line">回复空结果，这个域名查不到地址</string>
+    <string name="rv_dns_query_reject_line">回复空结果，不返回地址</string>
     <string name="rv_dns_query_original_line">送往查询原本指定的 DNS 服务器</string>
     <string name="rv_dns_query_server_line">送往下方选定的 DNS 服务器</string>
     <string name="rv_dns_response_accept_line">采用这个响应</string>
@@ -199,10 +199,10 @@
     <string name="rv_trace_target">目的地</string>
     <string name="rv_trace_host">域名或 IP</string>
     <string name="rv_trace_run">测试</string>
-    <string name="rv_trace_matched">匹配的规则</string>
+    <string name="rv_trace_matched">命中规则</string>
     <string name="rv_trace_indeterminate">无法判定匹配的规则</string>
     <string name="rv_trace_result">结果</string>
-    <string name="rv_trace_captured">经过 VPN</string>
+    <string name="rv_trace_captured">经由 VPN</string>
     <string name="rv_trace_yes">是</string>
     <string name="rv_trace_no">否</string>
     <string name="rv_trace_skipped_title">前面的规则可能匹配</string>

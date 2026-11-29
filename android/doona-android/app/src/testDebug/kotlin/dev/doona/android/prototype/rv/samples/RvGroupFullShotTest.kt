@@ -59,7 +59,7 @@ class RvGroupFullShotTest {
     fun bSampleFs200() = compose.rvShot("samples-gfull-b-sample", dark = false, before = { assertWhole() }, fontScale = RV_FS200) { RvGroupFullPage(RvGroupFullSample.five, apart = true) }
 
     @Test
-    @Config(qualifiers = "en-w412dp-h2901dp-notnight-xhdpi")
+    @Config(qualifiers = "en-w412dp-h2924dp-notnight-xhdpi")
     fun bSampleEnLight() = compose.rvShot("samples-gfull-b-sample-en", dark = false, before = { assertWhole() }) { RvGroupFullPage(RvGroupFullSample.five, apart = true) }
 
     @Test
@@ -107,7 +107,7 @@ class RvGroupFullShotTest {
     fun eSampleFs200() = compose.rvShot("samples-gfull-e-sample", dark = false, before = { assertWhole() }, fontScale = RV_FS200) { RvGroupFullPage(RvGroupFullSample.two, apart = true, score = true) }
 
     @Test
-    @Config(qualifiers = "en-w412dp-h1889dp-notnight-xhdpi")
+    @Config(qualifiers = "en-w412dp-h1912dp-notnight-xhdpi")
     fun eSampleEnLight() = compose.rvShot("samples-gfull-e-sample-en", dark = false, before = { assertWhole() }) { RvGroupFullPage(RvGroupFullSample.two, apart = true, score = true) }
 
     @Test
@@ -123,7 +123,7 @@ class RvGroupFullShotTest {
     fun fSampleFs200() = compose.rvShot("samples-gfull-f-sample", dark = false, before = { assertWhole() }, fontScale = RV_FS200) { RvGroupFullPage(RvGroupFullSample.five, apart = true, source = PICKED, order = RvNodeSort.Name) }
 
     @Test
-    @Config(qualifiers = "en-w412dp-h1739dp-notnight-xhdpi")
+    @Config(qualifiers = "en-w412dp-h1759dp-notnight-xhdpi")
     fun fSampleEnLight() = compose.rvShot("samples-gfull-f-sample-en", dark = false, before = { assertWhole() }) { RvGroupFullPage(RvGroupFullSample.five, apart = true, source = PICKED, order = RvNodeSort.Name) }
 
     @Test

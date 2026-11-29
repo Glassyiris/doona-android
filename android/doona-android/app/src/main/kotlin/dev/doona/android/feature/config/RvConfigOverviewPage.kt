@@ -152,7 +152,7 @@ private fun FilesCard(state: RvConfigState, onFile: (String) -> Unit, editing: R
                 subtitle = rvConfigLine(parts),
                 titleKeepWords = false,
                 remove = remove,
-                removeLabel = stringResource(R.string.rv_list_remove, file.path),
+                removeLabel = stringResource(R.string.rv_config_file_remove_label, file.path),
             )
         }
         if (editing != null) RvSettingsAddRow(stringResource(R.string.rv_config_file_new), editing.onAdd, disc = false)
@@ -162,7 +162,7 @@ private fun FilesCard(state: RvConfigState, onFile: (String) -> Unit, editing: R
     val parent = target?.parent.orEmpty()
     RvConfirmSheet(
         visible = target != null,
-        title = stringResource(R.string.rv_list_delete_title, target?.path.orEmpty()),
+        title = stringResource(R.string.rv_config_file_remove_title, target?.path.orEmpty()),
         body = if (nested.isEmpty()) stringResource(R.string.rv_config_file_delete_body, parent) else stringResource(R.string.rv_config_file_delete_body_nested, parent, nested),
         confirm = stringResource(R.string.rv_rule_delete_confirm),
         dismiss = stringResource(R.string.rv_rule_delete_cancel),

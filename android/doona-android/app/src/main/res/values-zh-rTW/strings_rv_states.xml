@@ -20,7 +20,7 @@
     <string name="rv_failed_switch_mode">無法切換模式</string>
     <string name="rv_failed_switch_node">無法切換節點</string>
     <string name="rv_failed_test_latency">無法測試延遲</string>
-    <string name="rv_failed_read_profile">無法讀取設定檔</string>
+    <string name="rv_failed_read_profile">無法讀取生效組態</string>
     <string name="rv_failed_read_nodes">無法讀取節點</string>
     <string name="rv_failed_copy_link">無法複製分享連結</string>
     <string name="rv_failed_remove_subscription">無法刪除訂閱</string>

@@ -185,7 +185,7 @@
     <string name="rv_dns_action_server">指定伺服器</string>
     <string name="rv_dns_action_accept">接受</string>
     <string name="rv_dns_action_requery">重新查詢</string>
-    <string name="rv_dns_query_reject_line">回覆空結果，這個網域查不到位址</string>
+    <string name="rv_dns_query_reject_line">回覆空結果，不回傳位址</string>
     <string name="rv_dns_query_original_line">送往查詢原本指定的 DNS 伺服器</string>
     <string name="rv_dns_query_server_line">送往下方選定的 DNS 伺服器</string>
     <string name="rv_dns_response_accept_line">採用這個回應</string>
@@ -199,7 +199,7 @@
     <string name="rv_trace_target">目的地</string>
     <string name="rv_trace_host">網域或 IP</string>
     <string name="rv_trace_run">測試</string>
-    <string name="rv_trace_matched">符合的規則</string>
+    <string name="rv_trace_matched">命中規則</string>
     <string name="rv_trace_indeterminate">無法判定符合的規則</string>
     <string name="rv_trace_result">結果</string>
     <string name="rv_trace_captured">經由 VPN</string>

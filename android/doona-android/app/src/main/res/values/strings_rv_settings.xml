@@ -64,7 +64,7 @@
     <string name="rv_settings_dns_cloudflare" translatable="false">Cloudflare</string>
     <string name="rv_settings_dns_google" translatable="false">Google</string>
     <string name="rv_settings_dns_quad9" translatable="false">Quad9</string>
-    <string name="rv_settings_dns_alidns">AliDNS</string>
+    <string name="rv_settings_dns_alidns" translatable="false">AliDNS</string>
     <string name="rv_settings_dns_server">Server</string>
     <string name="rv_settings_dns_custom">Custom</string>
     <string name="rv_settings_dns_custom_sub">Enter an address</string>

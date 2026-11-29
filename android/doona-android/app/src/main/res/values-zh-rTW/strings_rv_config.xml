@@ -56,7 +56,7 @@
     <string name="rv_config_import_refused">無法匯入</string>
     <string name="rv_config_import_done">已匯入設定檔</string>
     <string name="rv_config_import_done_reason">選的檔案已取代主設定檔，honk 已重新載入。</string>
-    <string name="rv_config_import_rejected_reason">honk 檢查這個檔案沒有通過，沒有任何變更。</string>
+    <string name="rv_config_import_rejected_reason">這個檔案沒有通過 honk 的檢查，沒有任何變更。</string>
     <plurals name="rv_config_import_limit">
         <item quantity="other">匯入最多 %1$d 個檔案，共 %2$s。</item>
     </plurals>

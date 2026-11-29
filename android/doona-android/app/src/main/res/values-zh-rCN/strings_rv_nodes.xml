@@ -88,7 +88,7 @@
     <string name="rv_nodes_server">服务器</string>
     <string name="rv_nodes_port">端口</string>
     <string name="rv_nodes_transport">传输方式</string>
-    <string name="rv_nodes_subscription">来自订阅</string>
+    <string name="rv_nodes_subscription">来源</string>
     <string name="rv_nodes_last_test">上次测试</string>
     <string name="rv_nodes_use">设为主节点</string>
     <string name="rv_nodes_sort_latency">延迟</string>
@@ -99,7 +99,7 @@
     <string name="rv_node_chain">链式节点</string>
     <string name="rv_node_hops">各跳节点</string>
     <string name="rv_nodes_probe_failed">测试失败</string>
-    <string name="rv_membership_unknown">无法确认哪些群组包含新增的节点。</string>
+    <string name="rv_membership_unknown">无法确认哪些策略组包含新增的节点。</string>
     <!-- The 排序 chip's labels and 套用到, as the group page's sample s1125d and nbtap have them; 組態內 names the nodes of no
          subscription (decision 2026-11-25 23:52, the text of the add-node sample). -->
     <string name="rv_nodes_by_stability">按稳定</string>

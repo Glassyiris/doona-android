@@ -24,7 +24,7 @@
     <string name="rv_diag_without_expired">不含已到期</string>
     <string name="rv_diag_match_names">匹配域名</string>
     <string name="rv_diag_clear_all_cache">清除全部缓存</string>
-    <string name="rv_diag_dns_log">DNS 记录</string>
+    <string name="rv_diag_dns_log">DNS 日志</string>
     <string name="rv_diag_all_devices">全部设备</string>
     <string name="rv_diag_domain_contains">域名包含</string>
     <string name="rv_diag_load_older_records">加载更早的记录</string>
@@ -41,7 +41,7 @@
     <string name="rv_diag_outcomes">响应结果</string>
     <string name="rv_diag_from_the_cache">命中缓存</string>
     <string name="rv_diag_cached">缓存</string>
-    <string name="rv_diag_nxdomain">无此域名</string>
+    <string name="rv_diag_nxdomain">NXDOMAIN</string>
     <string name="rv_diag_from_the_cache_2">缓存命中</string>
     <string name="rv_diag_answered_upstream">上游应答</string>
     <string name="rv_diag_no_such_name">域名不存在</string>
@@ -74,7 +74,7 @@
     <string name="rv_diag_uptime">运行时间</string>
     <string name="rv_diag_cpu">CPU 使用率</string>
     <string name="rv_diag_last_reload">上次重载</string>
-    <string name="rv_diag_succeeded">已完成</string>
+    <string name="rv_diag_succeeded">成功</string>
     <string name="rv_diag_engine">引擎</string>
     <string name="rv_diag_full_observability">完整可观测</string>
     <string name="rv_diag_build">构建</string>
@@ -109,7 +109,7 @@
     <string name="rv_diag_export_status_json">导出状态 JSON</string>
     <string name="rv_diag_reload">重载</string>
     <string name="rv_diag_logs">日志查看</string>
-    <string name="rv_diag_engine_records_info_and_above_streaming">引擎记录：信息及以上 / 实时传输中</string>
+    <string name="rv_diag_engine_records_info_and_above_streaming">引擎日志：信息及以上 / 实时传输中</string>
     <string name="rv_diag_info_and_above">信息及以上</string>
     <string name="rv_diag_all_targets">全部模块</string>
     <string name="rv_diag_log_activity">日志时间分布</string>
@@ -172,6 +172,6 @@
     <string name="rv_diag_query_failed">无法查询</string>
     <string name="rv_diag_flush_failed">无法清除缓存</string>
     <string name="rv_diag_routing">路由中</string>
-    <string name="rv_diag_dialing">拨号中</string>
+    <string name="rv_diag_dialing">连接中</string>
     <string name="rv_diag_unknown">未知</string>
 </resources>

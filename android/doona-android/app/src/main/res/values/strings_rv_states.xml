@@ -20,7 +20,7 @@
     <string name="rv_failed_switch_mode">Could not switch the mode</string>
     <string name="rv_failed_switch_node">Could not switch the node</string>
     <string name="rv_failed_test_latency">Could not test latency</string>
-    <string name="rv_failed_read_profile">Could not read the profile</string>
+    <string name="rv_failed_read_profile">Could not read the effective configuration</string>
     <string name="rv_failed_read_nodes">Could not read the nodes</string>
     <string name="rv_failed_copy_link">Could not copy the share link</string>
     <string name="rv_failed_remove_subscription">Could not delete the subscription</string>

@@ -36,7 +36,7 @@
     <string name="rv_done">Done</string>
     <string name="rv_add_failed">Could not add the subscription</string>
     <string name="rv_add_first_refresh_failed">Subscription added, but the first update failed</string>
-    <string name="rv_add_unreachable">The server returned no subscription. Check that the link is still valid and the network is up, then try again.</string>
+    <string name="rv_add_unreachable">Could not get the subscription. Check that the link is valid and the network is up, then try again.</string>
     <string name="rv_add_not_subscription_reason">This link did not return a subscription. Check that it is the subscription link from your provider.</string>
     <string name="rv_add_too_large">The subscription is larger than the %1$s limit.</string>
     <string name="rv_import_title">Add %1$s</string>

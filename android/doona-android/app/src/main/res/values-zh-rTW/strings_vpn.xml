@@ -22,6 +22,6 @@
     <!-- honk rejected the configuration; a tap goes back to the previous revision. -->
     <string name="vpn_config_unusable_title">目前設定無法使用</string>
     <!-- %1$s is a configuration file's path, %2$d a line number in it. -->
-    <string name="vpn_config_unusable_at">%1$s 第 %2$d 行有錯誤。點一下換回上一份能用的設定。</string>
-    <string name="vpn_config_unusable_restore">點一下換回上一份能用的設定。</string>
+    <string name="vpn_config_unusable_at">%1$s 第 %2$d 行有錯誤。輕觸以復原上一份可用的設定檔。</string>
+    <string name="vpn_config_unusable_restore">輕觸以復原上一份可用的設定檔。</string>
 </resources>

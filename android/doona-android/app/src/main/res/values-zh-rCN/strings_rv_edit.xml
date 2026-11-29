@@ -34,6 +34,8 @@
     <string name="rv_list_create">新建</string>
     <string name="rv_config_file_delete_body">确认后会立即从 %1$s 移除这项引用，文件仍会保留。</string>
     <string name="rv_config_file_delete_body_nested">确认后会立即从 %1$s 移除这项引用。文件及其引入的 %2$s 仍会保留。</string>
+    <string name="rv_config_file_remove_title">移除引用 %1$s？</string>
+    <string name="rv_config_file_remove_label">移除引用 %1$s</string>
     <string name="rv_list_create_failed_title">无法新建 %1$s</string>
     <string name="rv_group_name_taken">已有同名组。</string>
     <string name="rv_dns_server_new">添加服务器</string>

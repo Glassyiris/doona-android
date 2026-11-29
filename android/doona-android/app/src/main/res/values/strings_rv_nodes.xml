@@ -92,7 +92,7 @@
     <string name="rv_nodes_server">Server</string>
     <string name="rv_nodes_port">Port</string>
     <string name="rv_nodes_transport">Transport</string>
-    <string name="rv_nodes_subscription">From subscription</string>
+    <string name="rv_nodes_subscription">Source</string>
     <string name="rv_nodes_last_test">Last tested</string>
     <string name="rv_nodes_use">Set as main node</string>
     <string name="rv_nodes_sort_latency">Latency</string>

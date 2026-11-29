@@ -62,8 +62,8 @@ class NativeRevisionsTest {
         assertEquals(ConfigFailure("config.dae", 1), failure)
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals("目前設定無法使用", context.configUnusableTitle())
-        assertEquals("config.dae 第 1 行有錯誤。點一下換回上一份能用的設定。", context.configUnusableText(failure))
-        assertEquals("點一下換回上一份能用的設定。", context.configUnusableText(ConfigFailure(null, 1)))
+        assertEquals("config.dae 第 1 行有錯誤。輕觸以復原上一份可用的設定檔。", context.configUnusableText(failure))
+        assertEquals("輕觸以復原上一份可用的設定檔。", context.configUnusableText(ConfigFailure(null, 1)))
     }
 
     @Test
