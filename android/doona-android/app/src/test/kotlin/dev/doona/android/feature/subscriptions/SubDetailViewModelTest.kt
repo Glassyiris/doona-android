@@ -251,7 +251,7 @@ class SubDetailViewModelTest {
         val vm = detail()
         vm.delete()
         advanceUntilIdle()
-        assertEquals(RvSubDetailFailure.Delete(ErrorCode.NotFound), vm.uiState.value.sheet.failed)
+        assertEquals(RvSubDetailFailure.Delete(ErrorCode.Unconfirmed), vm.uiState.value.sheet.failed)
         assertFalse(vm.uiState.value.gone)
         honk.on("GET", "/api/v1/providers", 200, """{"providers":[],"next_cursor":null}""")
         vm.delete()

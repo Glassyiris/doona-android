@@ -184,6 +184,64 @@ class SubAddViewModelTest {
     }
 
     @Test
+    fun `a changed link keeps the provider to remove until honk removed it`() = runTest {
+        val imports = imports()
+        val request = ImportRequest(LINK, "Harbor", null)
+        honk.on("POST", "/api/v1/providers/s9/refresh", 404, """{"error":{"code":"resource_not_found","message":"Provider was not found."},"request_id":"r1"}""")
+        imports.start(request)
+        advanceUntilIdle()
+        assertEquals("a provider honk no longer has is not kept", null, imports.state.value.providerId)
+        honk.on("POST", "/api/v1/providers/s9/refresh", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        imports.start(request.copy())
+        advanceUntilIdle()
+        assertEquals("s9", imports.state.value.providerId)
+        honk.on("DELETE", "/api/v1/providers/s9", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        imports.start(request.copy(name = "Other"))
+        advanceUntilIdle()
+        assertEquals("s9", imports.state.value.stale)
+        honk.on("DELETE", "/api/v1/providers/s9", 200, HonkFixtures.body("providers/deleted"))
+        imports.start(request.copy(name = "Other"))
+        advanceUntilIdle()
+        assertEquals(2, honk.calls.count { it.method == "DELETE" })
+        assertEquals(null, imports.state.value.stale)
+    }
+
+    @Test
+    fun `a first fetch honk published while degraded adds the subscription, which a changed link keeps`() = runTest {
+        val imports = imports()
+        honk.on("GET", "/api/v1/operations/op-refresh", 200, HonkFixtures.body("operations/provider-refresh-degraded"))
+        val vm = page(imports).apply {
+            type()
+            import()
+        }
+        advanceUntilIdle()
+        val done = vm.uiState.value.phase as RvAddPhase.Done
+        assertTrue(done.degraded)
+        assertEquals("the count is read again", 3, done.sub.nodes)
+        honk.provide()
+        imports.start(ImportRequest(LINK, "Other", null))
+        advanceUntilIdle()
+        assertEquals(0, honk.calls.count { it.method == "DELETE" })
+    }
+
+    @Test
+    fun `a create whose answer was lost is found by its name, not sent again`() = runTest {
+        val imports = imports()
+        val request = ImportRequest(LINK, "Harbor", null)
+        honk.on("POST", "/api/v1/providers", 202, HonkFixtures.body("operations/provider-create-accepted"))
+        honk.on("GET", "/api/v1/operations/op-create", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        honk.on("GET", "/api/v1/providers", 200, """{"providers":[],"next_cursor":null}""")
+        imports.start(request)
+        advanceUntilIdle()
+        assertEquals(ErrorCode.Unconfirmed, imports.state.value.error)
+        honk.provide()
+        imports.start(request.copy())
+        advanceUntilIdle()
+        assertEquals(1, adds().size)
+        assertEquals("s9", imports.state.value.added?.id)
+    }
+
+    @Test
     fun `retry imports again and a success ends with what came in`() = runTest {
         honk.on("POST", "/api/v1/providers", 503, HonkFixtures.body("errors/temporarily-unavailable"))
         val vm = page().apply {

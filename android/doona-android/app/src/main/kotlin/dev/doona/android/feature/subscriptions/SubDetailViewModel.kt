@@ -152,7 +152,8 @@ internal class SubDetailViewModel(
      * Deletes through honk (重試 on the banner, again); a refusal shows the banner over the page, saying why.
      */
     fun delete() = call({ code ->
-        if (code == ErrorCode.NotFound) load()
+        // A delete honk did not confirm may have landed: the read finds out.
+        if (code == ErrorCode.NotFound || code == ErrorCode.Unconfirmed) load()
         RvSubDetailFailure.Delete(code)
     }) { attempt { removeProvider(id) }.onSuccess { read.update { it.copy(gone = true) } } }
 

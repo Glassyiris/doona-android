@@ -38,7 +38,7 @@ internal fun rvAddPhase(own: Long?, import: ImportState, lanAsking: Boolean): Rv
     if (own == null || import.lastId != own) return RvAddPhase.Editing
     if (import.busy) return if (lanAsking) RvAddPhase.Editing else RvAddPhase.Importing(downloadedBytes = null, fraction = null)
     import.error?.let { return RvAddPhase.Failed(rvAddFailure(it), import.providerId) }
-    return import.added?.let { RvAddPhase.Done(it) } ?: RvAddPhase.Editing
+    return import.added?.let { RvAddPhase.Done(it, import.degraded) } ?: RvAddPhase.Editing
 }
 
 internal fun subAddState(local: SubAddLocal, import: ImportState, lanAsking: Boolean) = RvAddState(

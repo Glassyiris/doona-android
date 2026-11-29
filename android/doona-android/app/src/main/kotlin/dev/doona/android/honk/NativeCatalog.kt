@@ -132,12 +132,15 @@ internal class NativeCatalog(private val api: NativeApi) {
         resource(api.expect("DELETE", path), DeleteCount.serializer())
     }
 
-    /** [body] is the resource itself, or the [OperationAccepted] that yields it: only the latter has an `operation_id`. */
+    /**
+     * [body] is the resource itself, or the [OperationAccepted] that yields it: only the latter has an `operation_id`.
+     * A poll lost after honk took the operation is [ErrorCode.Unconfirmed]: the caller reads before it sends again.
+     */
     private suspend fun <T> resource(body: String, serializer: KSerializer<T>, fetchId: String? = null): T {
         val json = nativeJson.parseToJsonElement(body).jsonObject
         if ("operation_id" !in json) return nativeJson.decodeFromJsonElement(serializer, json)
         val href = nativeJson.decodeFromJsonElement(OperationAccepted.serializer(), json).href
-        val operation = if (fetchId == null) api.finished(href) else unconfirmed { api.finished(href) }
+        val operation = unconfirmed { api.finished(href) }
         if (operation.status == OperationStatus.Failed) {
             val failure = checkNotNull(operation.error)
             // A refresh's failed fetch names its stage only in the provider's last_error.

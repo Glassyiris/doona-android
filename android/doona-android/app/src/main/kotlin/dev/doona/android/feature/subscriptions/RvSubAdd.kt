@@ -63,7 +63,8 @@ internal sealed interface RvAddPhase {
     /** Downloading; a provider that gives no length leaves [fraction] null, and the core reports no byte count at all ([downloadedBytes] null). */
     data class Importing(val downloadedBytes: Long?, val fraction: Float?) : RvAddPhase
 
-    data class Done(val sub: RvSubscription) : RvAddPhase
+    /** [degraded]: honk published the nodes while it runs degraded, which a warning says. */
+    data class Done(val sub: RvSubscription, val degraded: Boolean = false) : RvAddPhase
 
     data class Failed(val failure: RvAddFailure, val providerId: String? = null) : RvAddPhase
 }
@@ -116,7 +117,8 @@ internal fun RvSubAdd(
         },
     ) { titleBlock ->
         RvLargeTitle(stringResource(R.string.rv_add_subscription), titleBlock, insets)
-        RvGutter(banner = (phase as? RvAddPhase.Failed)?.let { failure(it, onImport) }) {
+        val degraded = (phase as? RvAddPhase.Done)?.takeIf { it.degraded }?.let { degradedNotice(it.sub, onBack) }
+        RvGutter(banner = (phase as? RvAddPhase.Failed)?.let { failure(it, onImport) } ?: degraded) {
             if (phase is RvAddPhase.Done) Imported(phase.sub, protocols) else Form(state, onChange, onPaste)
         }
     }
@@ -194,6 +196,17 @@ private fun Imported(sub: RvSubscription, protocols: List<RvProtocolCount>) {
         protocols.forEach { (protocol, count) -> RvStatRow(protocol, pluralStringResource(R.plurals.rv_nodes_nodes, count, count)) }
     }
 }
+
+/** A subscription added while honk runs degraded, a warning over what came in, as 訂閱's banner says it; 完成 returns. */
+@Composable
+private fun degradedNotice(sub: RvSubscription, onBack: () -> Unit) = RvNotice(
+    RvNoticeKind.Warning,
+    stringResource(R.string.rv_sub_degraded_title, sub.name),
+    stringResource(ErrorCode.PublicationDegraded.reasonRes()),
+    stringResource(R.string.rv_done),
+    onBack,
+    titleKeepWords = false,
+)
 
 /** A failed import, an error, over the form: why, and 重試 importing again. */
 @Composable

@@ -142,6 +142,11 @@ class AppRvSubsShotTest {
     @Config(qualifiers = RV_EN)
     fun doneEn() = add("sub-add-done", Answer.Harbor, english = true)
 
+    /** honk published the first fetch's nodes while it runs degraded: added, with the warning 訂閱's banner gives (nd-subs C2). */
+    @Test fun degradedLight() = add("sub-add-degraded", Answer.Degraded)
+
+    @Test fun degradedDark() = add("sub-add-degraded", Answer.Degraded, dark = true)
+
     @Test fun unreachableLight() = add("sub-add-unreachable", Answer.Fails(ErrorCode.FetchFailed))
 
     @Test fun unreachableDark() = add("sub-add-unreachable", Answer.Fails(ErrorCode.FetchFailed), dark = true)
@@ -543,11 +548,15 @@ class AppRvSubsShotTest {
         data object Harbor : Answer
 
         data class Fails(val code: ErrorCode) : Answer
+
+        /** The first fetch's nodes are in, but honk runs degraded. */
+        data object Degraded : Answer
     }
 
     /** The sample profile answering an add with [answer]: at once, or through an operation that fails fetching. */
     private fun answering(answer: Answer): FakeHonk = sampleHonk().apply {
         on("POST", "/api/v1/providers", 201, HonkFixtures.body("providers/created-harbor"))
+        if (answer == Answer.Degraded) on("GET", "/api/v1/operations/op-refresh", 200, HonkFixtures.body("operations/provider-refresh-degraded"))
         val stage = when ((answer as? Answer.Fails)?.code) {
             ErrorCode.FetchFailed -> "connection_failed"
             ErrorCode.ParseFailed -> "parse_failed"
