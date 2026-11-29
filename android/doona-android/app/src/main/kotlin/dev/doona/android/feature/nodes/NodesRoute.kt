@@ -239,12 +239,18 @@ private fun NodesLocals(viewModel: NodesViewModel, ui: NodesUi, shown: Boolean =
 }
 
 /**
- * The line under the title: what a pick does. With no main group (a hand-edited profile may have none) a pick makes no
- * node the main one, so there is no line, as 活動 shows its main node as a dash (q-p3a-nomain).
+ * The line under the title: what a pick does, and why faded rows take none. With no main group (a hand-edited profile
+ * may have none) no node can be the main one, which is why every row is faded (q-p3a-nomain); while the main group
+ * carries only some nodes, the hint also says the faded ones are outside it.
  */
 @Composable
-private fun mainCaption(ui: NodesUi): String? =
-    if (ui.loaded && ui.state.mainGroupId == null) null else stringResource(R.string.rv_main_node_hint)
+private fun mainCaption(ui: NodesUi): String = stringResource(
+    when {
+        ui.loaded && ui.state.mainGroupId == null -> R.string.rv_main_node_none
+        ui.state.nodes.any { it.id !in ui.state.carried } -> R.string.rv_main_node_hint_some
+        else -> R.string.rv_main_node_hint
+    },
+)
 
 /** The banner of a failed action: what failed over the engine's reason, and 重試 ([onRetry]), as the group page's (pv-d M8). */
 @Composable

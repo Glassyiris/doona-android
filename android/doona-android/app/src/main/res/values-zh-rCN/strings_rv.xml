@@ -40,6 +40,8 @@
     <string name="rv_mode_rule">规则</string>
     <string name="rv_main_node">主节点</string>
     <string name="rv_main_node_hint">长按节点可设为主节点</string>
+    <string name="rv_main_node_none">没有主策略组，无法设置主节点</string>
+    <string name="rv_main_node_hint_some">长按可设为主节点，灰色节点不在主策略组</string>
     <string name="rv_hero_all_traffic">全部流量</string>
     <string name="rv_hero_show">显示 %1$s</string>
     <string name="rv_direct_note">所有流量直接连接，不经代理</string>

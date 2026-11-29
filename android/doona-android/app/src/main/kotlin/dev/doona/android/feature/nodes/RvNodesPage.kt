@@ -85,7 +85,7 @@ import dev.doona.android.feature.nodes.ui.rvPicked
  * card per part of the world, each node's latency over its change since the test before, five rows and then 查看全部. The
  * node in use carries the check badge on its flag wherever it is listed; a tap on a node opens its page and never
  * switches to it (Addendum A). The line under the title, [caption], says that the node chosen here is the main node (item
- * 24); with no main group there is none (q-p3a-nomain), and no node carries the check. The chips (decision 2026-11-25 19:25, shared with the pickers and a group's page)
+ * 24); with no main group it says that none can be (q-p3a-nomain), and no node carries the check. The chips (decision 2026-11-25 19:25, shared with the pickers and a group's page)
  * are the page's own: 訂閱 shows one subscription's nodes, or 組態內's, across the page; 排序 orders the rows of each
  * part of the world. With no node (no subscription) the chips and the cards give way to the empty state, whose 新增訂閱
  * runs [onAdd]. A failed action ([banner]: a switch, a test, the read of the nodes' details) stands under the header with

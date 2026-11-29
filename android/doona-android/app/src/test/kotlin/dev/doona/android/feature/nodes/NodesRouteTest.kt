@@ -344,8 +344,9 @@ class NodesRouteTest {
             }
         }
         compose.waitForIdle()
-        // As 活動 shows no main node as a dash (q-p3a-nomain): no line under the title, and no node checked.
+        // No node checked, and the line under the title says why none can be picked (q-p3a-nomain).
         compose.onNodeWithText(HINT).assertDoesNotExist()
+        compose.onNodeWithText("There is no main group, so no node can be the main node").assertExists()
         compose.onAllNodesWithText("Tokyo 01").onFirst().assertExists()
         node = true
         compose.waitForIdle()

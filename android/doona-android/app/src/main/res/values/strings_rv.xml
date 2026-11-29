@@ -42,6 +42,10 @@
     <string name="rv_mode_rule">Rules</string>
     <string name="rv_main_node">Main node</string>
     <string name="rv_main_node_hint">Long-press a node to make it the main node</string>
+    <!-- 節點's caption with no main group: why every node is faded. -->
+    <string name="rv_main_node_none">There is no main group, so no node can be the main node</string>
+    <!-- 節點's caption while the main group carries only some nodes: the hint, and why the others are faded. -->
+    <string name="rv_main_node_hint_some">Long-press a node to make it main; faded nodes are not in the main group</string>
     <string name="rv_hero_all_traffic">All traffic</string>
     <string name="rv_hero_show">Show %1$s</string>
     <string name="rv_direct_note">All traffic connects directly, without a proxy</string>

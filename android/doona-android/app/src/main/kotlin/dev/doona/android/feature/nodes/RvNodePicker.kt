@@ -94,7 +94,7 @@ internal const val RV_PICKER = "rv-picker"
  * the [searchPage] (brief rv-gestures G7) its field is the search pill's, and the keyboard comes up once the page has
  * arrived. The large title is [title], 節點 unless the caller opened the picker from a card that names it (規則's 主節點).
  * A [banner] (a failed action: a node switch) stands under the title and its caption, in [RvBannerSlot], and drops with
- * them. A group's picker passes its own [caption]; null leaves the line out (no main group, q-p3a-nomain). A
+ * them. A group's picker passes its own [caption]; null leaves the line out. A
  * subscription's end date reads as of [nowEpochMs].
  * Under the caption, 節點's 訂閱 and 排序 chips ([rvNodeChips], decision 2026-11-25 19:25) pick one subscription's
  * section (or 組態內's) and order every section's rows; the nodes of no subscription close the list under 組態內, in
