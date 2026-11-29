@@ -121,9 +121,11 @@ internal class DnsServersViewModel(private val api: NativeApi, private val io: C
 
     private suspend fun load() {
         try {
-            val config = withContext(io) { NativeConfig(api).config() }
-            val servers = honkUpstreams(config).map { RvDnsServer(it.name, it.address) }
-            val builtIn = builtInUpstream(config)?.takeIf { servers.isEmpty() }?.let { RvDnsServer(it.first, it.second) }
+            val (servers, builtIn) = withContext(io) {
+                val config = NativeConfig(api).config()
+                val servers = honkUpstreams(config).map { RvDnsServer(it.name, it.address) }
+                servers to builtInUpstream(config)?.takeIf { servers.isEmpty() }?.let { RvDnsServer(it.first, it.second) }
+            }
             state.update { it.copy(servers = servers.ifEmpty { listOfNotNull(builtIn) }, builtIn = builtIn != null, readFailure = null) }
         } catch (cancelled: CancellationException) {
             throw cancelled

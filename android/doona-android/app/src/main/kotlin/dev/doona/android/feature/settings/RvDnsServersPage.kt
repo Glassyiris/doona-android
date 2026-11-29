@@ -87,7 +87,8 @@ internal fun RvDnsServersPage(
         titleKeepWords = false,
         bodyKeepWords = false,
     )
-    AddServerSheet(servers, adding, onAdding, onCreate)
+    // A new server named as honk's built-in one replaces it (upstreamAdded), so that row takes no name.
+    AddServerSheet(if (removable) servers else emptyList(), adding, onAdding, onCreate)
 }
 
 /**
