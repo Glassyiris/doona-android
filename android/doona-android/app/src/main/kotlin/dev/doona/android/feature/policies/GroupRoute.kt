@@ -64,22 +64,23 @@ internal fun GroupRoute(viewModel: GroupViewModel, groupId: String, onBack: () -
         ui.loading -> seen
         else -> null
     }
+    // Known by its id alone, the group is the page's header and 測試群組, off, on the same page the read fills in.
+    val headerOnly = shown == null && failure?.action != GroupAction.Read && ui.loading
     when {
-        shown != null -> CompositionLocalProvider(LocalRvTesting provides (if (read) ui.testing else LocalRvTesting.current)) {
+        shown != null || headerOnly -> CompositionLocalProvider(LocalRvTesting provides (if (read) ui.testing else LocalRvTesting.current)) {
             RvGroupPage(
                 shown,
                 if (read) {
                     RvGroupActions(onBack, viewModel::onTap, onNodeDetail, viewModel::onApart, viewModel::onApply, viewModel::onTest, onEdit)
                 } else {
-                    RvGroupActions(onBack, tap = null, detail = onNodeDetail, apart = null, apply = null, test = null, edit = onEdit)
+                    RvGroupActions(onBack, tap = null, detail = onNodeDetail, apart = null, apply = null, test = null, edit = onEdit.takeUnless { headerOnly })
                 },
                 banner = failure?.takeIf { read }?.let { groupBanner(it, viewModel::retry) },
+                title = groupId.removePrefix(GROUP_ID_PREFIX),
             )
         }
 
         failure?.action == GroupAction.Read -> GroupUnread(groupId.removePrefix(GROUP_ID_PREFIX), onBack, groupBanner(failure, viewModel::retry))
-
-        ui.loading -> RvGroupSkeleton(groupId.removePrefix(GROUP_ID_PREFIX), onBack)
 
         else -> LaunchedEffect(Unit) { onMissing() }
     }

@@ -35,7 +35,8 @@ import dev.doona.android.feature.nodes.RvNodesPage
 import dev.doona.android.feature.nodes.ui.RvNodePickRow
 import dev.doona.android.feature.nodes.ui.RvNodeSectionSkeleton
 import dev.doona.android.feature.perapp.RvPerAppScreen
-import dev.doona.android.feature.policies.RvGroupSkeleton
+import dev.doona.android.feature.policies.RvGroupActions
+import dev.doona.android.feature.policies.RvGroupPage
 import dev.doona.android.feature.policies.RvPolicyScreen
 import dev.doona.android.feature.policies.RvTemplateImpactPage
 import dev.doona.android.feature.subscriptions.RvSubsActions
@@ -105,7 +106,7 @@ internal fun RvSkeletonPage(page: String, loading: Boolean) {
         RvSkeletonPages.PER_APP_V1 -> RvPerAppLookScreen(rvPerAppLookSample(if (loading) "loading" else ""), rvPerAppActions(), onBack = {}, look = RvPerAppLook.Checks)
 
         // A group's name is its id's, so the skeleton has the title the loaded page has.
-        RvSkeletonPages.GROUP -> if (loading) RvGroupSkeleton(RvGroupFullSample.two.group.name.text(), onBack = {}) else RvGroupFullPage(RvGroupFullSample.two, apart = false)
+        RvSkeletonPages.GROUP -> if (loading) RvGroupPage(null, RvGroupActions(tap = null, apart = null, apply = null, test = null), title = RvGroupFullSample.two.group.name.text()) else RvGroupFullPage(RvGroupFullSample.two, apart = false)
 
         RvSkeletonPages.TEMPLATE_IMPACT -> RvTemplateImpactPage(RvTemplateData.impact.takeUnless { loading }, onBack = {}, onApply = {})
 
