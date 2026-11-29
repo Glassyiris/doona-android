@@ -18,6 +18,7 @@ import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvDnsServer
 import dev.doona.android.feature.policies.RvRuleFormFailed
+import dev.doona.android.feature.policies.builtInUpstream
 import dev.doona.android.feature.policies.dnsRulesNaming
 import dev.doona.android.feature.policies.honkUpstreams
 import dev.doona.android.feature.policies.upstreamAdded
@@ -45,9 +46,13 @@ internal sealed interface DnsServersFailure {
     data class Create(val server: RvDnsServer, val code: ErrorCode) : DnsServersFailure
 }
 
-/** What DNS 伺服器 shows: the servers honk's files declare (null until read), the new server's sheet, the last [failure]. */
+/**
+ * What DNS 伺服器 shows: the servers honk's files declare (null until read), or honk's built-in one ([builtIn]) while
+ * none does, the new server's sheet, the last [failure].
+ */
 internal data class DnsServersUiState(
     val servers: List<RvDnsServer>? = null,
+    val builtIn: Boolean = false,
     val adding: RvDnsServer? = null,
     val failure: DnsServersFailure? = null,
     val readFailure: ErrorCode? = null,
@@ -116,8 +121,10 @@ internal class DnsServersViewModel(private val api: NativeApi, private val io: C
 
     private suspend fun load() {
         try {
-            val servers = withContext(io) { honkUpstreams(NativeConfig(api).config()).map { RvDnsServer(it.name, it.address) } }
-            state.update { it.copy(servers = servers, readFailure = null) }
+            val config = withContext(io) { NativeConfig(api).config() }
+            val servers = honkUpstreams(config).map { RvDnsServer(it.name, it.address) }
+            val builtIn = builtInUpstream(config)?.takeIf { servers.isEmpty() }?.let { RvDnsServer(it.first, it.second) }
+            state.update { it.copy(servers = servers.ifEmpty { listOfNotNull(builtIn) }, builtIn = builtIn != null, readFailure = null) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -146,6 +153,7 @@ internal fun DnsServersRoute(api: NativeApi, onBack: () -> Unit, onRules: () -> 
     RvDnsServersPage(
         servers,
         onBack,
+        removable = !state.builtIn,
         edit = RvListEdit({ viewModel.adding(RvDnsServer("", "")) }, viewModel::remove),
         banner = readError ?: state.failure?.let { failureBanner(it, viewModel, onRules) },
         adding = state.adding,

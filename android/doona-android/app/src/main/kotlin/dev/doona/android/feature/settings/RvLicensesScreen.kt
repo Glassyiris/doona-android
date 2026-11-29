@@ -142,7 +142,8 @@ internal fun rvLicenseEntries(): List<RvLicense> {
 
 /**
  * 開放原始碼授權, a page of 設定's 關於, in DNS's language: one card of the curated components, each its name over its
- * licence with no glyph, as DNS's 自訂 row, then 其他元件 with how many it holds ([onOthers]), and the brand marks last. A
+ * licence with no glyph, as DNS's 自訂 row, then 其他元件 with how many it holds ([onOthers]; left out when it holds
+ * none), and the brand marks last. A
  * row opens its text ([onOpen], an index of [rvLicenseEntries]). With [others] the page is 其他元件's: its components'
  * rows alone.
  */
@@ -162,7 +163,7 @@ internal fun RvLicensesScreen(onOpen: (Int) -> Unit, onBack: () -> Unit, onOther
                 } else {
                     for (i in 0 until brand) row(i)
                     val count = entries.size - brand - 1
-                    RvSettingsNavRow(stringResource(R.string.rv_license_others), null, onOthers, pluralStringResource(R.plurals.rv_license_others_count, count, count))
+                    if (count > 0) RvSettingsNavRow(stringResource(R.string.rv_license_others), null, onOthers, pluralStringResource(R.plurals.rv_license_others_count, count, count))
                     row(brand)
                 }
             }

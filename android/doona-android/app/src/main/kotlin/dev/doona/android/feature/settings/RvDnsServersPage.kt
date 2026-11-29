@@ -30,7 +30,8 @@ import dev.doona.android.feature.model.RvDnsServer
 
 /**
  * DNS 伺服器 (config plan row 17; owner 2026-11-26 13:53, q-dns-servers: its own page from 設定 › DNS): the servers dns.dae declares in `dns.upstream`, in file
- * order, each its name over its address; a tap opens it ([onOpen]). With [edit] each server ends with the remove
+ * order, each its name over its address, or honk's built-in server while none does, which is not [removable]; a tap
+ * opens it ([onOpen]). With [edit] each removable server ends with the remove
  * control and 新增伺服器 ends the card; 新增伺服器 opens [adding], whose 新增 hands [onCreate] the server. A removal asks first; a server a DNS rule still names is refused by the caller through [banner], as a group
  * is. [adding] is the new server's sheet, typed through [onAdding] (null closes it).
  */
@@ -39,6 +40,7 @@ internal fun RvDnsServersPage(
     servers: List<RvDnsServer>,
     onBack: () -> Unit,
     onOpen: (RvDnsServer) -> Unit = {},
+    removable: Boolean = true,
     edit: RvListEdit? = null,
     banner: RvNotice? = null,
     adding: RvDnsServer? = null,
@@ -63,7 +65,7 @@ internal fun RvDnsServersPage(
                         { onOpen(server) },
                         subtitle = server.address,
                         subtitleKeepWords = false,
-                        remove = edit?.let { RvRowRemove { deleting = server.name } },
+                        remove = edit?.takeIf { removable }?.let { RvRowRemove { deleting = server.name } },
                         removeLabel = stringResource(R.string.rv_list_remove, server.name),
                     )
                 }

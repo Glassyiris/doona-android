@@ -106,11 +106,12 @@ internal class RulesViewModel(
     /** Pauses the rule at [index], or turns a paused one on again (its long-press menu's 停用 and 啟用). */
     fun toggle(index: Int) = write(index) { it.toggled() }
 
-    /** Holds [draft], a new rule, for the next 套用: its line goes after the rules held before it. */
-    fun hold(draft: RvRuleDraft) {
-        val (read, groups) = seen ?: return
+    /** Holds [draft], a new rule, for the next 套用: its line goes after the rules held before it. False before a read. */
+    fun hold(draft: RvRuleDraft): Boolean {
+        val (read, groups) = seen ?: return false
         held = held + paused(draft, ruleText(draft, null, read))
         state.update { it.copy(pending = it.pending + heldRow(draft, groups)) }
+        return true
     }
 
     /** 套用 N 條: one change of the fallback's file with every held rule before the fallback; they stay held until it lands. */

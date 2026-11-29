@@ -58,15 +58,6 @@
                 android:value="true" />
         </service>
 
-        <provider
-            android:name="androidx.startup.InitializationProvider"
-            android:authorities="${applicationId}.androidx-startup"
-            android:exported="false">
-            <meta-data
-                android:name="androidx.work.WorkManagerInitializer"
-                tools:node="remove" />
-        </provider>
-
         <!-- Serves the diagnostic report zips to the app the user shares them with; read access per share only. -->
         <provider
             android:name="androidx.core.content.FileProvider"

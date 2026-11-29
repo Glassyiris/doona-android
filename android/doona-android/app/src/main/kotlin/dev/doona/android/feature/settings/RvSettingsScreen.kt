@@ -100,14 +100,14 @@ internal fun RvSettingsScreen(
         end = RvPageEnd.Nav,
     ) { titleBlock ->
         Hero(titleBlock, insets, routes, update)
-        // The banner stands where the first section title would, which then keeps its own gap above it (as 回報問題's).
-        rvUpdateNotice(update, version, routes.release)?.let {
+        // A banner stands where the first section title would, which then keeps its own gap above it (as 回報問題's): a
+        // failed save first, then the update.
+        listOfNotNull(saveFailure, rvUpdateNotice(update, version, routes.release)).forEach {
             Spacer(Modifier.height(RvSpace.sectionAbove))
             RvBannerSlot(it, gapBelow = RvSpace.none)
         }
         RvSettingsColumn {
             ConnectionGroup(state, onChange, routes, perAppLoaded)
-            RvBannerSlot(saveFailure)
             SubscriptionGroup(routes.interval)
             AppearanceGroup(state, onOpenTheme, routes.language)
             AdvancedGroup(state, routes, configRev, dnsLoaded, logLevel)

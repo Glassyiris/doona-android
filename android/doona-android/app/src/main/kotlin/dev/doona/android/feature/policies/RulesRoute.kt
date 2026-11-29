@@ -38,11 +38,10 @@ internal fun RulesRoute(
     onHeld: () -> Unit = {},
 ) {
     val viewModel: RulesViewModel = viewModel(factory = RulesViewModel.factory(nativeApi()))
-    LaunchedEffect(held) {
-        if (held != null) {
-            viewModel.hold(held)
-            onHeld()
-        }
+    // The rule waits for the first read that lands, and is let go only once held.
+    val ui by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(held, ui) {
+        if (held != null && viewModel.hold(held)) onHeld()
     }
     RulesRoute(viewModel, onBack, onTemplate, onOpen, onNew, routes, onService)
 }

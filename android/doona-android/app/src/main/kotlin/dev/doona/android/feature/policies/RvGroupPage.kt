@@ -69,13 +69,13 @@ import dev.doona.android.feature.nodes.ui.matches
 import dev.doona.android.feature.nodes.ui.rememberRvNodeTitles
 import dev.doona.android.feature.nodes.ui.rvNodeChips
 
-/** A group page's taps: back, a node's row ([tap]) and its detail ([detail]), the switch, 套用到, and 測試群組 (off when null). */
+/** A group page's taps: back, a node's row ([tap]) and its detail ([detail]), the switch, 套用到, and 測試群組; the last three are off when null. */
 internal class RvGroupActions(
     val back: () -> Unit = {},
     val tap: ((String) -> Unit)? = {},
     val detail: (String) -> Unit = {},
-    val apart: (Boolean) -> Unit = {},
-    val apply: (RvApplyTo) -> Unit = {},
+    val apart: ((Boolean) -> Unit)? = {},
+    val apply: ((RvApplyTo) -> Unit)? = {},
     val test: (() -> Unit)? = {},
     val edit: (() -> Unit)? = null,
 )
@@ -160,7 +160,7 @@ internal fun RvGroupPage(
             if (actions.tap == null && group.kind == RvGroupKind.Auto) RvCaption(stringResource(R.string.rv_policy_auto_note))
         })
         RvGutter(banner = banner) {
-            NetworkCard(choice, content.tcpLeaf, content.udpLeaf, actions.detail, rows = !content.score) { actions.apart(!it.apart) }
+            NetworkCard(choice, content.tcpLeaf, content.udpLeaf, actions.detail, rows = !content.score, onApart = actions.apart?.let { apart -> { apart(!it.apart) } })
             if (content.score) ScoreCards(content, actions.detail)
             if (choice.apart && !content.score && actions.tap != null) RvApplyCard(content.apply, actions.apply)
             if (group.groups.isNotEmpty()) MemberGroupsCard(group.groups, choice, content.score, actions.tap)
@@ -298,13 +298,13 @@ private fun lead(choice: RvApplyChoice, id: String, score: Boolean): String? {
 /**
  * 目前使用中: the switch 分開選擇 TCP/UDP, then a row for each network, its line beginning with the network; a tap on a row
  * opens its node's detail ([onDetail], with the node's id). Without [rows] it holds the switch only: the Score cards
- * under it name each network's node.
+ * under it name each network's node. Without [onApart] the switch is off.
  */
 @Composable
-internal fun NetworkCard(choice: RvApplyChoice, tcp: RvNode?, udp: RvNode?, onDetail: (String) -> Unit, rows: Boolean = true, onApart: (RvApplyChoice) -> Unit) {
+internal fun NetworkCard(choice: RvApplyChoice, tcp: RvNode?, udp: RvNode?, onDetail: (String) -> Unit, rows: Boolean = true, onApart: ((RvApplyChoice) -> Unit)?) {
     RvCard {
         RvCardHeader(stringResource(R.string.rv_nodes_in_use))
-        RvSwitchRow(R.drawable.rv_sym_call_split, stringResource(R.string.rv_group_apart), choice.apart, onChange = { onApart(choice) })
+        RvSwitchRow(R.drawable.rv_sym_call_split, stringResource(R.string.rv_group_apart), choice.apart, onChange = onApart?.let { apart -> { apart(choice) } })
         if (!rows) return@RvCard
         if (choice.apart || tcp?.id != udp?.id) {
             NetworkRow(tcp, stringResource(R.string.ui_tcp), onDetail)

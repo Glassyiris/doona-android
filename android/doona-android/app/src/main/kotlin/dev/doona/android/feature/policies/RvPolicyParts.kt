@@ -42,7 +42,7 @@ internal fun RvPolicyTarget(group: RvPolicyGroup?) {
     val node = group?.selected
     when {
         group == null -> RvIconDisc(R.drawable.rv_sym_arrow_right_alt)
-        node == null || (group.tcpLeaf?.place?.mapped == true && group.udpLeaf?.place?.mapped == true && group.tcpLeaf.place != group.udpLeaf.place) -> RvIconDisc(group.kind.glyph)
+        node == null || group.splitPlaces -> RvIconDisc(group.kind.glyph)
         else -> RvNodeDisc(node, RvSize.rowDisc)
     }
 }

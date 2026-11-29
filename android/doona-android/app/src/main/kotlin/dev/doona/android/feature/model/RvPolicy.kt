@@ -33,6 +33,9 @@ internal class RvPolicyGroup(
 
     /** The nodes a member carries, so that selecting that member picks them: the node members and each member group's node. */
     val carried: Set<String> get() = members.mapTo(HashSet()) { it.id } + groups.mapNotNull { it.node?.id }
+
+    /** Whether TCP and UDP end on nodes in two known places, so no one flag stands for the group. */
+    val splitPlaces: Boolean get() = tcpLeaf?.place?.mapped == true && udpLeaf?.place?.mapped == true && tcpLeaf.place != udpLeaf.place
 }
 
 /** A group listed as another group's member: its id, its name, how it picks, and the node its own choice ends on (null for none). */

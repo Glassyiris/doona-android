@@ -310,7 +310,7 @@ private fun MainCard(main: RvPolicyGroup, onOpen: () -> Unit) {
         } else {
             RvRow(
                 {
-                    if (main.tcpLeaf?.place?.mapped == true && main.udpLeaf?.place?.mapped == true && main.tcpLeaf.place != main.udpLeaf.place) {
+                    if (main.splitPlaces) {
                         RvIconDisc(main.kind.glyph, current = true)
                     } else {
                         RvNodeDisc(node, RvSize.rowDisc, current = true)

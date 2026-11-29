@@ -1667,11 +1667,6 @@ maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/topic/libraries/architecture/index.html)
 
 
-### androidx.concurrent:concurrent-futures-ktx 1.1.0
-
-maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/topic/libraries/architecture/index.html)
-
-
 ### androidx.core:core 1.19.0
 
 maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/core#1.19.0)
@@ -1796,26 +1791,12 @@ maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
 - [META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
 
-### androidx.lifecycle:lifecycle-livedata 2.11.1
-
-maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/lifecycle#2.11.1)
-
-
-- [META-INF/androidx/lifecycle/lifecycle-livedata/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
-
 ### androidx.lifecycle:lifecycle-livedata-core 2.11.1
 
 maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/lifecycle#2.11.1)
 
 
 - [META-INF/androidx/lifecycle/lifecycle-livedata-core/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
-
-### androidx.lifecycle:lifecycle-livedata-core-ktx 2.11.1
-
-maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/lifecycle#2.11.1)
-
-
-- [META-INF/androidx/lifecycle/lifecycle-livedata-core-ktx/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
 
 ### androidx.lifecycle:lifecycle-process 2.11.1
 
@@ -1844,13 +1825,6 @@ maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
 
 - [META-INF/androidx/lifecycle/lifecycle-runtime-ktx/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
-
-### androidx.lifecycle:lifecycle-service 2.11.1
-
-maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/lifecycle#2.11.1)
-
-
-- [META-INF/androidx/lifecycle/lifecycle-service/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
 
 ### androidx.lifecycle:lifecycle-viewmodel-android 2.11.1
 
@@ -1922,20 +1896,6 @@ maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
 - [META-INF/androidx/profileinstaller/profileinstaller/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
 
-### androidx.room:room-common-jvm 2.7.0
-
-maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/room#2.7.0)
-
-
-- [META-INF/androidx/room/room-common/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
-
-### androidx.room:room-runtime-android 2.7.0
-
-maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/room#2.7.0)
-
-
-- [META-INF/androidx/room/room-runtime/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
-
 ### androidx.savedstate:savedstate-android 1.5.0
 
 maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/savedstate#1.5.0)
@@ -1957,20 +1917,6 @@ maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
 - [META-INF/androidx/savedstate/savedstate-ktx/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
 
-### androidx.sqlite:sqlite-android 2.5.0
-
-maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/sqlite#2.5.0)
-
-
-- [META-INF/androidx/sqlite/sqlite/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
-
-### androidx.sqlite:sqlite-framework-android 2.5.0
-
-maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/sqlite#2.5.0)
-
-
-- [META-INF/androidx/sqlite/sqlite-framework/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
-
 ### androidx.startup:startup-runtime 1.1.1
 
 maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/startup#1.1.1)
@@ -1982,13 +1928,6 @@ maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
 
 - [META-INF/androidx/tracing/tracing/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
-
-### androidx.tracing:tracing-ktx 2.0.1
-
-maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/tracing#2.0.1)
-
-
-- [META-INF/androidx/tracing/tracing-ktx/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
 
 ### androidx.versionedparcelable:versionedparcelable 1.1.1
 
@@ -2008,13 +1947,6 @@ maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
 
 - [META-INF/androidx/window/window-core/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
-
-### androidx.work:work-runtime 2.12.0
-
-maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://developer.android.com/jetpack/androidx/releases/work#2.12.0)
-
-
-- [META-INF/androidx/work/work-runtime/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
 
 ### com.google.guava:listenablefuture 1.0
 
