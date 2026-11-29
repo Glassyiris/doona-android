@@ -22,7 +22,7 @@ The owner approved these capabilities. A proposed route or payload below is not 
 
 | ID | Sites | Current behavior and wiring condition |
 | --- | --- | --- |
-| score-evidence | `feature/nodes/ui/RvScoreCard.kt` `feature/policies/RvGroupPage.kt` `feature/stats/StatsMapping.kt` `feature/stats/RvStatsScoreCard.kt` | Show the live TCP and UDP choices. The proposed `runtime.score` trial counters and per-member coverage describe comparisons and outcomes that the winners alone cannot supply. |
+| score-evidence | `feature/nodes/ui/RvScoreCard.kt` `feature/policies/RvGroupPage.kt` `feature/stats/StatsMapping.kt` | 統計's 綜合評分 card shows honk's `runtime.score` trial totals, summed over the Score groups, and the group page's combined Score card shows the group's `evaluated/candidates` coverage. honk gives these per group, summed over TCP and UDP, with no per-network settled state, waits, challengers or relative speed, so split cards keep 「—」 and each choice's state stays unknown. Fill them when honk reports evidence per network. |
 
 ## Proposals and other client gaps
 

@@ -332,7 +332,8 @@ private fun NetworkRow(node: RvNode?, network: String?, onDetail: (String) -> Un
 
 /**
  * What Score compared on each split network, or on TCP for the combined card. The current choice is known even when
- * honk has not provided evidence about it.
+ * honk has not provided evidence about it. honk's coverage is the group's ([RvPolicyGroup.compared]), so only the
+ * combined card shows it; split cards keep 「—」 (DECISIONS, 2026-11-30).
  */
 @Composable
 private fun ScoreCards(content: RvGroupContent, onDetail: (String) -> Unit) {
@@ -347,13 +348,14 @@ private fun ScoreCards(content: RvGroupContent, onDetail: (String) -> Unit) {
         } else {
             R.string.ui_tcp
         }
-        // honk-gap:score-evidence
         val network = if (udp) content.evidence?.udp else content.evidence?.tcp
         if (network != null) {
             RvScoreCard(stringResource(label), rvScorePick(network), content.group.members)
         } else {
+            // honk-gap:score-evidence: honk gives coverage for the group, none per network
+            val compared = content.group.compared?.takeIf { !split } ?: RV_NO_VALUE
             RvCard {
-                RvCardHeader(stringResource(label), tag = stringResource(R.string.rv_score_coverage, RV_NO_VALUE))
+                RvCardHeader(stringResource(label), tag = stringResource(R.string.rv_score_coverage, compared))
                 val leaf = if (udp) content.udpLeaf else content.tcpLeaf
                 val memberId = if (udp) choice.udpId else choice.tcpId
                 // A chosen member group whose leaf honk has not resolved keeps its name; the leaf shows 「—」.

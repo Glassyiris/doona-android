@@ -32,7 +32,18 @@ internal fun rvPolicyGroup(group: Group, groups: Map<String, Group>, nodes: Map<
     val ids = members.map { it.id } + nested.map { it.id }
     val selected = group.runtime.selection.tcp?.memberId?.takeIf { it in ids }.orEmpty()
     val selection = group.runtime.selection
-    return RvPolicyGroup(group.id, RvLabel.Text(group.name), rvGroupKind(group.policy.kind), members, selected, nested, nodes[selection.tcp?.resolvedLeafNodeId], nodes[selection.udp?.resolvedLeafNodeId], group.tcpLatencyMs())
+    return RvPolicyGroup(
+        group.id,
+        RvLabel.Text(group.name),
+        rvGroupKind(group.policy.kind),
+        members,
+        selected,
+        nested,
+        nodes[selection.tcp?.resolvedLeafNodeId],
+        nodes[selection.udp?.resolvedLeafNodeId],
+        group.tcpLatencyMs(),
+        compared = group.runtime.score?.coverage?.let { "${it.evaluated}/${it.candidates}" },
+    )
 }
 
 /**

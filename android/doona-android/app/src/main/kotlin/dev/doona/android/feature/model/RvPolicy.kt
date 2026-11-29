@@ -9,7 +9,9 @@ import dev.doona.android.R
  * ([groups]) and the member it uses now ([selectedId], a node or a group). honk lets a group list nodes and groups in any
  * mix, or nothing at all, so [selected] is the node its traffic goes through: the chosen node, the node the chosen group
  * ends on, or null when the choice leads to no node. [latencyMs] is what the group's row shows for it: honk's measurement
- * of that node over TCP for this group, null without one; the hand-built samples take the node's last test.
+ * of that node over TCP for this group, null without one; the hand-built samples take the node's last test. [compared]
+ * is a Score group's coverage as honk gives it for the whole group, `evaluated/candidates`; null for another group or
+ * without it.
  */
 @Immutable
 internal class RvPolicyGroup(
@@ -22,6 +24,7 @@ internal class RvPolicyGroup(
     val tcpLeaf: RvNode? = null,
     val udpLeaf: RvNode? = null,
     val latencyMs: Int? = selectedNode(members, groups, selectedId)?.latencyMs,
+    val compared: String? = null,
 ) {
     val selected: RvNode? = selectedNode(members, groups, selectedId)
 
