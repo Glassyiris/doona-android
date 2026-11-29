@@ -111,8 +111,7 @@ private fun Contents(preview: RvReportPreview) {
 @Composable
 private fun Redaction(redaction: RvRedaction, onChange: (RvRedaction) -> Unit) {
     RvSettingsCard {
-        // honk-gap:node-address
-        RvSwitchRow(R.drawable.rv_sym_dns, stringResource(R.string.rv_redact_nodes), redaction.nodes, stringResource(R.string.rv_redact_nodes_sub), onChange = null)
+        RvSwitchRow(R.drawable.rv_sym_dns, stringResource(R.string.rv_redact_nodes), redaction.nodes, stringResource(R.string.rv_redact_nodes_sub), onChange = { onChange(redaction.copy(nodes = it)) })
         RvSwitchRow(R.drawable.rv_sym_vpn_lock, stringResource(R.string.rv_redact_ip), redaction.ip, stringResource(R.string.rv_redact_ip_sub), onChange = { onChange(redaction.copy(ip = it)) })
         RvSwitchRow(R.drawable.rv_settings_ic_language, stringResource(R.string.rv_redact_domains), redaction.domains, stringResource(R.string.rv_redact_domains_sub), onChange = { onChange(redaction.copy(domains = it)) })
         RvSwitchRow(R.drawable.rv_sym_apps, stringResource(R.string.rv_redact_apps), redaction.apps, stringResource(R.string.rv_redact_apps_sub), onChange = { onChange(redaction.copy(apps = it)) })

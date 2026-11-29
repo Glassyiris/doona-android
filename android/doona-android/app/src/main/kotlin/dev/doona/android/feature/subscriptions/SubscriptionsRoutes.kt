@@ -17,6 +17,10 @@ import dev.doona.android.R
 import dev.doona.android.app.localNetwork
 import dev.doona.android.app.nativeApi
 import dev.doona.android.designsystem.rv.LocalRvUpdating
+import dev.doona.android.designsystem.rv.RvNotice
+import dev.doona.android.designsystem.rv.RvNoticeKind
+import dev.doona.android.feature.nodes.copySensitive
+import dev.doona.android.feature.nodes.shareReason
 import dev.doona.android.feature.nodes.ui.LocalRvRowActions
 import dev.doona.android.feature.nodes.ui.RvRowActions
 import dev.doona.android.feature.settings.changeBanner
@@ -80,15 +84,20 @@ internal fun SubscriptionsRoute(
         )
     }
     val inlineActions = remember(nodes, onOpenNode, onViewGroups) {
-        RvInlineActions(nodes::open, nodes::close, nodes::edit, nodes::paste, nodes::add, onOpenNode, nodes::delete, nodes::confirmDelete, onViewGroups, nodes::pick, nodes::loadGroups)
+        RvInlineActions(nodes::open, nodes::close, nodes::edit, nodes::paste, nodes::add, onOpenNode, nodes::delete, nodes::confirmDelete, onViewGroups, nodes::pick, nodes::loadGroups, nodes::tab, nodes::nameChain, nodes::hop)
     }
     val readError = state.readError ?: inline.readError
     val banner = readError?.let { changeBanner(stringResource(if (state.readError != null) R.string.rv_subscriptions else R.string.rv_failed_read_nodes), it, if (state.readError != null) viewModel::load else nodes::load) }
-        ?: inline.deleteFailed?.let { rvNodeDeleteFailedBanner(it, { nodes.confirmDelete(it.id) }, onViewGroups) } ?: inline.added?.let { rvAddedBanner(it, if (it.unconfirmed.isEmpty()) onViewGroups else nodes::confirmGroups) }
-    // honk-gap:node-share
-    CompositionLocalProvider(LocalRvUpdating provides state.updating, LocalRvRowActions provides remember(nodes) { RvRowActions(deleteNode = nodes::delete, noShareLinks = true) }) {
+        ?: inline.deleteFailed?.let { rvNodeDeleteFailedBanner(it, { nodes.confirmDelete(it.id) }, onViewGroups) }
+        ?: inline.copyFailed?.let { RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_failed_copy_link), stringResource(shareReason(it)), stringResource(R.string.rv_retry), nodes::retryCopy) }
+        ?: inline.added?.let { rvAddedBanner(it, if (it.unconfirmed.isEmpty()) onViewGroups else nodes::confirmGroups) }
+    val context = LocalContext.current
+    val rowActions = remember(nodes, inline.canManage, context) {
+        RvRowActions(deleteNode = nodes::delete.takeIf { inline.canManage }, copyLink = { id -> nodes.copyLink(id, context::copySensitive) })
+    }
+    CompositionLocalProvider(LocalRvUpdating provides state.updating, LocalRvRowActions provides rowActions) {
         RvSubsPage(state.page, actions, loading = readError == null && (state.loading || inline.loading), extra = { RvInlineCard(inline.nodes, inlineActions) }, extraKeepsPage = readError != null || inline.nodes.isNotEmpty(), banner = banner, addNode = inlineActions.add, removable = true)
-        RvAddNodeSheet(inline.sheet, inlineActions, inline.readError?.let { changeBanner(stringResource(R.string.rv_failed_read_nodes), it, nodes::load) })
+        RvAddNodeSheet(inline.sheet, inlineActions, inline.readError?.let { changeBanner(stringResource(R.string.rv_failed_read_nodes), it, nodes::load) }, inline.hopNodes)
         RvNodeDeleteSheet(inline.nodes.firstOrNull { it.id == inline.deletingId }, inlineActions)
     }
 }

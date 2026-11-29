@@ -160,8 +160,10 @@ internal fun groupPicks(groups: List<Group>, sources: List<HonkSource>): List<Rv
 internal data class RvNodeDeleteFailed(val id: String, val name: String, val code: ErrorCode, val users: List<String> = emptyList())
 
 /**
- * The 組態內 source on 訂閱: its [nodes]; the add sheet while it is open ([sheet]); what the last add did ([added]); the
- * node asked to delete ([deletingId]) and the last delete honk refused ([deleteFailed]).
+ * The 組態內 source on 訂閱: its [nodes]; the nodes a chain can take as hops ([hopNodes]: every node of a provider, no
+ * chain); the add sheet while it is open ([sheet]); what the last add did ([added]); the node asked to delete
+ * ([deletingId]) and the last delete honk refused ([deleteFailed]); whether honk lets nodes be deleted ([canManage]);
+ * and why the last share link could not be copied ([copyFailed]).
  */
 @Immutable
 internal data class RvInlineState(
@@ -172,9 +174,16 @@ internal data class RvInlineState(
     val deleteFailed: RvNodeDeleteFailed? = null,
     val loading: Boolean = true,
     val readError: ErrorCode? = null,
+    val hopNodes: List<RvNode> = emptyList(),
+    val canManage: Boolean = false,
+    val copyFailed: ErrorCode? = null,
 )
 
-/** 新增節點's sheet: the field's [text], whether the clipboard may hold a link, what the field says, an add running, and 加入群組. */
+/**
+ * 新增節點's sheet: the field's [text], whether the clipboard may hold a link, what the field says, an add running, and
+ * 加入群組. On the 鏈式節點 tab ([chain]) it holds the chain's [name], whether a node has it already ([nameTaken]), and
+ * its [hops], node ids from entry to exit.
+ */
 @Immutable
 internal data class RvAddNodeSheet(
     val text: String = "",
@@ -183,7 +192,20 @@ internal data class RvAddNodeSheet(
     val adding: Boolean = false,
     val groups: List<RvGroupPick> = emptyList(),
     val groupsError: ErrorCode? = null,
-)
+    val chain: Boolean = false,
+    val name: String = "",
+    val nameTaken: Boolean = false,
+    val hops: List<String> = emptyList(),
+) {
+    /** Whether the name fits honk's [NODE_NAME_MAX] characters. */
+    val nameFits: Boolean get() = name.trim().length <= NODE_NAME_MAX
+
+    /** Whether the chain can be added: a free name that fits, and [CHAIN_HOPS] hops. */
+    val chainReady: Boolean get() = name.isNotBlank() && nameFits && !nameTaken && hops.size in CHAIN_HOPS
+}
+
+/** How many hops a chain takes (`NodeCreate.hops`). */
+internal val CHAIN_HOPS = 2..4
 
 /** The most lines one add takes, as doona web's batch. */
 internal const val ADD_NODE_LINES = 200

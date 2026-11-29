@@ -80,6 +80,7 @@ class HonkFixtureContractTest {
             { NativeCatalog(api).addProvider("訂閱", "https://example.com/sub", null) },
             { NativeCatalog(api).addProvider("訂閱", "https://example.com/sub", "clash-verge/v2") },
             { NativeCatalog(api).addNode("香港 01", "ss://YWVzLTI1Ni1nY206cGFzcw@203.0.113.7:8388#hk") },
+            { NativeCatalog(api).addChain("hk-via-jp", listOf("jp-01", "hk-01")) },
             { NativeCatalog(api).select("group-proxy", "node-hk-01", SelectionNetwork.Both) },
             { NativeCatalog(api).refreshProvider("s1") },
             { NativeConfig(api).replace("main", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "global {}\n") },

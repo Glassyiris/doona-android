@@ -193,7 +193,7 @@ private fun RvSample(options: RvMotionOptions, start: RvSampleStart, settings: R
                 }
                 run.delete(id)
             },
-            copyLink = { node -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(node.name, node.shareLink()))) } },
+            copyLink = { id -> run.nodes.firstOrNull { it.id == id }?.let { node -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(node.name, node.shareLink()))) } } },
         )
     }
     CompositionLocalProvider(

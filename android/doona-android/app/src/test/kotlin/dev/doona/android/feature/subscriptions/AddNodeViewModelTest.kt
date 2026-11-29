@@ -248,6 +248,26 @@ class AddNodeViewModelTest {
     }
 
     @Test
+    fun aChainSendsItsHopsByNameEntryFirstAndOffersDelete() = runTest {
+        val honk = honk()
+        val vm = model(honk)
+        assertTrue(vm.uiState.value.canManage)
+        val (exit, entry) = vm.uiState.value.hopNodes.take(2)
+        vm.open()
+        vm.tab(chain = true)
+        vm.nameChain(exit.name)
+        assertTrue("a node's name is taken", vm.sheet.nameTaken)
+        vm.nameChain(" 經日本 ")
+        vm.hop(entry.id)
+        assertFalse("one hop is no chain", vm.sheet.chainReady)
+        vm.hop(exit.id)
+        vm.add()
+        assertEquals(listOf(listOf(entry.name, exit.name)), honk.chains)
+        assertEquals(listOf("經日本"), vm.uiState.value.nodes.map { it.name })
+        assertEquals(listOf(entry.name, exit.name), vm.uiState.value.nodes.single().hops)
+    }
+
+    @Test
     fun aRefusedDeleteKeepsTheNodeWithTheBannerAndRetries() = runTest {
         val honk = honk()
         val vm = model(honk)

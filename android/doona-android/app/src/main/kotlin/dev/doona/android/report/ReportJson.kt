@@ -7,9 +7,11 @@ import dev.doona.android.engine.Settings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -97,7 +99,7 @@ internal fun reportJson(
                 }
             }
         }
-        put("settings", settingsSummary(engine))
+        put("settings", settingsSummary(engine, scrubber.options.showNodeEndpoints))
         put("diagnostics", diagnostics)
         putJsonArray("events") {
             events.forEach { e ->
@@ -115,13 +117,13 @@ internal fun reportJson(
     return reportJson.encodeToString(JsonObject.serializer(), report)
 }
 
-/** The settings by counts and kinds: honk's state and catalog, the mode and per-app choice. */
-private fun settingsSummary(engine: EngineView): JsonObject = buildJsonObject {
+/** The settings by counts and kinds: honk's state and catalog, honk's mode and the per-app choice. */
+private fun settingsSummary(engine: EngineView, endpoints: Boolean): JsonObject = buildJsonObject {
     put("runtime", honkRuntime(engine.honk.runtime) ?: JsonNull)
-    put("mode", engine.settings.mode.name)
+    put("mode", (engine.honk.runtime?.get("mode") as? JsonPrimitive)?.contentOrNull?.takeIf(WORD::matches))
     putJsonObject("perApp") {
         put("policy", engine.settings.perApp.policy.name)
         put("apps", engine.settings.perApp.packages.size)
     }
-    put("catalog", engine.honk.catalog?.let(::honkCatalog) ?: JsonNull)
+    put("catalog", engine.honk.catalog?.let { honkCatalog(it, endpoints) } ?: JsonNull)
 }

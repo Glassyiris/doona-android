@@ -24,10 +24,11 @@ import kotlinx.serialization.json.putJsonArray
  * each group list what was added. Its configuration ([sources]) holds the groups' blocks: Proxy and Auto with no filter,
  * so they take every node, the others with name filters, US in a file honk cannot write; a replace of a source keeps
  * the new text ([writes], in order) and its reload succeeds. [addStatus], [deleteStatus] and [writeStatus] answer every
- * add, delete or replace with that error status.
+ * add, delete or replace with that error status. A chain is filed with its hops' names ([chains], in order); GET
+ * /capabilities says honk can manage nodes.
  */
 internal class InlineHonk(private val regionOf: (String) -> String? = { null }) : NativeApi {
-    val sample = HonkFixtures.rvSample()
+    val sample = HonkFixtures.rvSample().apply { on("GET", "/api/v1/capabilities", 200, HonkFixtures.body("capabilities/available")) }
     private val added = mutableListOf<JsonObject>()
     private var next = 1
     var addStatus: Int? = null
@@ -39,6 +40,9 @@ internal class InlineHonk(private val regionOf: (String) -> String? = { null }) 
 
     /** The links each add was asked to file, in order. */
     val links = mutableListOf<String>()
+
+    /** The hops each chain add was asked to file, in order. */
+    val chains = mutableListOf<List<String>>()
 
     @Synchronized
     override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse = when {
@@ -69,8 +73,9 @@ internal class InlineHonk(private val regionOf: (String) -> String? = { null }) 
 
     private fun create(request: JsonObject): NativeResponse {
         val name = request.getValue("name").jsonPrimitive.content
-        val link = request.getValue("link").jsonPrimitive.content
-        links += link
+        val hops = request["hops"]?.jsonArray?.map { it.jsonPrimitive.content }
+        val link = if (hops == null) request.getValue("link").jsonPrimitive.content else ""
+        if (hops == null) links += link else chains += hops
         addStatus?.let { return error(it, "internal") }
         if (link in refused) return error(422, "unsupported_value")
         if (added.any { it.getValue("name").jsonPrimitive.content == name }) return error(409, "state_conflict")
@@ -78,7 +83,8 @@ internal class InlineHonk(private val regionOf: (String) -> String? = { null }) 
         val node = buildJsonObject {
             put("id", "static-${next++}")
             put("name", name)
-            put("protocol", link.substringBefore("://"))
+            put("protocol", if (hops == null) link.substringBefore("://") else null)
+            hops?.let { putJsonArray("hops") { it.forEach { hop -> add(JsonPrimitive(hop)) } } }
             put("subscription_tag", JsonNull)
             put("provider_id", "inline")
             putJsonArray("group_ids") { groups.forEach { add(JsonPrimitive(it)) } }

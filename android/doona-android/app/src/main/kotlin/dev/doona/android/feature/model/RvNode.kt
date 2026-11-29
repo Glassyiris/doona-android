@@ -6,7 +6,7 @@ import dev.doona.android.designsystem.rv.RvSpot
 import kotlin.math.sqrt
 
 /**
- * One node: what its share link says (protocol, server, port, transport, TLS), the subscription it came from, and the
+ * One node: its protocol, endpoint (server, port, TLS) and transport, a chain's [hops], the subscription it came from, and the
  * results of its last latency tests, at most [RV_TESTS], oldest first (a node new to the app has none or one); null is a
  * test that timed out. The history is the newest tests in the order they ran: a new test goes at the end and, once the
  * history is full, the oldest one goes from the front ([withTest]); no test ever leaves from the middle. The detail
@@ -14,8 +14,10 @@ import kotlin.math.sqrt
  * earlier figure under the wrong time. [name] is the one name every
  * page shows (`Hong Kong 02 IPLC`); [short] is the same node's country code and number for the narrow tiles (`HK 02`).
  * [subscription] is its subscription's name, as a node's page shows it; [subscriptionId] is the subscription itself, which
- * the lists group and filter by: two subscriptions may share a name (one host, two tokens). [shareable]: the core keeps
- * the node's original share link, which it does only for a share-link subscription's node (`Engine.nodeShareLink`).
+ * the lists group and filter by: two subscriptions may share a name (one host, two tokens). honk sends [host], [port] and
+ * [tls] each on its own, null where it has none (a chain, a built-in); [hops] are a chain's node names from entry to exit,
+ * null for any other node. [shareable]: honk may write the node as a share link, which it never does for a built-in or a
+ * chain; a node it still cannot write is refused only when asked.
  * [trendMs] is honk's trend, the last probe against the average of the last ten (`latency_ms` − `avg10_ms`); null where
  * honk has no such average, and after a test of the app's own ([withTest]).
  */
@@ -27,21 +29,19 @@ internal data class RvNode(
     val place: RvPlace,
     val city: RvCity?,
     val protocol: String,
-    val host: String,
-    val port: Int,
+    val host: String?,
+    val port: Int?,
     val transport: String,
-    val tls: Boolean,
+    val tls: Boolean?,
     val subscription: String,
     val subscriptionId: String?,
     val history: List<Int?>,
     val shareable: Boolean,
     val trendMs: Int? = null,
+    val hops: List<String>? = null,
 ) {
     /** A node the profile lists itself, of no subscription (組態內): its [subscriptionId] is [RV_INLINE]. */
     val inline: Boolean get() = subscriptionId == RV_INLINE
-
-    /** Whether the core sent the node's details (its server); a node read before them shows none, and no share link. */
-    val described: Boolean get() = host.isNotEmpty()
 
     /** Where the maps mark the node: its city when its name gives one, else its country's centroid; none for 其他. */
     val spot: RvSpot? get() = if (place.mapped) city?.spot ?: place.spot else null

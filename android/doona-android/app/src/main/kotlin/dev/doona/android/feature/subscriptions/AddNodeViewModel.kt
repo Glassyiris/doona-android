@@ -26,13 +26,18 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What the view model keeps besides honk's nodes: the sheet, the last add's result, and the delete asked or refused. */
+/**
+ * What the view model keeps besides honk's nodes: the sheet, the last add's result, the delete asked or refused, whether
+ * honk lets nodes be deleted, and the last share link honk would not give.
+ */
 private data class InlineLocal(
     val sheet: RvAddNodeSheet? = null,
     val added: RvAddedNodes? = null,
     val deletingId: String? = null,
     val deleteFailed: RvNodeDeleteFailed? = null,
     val readError: ErrorCode? = null,
+    val canManage: Boolean = false,
+    val copyFailed: ErrorCode? = null,
 )
 
 /**
@@ -40,8 +45,10 @@ private data class InlineLocal(
  * at start and after each add or delete, as honk pushes nothing; 新增節點's sheet, which adds each share link it holds
  * with honk's POST /nodes and says which groups took the new nodes; and 刪除節點, which asks first. honk previews no
  * link, so the sheet says only what it can tell before honk reads one: which lines are no share link and which names
- * are in use. Its 加入群組 lists honk's groups; the ones chosen take the new nodes by name in the configuration file that
- * holds each, one replace a file. The clipboard's content is read only when the user taps its row ([paste]).
+ * are in use. Its 鏈式節點 tab adds one chain of two to four nodes picked in order, entry first. Its 加入群組 lists honk's
+ * groups; the ones chosen take the new nodes by name in the configuration file that holds each, one replace a file. The
+ * clipboard's content is read only when the user taps its row ([paste]). 刪除節點 is offered only where honk's
+ * `nodes.can_manage` allows it.
  */
 internal class AddNodeViewModel(
     api: NativeApi,
@@ -55,8 +62,23 @@ internal class AddNodeViewModel(
     private val local = MutableStateFlow(InlineLocal())
     private var reading: Job? = null
 
+    /** The last copy of a share link, which [retryCopy] makes again. */
+    private var lastCopy: (() -> Unit)? = null
+
     val uiState: StateFlow<RvInlineState> = combine(catalogNodes, local) { catalog, local ->
-        RvInlineState(catalog?.first.orEmpty().map { rvNode(it, emptyMap(), places) }, local.sheet, local.added, local.deletingId, local.deleteFailed, catalog == null && local.readError == null, local.readError)
+        val all = catalog?.first.orEmpty()
+        RvInlineState(
+            inlineNodes(all).map { rvNode(it, emptyMap(), places) },
+            local.sheet,
+            local.added,
+            local.deletingId,
+            local.deleteFailed,
+            catalog == null && local.readError == null,
+            local.readError,
+            hopNodes = all.filter { it.providerId != null && it.hops == null }.map { rvNode(it, emptyMap(), places) },
+            canManage = local.canManage,
+            copyFailed = local.copyFailed,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), RvInlineState())
 
     /** Which sheet is open: each [open] starts a new one, so an answer meant for a sheet since closed finds it gone. */
@@ -67,7 +89,7 @@ internal class AddNodeViewModel(
      */
     fun open() {
         opened++
-        local.update { it.copy(sheet = RvAddNodeSheet(clipboard = clipboard.mayHoldText()), added = null, deleteFailed = null) }
+        local.update { it.copy(sheet = RvAddNodeSheet(clipboard = clipboard.mayHoldText()), added = null, deleteFailed = null, copyFailed = null) }
         loadGroups()
     }
 
@@ -96,6 +118,20 @@ internal class AddNodeViewModel(
         local.update { it.copy(sheet = null) }
     }
 
+    /** 連結 or 鏈式節點 ([chain]); each tab keeps what it holds. Left as it is while an add runs. */
+    fun tab(chain: Boolean) = changeSheet { it.copy(chain = chain, check = if (chain) RvAddNodeCheck.None else check(it.text)) }
+
+    /** The chain's name as typed, and whether a node has it already. */
+    fun nameChain(name: String) = changeSheet { it.copy(name = name, nameTaken = name.trim() in catalogNodes.value?.second.orEmpty(), check = RvAddNodeCheck.None) }
+
+    /** Node [id] as the chain's next hop, or no longer one; past the last hop honk takes, a new one is not added. */
+    fun hop(id: String) = changeSheet { sheet ->
+        val hops = if (id in sheet.hops) sheet.hops - id else (sheet.hops + id).takeIf { it.size <= CHAIN_HOPS.last } ?: sheet.hops
+        sheet.copy(hops = hops, check = RvAddNodeCheck.None)
+    }
+
+    private fun changeSheet(change: (RvAddNodeSheet) -> RvAddNodeSheet) = local.update { state -> state.sheet?.takeIf { !it.adding }?.let { state.copy(sheet = change(it)) } ?: state }
+
     /** The field as typed, and what it says of it; left as it is while an add runs. */
     fun edit(text: String) {
         if (local.value.sheet?.adding != false) return
@@ -110,13 +146,16 @@ internal class AddNodeViewModel(
     }
 
     /**
-     * Adds what the field holds, one POST /nodes a line. With nothing added the sheet stays open and says why (honk's
-     * error when one stopped it, else the lines it refused); otherwise it closes on the result.
+     * Adds what the field holds, one POST /nodes a line, or on 鏈式節點 the chain by its hops' names. With nothing added the
+     * sheet stays open and says why (honk's error when one stopped it, else the lines it refused); otherwise it closes on
+     * the result.
      */
     fun add() {
-        val sheet = local.value.sheet?.takeIf { it.check.addable && !it.adding } ?: return
-        val (sent, skipped) = addNodeRows(addNodeLines(sheet.text), catalogNodes.value?.second ?: return)
-        val unread = addNodeUnread(sheet.text)
+        val sheet = local.value.sheet?.takeIf { !it.adding && if (it.chain) it.chainReady else it.check.addable } ?: return
+        val (all, names) = catalogNodes.value ?: return
+        val (sent, skipped) = if (sheet.chain) emptyList<Pair<AddNodeLine, String>>() to RvSkipped() else addNodeRows(addNodeLines(sheet.text), names)
+        val unread = if (sheet.chain) 0 else addNodeUnread(sheet.text)
+        val hops = sheet.hops.mapNotNull { id -> all.firstOrNull { it.id == id }?.name }
         val mine = opened
 
         // The answer goes to the sheet that sent it; a sheet opened since is another add's.
@@ -126,6 +165,7 @@ internal class AddNodeViewModel(
             val added = mutableListOf<Node>()
             val refused = mutableListOf<Int>()
             var stopped: ErrorCode? = null
+            if (sheet.chain) attempt { addChain(sheet.name.trim(), hops) }.fold({ added += it }) { stopped = it.errorCode() }
             sent.forEach { (line, name) ->
                 attempt { addNode(name, line.link) }.fold({ added += it }) { error ->
                     // A link honk cannot read, or a name it holds already, is that line's; any other error is honk's.
@@ -159,7 +199,7 @@ internal class AddNodeViewModel(
      */
     fun confirmDelete(id: String) {
         val name = catalogNodes.value?.first?.firstOrNull { it.id == id }?.name ?: local.value.deleteFailed?.name.orEmpty()
-        local.update { it.copy(deletingId = null, deleteFailed = null, added = null) }
+        local.update { it.copy(deletingId = null, deleteFailed = null, added = null, copyFailed = null) }
         viewModelScope.launch {
             val error = attempt { removeNode(id) }.exceptionOrNull()
             if (error != null) {
@@ -172,6 +212,18 @@ internal class AddNodeViewModel(
             load()
         }
     }
+
+    /** Asks honk for node [id]'s share link, only now that the user asked for it, and hands it to [put] (the clipboard). */
+    fun copyLink(id: String, put: (String) -> Unit) {
+        lastCopy = { copyLink(id, put) }
+        local.update { it.copy(copyFailed = null, added = null, deleteFailed = null) }
+        viewModelScope.launch {
+            attempt { shareLink(id) }.fold(put) { error -> local.update { it.copy(copyFailed = error.errorCode()) } }
+        }
+    }
+
+    /** Copies the link the last copy could not. */
+    fun retryCopy() = lastCopy?.invoke()
 
     /** Clears the last add's banner, when the user starts something else on the page. */
     fun dismissAdded() = local.update { it.copy(added = null) }
@@ -191,14 +243,16 @@ internal class AddNodeViewModel(
         reading = viewModelScope.launch {
             val read = attempt {
                 val all = nodes()
-                inlineNodes(all) to all.mapTo(HashSet()) { it.name }
+                all to all.mapTo(HashSet()) { it.name }
             }
+            // Without honk's answer the delete stays hidden; the nodes still show.
+            val manage = attempt { canManageNodes() }.getOrDefault(false)
             read.onSuccess { snapshot ->
                 val previous = catalogNodes.value
                 catalogNodes.value = snapshot
                 if (previous?.second != snapshot.second) local.value.sheet?.let { edit(it.text) }
             }
-            local.update { it.copy(readError = read.exceptionOrNull()?.errorCode()) }
+            local.update { it.copy(readError = read.exceptionOrNull()?.errorCode(), canManage = manage) }
         }
     }
 

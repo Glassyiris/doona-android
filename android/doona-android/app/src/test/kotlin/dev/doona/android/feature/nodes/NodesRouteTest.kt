@@ -1,5 +1,8 @@
 package dev.doona.android.feature.nodes
 
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -10,7 +13,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.doona.android.designsystem.rv.RvPullMotion
 import dev.doona.android.designsystem.rv.RvPullState
@@ -83,12 +86,24 @@ class NodesRouteTest {
 
         private fun read(path: String): NativeResponse = when (path) {
             "/api/v1/nodes" -> if (readsFail) NativeResponse(500, ERROR) else ok(HonkFixtures.emptyNodes.replace("\"nodes\":[]", nodes.joinToString(",", "\"nodes\":[", "]", transform = ::node)))
+
             "/api/v1/providers" -> ok("""{"providers":[${providers.joinToString(",") { provider(it) }}],"next_cursor":null}""")
+
             "/api/v1/groups" -> ok("""[{"id":"$group","name":"$name"}]""")
+
             "/api/v1/groups/$group" -> ok(groupBody())
+
             "/api/v1/rules" -> ok("""{"generation_id":"1","rules":[],"fallback":{"outbound":"$fallback","source":null}}""")
+
             "/api/v1/operations/op-probe" -> ok(succeeded("""{"results":[]}"""))
+
+            "/api/v1/x-honk/nodes/$TOKYO/share-link" -> {
+                shared += TOKYO
+                ok("""{"link":"$LINK"}""")
+            }
+
             "/api/v1/operations/op-refresh" -> ok(succeeded(provider(providers.first())))
+
             else -> NativeResponse(404, ERROR)
         }
 
@@ -149,6 +164,7 @@ class NodesRouteTest {
     @Volatile private var readsFail = false
 
     private val tested = CopyOnWriteArrayList<String>()
+    private val shared = CopyOnWriteArrayList<String>()
     private val updated = CopyOnWriteArrayList<String>()
 
     private fun viewModel(api: NativeApi, io: CoroutineDispatcher = Dispatchers.Unconfined) = NodesViewModel(api, io, CoreNodePlaces, clock = { NOW }).also { it.load() }
@@ -444,7 +460,14 @@ class NodesRouteTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("Tokyo 01").onFirst().performTouchInput { longClick() }
         compose.waitForIdle()
-        compose.onNodeWithText("Copy share link").assertExists().assertHasNoClickAction()
+        // The link is asked for only on the tap, and goes to the clipboard marked sensitive.
+        assertTrue(shared.isEmpty())
+        compose.onNodeWithText("Copy share link").performClick()
+        compose.waitUntil(5_000) { clipboard().hasPrimaryClip() }
+        assertEquals(listOf(TOKYO), shared.toList())
+        val clip = clipboard().primaryClip!!
+        assertEquals(LINK, clip.getItemAt(0).text)
+        assertTrue(clip.description.extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
         // The picker's 訂閱 row: 更新 updates that subscription.
         pull = true
         compose.waitForIdle()
@@ -532,11 +555,15 @@ class NodesRouteTest {
         compose.onNodeWithText("Tokyo 01").assertDoesNotExist()
     }
 
+    private fun clipboard() = ApplicationProvider.getApplicationContext<Context>().getSystemService(ClipboardManager::class.java)
+
     private companion object {
         const val HINT = "Your pick becomes the main node"
         const val MAIN = "g-Proxy"
         const val NOW = 1_764_000_000_000L
         const val NODE_PROBE = """{"type":"node","node_id":"n-jp"}"""
+        const val TOKYO = "n-jp"
+        const val LINK = "vless://uuid@tokyo.example.net:443#tokyo"
         const val ERROR = """{"error":{"code":"conflict","message":"The request conflicts with the current state."},"request_id":"request-1"}"""
         val SAMPLE = listOf(N("n-jp", "🇯🇵 Tokyo 01"), N("n-odd", "🦄 Osaka 02"), N("n-apple", "🍎"))
 

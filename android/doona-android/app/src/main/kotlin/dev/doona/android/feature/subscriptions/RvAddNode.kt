@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
@@ -31,7 +32,9 @@ import dev.doona.android.designsystem.rv.RvTextField
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvNode
+import dev.doona.android.feature.nodes.ui.LocalRvRowActions
 import dev.doona.android.feature.nodes.ui.RvNodePickRow
+import dev.doona.android.feature.nodes.ui.RvRowActions
 
 /** What 訂閱's 組態內 card and 新增節點's sheet ask for. */
 internal class RvInlineActions(
@@ -46,6 +49,9 @@ internal class RvInlineActions(
     val viewGroups: () -> Unit = {},
     val pick: (String) -> Unit = {},
     val retryGroups: () -> Unit = {},
+    val tab: (Boolean) -> Unit = {},
+    val nameChain: (String) -> Unit = {},
+    val hop: (String) -> Unit = {},
 )
 
 /**
@@ -70,24 +76,31 @@ internal fun RvInlineCard(nodes: List<RvNode>, actions: RvInlineActions) {
  * 新增節點's sheet (panel s1125f-addnode-sheet), the library's confirm sheet: what to paste, the clipboard's row while the
  * field is empty and the clipboard may hold a link, the link field (up to [LINK_LINES] lines that wrap, then it scrolls
  * inside; one link per line) with what it will add or why it cannot; once it can add, 加入群組, honk's groups to check
- * for the new nodes; then 新增 and 取消. 新增 waits for an add already sent.
+ * for the new nodes; then 新增 and 取消. 新增 waits for an add already sent. The 鏈式節點 tab asks for the chain's name and
+ * its hops, picked in order from [hopNodes] ([ChainHops]).
  */
 @Composable
-internal fun RvAddNodeSheet(sheet: RvAddNodeSheet?, actions: RvInlineActions, readFailure: RvNotice? = null) {
+internal fun RvAddNodeSheet(sheet: RvAddNodeSheet?, actions: RvInlineActions, readFailure: RvNotice? = null, hopNodes: List<RvNode> = emptyList()) {
     val title = stringResource(R.string.rv_addnode)
     val check = sheet?.check ?: RvAddNodeCheck.None
+    val chain = sheet?.chain == true
     RvConfirmSheet(
         visible = sheet != null,
         title = title,
-        body = stringResource(R.string.rv_addnode_help),
+        body = stringResource(if (chain) R.string.rv_addnode_chain_help else R.string.rv_addnode_help),
         confirm = stringResource(R.string.rv_add_import),
         dismiss = stringResource(R.string.rv_cancel),
         onConfirm = actions.confirmAdd,
         onDismiss = actions.close,
-        confirmEnabled = check.addable && sheet?.adding != true,
+        confirmEnabled = (if (chain) sheet.chainReady else check.addable) && sheet?.adding != true,
         extra = {
-            // honk-gap:hops-exit
-            RvSegmented(listOf(stringResource(R.string.rv_sub_link), stringResource(R.string.rv_node_chain)), 0, {}, disabledIndex = 1)
+            RvSegmented(listOf(stringResource(R.string.rv_sub_link), stringResource(R.string.rv_node_chain)), if (chain) 1 else 0, { actions.tab(it == 1) })
+            if (chain) {
+                ChainHops(sheet, hopNodes, actions)
+                readFailure?.let { RvBanner(it) }
+                if (sheet.chainReady && sheet.groups.isNotEmpty()) GroupPicks(sheet, actions.pick)
+                return@RvConfirmSheet
+            }
             // As 新增訂閱's form: the clipboard's row, then the field a little below it.
             if (sheet?.clipboard == true && sheet.text.isEmpty()) {
                 RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_content_paste) }, stringResource(R.string.rv_add_clipboard), null, onClick = actions.paste) }
@@ -144,6 +157,46 @@ private fun GroupPicks(sheet: RvAddNodeSheet, pick: (String) -> Unit) {
                     { pick(group.name) },
                     enabled = group.enabled && !sheet.adding,
                     titleKeepWords = false,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 鏈式節點's form: the chain's name, then [hopNodes] as the node picker's rows; a tap makes a node the next hop (its line
+ * says which, entry first) or no longer one. Past the last hop honk takes, the other rows take no tap.
+ */
+@Composable
+private fun ChainHops(sheet: RvAddNodeSheet, hopNodes: List<RvNode>, actions: RvInlineActions) {
+    Column(Modifier.padding(top = RvSpace.tight)) {
+        RvTextField(
+            sheet.name,
+            actions.nameChain,
+            stringResource(R.string.rv_sub_name),
+            error = when {
+                sheet.nameTaken -> stringResource(R.string.rv_node_name_taken)
+                !sheet.nameFits -> stringResource(R.string.rv_sub_name_invalid)
+                else -> error(sheet.check)
+            },
+            enabled = !sheet.adding,
+        )
+    }
+    if (hopNodes.isEmpty()) return
+    // The picker's rows with no menu; once every hop is chosen only a chosen one takes a tap.
+    val full = sheet.hops.size >= CHAIN_HOPS.last
+    CompositionLocalProvider(LocalRvRowActions provides RvRowActions(carried = if (full) sheet.hops.toSet() else null)) {
+        RvCard(Modifier.padding(top = RvSpace.gutter)) {
+            hopNodes.forEachIndexed { order, node ->
+                val at = sheet.hops.indexOf(node.id)
+                RvNodePickRow(
+                    node,
+                    stringResource(node.place.label),
+                    current = at >= 0,
+                    order = order,
+                    onPick = actions.hop,
+                    onDetail = actions.hop,
+                    lead = if (at >= 0) stringResource(R.string.rv_node_hop, at + 1) else null,
                 )
             }
         }

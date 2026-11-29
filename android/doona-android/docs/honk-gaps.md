@@ -16,8 +16,7 @@ The owner approved these capabilities. A proposed route or payload below is not 
 
 | ID | Sites | Current behavior and wiring condition |
 | --- | --- | --- |
-| hops-exit | `feature/nodes/RvNodeDetail.kt` `feature/policies/RvGroupEditPage.kt` `feature/subscriptions/RvAddNode.kt` | Support chain creation and deletion, `hops` on nodes and `exit` on groups. Enable the chain tab and populate both rows when honk supports them. |
-| node-host | `feature/model/HonkNodes.kt` `feature/nodes/RvNodeDetail.kt` | Server, port and TLS are unknown. Map `server`, `port` and `tls` from node endpoints, not `stream_transport`. |
+| hops-exit | `feature/policies/RvGroupEditPage.kt` | Chains are added, shown and deleted; a group's `exit` is not shown or edited yet. Populate the exit row from the group read and write it through PATCH /groups/{id}/config. |
 | local-network | `feature/subscriptions/SubscriptionImports.kt` `feature/nodes/NodesViewModel.kt` `feature/policies/PoliciesViewModel.kt` `feature/policies/GroupViewModel.kt` | Literal addresses can be checked before import, and before a manual refresh of a subscription fetched by the `direct` route. Native imports and refreshes need a `local_network` denial for hostnames and routes through a group; probes need that cause per member. After a grant, retry only the affected import, refresh or probe. |
 | daily-usage | `designsystem/rv/RvUsageChart.kt` `feature/activity/ActivityModel.kt` `feature/activity/RvHomeCards.kt` `feature/stats/RvStatsCards.kt` `feature/stats/RvStatsScreen.kt` `feature/stats/StatsMapping.kt` | Keep the empty charts and unavailable counts. Persist usage in honk's state database. Proposed `/runtime/usage` hour buckets carry a timestamp, uploaded and downloaded bytes, and a connection count. Sum them by local date on the phone. |
 | conn-uid | `feature/connections/ConnectionsModel.kt` `feature/connections/RvConnectionDetailScreen.kt` `feature/connections/RvConnectionsScreen.kt` | Honk needs the connection owner UID from the embedder; the proposed connection field is nullable `owner_uid`. Resolve it to app labels, icons and filters. A process name alone cannot identify a package. |
@@ -29,8 +28,6 @@ The owner approved these capabilities. A proposed route or payload below is not 
 | --- | --- | --- |
 | rule-bytes | `feature/activity/ActivityModel.kt` `feature/activity/RvActivityOutbound.kt` `feature/policies/HonkRuleText.kt` `feature/policies/RvPolicyParts.kt` | Activity and Policies have no per-rule byte totals. Populate them from rule counters, not the session totals. |
 | traffic-1h | `feature/traffic/RvTrafficModel.kt` `feature/traffic/RvTrafficScreen.kt` `feature/traffic/TrafficModel.kt` | Longer ranges and peaks use only the available samples. They need history or peak measurements covering the requested interval. |
-| node-address | `feature/report/RvReportScreen.kt` `report/HonkReport.kt` | The report cannot include endpoints and the disclosure switch is disabled. Include reported addresses only with explicit disclosure. |
-| node-share | `feature/model/HonkNodes.kt` `feature/nodes/NodesRoute.kt` `feature/nodes/ui/RvRowMenus.kt` `feature/subscriptions/SubscriptionsRoutes.kt` | Copy link stays disabled until a node can export a share link. The create-node route imports links; it cannot export them. Never log the link. |
 | score-evidence | `feature/nodes/ui/RvScoreCard.kt` `feature/policies/RvGroupPage.kt` `feature/stats/StatsMapping.kt` `feature/stats/RvStatsScoreCard.kt` | Show the live TCP and UDP choices. The proposed `runtime.score` trial counters and per-member coverage describe comparisons and outcomes that the winners alone cannot supply. |
 
 ## Proposals and other client gaps

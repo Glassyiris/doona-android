@@ -83,4 +83,7 @@
     <string name="rv_node_delete_body">節點會從組態內與它所在的群組移除。</string>
     <string name="rv_subs_add_subscription">訂閱</string>
     <string name="rv_subs_add_node">節點</string>
+    <string name="rv_addnode_chain_help">依序選兩到四個節點，從入口節點到出口節點。</string>
+    <string name="rv_node_hop">第 %1$d 跳</string>
+    <string name="rv_node_name_taken">已有同名的節點。</string>
 </resources>

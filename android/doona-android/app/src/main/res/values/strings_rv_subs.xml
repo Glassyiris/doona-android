@@ -93,4 +93,7 @@
     <string name="rv_node_delete_body">The node leaves the configuration and every group it is in.</string>
     <string name="rv_subs_add_subscription">Subscription</string>
     <string name="rv_subs_add_node">Node</string>
+    <string name="rv_addnode_chain_help">Pick two to four nodes in order, from the entry node to the exit node.</string>
+    <string name="rv_node_hop">Hop %1$d</string>
+    <string name="rv_node_name_taken">A node already has this name.</string>
 </resources>

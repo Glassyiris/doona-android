@@ -68,13 +68,14 @@ internal data class NodesUi(
 )
 
 /**
- * An action that failed, with honk's reason: a node switch, a latency test, the read of the nodes, or a row menu's update
- * or deletion of a subscription. [subject] is its display name on an update; [providerId] is the retry target.
+ * An action that failed, with honk's reason: a node switch, a latency test, the read of the nodes, a row menu's update
+ * or deletion of a subscription, or its copy of a node's share link. [subject] is its display name on an update;
+ * [providerId] is the retry target.
  */
 @Immutable
 internal data class NodesFailure(val action: NodesAction, val code: ErrorCode, val subject: String? = null, val providerId: String? = null)
 
-internal enum class NodesAction { Select, Test, Read, Update, Remove }
+internal enum class NodesAction { Select, Test, Read, Update, Remove, Share }
 
 /**
  * The pages' state from honk's [nodes] (in honk's order), its [providers] and the [main] group, with each node placed by

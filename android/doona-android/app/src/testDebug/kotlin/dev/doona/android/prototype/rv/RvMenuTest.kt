@@ -133,7 +133,7 @@ class RvMenuTest {
         longPress(imported.name)
         compose.onNodeWithText(rvText(R.string.rv_menu_details)).performClick()
         compose.mainClock.advanceTimeBy(RvMotion.PUSH_MS * 2L)
-        compose.onNodeWithText(imported.host, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(checkNotNull(imported.host), useUnmergedTree = true).assertExists()
     }
 
     @Test

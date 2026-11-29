@@ -9,8 +9,8 @@ import kotlin.math.roundToInt
 
 /**
  * honk's [node] as the pages show it. honk reports each node's last probe, not a series, so the history is that one
- * result: its latency, a timeout for a node honk found unavailable, none before a probe. honk's nodes carry no server,
- * port or TLS, so the node reads as not [RvNode.described] and has no share link. Its trend is the probe's latency less
+ * result: its latency, a timeout for a node honk found unavailable, none before a probe. A built-in (no provider) and a
+ * chain (its hops) have no share link. Its trend is the probe's latency less
  * the average of its last ten (owner, q-latency-trend 2026-11-26); none before ten. [providers] names the subscription
  * by id; a node added by its link ([isInline]) is 組態內. A page that has just tested the node passes that test's result as
  * [tested], which stands for the last probe.
@@ -33,17 +33,16 @@ internal fun rvNode(node: Node, providers: Map<String, Provider>, places: NodePl
         place = placed.place,
         city = placed.city,
         protocol = node.protocol?.let(::protocolName).orEmpty(),
-        // honk-gap:node-host
-        host = "",
-        port = 0,
+        host = node.server,
+        port = node.port,
         transport = node.streamTransport?.let(::transportName).orEmpty(),
-        tls = false,
+        tls = node.tls,
         subscription = if (inline) "" else providers[node.providerId]?.name.orEmpty(),
         subscriptionId = if (inline) RV_INLINE else node.providerId,
         history = history,
-        // honk-gap:node-share
-        shareable = false,
+        shareable = node.providerId != null && node.hops == null,
         trendMs = trend,
+        hops = node.hops,
     )
 }
 

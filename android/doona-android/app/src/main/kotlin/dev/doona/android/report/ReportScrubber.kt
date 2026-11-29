@@ -12,7 +12,7 @@ data class RedactionOptions(
 )
 
 /** One disclosure boundary for a report's ZIP and issue link. */
-internal class ReportScrubber(private val options: RedactionOptions) {
+internal class ReportScrubber(val options: RedactionOptions) {
     fun ownAddress(address: InetAddress): String = address.hostAddress!!.substringBefore('%')
 
     // Require a qualified name: a single label could be an opaque token.

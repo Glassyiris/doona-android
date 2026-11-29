@@ -143,6 +143,6 @@ private const val TEST_EVERY = 1_800_000L
 internal fun RvNode.shareLink(): String {
     val scheme = if (protocol == "Shadowsocks") "ss" else protocol.lowercase()
     val type = if (transport == "WebSocket") "ws" else transport.lowercase()
-    val security = if (tls) "tls" else "none"
+    val security = if (tls == true) "tls" else "none"
     return "$scheme://$host:$port?type=$type&security=$security#" + URLEncoder.encode(name, "UTF-8").replace("+", "%20")
 }

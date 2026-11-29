@@ -171,6 +171,23 @@ class AppRvAddNodeShotTest {
     @Config(qualifiers = EN)
     fun manyReadyEn() = sheet("addnode-many-ready", { paste(MANY) }, english = true)
 
+    // 鏈式節點: a name typed and two hops picked, entry first.
+    @Test
+    @Config(qualifiers = ZH)
+    fun chainLight() = sheet("addnode-chain", { chain() })
+
+    @Test
+    @Config(qualifiers = ZH)
+    fun chainDark() = sheet("addnode-chain", { chain() }, dark = true)
+
+    @Test
+    @Config(qualifiers = ZH)
+    fun chainFs200() = sheet("addnode-chain", { chain() }, fontScale = RV_FS200)
+
+    @Test
+    @Config(qualifiers = EN)
+    fun chainEn() = sheet("addnode-chain", { chain() }, english = true)
+
     // honk could not take the add: its error under the field, the sheet kept.
     @Test
     @Config(qualifiers = ZH)
@@ -388,6 +405,15 @@ class AppRvAddNodeShotTest {
         open(null)
         onNode(hasSetTextAction()).performTextReplacement(text)
         waitForIdle()
+    }
+
+    /** The 鏈式節點 tab with a name typed and Hong Kong 02 then 01 picked as its hops. */
+    private fun ComposeContentTestRule.chain() {
+        open(null)
+        onNodeWithText(string(R.string.rv_node_chain)).performClick()
+        onNode(hasSetTextAction()).performTextReplacement("HK relay")
+        tap("Hong Kong 02 IPLC")
+        tap("Hong Kong 01")
     }
 
     /** [clip] pasted and [group] checked in 加入群組. */

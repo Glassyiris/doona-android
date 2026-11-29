@@ -33,4 +33,5 @@
     <string name="rv_reason_list_too_large">The list is too large for honk to send.</string>
     <string name="rv_reason_read_failed">honk could not read it right now.</string>
     <string name="rv_sentences">%1$s %2$s</string>
+    <string name="rv_reason_no_share_link">This node\'s settings cannot be written as a share link.</string>
 </resources>

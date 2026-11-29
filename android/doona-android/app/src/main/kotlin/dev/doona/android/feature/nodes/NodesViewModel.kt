@@ -60,6 +60,9 @@ class NodesViewModel internal constructor(
     /** The node of the last one-node test (null: every group's). */
     private var lastTest: String? = null
 
+    /** The last copy of a share link, which [retry] makes again after it failed. */
+    private var lastShare: (() -> Unit)? = null
+
     /** The last pick that has not succeeded yet, with what to do once it does; [retry] makes it again after it failed. */
     private var lastPick: Pick? = null
 
@@ -177,7 +180,16 @@ class NodesViewModel internal constructor(
         }
     }
 
-    /** Runs the failed action again: the last pick, test, read, update or deletion. */
+    /**
+     * Asks honk for node [id]'s share link, only now that the user asked for it, and hands it to [put] (the clipboard);
+     * the link is kept nowhere else.
+     */
+    fun copyLink(id: String, put: (String) -> Unit) {
+        lastShare = { copyLink(id, put) }
+        viewModelScope.launch { attempt(NodesAction.Share) { put(withContext(io) { catalog.shareLink(id) }) } }
+    }
+
+    /** Runs the failed action again: the last pick, test, read, update, deletion or copy. */
     fun retry() {
         val failed = failure.value ?: return
         when (failed.action) {
@@ -186,6 +198,7 @@ class NodesViewModel internal constructor(
             NodesAction.Read -> load()
             NodesAction.Update -> failed.providerId?.let(::update)
             NodesAction.Remove -> failed.providerId?.let(::remove)
+            NodesAction.Share -> lastShare?.invoke()
         }
     }
 

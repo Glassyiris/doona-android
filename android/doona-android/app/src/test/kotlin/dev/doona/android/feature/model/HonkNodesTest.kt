@@ -1,7 +1,9 @@
 package dev.doona.android.feature.model
 
 import dev.doona.android.designsystem.rv.RvPlace
+import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.Node
+import dev.doona.android.honk.NodeList
 import dev.doona.android.honk.Provider
 import dev.doona.android.honk.nativeJson
 import org.junit.Assert.assertEquals
@@ -19,6 +21,13 @@ class HonkNodesTest {
         assertEquals(true, inline.inline)
         assertEquals(false, none.inline)
         assertEquals("s1" to "Harbor Cloud", harbor.subscriptionId to harbor.subscription)
+    }
+
+    @Test
+    fun aChainKeepsItsHopsAndNoEndpointAndHasNoShareLink() {
+        val (hk, chain) = nativeJson.decodeFromString(NodeList.serializer(), HonkFixtures.body("nodes/chain")).nodes.map { rvNode(it, emptyMap(), NOWHERE) }
+        assertEquals(listOf("example.com", 443, true, null, true), listOf(hk.host, hk.port, hk.tls, hk.hops, hk.shareable))
+        assertEquals(listOf(null, null, null, listOf("hk-01", "jp-01"), false), listOf(chain.host, chain.port, chain.tls, chain.hops, chain.shareable))
     }
 
     @Test

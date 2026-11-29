@@ -4,9 +4,13 @@ import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.net.URLEncoder
 
@@ -61,7 +65,26 @@ internal class NativeCatalog(private val api: NativeApi) {
         return created("POST", "/api/v1/nodes", body.toString(), Node.serializer())
     }
 
+    /** Adds a chain of two to four [hops], node names from entry to exit; a hop honk cannot bind fails with [ErrorCode.InvalidArgument]. */
+    suspend fun addChain(name: String, hops: List<String>): Node {
+        val body = buildJsonObject {
+            put("name", name)
+            put("hops", JsonArray(hops.map(::JsonPrimitive)))
+        }
+        return created("POST", "/api/v1/nodes", body.toString(), Node.serializer())
+    }
+
     suspend fun removeNode(id: String) = removed("/api/v1/nodes/$id")
+
+    /** Whether honk lets POST /nodes and DELETE /nodes/{id} change its configuration (`resources.nodes.can_manage`). */
+    fun canManageNodes(): Boolean =
+        api.read("GET", "/api/v1/capabilities", JsonObject.serializer())["resources"]?.jsonObject?.get("nodes")?.jsonObject?.get("can_manage")?.jsonPrimitive?.booleanOrNull == true
+
+    /**
+     * Node [id] as a share link, credentials included: never log, keep or show it. A node honk cannot write as one fails with
+     * [ErrorCode.InvalidArgument], one whose link would hold honk's listener secret with [ErrorCode.SecretInContent].
+     */
+    fun shareLink(id: String): String = api.read("GET", "/api/v1/x-honk/nodes/$id/share-link", NodeShareLink.serializer()).link
 
     fun summaries(): List<GroupSummary> = api.read("GET", "/api/v1/groups", ListSerializer(GroupSummary.serializer()))
 

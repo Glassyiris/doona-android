@@ -58,7 +58,7 @@ class ReportExportTest : ExportFixture() {
         val nodes = catalog["nodeList"]!!.jsonArray.map { it.jsonObject }
         assertEquals(listOf("node:0", "node:1", "node:2"), nodes.map { it["code"]!!.jsonPrimitive.content })
         assertEquals(listOf(0, 0, 0), nodes.map { it["provider"]!!.jsonPrimitive.int })
-        assertTrue(nodes.none { "endpoint" in it })
+        assertTrue(nodes.none { "server" in it || "port" in it })
         assertFalse("ownAddresses" in report.getValue("device").jsonObject)
         assertEquals(0, catalog["providers"]!!.jsonArray.single().jsonObject["index"]!!.jsonPrimitive.int)
         assertEquals("group:1", catalog["groups"]!!.jsonArray[0].jsonObject["tcpSelected"]!!.jsonPrimitive.content)

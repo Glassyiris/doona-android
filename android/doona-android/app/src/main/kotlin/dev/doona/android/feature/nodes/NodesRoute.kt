@@ -1,5 +1,11 @@
 package dev.doona.android.feature.nodes
 
+import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.PersistableBundle
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.doona.android.R
@@ -21,6 +28,7 @@ import dev.doona.android.designsystem.rv.RvPullDown
 import dev.doona.android.designsystem.rv.RvPullLook
 import dev.doona.android.designsystem.rv.RvPullMotion
 import dev.doona.android.designsystem.rv.RvPullState
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.RvNodeSort
@@ -211,21 +219,20 @@ private fun memberGroups(state: NodesState, onPick: (String) -> Unit): (@Composa
 /**
  * What every 節點 route gives its page: the test running ([LocalRvTesting]), the subscriptions updating
  * ([LocalRvUpdating]) and the rows' menus' actions ([LocalRvRowActions]) on [viewModel]: 設為主節點 (for a node a member
- * of the main group carries), 測試延遲, and a subscription's 更新 and 刪除. honk keeps no share link, so every node's
- * 複製分享連結 is disabled. A pull-down picker not [shown] follows no test or update, as [RvPullDown] keeps it (a busy bar
- * would run in each row).
+ * of the main group carries), 測試延遲, 複製分享連結, and a subscription's 更新 and 刪除. A pull-down picker not [shown]
+ * follows no test or update, as [RvPullDown] keeps it (a busy bar would run in each row).
  */
 @Composable
 private fun NodesLocals(viewModel: NodesViewModel, ui: NodesUi, shown: Boolean = true, content: @Composable () -> Unit) {
     val carried = ui.state.carried
-    val actions = remember(viewModel, carried) {
+    val context = LocalContext.current
+    val actions = remember(viewModel, carried, context) {
         RvRowActions(
             useNode = { viewModel.pick(it) },
             testNode = viewModel::testNode,
             updateSubscription = viewModel::update,
             deleteSubscription = viewModel::remove,
-            // honk-gap:node-share
-            noShareLinks = true,
+            copyLink = { id -> viewModel.copyLink(id, context::copySensitive) },
             carried = carried,
         )
     }
@@ -261,10 +268,23 @@ private fun nodesBanner(failure: NodesFailure, onRetry: () -> Unit) = RvNotice(
     } else {
         stringResource(failure.action.title)
     },
-    stringResource(failure.code.messageRes()),
+    stringResource(if (failure.action == NodesAction.Share) shareReason(failure.code) else failure.code.messageRes()),
     stringResource(R.string.rv_retry),
     onRetry,
 )
+
+/** Why a share link could not be copied: one fixed reason where honk cannot write the node as a link (422, 403). */
+@StringRes
+internal fun shareReason(code: ErrorCode): Int =
+    if (code == ErrorCode.InvalidArgument || code == ErrorCode.SecretInContent) R.string.rv_reason_no_share_link else code.messageRes()
+
+/** [link] on the clipboard, marked sensitive: Android masks it in its copy preview and keeps it out of suggestions. */
+@SuppressLint("InlinedApi") // Before Android 13 the extra is ignored.
+internal fun Context.copySensitive(link: String) {
+    val clip = ClipData.newPlainText(null, link)
+    clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+    getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+}
 
 @get:StringRes
 private val NodesAction.title: Int
@@ -274,6 +294,7 @@ private val NodesAction.title: Int
         NodesAction.Read -> R.string.rv_failed_read_nodes
         NodesAction.Update -> R.string.rv_sub_failed_title
         NodesAction.Remove -> R.string.rv_failed_remove_subscription
+        NodesAction.Share -> R.string.rv_failed_copy_link
     }
 
 /** honk's network for a 套用到 row's choice; both while the row is not shown. */

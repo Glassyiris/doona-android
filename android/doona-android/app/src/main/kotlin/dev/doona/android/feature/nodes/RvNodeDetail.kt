@@ -54,6 +54,7 @@ import dev.doona.android.designsystem.rv.latencyTone
 import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.designsystem.rv.rvSharedFlag
 import dev.doona.android.feature.model.RvNode
+import dev.doona.android.feature.nodes.ui.NODE_SEPARATOR
 import dev.doona.android.feature.nodes.ui.rvNodeLine
 
 /**
@@ -201,22 +202,19 @@ private fun Figure(text: String) {
 }
 
 /**
- * Key stats: what the share link says, the subscription it came from (組態內 for a node the profile lists itself, decision
- * q-s5-inline-name) and when it was last tested. A node whose details the core has not sent ([RvNode.described]) shows a
- * dash for each of the link's facts, never a port 0 or TLS off it was not told.
+ * Key stats: the node's protocol, endpoint and transport, a chain's hops from entry to exit, the subscription it came from
+ * (組態內 for a node the profile lists itself, decision q-s5-inline-name) and when it was last tested. Each fact honk did
+ * not send is a dash, never a port 0 or TLS off it was not told.
  */
 @Composable
 private fun StatsCard(node: RvNode, lastTest: String) {
-    // honk-gap:node-host
-    val told = node.described
     RvCard {
         RvStatRow(stringResource(R.string.rv_nodes_protocol), node.protocol.ifEmpty { RV_NO_VALUE }, valueKeepWords = false)
-        RvStatRow(stringResource(R.string.rv_nodes_server), node.host.ifEmpty { RV_NO_VALUE }, valueKeepWords = false)
-        RvStatRow(stringResource(R.string.rv_nodes_port), if (told) node.port.toString() else RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_nodes_server), node.host ?: RV_NO_VALUE, valueKeepWords = false)
+        RvStatRow(stringResource(R.string.rv_nodes_port), node.port?.toString() ?: RV_NO_VALUE)
         RvStatRow(stringResource(R.string.rv_nodes_transport), node.transport.ifEmpty { RV_NO_VALUE }, valueKeepWords = false)
-        // honk-gap:hops-exit
-        RvStatRow(stringResource(R.string.rv_node_hops), RV_NO_VALUE)
-        RvStatRow(TLS, if (told) stringResource(if (node.tls) R.string.ui_on else R.string.ui_off) else RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_node_hops), node.hops?.joinToString(NODE_SEPARATOR) ?: RV_NO_VALUE, valueKeepWords = false)
+        RvStatRow(TLS, node.tls?.let { stringResource(if (it) R.string.ui_on else R.string.ui_off) } ?: RV_NO_VALUE)
         val source = if (node.inline) stringResource(R.string.rv_nodes_inline) else node.subscription.ifEmpty { RV_NO_VALUE }
         RvStatRow(stringResource(R.string.rv_nodes_subscription), source, valueKeepWords = false)
         RvStatRow(stringResource(R.string.rv_nodes_last_test), lastTest)

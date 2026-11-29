@@ -95,8 +95,11 @@ internal fun honkRuntime(runtime: JsonObject?): JsonObject? {
     }
 }
 
-/** honk's providers, groups and nodes by counts and kinds, each by its place in honk's list. */
-internal fun honkCatalog(catalog: HonkCatalog): JsonObject = buildJsonObject {
+/**
+ * honk's providers, groups and nodes by counts and kinds, each by its place in honk's list; with [endpoints] (the 節點位址
+ * switch), each listed node's server and port as honk sends them.
+ */
+internal fun honkCatalog(catalog: HonkCatalog, endpoints: Boolean): JsonObject = buildJsonObject {
     val providers = catalog.providers.withIndex().associate { it.value.id to it.index }
     val groups = catalog.groups.withIndex().associate { it.value.id to it.index }
     val nodes = catalog.nodes.withIndex().associate { it.value.id to it.index }
@@ -111,7 +114,6 @@ internal fun honkCatalog(catalog: HonkCatalog): JsonObject = buildJsonObject {
         put("tested", catalog.nodes.count { n -> n.tcp()?.latencyMs != null })
         put("failed", catalog.nodes.count { n -> n.tcp()?.state == HealthState.Unavailable })
     }
-    // honk-gap:node-address: include endpoints only when available and disclosure is enabled.
     putJsonArray("nodeList") {
         catalog.nodes.take(MAX_LISTED_NODES).forEachIndexed { i, n ->
             addJsonObject {
@@ -120,6 +122,10 @@ internal fun honkCatalog(catalog: HonkCatalog): JsonObject = buildJsonObject {
                 put("protocol", n.protocol?.takeIf(WORD::matches))
                 put("latencyMs", n.tcp()?.latencyMs?.toLong())
                 put("state", n.tcp()?.state?.name)
+                if (endpoints) {
+                    put("server", n.server)
+                    put("port", n.port)
+                }
             }
         }
     }
@@ -184,4 +190,4 @@ private val REVISION = Regex("[0-9a-f]{7,40}")
 private val TARGET = Regex("(?:aarch64|arm|armv7|x86_64|x86|i686|riscv64)-[a-z0-9_-]{1,48}")
 
 /** An engine-defined word: a state, kind or error code, never free text. */
-private val WORD = Regex("[a-z][a-z0-9_.-]{0,47}")
+internal val WORD = Regex("[a-z][a-z0-9_.-]{0,47}")

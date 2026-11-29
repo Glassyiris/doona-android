@@ -33,4 +33,5 @@
     <string name="rv_reason_list_too_large">清單太大，honk 無法傳送。</string>
     <string name="rv_reason_read_failed">honk 暫時無法讀取。</string>
     <string name="rv_sentences">%1$s%2$s</string>
+    <string name="rv_reason_no_share_link">這個節點的設定無法寫成分享連結。</string>
 </resources>

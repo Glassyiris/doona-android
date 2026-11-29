@@ -30,8 +30,7 @@ class ReportRedactionTest : ExportFixture() {
         val defaults = RedactionOptions()
         val cases = listOf(
             defaults to listOf(PACKAGE),
-            // honk names no node's server, so this switch has nothing in the report to show.
-            defaults.copy(showNodeEndpoints = true) to listOf(PACKAGE),
+            defaults.copy(showNodeEndpoints = true) to listOf(ENDPOINT, PACKAGE),
             defaults.copy(showOwnAddresses = true) to listOf(OWN_IP, PACKAGE),
             defaults.copy(showVisitedDomains = true) to listOf(VISITED, PACKAGE),
             defaults.copy(showAppNames = false) to emptyList(),
@@ -138,7 +137,8 @@ class ReportRedactionTest : ExportFixture() {
         assertTrue(appText.trimEnd() in files.getValue("crash/$appCrash"))
         val draft = draft(result)
         assertTrue(ACTION in draft)
-        val zipText = files.values.joinToString("\n")
+        // 節點位址 shows each node's server as its own field; names and ids that hold one stay private.
+        val zipText = files.values.joinToString("\n").replace(Regex("\"server\": \"[^\"]*\""), "")
         val planted = secrets + listOf(sub, credential, token, addressHost, "%42", "app-crash-token")
         assertEquals("exported planted secrets", emptyList<String>(), planted.filter { it in zipText || it in draft })
     }
@@ -147,7 +147,7 @@ class ReportRedactionTest : ExportFixture() {
 
     companion object {
         private const val ACTION = "command=start phase=complete outcome=failed code=Internal"
-        private const val ENDPOINT = "node-1.example.net:443"
+        private const val ENDPOINT = "\"server\": \"hk1.edge-example.org\""
         private const val OWN_IP = "192.0.2.84"
         private const val VISITED = "visited.example"
         private const val PACKAGE = "org.example.browser"
