@@ -31,8 +31,11 @@ internal fun NativeApi.expect(
     body: String? = null,
     conflict: ErrorCode = ErrorCode.Busy,
     headers: Map<String, String> = emptyMap(),
-): String {
-    val response = call(method, path, body, headers)
+): String = call(method, path, body, headers).expectOk(method, path, conflict)
+
+/** This reply's body when it is 2xx; otherwise the [EngineException] [expect] throws for [method] [path]. */
+internal fun NativeResponse.expectOk(method: String, path: String, conflict: ErrorCode = ErrorCode.Busy): String {
+    val response = this
     if (response.status in 200..299) return response.body
     val error = runCatching { nativeJson.parseToJsonElement(response.body).jsonObject["error"]?.jsonObject }.getOrNull()
     val details = error?.get("details") as? JsonObject

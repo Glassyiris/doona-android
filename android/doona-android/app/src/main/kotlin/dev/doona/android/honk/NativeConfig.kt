@@ -37,10 +37,7 @@ internal class NativeConfig(private val api: NativeApi) {
         val path = "/api/v1/x-honk/config/export" + if (archive) "?kind=archive" else ""
         val response = api.call("GET", path, null)
         if (archive && response.status == 403) throw EngineException(ErrorCode.SecretInContent)
-        // The reply already in hand, read as every other call's: no second request.
-        return object : NativeApi {
-            override fun call(method: String, path: String, body: String?, headers: Map<String, String>) = response
-        }.expect("GET", path)
+        return response.expectOk("GET", path)
     }
 
     /**
