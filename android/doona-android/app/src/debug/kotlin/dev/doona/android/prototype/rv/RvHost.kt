@@ -1,6 +1,5 @@
 package dev.doona.android.prototype.rv
 
-import android.os.Trace
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -138,10 +137,7 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, options: RvMot
             holder.SaveableStateProvider(shown.last()) {
                 val shared = RvShared(this@SharedTransitionLayout, this, rvPopMs(options.push))
                 CompositionLocalProvider(LocalRvTabEntry provides entering, LocalRvShared provides shared) {
-                    // A page's composition is a section of its own in a Perfetto trace.
-                    Trace.beginSection(TRACE_PAGE)
                     page(shown.last())
-                    Trace.endSection()
                 }
             }
         }
@@ -171,7 +167,6 @@ private fun AnimatedContentTransitionScope<List<String>>.back(options: RvMotionO
     else -> rvBackPreview(motion, margin, edge)
 }
 
-private const val TRACE_PAGE = "RvPage"
 
 /** [RvFrames]' name for the move from [from] to [to]: `tab`, or `push-` or `pop-` and the route of the page that moves. */
 private fun stackGesture(from: List<String>, to: List<String>): String = when {

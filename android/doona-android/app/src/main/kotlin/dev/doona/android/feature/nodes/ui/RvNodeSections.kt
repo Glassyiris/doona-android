@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -19,9 +20,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntSize
@@ -204,18 +205,20 @@ internal fun RvNodePickRow(
     pickInMenu: Boolean = true,
 ) {
     val inUse = stringResource(R.string.rv_nodes_in_use)
-    // A node no member of the main group carries cannot be picked: its row is faded and a tap picks nothing.
+    // A node no member of the main group carries cannot be picked: its row is faded and is no button. Its long press,
+    // its menu's TalkBack actions and its info mark stay.
     val canPick = !pickInMenu || LocalRvRowActions.current.canPick(node.id)
-    val fade = if (canPick) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }.semantics { disabled() }
     // Each row is a layer of its own: a row composed after the others records itself, not the whole card again.
     RvMenuAnchor(rvNodeMenu(node, current, onPick.takeIf { pickInMenu }, onDetail), Modifier.graphicsLayer {}) { menu, actions ->
+        val longPress = menu ?: { onDetail(node.id) }
+        val fade = if (canPick) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }.pointerInput(node.id) { detectTapGestures(onLongPress = { longPress() }) }
         RvRow(
             { if (mark != null) mark(current) else RvNodeDisc(node, RvNodesSize.rowFlag, Modifier.rvSharedFlag(node.id), current = current) },
             title,
             rvNodeLine(lead, node.protocol, label),
             fade.then(if (current) Modifier.semantics { stateDescription = inUse } else Modifier).then(actions),
-            onClick = { if (canPick) onPick(node.id) },
-            onLongClick = menu ?: { onDetail(node.id) },
+            onClick = { onPick(node.id) }.takeIf { canPick },
+            onLongClick = longPress,
             titleKeepWords = false,
         ) { RvNodeTrailing(node, order, onDetail) }
     }

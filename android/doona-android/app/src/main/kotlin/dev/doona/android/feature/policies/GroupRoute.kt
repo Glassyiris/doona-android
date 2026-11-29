@@ -66,7 +66,7 @@ internal fun GroupRoute(viewModel: GroupViewModel, groupId: String, onBack: () -
 
         failure?.action == GroupAction.Read -> GroupUnread(groupId.removePrefix(GROUP_ID_PREFIX), onBack, groupBanner(failure, viewModel::retry))
 
-        ui.loading && seen != null -> RvGroupPage(seen, RvGroupActions(onBack, tap = {}, detail = onNodeDetail, apart = null, apply = null, test = null, edit = onEdit))
+        ui.loading && seen != null -> RvGroupPage(seen, RvGroupActions(onBack, tap = null, detail = onNodeDetail, apart = null, apply = null, test = null, edit = onEdit))
 
         ui.loading -> RvGroupSkeleton(groupId.removePrefix(GROUP_ID_PREFIX), onBack)
 

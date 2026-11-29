@@ -1,6 +1,5 @@
 package dev.doona.android.designsystem.rv
 
-import android.os.Trace
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
@@ -279,8 +278,6 @@ internal fun RvSearchField(
     hint: String = stringResource(R.string.rv_search_nodes),
     onClose: (() -> Unit)? = null,
 ) {
-    // Its composition, the text field's first one included, is a section of its own in a Perfetto trace.
-    Trace.beginSection(TRACE_FIELD)
     val colors = Rv.colors
     val keyboard = LocalSoftwareKeyboardController.current
     val search = remember { SearchKey() }
@@ -331,7 +328,6 @@ internal fun RvSearchField(
             ) { RvGlyph(R.drawable.rv_sym_close, RvChrome.searchGlyph, colors.textSecondary) }
         }
     }
-    Trace.endSection()
 }
 
 /** Whether the search key, not back, is what hides the keyboard: the results stay. */
@@ -424,4 +420,3 @@ internal fun RvBackDisc(onBack: () -> Unit, modifier: Modifier = Modifier) {
     ) { RvGlyph(R.drawable.rv_sym_arrow_back, RvChrome.controlGlyph, colors.text) }
 }
 
-private const val TRACE_FIELD = "RvSearchField"

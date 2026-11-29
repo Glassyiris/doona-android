@@ -69,7 +69,10 @@ import dev.doona.android.feature.nodes.ui.matches
 import dev.doona.android.feature.nodes.ui.rememberRvNodeTitles
 import dev.doona.android.feature.nodes.ui.rvNodeChips
 
-/** A group page's taps: back, a node's row ([tap]) and its detail ([detail]), the switch, 套用到, and 測試群組; the last three are off when null. */
+/**
+ * A group page's taps: back, a node's row ([tap]; null where a tap chooses nothing, and a node's row opens its detail) and
+ * its detail ([detail]), the switch, 套用到, and 測試群組; the last three are off when null.
+ */
 internal class RvGroupActions(
     val back: () -> Unit = {},
     val tap: ((String) -> Unit)? = {},
@@ -146,6 +149,9 @@ internal fun RvGroupPage(
     val open = sources.size <= RV_SECTIONS_OPEN_UP_TO
     // Score chooses the nodes, so a tap on one opens its detail rather than choose it.
     val pickNode = if (content.score) actions.detail else actions.tap
+    // A group whose nodes take no tap while the page can act picks by itself (the samples' Auto groups); a page with no
+    // actions yet (drawn from the cache) is drawn as it will be once read, its controls disabled.
+    val picksItself = actions.tap == null && actions.apart != null
     val edit = stringResource(R.string.rv_menu_edit)
     RvScrollPage(
         name,
@@ -157,12 +163,12 @@ internal fun RvGroupPage(
     ) { titleBlock ->
         RvPageHeader(name, titleBlock, insets, caption = {
             Caption(group, content.score)
-            if (actions.tap == null && group.kind == RvGroupKind.Auto) RvCaption(stringResource(R.string.rv_policy_auto_note))
+            if (picksItself && group.kind == RvGroupKind.Auto) RvCaption(stringResource(R.string.rv_policy_auto_note))
         })
         RvGutter(banner = banner) {
             NetworkCard(choice, content.tcpLeaf, content.udpLeaf, actions.detail, rows = !content.score, onApart = actions.apart?.let { apart -> { apart(!it.apart) } })
             if (content.score) ScoreCards(content, actions.detail)
-            if (choice.apart && !content.score && actions.tap != null) RvApplyCard(content.apply, actions.apply)
+            if (choice.apart && !content.score && !picksItself) RvApplyCard(content.apply, actions.apply)
             if (group.groups.isNotEmpty()) MemberGroupsCard(group.groups, choice, content.score, actions.tap)
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = RvSpace.gutter)) {

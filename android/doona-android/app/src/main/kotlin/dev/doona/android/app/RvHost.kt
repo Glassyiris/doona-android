@@ -1,6 +1,5 @@
 package dev.doona.android.app
 
-import android.os.Trace
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
@@ -97,7 +96,7 @@ private fun rvKeyed(key: NavKey, entry: NavEntry<NavKey>): NavEntry<NavKey> = Na
 
 /**
  * Gives each page the shared-element scopes of [layout] and its own coming and going, and [LocalRvTabEntry] to the
- * page a tab switch brings in; each page's composition is a section of its own in a Perfetto trace.
+ * page a tab switch brings in.
  */
 private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) = NavEntryDecorator<NavKey> { entry ->
     val shared = RvShared(layout, LocalNavAnimatedContentScope.current, RvMotion.PUSH_MS)
@@ -109,9 +108,7 @@ private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) =
     }
     if (key != null) DisposableEffect(key) { onDispose { moves.left(key) } }
     CompositionLocalProvider(LocalRvShared provides shared, LocalRvTabEntry provides from) {
-        Trace.beginSection(TRACE_PAGE)
         entry.Content()
-        Trace.endSection()
     }
 }
 
@@ -177,4 +174,3 @@ private fun MutableList<NavKey>.popShown(moves: RvTabMoves) {
     moves.show(top, on)
 }
 
-private const val TRACE_PAGE = "RvPage"

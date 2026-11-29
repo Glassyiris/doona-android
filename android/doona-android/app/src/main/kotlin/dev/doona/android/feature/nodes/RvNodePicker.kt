@@ -1,6 +1,5 @@
 package dev.doona.android.feature.nodes
 
-import android.os.Trace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.core.os.trace
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.LocalRvShown
@@ -137,9 +137,7 @@ internal fun RvNodePicker(
         RvFrames.end(SEARCH_GESTURE)
         // One frame later the field is placed and can take the focus.
         withFrameNanos {}
-        Trace.beginSection(TRACE_FOCUS)
-        focus.requestFocus()
-        Trace.endSection()
+        trace(TRACE_FOCUS) { focus.requestFocus() }
     }
     val bottom = if (searchPage) insets.union(WindowInsets.ime) else insets
     val scroll = rememberScrollState()
