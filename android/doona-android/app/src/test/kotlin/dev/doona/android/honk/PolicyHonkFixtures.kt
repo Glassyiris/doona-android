@@ -3,6 +3,7 @@ package dev.doona.android.honk
 import dev.doona.android.engine.fake.RvSampleConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -56,15 +57,42 @@ internal object PolicyHonkFixtures {
 
     /**
      * [rvSample] on the configuration pages' six-file tree (config/rv-config, the sample config of p14) with its nine
-     * revisions; honk's check passes, a write of rules/cn.dae is accepted and its reload succeeds.
+     * revisions in honk's db store, which names them; honk's check passes, a write of rules/cn.dae or a new file is
+     * accepted and its reload succeeds. Revision 8 differs from the head in one line of the entry, as the approved
+     * revision page shows it.
      */
     fun configTree(): FakeHonk = rvSample().apply {
+        on("GET", "/api/v1/capabilities", 200, HonkFixtures.body("capabilities/db-store"))
         on("GET", "/api/v1/config", 200, HonkFixtures.body("config/rv-config"))
         on("GET", "/api/v1/x-honk/config/export", 200, RvSampleConfig.exported)
+        on("GET", "/api/v1/x-honk/config/export?kind=archive", 200, RvSampleConfig.exported)
         on("GET", "/api/v1/x-honk/config/revisions", 200, HonkFixtures.body("revisions/rv-config"))
+        on("GET", "/api/v1/x-honk/config/revisions/9", 200, configRevision(9) { it })
+        on("GET", "/api/v1/x-honk/config/revisions/8", 200, configRevision(8) { it.replace("    filter: name(keyword: 'JP')", "    filter: name(keyword: 'US')") })
+        on("POST", "/api/v1/config/sources", 202, HonkFixtures.body("config-replace/queued"))
         on("POST", "/api/v1/config/validate", 200, HonkFixtures.body("config-validate/valid"))
         on("PUT", "/api/v1/config/sources/source-f4", 202, HonkFixtures.body("config-replace/queued"))
         on("POST", "/api/v1/x-honk/config/revisions/8/activate", 202, HonkFixtures.body("config-replace/queued"))
         on("GET", "/api/v1/operations/op-config-01", 200, HonkFixtures.body("operations/reload-complete").replace("op-01HZX4K8W7", "op-config-01"))
+    }
+
+    /** `GET /x-honk/config/revisions/{number}` of [configTree]: the row of revisions/rv-config with the tree's files, [edit] given each text. */
+    private fun configRevision(number: Int, edit: (String) -> String): String {
+        val row = Json.parseToJsonElement(HonkFixtures.body("revisions/rv-config")).jsonObject.getValue("revisions").jsonArray.map { it.jsonObject }
+            .first { it.getValue("revision").jsonPrimitive.content == number.toString() }
+        val sources = Json.parseToJsonElement(HonkFixtures.body("config/rv-config")).jsonObject.getValue("sources").jsonArray.map { it.jsonObject }
+        val ids = sources.map { it.getValue("id").jsonPrimitive.content }
+        val files = sources.map { source ->
+            val parent = source["parent_source_id"]?.jsonPrimitive?.takeUnless { it is JsonNull }?.content
+            JsonObject(
+                mapOf(
+                    "path" to source.getValue("path"),
+                    "sha256" to source.getValue("content_sha256"),
+                    "parent" to (parent?.let { JsonPrimitive(ids.indexOf(it)) } ?: JsonNull),
+                    "content" to JsonPrimitive(edit(source.getValue("content").jsonPrimitive.content)),
+                ),
+            )
+        }
+        return JsonObject(row + ("files" to JsonArray(files))).toString()
     }
 }

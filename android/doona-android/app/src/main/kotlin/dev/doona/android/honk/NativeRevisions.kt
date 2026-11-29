@@ -5,6 +5,9 @@ import dev.doona.android.R
 import dev.doona.android.engine.ErrorCode
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 
 /**
  * honk's configuration db (`--store db`): every activated configuration is a revision, and a configuration honk rejects
@@ -14,6 +17,15 @@ import kotlinx.serialization.Serializable
 internal class NativeRevisions(private val api: NativeApi) {
     /** Newest first, without content (`GET /x-honk/config/revisions`). */
     fun revisions(): HonkRevisions = api.read("GET", "/api/v1/x-honk/config/revisions", HonkRevisions.serializer())
+
+    /** One revision with its stored [HonkRevision.files], listener secrets masked (`GET /x-honk/config/revisions/{number}`). */
+    fun revision(number: Long): HonkRevision = api.read("GET", "/api/v1/x-honk/config/revisions/$number", HonkRevision.serializer())
+
+    /** Names [revision] [name], or takes its name away for null; the head stays where it is. */
+    fun rename(revision: Long, name: String?) {
+        val body = buildJsonObject { put("name", name?.let(::JsonPrimitive) ?: JsonNull) }.toString()
+        api.expect("PATCH", "/api/v1/x-honk/config/revisions/$revision", body)
+    }
 
     /**
      * Activates [revision] and waits for honk's reload; honk records it as a new revision. A revision honk no longer
@@ -69,6 +81,9 @@ internal class HonkRevision(
     val name: String? = null,
     val files: List<HonkRevisionFile> = emptyList(),
 )
+
+/** A name honk takes for a revision: 1 to 128 characters, none of them a control character. */
+internal fun revisionNameAccepted(name: String): Boolean = name.codePointCount(0, name.length) in 1..128 && name.none(Char::isISOControl)
 
 @Serializable
 internal class HonkRevisionSource(val path: String, val sha256: String)

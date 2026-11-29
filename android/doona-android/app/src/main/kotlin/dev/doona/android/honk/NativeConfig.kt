@@ -1,10 +1,16 @@
 package dev.doona.android.honk
 
+import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -15,8 +21,41 @@ import kotlinx.serialization.json.putJsonArray
 internal class NativeConfig(private val api: NativeApi) {
     fun config(): HonkConfig = api.read("GET", "/api/v1/config", HonkConfig.serializer())
 
-    /** The accepted files inlined into one document, listener secrets left out (`GET /x-honk/config/export`). */
-    fun export(): String = api.expect("GET", "/api/v1/x-honk/config/export")
+    /** What honk lets the app change in its files (`GET /capabilities`). */
+    fun capabilities(): HonkConfigCapabilities {
+        val resources: JsonElement = nativeJson.parseToJsonElement(api.expect("GET", "/api/v1/capabilities")).jsonObject.getValue("resources")
+        fun flag(vararg keys: String) = keys.fold<String, JsonElement?>(resources) { at, key -> (at as? JsonObject)?.get(key) }?.jsonPrimitive?.booleanOrNull == true
+        return HonkConfigCapabilities(flag("config", "writable") && flag("config", "create"), flag("x-honk", "config_revision", "can_rename"))
+    }
+
+    /**
+     * The accepted files inlined into one `.dae` document (`GET /x-honk/config/export`), node credentials and subscription
+     * URLs kept; an [archive] keeps the listener secrets too, which honk refuses to a caller that has not signed in:
+     * [ErrorCode.SecretInContent].
+     */
+    fun export(archive: Boolean = false): String {
+        val path = "/api/v1/x-honk/config/export" + if (archive) "?kind=archive" else ""
+        val response = api.call("GET", path, null)
+        if (archive && response.status == 403) throw EngineException(ErrorCode.SecretInContent)
+        // The reply already in hand, read as every other call's: no second request.
+        return object : NativeApi {
+            override fun call(method: String, path: String, body: String?, headers: Map<String, String>) = response
+        }.expect("GET", path)
+    }
+
+    /**
+     * Adds the file at [path], relative to the entry's directory, with [content] and waits for honk's reload. honk takes it
+     * only where an include of the files already loads that path ([ErrorCode.InvalidArgument] otherwise), and never over a
+     * file that exists ([ErrorCode.Busy]).
+     */
+    suspend fun create(path: String, content: String) {
+        val body = buildJsonObject {
+            put("path", path)
+            put("content", content)
+        }.toString()
+        val accepted = api.expect("POST", "/api/v1/config/sources", body)
+        api.changed(nativeJson.decodeFromString(OperationAccepted.serializer(), accepted).href)
+    }
 
     /**
      * Replaces [source] with [content] and waits for honk's reload. A source changed since it was read fails with
@@ -76,7 +115,10 @@ internal class HonkConfigExtensions(val store: HonkStore? = null)
 @Serializable
 internal class HonkStore(val kind: String, val revision: Long? = null)
 
-/** [kind] is `main`, `include`, `subscription` or `generated`; only a [writable] source can be replaced. */
+/**
+ * [kind] is `main`, `include`, `subscription` or `generated`; only a [writable] source can be replaced. [parentId] is the
+ * source that includes it, null for the entry.
+ */
 @Serializable
 internal class HonkSource(
     val id: String,
@@ -87,7 +129,11 @@ internal class HonkSource(
     val writable: Boolean,
     @SerialName("line_count") val lineCount: Int,
     @SerialName("loaded_at") val loadedAt: String,
+    @SerialName("parent_source_id") val parentId: String? = null,
 )
+
+/** [create]: a new include can be added; [rename]: a revision can be named. */
+internal data class HonkConfigCapabilities(val create: Boolean, val rename: Boolean)
 
 /** A full check's verdict: [valid] false with at least one error among the [diagnostics]. */
 @Serializable

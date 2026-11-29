@@ -93,6 +93,9 @@ class HonkFixtureContractTest {
             { NativeRouting(api).trace(HonkTraceInput(Transport.Tcp, 443, domain = "example.com")) },
             { NativeRouting(api).trace(HonkTraceInput(Transport.Udp, 53, dstIp = "192.0.2.1")) },
             { NativeRevisions(api).activate(3) },
+            { NativeRevisions(api).rename(3, "回家前") },
+            { NativeRevisions(api).rename(3, null) },
+            { NativeConfig(api).create("rules/new.dae", "") },
         )
         val problems = writes.flatMapIndexed { index, write ->
             val before = sent.size
