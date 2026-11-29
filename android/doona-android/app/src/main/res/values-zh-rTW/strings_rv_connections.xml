@@ -22,6 +22,7 @@
     <plurals name="rv_conn_matches">
         <item quantity="other">%1$d 條連線符合</item>
     </plurals>
+    <string name="rv_conn_loading">正在載入連線…</string>
     <string name="rv_conn_empty_title">目前沒有連線</string>
     <string name="rv_conn_empty_line">新的連線會顯示在這裡。</string>
     <string name="rv_conn_none_title">沒有符合的連線</string>

@@ -24,6 +24,7 @@
         <item quantity="one">%1$d connection matches</item>
         <item quantity="other">%1$d connections match</item>
     </plurals>
+    <string name="rv_conn_loading">Loading connections…</string>
     <string name="rv_conn_empty_title">No connections</string>
     <string name="rv_conn_empty_line">New connections appear here.</string>
     <string name="rv_conn_none_title">No connection matches</string>
