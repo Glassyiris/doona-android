@@ -3,12 +3,15 @@ package dev.doona.android.feature.subscriptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -21,8 +24,10 @@ import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvBusy
 import dev.doona.android.designsystem.rv.RvCard
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
@@ -103,56 +108,77 @@ internal fun RvSubAdd(
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val phase = state.phase
+    // Done fades through from the form, which keeps drawing what it last showed (the download card) while it goes. A
+    // plain holder, since only a phase before Done changes it.
+    val last = remember { arrayOf(state) }
+    if (phase !is RvAddPhase.Done) last[0] = state
+    val form = last[0]
     RvScrollPage(
         stringResource(R.string.rv_add_subscription),
         insets,
         onBack = onBack,
         bottomAction = {
-            if (phase is RvAddPhase.Done) {
-                RvPrimaryButton(stringResource(R.string.rv_done), onBack)
-            } else {
-                val ready = urlProblem(state.link) == null && rvNameValid(state.name) && rvAgentValid(state.userAgent)
-                RvPrimaryButton(stringResource(R.string.rv_add_import), onImport, enabled = phase !is RvAddPhase.Importing && ready)
+            RvFadeThrough(phase is RvAddPhase.Done, "import-done") { done ->
+                if (done) {
+                    RvPrimaryButton(stringResource(R.string.rv_done), onBack)
+                } else {
+                    // While it imports, 匯入 is busy where it stands (decision 2026-11-30): no second import is sent.
+                    val ready = urlProblem(form.link) == null && rvNameValid(form.name) && rvAgentValid(form.userAgent)
+                    RvPrimaryButton(stringResource(R.string.rv_add_import), onImport, enabled = ready, busy = form.phase is RvAddPhase.Importing)
+                }
             }
         },
     ) { titleBlock ->
         RvLargeTitle(stringResource(R.string.rv_add_subscription), titleBlock, insets)
         val degraded = (phase as? RvAddPhase.Done)?.takeIf { it.degraded }?.let { degradedNotice(it.sub, onBack) }
         RvGutter(banner = (phase as? RvAddPhase.Failed)?.let { failure(it, onImport) } ?: degraded) {
-            if (phase is RvAddPhase.Done) Imported(phase.sub, protocols) else Form(state, onChange, onPaste)
+            RvFadeThrough(phase as? RvAddPhase.Done, "imported", alignment = Alignment.TopStart) { done ->
+                if (done != null) Imported(done.sub, protocols) else Form(form, onChange, onPaste)
+            }
         }
     }
 }
 
+/**
+ * The form: the clipboard's row, the fields, and while it imports the download card. The clipboard's row and the card
+ * come and go as rows do ([RvItems]), each with the gap beside it, so the fields move instead of jumping.
+ */
 @Composable
 private fun Form(state: RvAddState, onChange: (RvAddState) -> Unit, onPaste: () -> Unit) {
     val phase = state.phase
     val editable = phase !is RvAddPhase.Importing
-    if (state.clipboardHasLink && state.link.isEmpty()) {
-        RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_content_paste) }, stringResource(R.string.rv_add_clipboard), null, onClick = onPaste) }
+    Column(Modifier.fillMaxWidth()) {
+        RvItems(listOfNotNull(CLIPBOARD.takeIf { state.clipboardHasLink && state.link.isEmpty() }), { CLIPBOARD }) {
+            RvCard(Modifier.padding(bottom = RvSpace.cardGap)) { RvRow({ RvIconDisc(R.drawable.rv_sym_content_paste) }, stringResource(R.string.rv_add_clipboard), null, onClick = onPaste) }
+        }
+        Column(Modifier.padding(top = RvSpace.tight), verticalArrangement = Arrangement.spacedBy(RvSpace.chartGap)) {
+            RvTextField(
+                state.link,
+                { onChange(state.copy(link = it.trim())) },
+                stringResource(R.string.rv_add_link),
+                placeholder = RV_LINK_PLACEHOLDER,
+                // An empty field is not yet wrong; anything else 新增 would refuse says why.
+                error = if (urlProblem(state.link) == UrlProblem.Invalid) stringResource(R.string.rv_add_link_invalid) else null,
+                enabled = editable,
+                keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            RvTextField(
+                state.name,
+                { onChange(state.copy(name = it)) },
+                stringResource(R.string.rv_add_name),
+                error = if (rvNameValid(state.name)) null else stringResource(R.string.rv_sub_name_invalid),
+                enabled = editable,
+            )
+            RvUserAgentField(state.userAgent, { onChange(state.copy(userAgent = it)) }, stringResource(R.string.rv_add_user_agent), editable)
+        }
+        // One row whatever the download has reached: a new byte count updates the card, it does not bring another.
+        RvItems(listOfNotNull(phase as? RvAddPhase.Importing), { PROGRESS }) { Progress(it, Modifier.padding(top = RvSpace.cardGap)) }
     }
-    Column(Modifier.padding(top = RvSpace.tight), verticalArrangement = Arrangement.spacedBy(RvSpace.chartGap)) {
-        RvTextField(
-            state.link,
-            { onChange(state.copy(link = it.trim())) },
-            stringResource(R.string.rv_add_link),
-            placeholder = RV_LINK_PLACEHOLDER,
-            // An empty field is not yet wrong; anything else 新增 would refuse says why.
-            error = if (urlProblem(state.link) == UrlProblem.Invalid) stringResource(R.string.rv_add_link_invalid) else null,
-            enabled = editable,
-            keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        )
-        RvTextField(
-            state.name,
-            { onChange(state.copy(name = it)) },
-            stringResource(R.string.rv_add_name),
-            error = if (rvNameValid(state.name)) null else stringResource(R.string.rv_sub_name_invalid),
-            enabled = editable,
-        )
-        RvUserAgentField(state.userAgent, { onChange(state.copy(userAgent = it)) }, stringResource(R.string.rv_add_user_agent), editable)
-    }
-    if (phase is RvAddPhase.Importing) Progress(phase)
 }
+
+/** The keys of [Form]'s clipboard row and download card. */
+private val CLIPBOARD = Any()
+private val PROGRESS = Any()
 
 /**
  * The download so far over the bar: a 52 dp row, then the bar on the card's padding. With no length there is no bar to
@@ -160,12 +186,12 @@ private fun Form(state: RvAddState, onChange: (RvAddState) -> Unit, onPaste: () 
  * be read as a share. With no byte count the second line stays and shows a dash in its place.
  */
 @Composable
-private fun Progress(phase: RvAddPhase.Importing) {
+private fun Progress(phase: RvAddPhase.Importing, modifier: Modifier = Modifier) {
     val format = rememberRvFormat()
     // honk-gap:sub-import-progress
     val bar = Modifier.padding(start = RvSpace.rowPadding, end = RvSpace.rowPadding, bottom = RvSpace.rowPadding)
     val busy: (@Composable () -> Unit)? = if (phase.fraction == null) ({ RvBusy(Modifier.width(RvSize.busy)) }) else null
-    RvCard {
+    RvCard(modifier) {
         RvRow(
             { RvIconDisc(R.drawable.rv_stats_ic_sync) },
             stringResource(R.string.rv_add_importing),

@@ -82,7 +82,7 @@ internal enum class RvSubSheet { Rename, UserAgent, Interval, Delete }
  * [onUserAgent], and 恢復預設 sends null, back to honk's default. [cleared] says honk dropped the nodes after an edit,
  * with 立即更新. 訂閱 with the name
  * (重新命名 in a sheet with a field) and the link's host; then 刪除訂閱 alone in its card, its glyph in the error hue,
- * asking in the confirm sheet. 立即更新 floats at the bottom, disabled while [updating]. A saved name goes to [onRename], a confirmed delete to [onDelete].
+ * asking in the confirm sheet. 立即更新 floats at the bottom, busy where it stands while [updating] (decision 2026-11-30), so no second update is sent. A saved name goes to [onRename], a confirmed delete to [onDelete].
  * Before [sub] is read the page is its title over a stat row's skeleton, and the page fades in over it; a failed read
  * shows [readFailure] alone.
  */
@@ -108,7 +108,7 @@ internal fun RvSubDetail(
         title,
         insets,
         onBack = onBack,
-        bottomAction = sub?.let { { RvPrimaryButton(stringResource(R.string.rv_sub_update_now), onUpdate, enabled = !updating) } },
+        bottomAction = sub?.let { { RvPrimaryButton(stringResource(R.string.rv_sub_update_now), onUpdate, busy = updating) } },
     ) { titleBlock ->
         RvLargeTitle(title, titleBlock, insets)
         // Before the subscription is read its stat row waits under the title, and the page fades in over it under the

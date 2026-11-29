@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -192,10 +193,11 @@ class SubscriptionFlowsTest {
 
         compose.onNodeWithContentDescription(string(R.string.ui_back)).performClick()
         addFromSubscriptions()
-        // The import in flight is still the page's: it shows the import running, with no field or 新增 to start another.
+        // The import in flight is still the page's: it shows the import running, with no field to edit, and 新增 busy where
+        // it stands (decision 2026-11-30): a tap on it starts no other import.
         compose.onNodeWithText(string(R.string.rv_add_importing)).assertExists()
         compose.onAllNodes(hasSetTextAction() and isEnabled()).assertCountEquals(0)
-        compose.onAllNodes(hasText(string(R.string.rv_add_import)) and isEnabled()).assertCountEquals(0)
+        compose.onNode(hasText(string(R.string.rv_add_import)) and hasClickAction()).performClick()
 
         honk.gate!!.countDown()
         compose.waitUntil(READ_MS) { shows(string(R.string.rv_done)) }
