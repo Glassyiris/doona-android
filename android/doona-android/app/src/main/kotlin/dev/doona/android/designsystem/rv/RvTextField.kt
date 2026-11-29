@@ -122,7 +122,10 @@ internal fun RvTextField(
                     }
                     trailing?.invoke()
                 }
-                (error ?: supporting)?.let { RvFieldMessage(it, error = error != null) }
+                // A message comes and goes as a row does, its gap with it; another in its place fades through.
+                RvItems(listOfNotNull((error ?: supporting)?.let { it to (error != null) }), { FIELD_MESSAGE }) { message ->
+                    RvFadeThrough(message, "field message", alignment = Alignment.TopStart) { (text, isError) -> RvFieldMessage(text, error = isError) }
+                }
             }
         },
     )
@@ -140,6 +143,9 @@ internal fun RvFieldMessage(text: String, modifier: Modifier = Modifier, error: 
     val pad = Modifier.padding(start = RvSpace.rowPadding, end = RvSpace.rowPadding, top = RvSpace.subGap)
     RvText(text, Rv.type.rowSub, modifier.then(pad), color = if (error) Rv.colors.error else Rv.colors.textSecondary, maxLines = Int.MAX_VALUE, keepWords = keepWords)
 }
+
+/** [RvTextField]'s one message row. */
+private val FIELD_MESSAGE = Any()
 
 /** What the user types, with every run of CJK set in Noto as [RvText] sets it; the text itself is unchanged. */
 private val RvScripted = VisualTransformation { TransformedText(scripted(it.text), OffsetMapping.Identity) }

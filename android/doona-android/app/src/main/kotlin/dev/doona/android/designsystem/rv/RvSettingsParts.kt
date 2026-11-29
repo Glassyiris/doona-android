@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -151,39 +152,39 @@ internal fun RvSettingsNavRow(
 /**
  * The end of a row that opens something: its chevron, after a [mark] (a status chip) when there is one, else after its
  * current [value] in the subtitle's grey (the policy page's 規則範本 and 設定檔, owner q-e8 2026-11-26), or after a busy
- * bar while what it opens is being updated ([busy]).
+ * bar while what it opens is being updated ([busy]). The chevron stays put; what stands before it fades through
+ * ([RvFadeThrough]) when it comes, goes or changes.
  */
 @Composable
 internal fun RvNavEnd(mark: (@Composable () -> Unit)? = null, value: String? = null, busy: Boolean = false) {
-    val shown: (@Composable () -> Unit)? = when {
-        mark != null -> mark
-
-        busy -> {
-            { RvBusy(Modifier.width(RvSize.busy)) }
-        }
-
-        value != null -> {
-            { RvText(value, Rv.type.rowSub, color = Rv.colors.textSecondary) }
-        }
-
-        else -> null
+    val shown: Any? = when {
+        mark != null -> NAV_MARK
+        busy -> NAV_BUSY
+        else -> value
     }
-    NavEnd(shown)
-}
-
-@Composable
-private fun NavEnd(mark: (@Composable () -> Unit)?) {
-    if (mark == null) {
+    // A mark that leaves fades out as it was.
+    val last = remember { arrayOfNulls<@Composable () -> Unit>(1) }
+    if (mark != null) last[0] = mark
+    // A chip is taller than the first line it is centred on, so it is not held to that line's height.
+    Row(Modifier.wrapContentHeight(unbounded = true), verticalAlignment = Alignment.CenterVertically) {
+        RvFadeThrough(shown, "nav end", alignment = Alignment.CenterEnd) { part ->
+            if (part == null) return@RvFadeThrough
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                when (part) {
+                    NAV_MARK -> (mark ?: last[0])?.invoke()
+                    NAV_BUSY -> RvBusy(Modifier.width(RvSize.busy))
+                    else -> RvText(part as String, Rv.type.rowSub, color = Rv.colors.textSecondary)
+                }
+                Spacer(Modifier.width(RvSpace.trailingGap))
+            }
+        }
         RvChevron()
-    } else {
-        // A chip is taller than the first line it is centred on, so it is not held to that line's height.
-        Row(Modifier.wrapContentHeight(unbounded = true), verticalAlignment = Alignment.CenterVertically) {
-            mark()
-            Spacer(Modifier.width(RvSpace.trailingGap))
-            RvChevron()
-        }
     }
 }
+
+/** What [RvNavEnd] shows before its chevron, besides a value: a mark, or the busy bar. */
+private val NAV_MARK = Any()
+private val NAV_BUSY = Any()
 
 /**
  * A settings card holding a radio list ([RvRadioRow]): one group of choices, so a screen reader tells each row's

@@ -369,7 +369,7 @@ internal fun RvIconDisc(
  * A row's leading disc for an app: the app's own launcher icon, from the package manager, filling the disc as a flag
  * does; an app the phone does not have (or does not let doona see) gets the apps glyph on the raised fill instead.
  * [label] (the app's name) is for a screen reader, where the row does not name the app. A detail page's header takes
- * it at [RvSize.headerDisc].
+ * it at [RvSize.headerDisc]. An icon not yet cached fades in over the placeholder when it is read ([RvFadeThrough]).
  */
 @Composable
 internal fun RvAppDisc(packageName: String, label: String? = null, size: Dp = RvSize.rowDisc) {
@@ -378,8 +378,14 @@ internal fun RvAppDisc(packageName: String, label: String? = null, size: Dp = Rv
     // Read off the main thread and kept in AppIcons' cache; until it is there, and for a package that cannot be read, the placeholder.
     val icon by produceState(AppIcons.cached(packageName, px), packageName, px) { value = AppIcons.load(context, packageName, px) }
     val named = label?.let { Modifier.semantics { contentDescription = it } } ?: Modifier
-    val loaded = icon ?: return Box(named.testTag(RvRowPart.APP_DISC)) { RvIconDisc(R.drawable.rv_sym_apps, size = size) }
-    Image(loaded, contentDescription = label, Modifier.size(size).testTag(RvRowPart.APP_DISC).clip(CircleShape).background(Rv.colors.discOnCard))
+    // A cached icon is there from the first frame; one read now fades in over the placeholder, once.
+    RvFadeThrough(icon, "app icon") { loaded ->
+        if (loaded == null) {
+            Box(named.testTag(RvRowPart.APP_DISC)) { RvIconDisc(R.drawable.rv_sym_apps, size = size) }
+        } else {
+            Image(loaded, contentDescription = label, Modifier.size(size).testTag(RvRowPart.APP_DISC).clip(CircleShape).background(Rv.colors.discOnCard))
+        }
+    }
 }
 
 /**

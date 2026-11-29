@@ -62,22 +62,30 @@ internal class RvNotice(
 @Composable
 internal fun RvBanner(notice: RvNotice, modifier: Modifier = Modifier) {
     RvCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        Column(Modifier.fillMaxWidth().padding(RvSpace.rowPadding), verticalArrangement = Arrangement.spacedBy(RvSpace.noticeToAction)) {
-            val alignment = if (notice.reason == null) Alignment.CenterVertically else Alignment.Top
-            Row(Modifier.fillMaxWidth().testTag(RvRowPart.NOTICE_ROW), verticalAlignment = alignment) {
-                RvIconDisc(notice.kind.glyph, glyph = RvSize.noticeGlyph)
-                Spacer(Modifier.width(RvSpace.rowGap))
-                Column(Modifier.weight(1f)) {
-                    RvText(notice.title, Rv.type.rowTitle, maxLines = BANNER_TITLE_LINES, keepWords = notice.titleKeepWords, lineBox = true)
-                    notice.reason?.let {
-                        Spacer(Modifier.height(RvSpace.titleToSubtitle))
-                        RvText(it, Rv.type.rowSub, color = Rv.colors.textSecondary, maxLines = BANNER_REASON_LINES, keepWords = notice.reasonKeepWords, lineBox = true)
+        // Another notice in its place fades its words through; the card stays.
+        RvFadeThrough(RvNoticeWords(notice), "notice") { words ->
+            Column(Modifier.fillMaxWidth().padding(RvSpace.rowPadding), verticalArrangement = Arrangement.spacedBy(RvSpace.noticeToAction)) {
+                val alignment = if (words.reason == null) Alignment.CenterVertically else Alignment.Top
+                Row(Modifier.fillMaxWidth().testTag(RvRowPart.NOTICE_ROW), verticalAlignment = alignment) {
+                    RvIconDisc(words.kind.glyph, glyph = RvSize.noticeGlyph)
+                    Spacer(Modifier.width(RvSpace.rowGap))
+                    Column(Modifier.weight(1f)) {
+                        RvText(words.title, Rv.type.rowTitle, maxLines = BANNER_TITLE_LINES, keepWords = words.titleKeepWords, lineBox = true)
+                        words.reason?.let {
+                            Spacer(Modifier.height(RvSpace.titleToSubtitle))
+                            RvText(it, Rv.type.rowSub, color = Rv.colors.textSecondary, maxLines = BANNER_REASON_LINES, keepWords = words.reasonKeepWords, lineBox = true)
+                        }
                     }
                 }
+                RvSecondaryButton(words.action, notice.onAction)
             }
-            RvSecondaryButton(notice.action, notice.onAction)
         }
     }
+}
+
+/** What a banner shows of its [RvNotice], to tell one notice from another by what is seen (never by its action's lambda). */
+private data class RvNoticeWords(val kind: RvNoticeKind, val title: String, val reason: String?, val action: String, val titleKeepWords: Boolean, val reasonKeepWords: Boolean) {
+    constructor(notice: RvNotice) : this(notice.kind, notice.title, notice.reason, notice.action, notice.titleKeepWords, notice.reasonKeepWords)
 }
 
 /**
@@ -91,12 +99,16 @@ internal fun rvFirstNotice(vararg notices: RvNotice?): RvNotice? = notices.filte
  * and actions, a large title, the tab's header, the picker's title and caption), so it takes the place of the first
  * card, on the gutter, [gapBelow] over what follows: [RvSpace.cardGap] before a card, [RvSpace.none] before a part that brings its
  * own gap above (a footnote's [RvSpace.footnoteAbove], a section title's [RvSpace.sectionAbove]). Nothing without a
- * [banner].
+ * [banner]; one that comes or goes grows or shrinks in place, its gap with it, so what follows moves instead of jumping.
  */
 @Composable
 internal fun RvBannerSlot(banner: RvNotice?, gapBelow: Dp = RvSpace.cardGap) {
-    if (banner != null) RvBanner(banner, Modifier.padding(start = RvSpace.gutter, end = RvSpace.gutter, bottom = gapBelow))
+    // It comes and goes as a row does ([RvItems]), with the gap under it; one notice taking another's place keeps the row.
+    RvItems(listOfNotNull(banner), { BANNER }) { RvBanner(it, Modifier.padding(start = RvSpace.gutter, end = RvSpace.gutter, bottom = gapBelow)) }
 }
+
+/** [RvBannerSlot]'s one row. */
+private val BANNER = Any()
 
 /**
  * An empty state where a section is not set up yet (活動 with no subscription), as Revolut's product that is not opened
