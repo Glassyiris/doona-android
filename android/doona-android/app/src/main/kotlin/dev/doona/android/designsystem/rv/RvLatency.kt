@@ -94,23 +94,34 @@ internal val LocalRvTestingNodes = compositionLocalOf { emptySet<String>() }
  */
 @Composable
 internal fun RvLatencyChange(latencyMs: Int?, changeMs: Int?, timedOut: Boolean = false, order: Int = 0, node: String? = null) {
-    val motion = Rv.motion
-    val testing = LocalRvTesting.current || node in LocalRvTestingNodes.current
-    var waiting by remember { mutableStateOf(testing) }
-    // Only while what it shows lags the test: a row at rest launches nothing, and a list has one per row.
-    if (waiting != testing) {
-        LaunchedEffect(testing) {
-            if (!testing && !motion.instant) delay(order.toLong() * RvMotion.STAGGER_MS)
-            waiting = testing
-        }
-    }
-    Crossfade(if (waiting) null else Triple(latencyMs, changeMs, timedOut), animationSpec = motion.tween(RvMotion.FADE_MS), label = "latency") { shown ->
+    val waiting = rvLatencyWaiting(order, node)
+    Crossfade(if (waiting) null else Triple(latencyMs, changeMs, timedOut), animationSpec = Rv.motion.tween(RvMotion.FADE_MS), label = "latency") { shown ->
         if (shown == null) {
             InRoomOf({ LatencyOverChange(latencyMs, changeMs, timedOut) }) { RvBusy(Modifier.width(RvSize.busy).testTag(RvPart.BUSY)) }
         } else {
             LatencyOverChange(shown.first, shown.second, shown.third)
         }
     }
+}
+
+/**
+ * Whether [node]'s row still shows its test: from the test's start ([LocalRvTesting], or [node] in [LocalRvTestingNodes])
+ * until [order] × [RvMotion.STAGGER_MS] after its end, so the results run down the list. Animations turned off mid-wait,
+ * the result lands at once.
+ */
+@Composable
+internal fun rvLatencyWaiting(order: Int, node: String?): Boolean {
+    val motion = Rv.motion
+    val testing = LocalRvTesting.current || node in LocalRvTestingNodes.current
+    var waiting by remember { mutableStateOf(testing) }
+    // Only while what it shows lags the test: a row at rest launches nothing, and a list has one per row.
+    if (waiting != testing) {
+        LaunchedEffect(testing, motion.instant) {
+            if (!testing && !motion.instant) delay(order.toLong() * RvMotion.STAGGER_MS)
+            waiting = testing
+        }
+    }
+    return waiting
 }
 
 /**

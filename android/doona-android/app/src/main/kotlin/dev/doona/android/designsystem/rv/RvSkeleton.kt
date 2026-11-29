@@ -34,11 +34,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -555,14 +557,17 @@ private fun RvShimmerPass(content: @Composable () -> Unit) {
 }
 
 /**
- * The shimmer's pass, 0 to 1 across the page, once each [RvMotion.BUSY_MS], read where it is drawn. It is the frame
- * clock's time in the pass, so every pass on the screen, wherever it started, is at the same point.
+ * The shimmer's pass, 0 to 1 across the page, once each [RvMotion.BUSY_MS] at the animator duration scale (as the map's
+ * pulse reads it), read where it is drawn. It is the frame clock's time in the pass, so every pass on the screen,
+ * wherever it started, is at the same point.
  */
 @Composable
 private fun rvSweep(): () -> Float {
     val now = remember { mutableLongStateOf(0L) }
+    val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val period = (RvMotion.BUSY_MS * scale).toLong().coerceAtLeast(1L)
     LaunchedEffect(Unit) { while (true) withInfiniteAnimationFrameMillis { now.longValue = it } }
-    return remember { { RvMotion.Standard.transform((now.longValue % RvMotion.BUSY_MS).toFloat() / RvMotion.BUSY_MS) } }
+    return remember(period) { { RvMotion.Standard.transform((now.longValue % period).toFloat() / period) } }
 }
 
 /** The band's mask: clear at its edges, [RvAlpha.SHIMMER] at its middle. */

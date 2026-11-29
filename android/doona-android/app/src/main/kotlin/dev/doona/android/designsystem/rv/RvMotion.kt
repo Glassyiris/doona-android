@@ -444,7 +444,7 @@ internal suspend fun InteractionSource.rvFollowPress(to: suspend (Float) -> Unit
  * A live chart's glide: when [values] moved on by one sample (the window shifted left), the series is drawn [shift] steps
  * right of rest, from 1 down to 0 over [RvMotion.SAMPLE_MS], with [lead] (the sample that just left) in front, so the
  * line scrolls on instead of jumping a step each second. Any other change draws at rest. While [covered] it is drawn
- * where it was when the cover came ([drawnShift]).
+ * where it was when the cover came ([drawnShift]). Animations turned off mid-glide, it lands at rest.
  */
 internal class RvGlide(val lead: Float?, val shift: Animatable<Float, AnimationVector1D>, private val covered: () -> Boolean = { false }) {
     private var held = Float.NaN
@@ -471,17 +471,17 @@ internal val LocalRvCovered = staticCompositionLocalOf<() -> Boolean> { { false 
 
 @Composable
 internal fun rememberRvGlide(values: List<Float>): RvGlide {
-    val instant = Rv.motion.instant
+    val motion = Rv.motion
     val covered = LocalRvCovered.current
     val seen = remember { arrayOfNulls<List<Float>>(1) }
     val glide = remember(values) {
         val before = seen[0]
         seen[0] = values
         val shifted = before != null && before.size == values.size && values.size > 1 && before.subList(1, before.size) == values.subList(0, values.size - 1)
-        val lead = before?.firstOrNull()?.takeIf { shifted && !instant }
+        val lead = before?.firstOrNull()?.takeIf { shifted && !motion.instant }
         RvGlide(lead, Animatable(if (lead == null) 0f else 1f), covered)
     }
-    LaunchedEffect(glide) { glide.shift.animateTo(0f, tween(RvMotion.SAMPLE_MS, easing = LinearEasing)) }
+    LaunchedEffect(glide, motion.instant) { glide.shift.animateTo(0f, motion.tween(RvMotion.SAMPLE_MS, LinearEasing)) }
     return glide
 }
 
