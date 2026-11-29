@@ -3,6 +3,7 @@
     "id": "g-Proxy",
     "name": "Proxy",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "selector",
@@ -18,6 +19,7 @@
     "id": "g-Auto",
     "name": "Auto",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "urltest",
@@ -33,6 +35,7 @@
     "id": "g-Streaming",
     "name": "Streaming",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "selector",
@@ -48,6 +51,7 @@
     "id": "g-AI",
     "name": "AI",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "selector",
@@ -63,6 +67,7 @@
     "id": "g-HK",
     "name": "HK",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "urltest",
@@ -78,6 +83,7 @@
     "id": "g-TW",
     "name": "TW",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "urltest",
@@ -93,6 +99,7 @@
     "id": "g-JP",
     "name": "JP",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "urltest",
@@ -108,6 +115,7 @@
     "id": "g-US",
     "name": "US",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "urltest",

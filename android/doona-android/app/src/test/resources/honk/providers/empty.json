@@ -1,4 +1,4 @@
 {
-  "providers": [{"id":"inline","name":"inline","kind":"inline","url_redacted":null,"node_count":0,"updated_at":null,"expires_at":null,"traffic":null,"status":"ok","last_error":null,"download":null}],
+  "providers": [{"id":"inline","name":"inline","kind":"inline","format":null,"user_agent":null,"url_redacted":null,"node_count":0,"updated_at":null,"expires_at":null,"traffic":null,"status":"ok","last_error":null,"download":null}],
   "next_cursor": null
 }

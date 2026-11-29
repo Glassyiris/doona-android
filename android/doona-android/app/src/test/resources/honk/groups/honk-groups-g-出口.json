@@ -35,6 +35,14 @@
     }
   ],
   "config": {
+    "member_ids": [
+      "g-香港",
+      "g-日本",
+      "n-0001938e00000000",
+      "n-0001938f00000000",
+      "n-home-relay"
+    ],
+    "exit": null,
     "default_member_id": null,
     "final_outbound": null,
     "check_url": null,

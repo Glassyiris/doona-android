@@ -1,6 +1,7 @@
 {
     "observed_at": "2026-11-22T10:24:00Z",
     "instance_id": "instance-7",
+    "mode": "rule",
     "lifecycle": {
         "state": "running",
         "started_at": "2026-11-22T08:42:00Z",

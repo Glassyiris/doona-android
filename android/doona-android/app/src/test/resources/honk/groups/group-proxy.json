@@ -20,6 +20,11 @@
     }
   ],
   "config": {
+    "member_ids": [
+      "node-hk-01",
+      "group-jp"
+    ],
+    "exit": null,
     "default_member_id": null,
     "final_outbound": "direct",
     "check_url": null,
@@ -70,8 +75,11 @@
     "supports_nested_groups": true,
     "mutable_config": [
       "policy",
+      "name",
+      "member_ids",
       "default_member_id",
       "final_outbound",
+      "exit",
       "check_url",
       "check_interval",
       "tolerance",

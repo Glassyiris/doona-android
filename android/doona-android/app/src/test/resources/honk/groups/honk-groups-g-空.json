@@ -9,6 +9,8 @@
   },
   "members": [],
   "config": {
+    "member_ids": [],
+    "exit": null,
     "default_member_id": null,
     "final_outbound": null,
     "check_url": null,

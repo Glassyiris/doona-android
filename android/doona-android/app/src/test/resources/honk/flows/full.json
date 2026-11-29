@@ -46,7 +46,8 @@
         "ingress": "wan",
         "domain_rule_ids": null,
         "dscp": 0,
-        "mark": 0
+        "mark": 0,
+        "uid": null
       }
     }
   ],

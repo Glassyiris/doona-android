@@ -3,6 +3,7 @@
     "id": "group-proxy",
     "name": "proxy",
     "icon": "https://icons.example/proxy.png",
+    "exit": null,
     "config_revision": "17",
     "policy": {
       "kind": "urltest",

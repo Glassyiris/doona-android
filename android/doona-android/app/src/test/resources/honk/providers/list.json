@@ -4,6 +4,8 @@
       "id": "provider-a",
       "name": "provider-a",
       "kind": "subscription",
+      "format": "uri",
+      "user_agent": "honk/0.1.0",
       "url_redacted": "https://subscriptions.example.com/a/sub?token=secret-a",
       "node_count": 1,
       "updated_at": "2026-08-15T10:00:00Z",

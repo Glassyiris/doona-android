@@ -9,6 +9,8 @@
     "id": "s1",
     "name": "Harbor Cloud",
     "kind": "subscription",
+    "format": "clash",
+    "user_agent": "honk/0.1.0",
     "url_redacted": "https://sub.harbor-cloud.example/sub",
     "node_count": 32,
     "updated_at": "2026-11-22T06:00:00Z",

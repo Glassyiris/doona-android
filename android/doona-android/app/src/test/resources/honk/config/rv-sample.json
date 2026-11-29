@@ -6,6 +6,7 @@
       "id": "source-main",
       "path": "config.dae",
       "kind": "main",
+      "parent_source_id": null,
       "content_sha256": "6db0636afaa076205e061ed7214bda08231daf565e604fc0e123092123786c51",
       "bytes": 2510,
       "writable": true,

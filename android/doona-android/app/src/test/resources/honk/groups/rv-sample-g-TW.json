@@ -35,6 +35,14 @@
     }
   ],
   "config": {
+    "member_ids": [
+      "n-0001c20e00000000",
+      "n-0001c20f00000000",
+      "n-0001c21000000000",
+      "n-0001c21100000000",
+      "n-0001c21200000000"
+    ],
+    "exit": null,
     "default_member_id": null,
     "final_outbound": null,
     "check_url": null,

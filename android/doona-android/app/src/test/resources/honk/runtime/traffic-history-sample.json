@@ -2,6 +2,8 @@
     "observed_at": "2026-11-22T10:24:00Z",
     "window_seconds": 600,
     "sampled_every_seconds": 1,
+    "peak_upload_bytes_per_second": "1314208",
+    "peak_download_bytes_per_second": "7836412",
     "samples": [
         {
             "sampled_at": "2026-11-22T10:14:01Z",

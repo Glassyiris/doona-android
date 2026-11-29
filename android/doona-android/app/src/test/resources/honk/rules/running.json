@@ -13,7 +13,9 @@
         "line": 12,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "8192",
+      "download_bytes": "65536"
     },
     {
       "rule_id": "traffic:1",
@@ -27,7 +29,9 @@
         "line": 13,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "1024",
+      "download_bytes": "4096"
     },
     {
       "rule_id": "traffic:2",
@@ -36,7 +40,9 @@
       "outbound": "block",
       "must": false,
       "source": null,
-      "kind": "fallback"
+      "kind": "fallback",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     }
   ],
   "fallback": {

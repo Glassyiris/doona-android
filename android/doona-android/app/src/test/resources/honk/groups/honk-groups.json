@@ -3,6 +3,7 @@
     "id": "g-出口",
     "name": "出口",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "selector",
@@ -18,6 +19,7 @@
     "id": "g-香港",
     "name": "香港",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "urltest",
@@ -33,6 +35,7 @@
     "id": "g-日本",
     "name": "日本",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "fallback",
@@ -48,6 +51,7 @@
     "id": "g-空",
     "name": "空",
     "icon": null,
+    "exit": null,
     "config_revision": "1",
     "policy": {
       "kind": "selector",

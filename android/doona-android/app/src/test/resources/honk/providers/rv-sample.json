@@ -1,11 +1,13 @@
 {
   "providers": [
-    {"id":"inline","name":"inline","kind":"inline","url_redacted":null,"node_count":0,"updated_at":null,"expires_at":null,"traffic":null,"status":"ok","last_error":null,"download":null},
+    {"id":"inline","name":"inline","kind":"inline","format":null,"user_agent":null,"url_redacted":null,"node_count":0,"updated_at":null,"expires_at":null,"traffic":null,"status":"ok","last_error":null,"download":null},
     {
       "id": "s1",
       "name": "Harbor Cloud",
       "kind": "subscription",
       "url_redacted": "https://sub.harbor-cloud.example/sub",
+      "format": "clash",
+      "user_agent": "honk/0.1.0",
       "node_count": 32,
       "updated_at": "2026-11-22T06:00:00Z",
       "expires_at": "2027-03-15T12:00:00Z",
@@ -26,6 +28,8 @@
       "name": "Lantern Net",
       "kind": "subscription",
       "url_redacted": "https://lantern-net.example/sub",
+      "format": "uri",
+      "user_agent": "honk/0.1.0",
       "node_count": 16,
       "updated_at": "2026-11-22T06:00:00Z",
       "expires_at": "2026-12-31T12:00:00Z",

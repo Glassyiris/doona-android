@@ -7,6 +7,7 @@
     {
       "id": "tcp-01HZX4K8W5",
       "flow_id": "flow-23",
+      "owner_uid": 10042,
       "pname": "curl",
       "state": "active",
       "src": "192.168.1.100:12345",
@@ -35,6 +36,7 @@
     {
       "id": "udp-01HZX4K8W6",
       "flow_id": null,
+      "owner_uid": null,
       "pname": null,
       "state": "unknown",
       "src": "192.168.1.100:5353",

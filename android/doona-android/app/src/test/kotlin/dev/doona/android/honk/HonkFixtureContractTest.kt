@@ -1,5 +1,8 @@
 package dev.doona.android.honk
 
+import dev.doona.android.feature.model.RvGeoInterval
+import dev.doona.android.feature.settings.RvLogLevel
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -19,8 +22,9 @@ import java.io.File
 
 /**
  * Every fixture under `src/test/resources/honk/` is a body honk's native API can send: it validates against the response
- * schema of its operation in honk's OpenAPI document (`native_api_openapi.yaml`, copied from daeuniverse/honk#483).
+ * schema of its operation in honk's OpenAPI document (`native_api_openapi.yaml`, copied from honk b17561d6e).
  * [FIXTURES] names the operation of each file; a file it does not name fails, so a new fixture comes with its operation.
+ * Every body the app's writers send validates against its operation's request schema.
  */
 class HonkFixtureContractTest {
     private val spec: Map<*, *> = checkNotNull(javaClass.getResourceAsStream("/native_api_openapi.yaml")).use {
@@ -57,6 +61,58 @@ class HonkFixtureContractTest {
         }
     }
 
+    /** Each writer in honk/ sends its body once; honk answers 503 so the write stops there. */
+    @Test
+    fun everyRequestBodyMatchesHonksSchema() = runBlocking {
+        val sent = mutableListOf<HonkFake.Call>()
+        val api = object : NativeApi {
+            override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse {
+                sent += HonkFake.Call(method, path, body, headers)
+                return NativeResponse(503, HonkExamples.UNAVAILABLE)
+            }
+        }
+        val group = nativeJson.decodeFromString(Group.serializer(), HonkFixtures.body("groups/group-proxy"))
+        val config = nativeJson.decodeFromString(HonkGroupConfig.serializer(), HonkFixtures.body("groups/group-proxy"))
+        val edited = config.copy(policy = HonkGroupPolicy("urltest", "min_moving_avg"), config = HonkGroupOptions(null, "direct"))
+        val writes: List<suspend () -> Unit> = listOf(
+            { NativeCatalog(api).addProvider("訂閱", "https://example.com/sub", null) },
+            { NativeCatalog(api).addProvider("訂閱", "https://example.com/sub", "clash-verge/v2") },
+            { NativeCatalog(api).addNode("香港 01", "ss://YWVzLTI1Ni1nY206cGFzcw@203.0.113.7:8388#hk") },
+            { NativeCatalog(api).select("group-proxy", "node-hk-01", SelectionNetwork.Both) },
+            { NativeCatalog(api).refreshProvider("s1") },
+            { NativeConfig(api).replace("main", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "global {}\n") },
+            { NativeConfig(api).validate(listOf("config.dae" to "global {}\n", "nodes.dae" to "node {}\n")) },
+            { NativeGroupConfig(api).write("group-proxy", config, edited) },
+            { NativeSettings(api).setGeoInterval(RvGeoInterval.Weekly) },
+            { NativeSettings(api).setGeoInterval(RvGeoInterval.Off) },
+            { NativeSettings(api).setLogLevel(RvLogLevel.Info) },
+            { NativeProbes(api).node("node-hk-01") },
+            { NativeProbes(api).groups(listOf(group)) },
+            { NativeRouting(api).trace(HonkTraceInput(Transport.Tcp, 443, domain = "example.com")) },
+            { NativeRouting(api).trace(HonkTraceInput(Transport.Udp, 53, dstIp = "192.0.2.1")) },
+            { NativeRevisions(api).activate(3) },
+        )
+        val problems = writes.flatMapIndexed { index, write ->
+            val before = sent.size
+            runCatching { write() }
+            val calls = sent.drop(before).filter { it.method != "GET" }
+            if (calls.isEmpty()) return@flatMapIndexed listOf("write $index sent nothing")
+            calls.flatMap { call ->
+                val at = "${call.method} ${call.path}"
+                val schema = requestSchemaOf(call.method, call.path.substringBefore('?'), call.headers["Content-Type"] ?: "application/json")
+                when {
+                    schema != null -> Validator().apply { check(schema, Json.parseToJsonElement(call.body ?: "null"), at) }.problems
+
+                    // honk takes nothing or an empty object where its operation reads no body (body.rs, no_inputs).
+                    call.body == null || call.body == "{}" -> emptyList()
+
+                    else -> listOf("$at: a body for an operation that takes none")
+                }
+            }
+        }
+        assertEquals("", problems.joinToString("\n"))
+    }
+
     /** The validator rejects what the schema forbids: a missing field, a wrong type, a value outside an enum. */
     @Test
     fun theValidatorRejectsBodiesOutsideTheSchema() {
@@ -76,13 +132,25 @@ class HonkFixtureContractTest {
     /** The JSON schema of `METHOD path status`, or of `#/components/schemas/Name`. */
     private fun schemaOf(target: String): Any {
         if (target.startsWith("#/")) return resolve(target)
-        X_HONK[target]?.let { return Yaml(SafeConstructor(LoaderOptions())).load<Map<*, *>>(it) }
         val (method, path, status) = target.split(" ")
         val paths = spec["paths"] as Map<*, *>
         val operation = ((paths[path] as Map<*, *>)[method.lowercase()] as Map<*, *>)
         var response = (operation["responses"] as Map<*, *>)[status] as Map<*, *>
         (response["\$ref"] as String?)?.let { response = resolve(it) as Map<*, *> }
         return checkNotNull(((response["content"] as Map<*, *>)["application/json"] as Map<*, *>)["schema"]) { "no schema for $target" }
+    }
+
+    /** The request schema of [method] [path] for [media], null when the operation reads no body. */
+    private fun requestSchemaOf(method: String, path: String, media: String): Any? {
+        val paths = spec["paths"] as Map<*, *>
+        val route = (
+            paths[path] ?: paths.entries.single { (template, _) ->
+                Regex((template as String).replace(Regex("\\{[^}]+}"), "[^/]+")).matches(path)
+            }.value
+            ) as Map<*, *>
+        var body = (route[method.lowercase()] as Map<*, *>)["requestBody"] as Map<*, *>? ?: return null
+        (body["\$ref"] as String?)?.let { body = resolve(it) as Map<*, *> }
+        return checkNotNull(((body["content"] as Map<*, *>)[media] as Map<*, *>?)?.get("schema")) { "$method $path takes no $media" }
     }
 
     private fun resolve(ref: String): Any = ref.removePrefix("#/").split("/").fold<String, Any>(spec) { node, key -> (node as Map<*, *>)[key]!! }
@@ -253,40 +321,5 @@ class HonkFixtureContractTest {
             "connections/close-all-.*" to "DELETE /api/v1/connections 200",
             "connections/close-gone-.*" to "#/components/schemas/ErrorResponse",
         ).mapKeys { Regex(it.key) }
-
-        /**
-         * honk's `x-honk` routes are not in its OpenAPI document; these schemas follow api.md (section "Configuration db")
-         * and the handler (`native_api/config/revisions.rs`) of the same commit.
-         */
-        val X_HONK: Map<String, String> = mapOf(
-            "GET /api/v1/x-honk/config/revisions 200" to """
-                type: object
-                required: [active, max_revisions, revisions]
-                properties:
-                  active: {type: [integer, 'null']}
-                  max_revisions: {type: integer}
-                  revisions:
-                    type: array
-                    items:
-                      type: object
-                      required: [revision, parent, created_at, principal, origin, content_sha256, bytes, sources]
-                      properties:
-                        revision: {type: integer, minimum: 1}
-                        parent: {type: [integer, 'null']}
-                        created_at: {type: string}
-                        principal: {type: string}
-                        origin: {enum: [import, write, activate]}
-                        content_sha256: {type: string}
-                        bytes: {type: integer}
-                        sources:
-                          type: array
-                          items:
-                            type: object
-                            required: [path, sha256]
-                            properties:
-                              path: {type: string}
-                              sha256: {type: string}
-            """.trimIndent(),
-        )
     }
 }

@@ -13,7 +13,9 @@
         "line": 2,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:1",
@@ -27,7 +29,9 @@
         "line": 3,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:2",
@@ -41,7 +45,9 @@
         "line": 4,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:3",
@@ -55,7 +61,9 @@
         "line": 5,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:4",
@@ -69,7 +77,9 @@
         "line": 6,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:5",
@@ -83,7 +93,9 @@
         "line": 7,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:6",
@@ -97,7 +109,9 @@
         "line": 8,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:7",
@@ -111,7 +125,9 @@
         "line": 9,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:8",
@@ -125,7 +141,9 @@
         "line": 10,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:9",
@@ -139,7 +157,9 @@
         "line": 11,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:10",
@@ -153,7 +173,9 @@
         "line": 12,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:11",
@@ -167,7 +189,9 @@
         "line": 13,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:12",
@@ -181,7 +205,9 @@
         "line": 14,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:13",
@@ -195,7 +221,9 @@
         "line": 15,
         "column": 5
       },
-      "kind": "rule"
+      "kind": "rule",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     },
     {
       "rule_id": "traffic:14",
@@ -209,7 +237,9 @@
         "line": 16,
         "column": 5
       },
-      "kind": "fallback"
+      "kind": "fallback",
+      "upload_bytes": "0",
+      "download_bytes": "0"
     }
   ],
   "fallback": {

@@ -40,6 +40,15 @@
     }
   ],
   "config": {
+    "member_ids": [
+      "n-00019bab00000000",
+      "n-00019bac00000000",
+      "n-00019bad00000000",
+      "n-00019bae00000000",
+      "n-00019baf00000000",
+      "n-00019bb000000000"
+    ],
+    "exit": null,
     "default_member_id": null,
     "final_outbound": null,
     "check_url": null,
