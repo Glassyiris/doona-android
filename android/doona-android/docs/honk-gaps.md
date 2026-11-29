@@ -62,5 +62,6 @@ These rows record client behavior and wiring conditions, not approved API change
 | policy-config-revision | `feature/policies/RvPolicyScreen.kt` | The configuration row opens even when the store revision is unavailable. Display the number when reported. |
 | rule-paused | `feature/policies/HonkPausedRules.kt` | Honk omits commented rules. The client reads paused rules from source until the rule API reports them and their enabled state. |
 | geo-updating | `honk/NativeSettings.kt` | An accepted update has an operation. A 409 does not identify the running operation; the client polls `last_checked_at` until the attempt ends. The proposed `updating` field on `/geodata` would report that status. |
+| native-stream | `feature/diagnostics/DiagRoutes.kt` `feature/diagnostics/RvStreamScreens.kt` | Honk serves `/logs` and `/events` as SSE, and `NativeApi` has only the one-shot `call`, so 日誌檢視 and 事件 open with faded controls and say the stream is not connected. Wire both pages when the JNI seam has a cancellable streaming call that delivers events in order with their ids, resumes with `Last-Event-ID` and reports a gap (BACKEND-HANDOFF.md). |
 
 `geo-offline` has no client marker: reading the update schedule requires a reachable core.
