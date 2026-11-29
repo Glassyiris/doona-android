@@ -95,7 +95,6 @@ class SubAddViewModelTest {
         assertEquals("a second import does not start while one runs", 1, adds().size)
         val done = again.uiState.value.phase as RvAddPhase.Done
         assertEquals("Harbor", done.sub.name)
-        assertEquals("clash.meta", done.sub.userAgent)
         assertEquals(listOf("Harbor", "subscription", LINK, "clash.meta"), listOf("name", "kind", "url", "user_agent").map(::sent))
     }
 

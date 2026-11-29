@@ -139,5 +139,18 @@ internal fun SubDetailRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     if (state.gone) LaunchedEffect(Unit) { onBack() }
     val failure = state.readError?.let { changeBanner(stringResource(R.string.rv_sub_section), it, viewModel::retryRead) }
-    RvSubDetail(state.sub, state.sheet, viewModel::change, onBack, viewModel::update, viewModel::setUserAgent, viewModel::rename, viewModel::delete, failure, state.updating)
+    RvSubDetail(
+        state.sub,
+        state.sheet,
+        viewModel::change,
+        onBack,
+        viewModel::update,
+        viewModel::setUserAgent,
+        viewModel::setInterval.takeIf { state.editable },
+        viewModel::rename,
+        viewModel::delete,
+        failure,
+        state.updating,
+        state.cleared,
+    )
 }

@@ -3,6 +3,7 @@ package dev.doona.android.feature.subscriptions
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.localnetwork.LocalNetworkPrompt
+import dev.doona.android.feature.model.RvSubFormat
 import dev.doona.android.honk.HonkFixtures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,6 +17,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -51,20 +54,40 @@ class SubDetailViewModelTest {
         }
 
     @Test
-    fun `the page shows honk's provider with the User-Agent its entry sets`() = runTest {
+    fun `the page shows honk's provider with the format and User-Agent honk reports`() = runTest {
         val vm = detail()
         val sub = vm.uiState.value.sub!!
         assertEquals(listOf("s1", "Harbor Cloud", "sub.harbor-cloud.example"), listOf(sub.id, sub.name, sub.host))
-        assertNull("no ua: honk's default", sub.userAgent)
-        assertNull("honk names no body format", sub.format)
+        assertEquals(listOf<Any?>("honk/0.1.0", RvSubFormat.Clash), listOf(sub.userAgent, sub.format))
+        assertEquals(listOf(RvSubFormat.Links, RvSubFormat.Records, null, null), listOf("uri", "records", null, "toml").map(::rvSubFormat))
+        assertFalse("honk offers no edit of its own: the entry is rewritten", vm.uiState.value.editable)
+    }
 
-        honk.on("GET", "/api/v1/config", 503, HonkFixtures.body("errors/snapshot-unavailable"))
-        val unread = detail()
-        assertEquals("Harbor Cloud", unread.uiState.value.sub?.name)
-        assertEquals(ErrorCode.ReadFailed, unread.uiState.value.readError)
-        honk.on("GET", "/api/v1/config", 200, config { it.replace("'Harbor Cloud': 'https://sub.harbor-cloud.example/sub'", "'Harbor Cloud': 'https://sub.harbor-cloud.example/sub'(clash.meta)") })
-        unread.retryRead()
-        assertEquals("clash.meta", unread.uiState.value.sub?.userAgent)
+    @Test
+    fun `honk edits a subscription in its main file with only what changed, and the page takes the provider it answers`() = runTest {
+        honk.on("GET", "/api/v1/capabilities", 200, HonkFixtures.body("capabilities/db-store"))
+        honk.on("PATCH", "/api/v1/x-honk/providers/s1", 200, edited("s1", nodes = 32, cleared = false))
+        val vm = detail()
+        assertTrue(vm.uiState.value.editable)
+
+        vm.rename("Harbor 2")
+        vm.setUserAgent("clash.meta")
+        honk.on("PATCH", "/api/v1/x-honk/providers/s1", 200, edited("s9", nodes = 0, cleared = true))
+        vm.setUserAgent(null)
+        honk.on("PATCH", "/api/v1/x-honk/providers/s9", 200, edited("s9", nodes = 0, cleared = false))
+        vm.setInterval(6 * 3600)
+        advanceUntilIdle()
+
+        val patches = honk.calls.filter { it.method == "PATCH" }
+        assertEquals(listOf("s1", "s1", "s1", "s9"), patches.map { it.path.substringAfterLast('/') })
+        assertEquals(listOf("""{"name":"Harbor 2"}""", """{"user_agent":"clash.meta"}""", """{"user_agent":null}""", """{"update_interval":21600}"""), patches.map { it.body })
+        assertTrue("the file is not rewritten", honk.calls.none { it.method == "PUT" })
+        assertEquals(listOf<Any?>("s9", 0, false), vm.uiState.value.run { listOf(sub?.id, sub?.nodes, cleared) })
+        assertNull(vm.uiState.value.sheet.failed)
+
+        honk.on("PATCH", "/api/v1/x-honk/providers/s9", 409, HonkFixtures.body("errors/state-conflict"))
+        vm.rename("Lantern Net")
+        assertEquals(ErrorCode.DuplicateProviderName, vm.uiState.value.sheet.renameFailed)
     }
 
     @Test
@@ -136,8 +159,7 @@ class SubDetailViewModelTest {
     @Test
     fun `a User-Agent change follows the provider to the id honk gives it`() = runTest {
         val vm = detail()
-        honk.on("GET", "/api/v1/providers", 200, providers { it.replace("\"id\": \"s1\"", "\"id\": \"s9\"") })
-        honk.on("GET", "/api/v1/config", 200, config { it.replace("'https://sub.harbor-cloud.example/sub'", "'https://sub.harbor-cloud.example/sub'(clash.meta)") })
+        honk.on("GET", "/api/v1/providers", 200, providers { it.replace("\"id\": \"s1\"", "\"id\": \"s9\"").replaceFirst("\"honk/0.1.0\"", "\"clash.meta\"") })
         vm.setUserAgent("clash.meta")
         advanceUntilIdle()
         assertEquals("s9", vm.uiState.value.sub?.id)
@@ -155,7 +177,7 @@ class SubDetailViewModelTest {
             assertEquals(RvSubDetailFailure.Update(code), vm.uiState.value.sheet.failed)
             vm.setUserAgent("clash-verge/2.0")
             assertEquals(RvSubDetailFailure.UserAgent(code, "clash-verge/2.0"), vm.uiState.value.sheet.failed)
-            assertNull(vm.uiState.value.sub?.userAgent)
+            assertEquals("honk/0.1.0", vm.uiState.value.sub?.userAgent)
             vm.setUserAgent(null)
             assertEquals(RvSubDetailFailure.UserAgent(code, null), vm.uiState.value.sheet.failed)
 
@@ -300,6 +322,13 @@ class SubDetailViewModelTest {
     /** The main file's text in a `GET /config` [body]. */
     private fun content(body: String): String =
         Json.parseToJsonElement(body).jsonObject.getValue("sources").jsonArray[0].jsonObject.getValue("content").jsonPrimitive.content
+
+    /** honk's answer to an edit of Harbor Cloud: the provider as [id] with [nodes] nodes, and whether honk [cleared] them. */
+    private fun edited(id: String, nodes: Int, cleared: Boolean): String {
+        val s1 = Json.parseToJsonElement(HonkFixtures.body("providers/rv-sample")).jsonObject.getValue("providers").jsonArray.first { it.jsonObject.getValue("id").jsonPrimitive.content == "s1" }.jsonObject
+        val provider = JsonObject(s1 + mapOf("id" to JsonPrimitive(id), "node_count" to JsonPrimitive(nodes)))
+        return JsonObject(mapOf("provider" to provider, "nodes_cleared" to JsonPrimitive(cleared))).toString()
+    }
 
     /** The sample's providers with their JSON changed by [change]. */
     private fun providers(change: (String) -> String) = change(HonkFixtures.body("providers/rv-sample"))

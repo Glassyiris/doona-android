@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -179,14 +180,15 @@ class RvSubsShotTest {
                 RvSubDetailSample(HARBOR.copy(userAgent = OWN_AGENT), state, { state = it }, onBack = {}, onUpdate = {}, onUserAgent = { saved += it })
             }
         }
+        // The field opens empty, so a save as it opens cannot write the current User-Agent back as the subscription's own.
         compose.onNodeWithText(OWN_AGENT).performClick()
-        assertEquals(RvSubDetailState(RvSubSheet.UserAgent, userAgent = OWN_AGENT), state)
+        assertEquals(RvSubDetailState(RvSubSheet.UserAgent, userAgent = ""), state)
+        compose.onNodeWithText(SAVE).assertIsNotEnabled()
         compose.onNode(hasSetTextAction()).performTextReplacement(TYPED_AGENT)
         compose.onNodeWithText(SAVE).performClick()
-        // An empty field saves null: the subscription goes back to the default.
+        // 恢復預設 saves null: the subscription goes back to the default.
         compose.onNodeWithText(OWN_AGENT).performClick()
-        compose.onNode(hasSetTextAction()).performTextReplacement("")
-        compose.onNodeWithText(SAVE).performClick()
+        compose.onNodeWithText(RESET).performClick()
         assertEquals(listOf(TYPED_AGENT, null), saved)
         assertEquals(null, state.sheet)
     }
@@ -293,5 +295,6 @@ class RvSubsShotTest {
         const val SAVE = "儲存"
         const val OWN_AGENT = "clash.meta"
         const val TYPED_AGENT = "doona-test/1"
+        const val RESET = "恢復預設"
     }
 }

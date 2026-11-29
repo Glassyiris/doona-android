@@ -249,15 +249,15 @@ class AppRvSubsShotTest {
     /** The User-Agent sheet saved while honk cannot take the file's replacement (503): the banner says why, and the User-Agent stays. */
     @Test
     @Config(qualifiers = WHOLE_DETAIL_BANNER)
-    fun detailAgentFullLight() = shot("sub-detail-agent-full", before = { saveSheet(R.string.rv_sub_user_agent) }) { Detail { writeRefused() } }
+    fun detailAgentFullLight() = shot("sub-detail-agent-full", before = { saveSheet(R.string.rv_sub_user_agent, typed = "clash.meta") }) { Detail { writeRefused() } }
 
     @Test
     @Config(qualifiers = WHOLE_DETAIL)
-    fun detailAgentFullFs200() = shot("sub-detail-agent-full", fontScale = RV_FS200, whole = false, before = { saveSheet(R.string.rv_sub_user_agent) }) { Detail { writeRefused() } }
+    fun detailAgentFullFs200() = shot("sub-detail-agent-full", fontScale = RV_FS200, whole = false, before = { saveSheet(R.string.rv_sub_user_agent, typed = "clash.meta") }) { Detail { writeRefused() } }
 
     @Test
     @Config(qualifiers = RV_EN)
-    fun detailAgentFullEn() = shot("sub-detail-agent-full", english = true, whole = false, before = { saveSheet(R.string.rv_sub_user_agent) }) { Detail { writeRefused() } }
+    fun detailAgentFullEn() = shot("sub-detail-agent-full", english = true, whole = false, before = { saveSheet(R.string.rv_sub_user_agent, typed = "clash.meta") }) { Detail { writeRefused() } }
 
     /** The rename sheet saved while honk cannot take the file's replacement (503): it opens again on the name, why under the field. */
     @Test fun renameFullLight() = shot("sub-detail-rename-full", whole = false, windows = true, before = { saveSheet(R.string.rv_sub_name, waitFor = ErrorCode.Busy) }) { Detail { writeRefused() } }
@@ -281,7 +281,17 @@ class AppRvSubsShotTest {
 
     @Test fun renameDark() = shot("sub-detail-rename", dark = true, whole = false, windows = true, before = { tap(R.string.rv_sub_name) }) { Detail() }
 
-    /** The User-Agent row tapped: its sheet, the field empty for the default. */
+    /** 自動更新 tapped on a subscription honk edits itself: the presets, none chosen, since honk does not say the current one. */
+    @Test fun intervalLight() = shot("sub-detail-interval", whole = false, windows = true, before = { tap(R.string.rv_sub_auto_update) }) { Detail(::editableHonk) }
+
+    @Test fun intervalDark() = shot("sub-detail-interval", dark = true, whole = false, windows = true, before = { tap(R.string.rv_sub_auto_update) }) { Detail(::editableHonk) }
+
+    /** A new User-Agent for which honk dropped the old nodes: the notice with 立即更新, and no nodes left. */
+    @Test
+    @Config(qualifiers = WHOLE_DETAIL_BANNER)
+    fun clearedLight() = shot("sub-detail-cleared", before = { saveSheet(R.string.rv_sub_user_agent, typed = "clash.meta") }) { Detail(::editableHonk) }
+
+    /** The User-Agent row tapped: its sheet, the field empty with the current User-Agent as its placeholder. */
     @Test fun userAgentLight() = shot("sub-detail-user-agent", whole = false, windows = true, before = { tap(R.string.rv_sub_user_agent) }) { Detail() }
 
     @Test fun userAgentDark() = shot("sub-detail-user-agent", dark = true, whole = false, windows = true, before = { tap(R.string.rv_sub_user_agent) }) { Detail() }
@@ -354,10 +364,14 @@ class AppRvSubsShotTest {
         onAllNodesWithText(string(R.string.rv_menu_delete)).onLast().performClick()
     }
 
-    /** The sheet [row] opens on the page, saved as it opens; with [waitFor], until the reopened sheet says why the save failed with that code. */
-    private fun ComposeContentTestRule.saveSheet(row: Int, waitFor: ErrorCode? = null) {
+    /**
+     * The sheet [row] opens on the page, saved as it opens or with [typed] in its field; with [waitFor], until the reopened
+     * sheet says why the save failed with that code.
+     */
+    private fun ComposeContentTestRule.saveSheet(row: Int, waitFor: ErrorCode? = null, typed: String? = null) {
         tap(row)
         waitForIdle()
+        if (typed != null) onNode(hasSetTextAction()).performTextReplacement(typed)
         onAllNodesWithText(string(R.string.rv_save)).onLast().performClick()
         if (waitFor != null) waitForReason(waitFor)
         waitForIdle()
@@ -503,6 +517,13 @@ class AppRvSubsShotTest {
     private fun writeRefused(): FakeHonk = sampleHonk().apply {
         on("POST", "/api/v1/providers/s1/refresh", 503, HonkFixtures.body("errors/temporarily-unavailable"))
         on("PUT", "/api/v1/config/sources/source-main", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+    }
+
+    /** The sample with honk editing Harbor Cloud itself; a new User-Agent clears its 32 nodes. */
+    private fun editableHonk(): FakeHonk = sampleHonk().apply {
+        on("GET", "/api/v1/capabilities", 200, HonkFixtures.body("capabilities/db-store"))
+        val harbor = call("GET", "/api/v1/providers/s1", null).body.replace("\"node_count\":32", "\"node_count\":0").replace("honk/0.1.0", "clash.meta")
+        on("PATCH", "/api/v1/x-honk/providers/s1", 200, """{"provider":$harbor,"nodes_cleared":true}""")
     }
 
     /** The page's focus, to put the keyboard away after typing; taken once the page has composed. */

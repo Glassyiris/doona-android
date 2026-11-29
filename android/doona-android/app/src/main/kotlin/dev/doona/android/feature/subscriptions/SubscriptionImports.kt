@@ -76,7 +76,7 @@ internal class SubscriptionImports(
                 Result.failure(error)
             }
             current.update { state ->
-                state.copy(busy = false, error = result.exceptionOrNull()?.errorCode(), added = result.getOrNull()?.let { rvSubscription(it, request.userAgent) })
+                state.copy(busy = false, error = result.exceptionOrNull()?.errorCode(), added = result.getOrNull()?.let { rvSubscription(it) })
             }
         }
         return id

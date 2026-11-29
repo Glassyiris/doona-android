@@ -194,7 +194,7 @@ internal class GroupViewModel(
             source = group,
             groups = groups,
             group = mapped,
-            subscriptions = providers.filter { it.id in held }.map { rvSubscription(it, null) },
+            subscriptions = providers.filter { it.id in held }.map { rvSubscription(it) },
             tcpId = mapped.selectedId,
             udpId = group.runtime.selection.udp?.memberId?.takeIf { it in members }.orEmpty(),
             isScore = group.policy.kind == PolicyKind.Score,

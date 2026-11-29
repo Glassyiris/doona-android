@@ -20,7 +20,9 @@ import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvNotice
+import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvPrimaryButton
+import dev.doona.android.designsystem.rv.RvRadioRow
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSectionTitle
@@ -33,17 +35,20 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.model.RvSubFormat
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.rvReasonLine
+import dev.doona.android.feature.settings.SUBSCRIPTION_INTERVAL_HOURS
 
 /**
- * A subscription's page: which sheet is open, if any, the name or User-Agent being typed into it, the code of the
- * last rename the core refused ([renameFailed], why under the field until the name changes), and the last update,
- * User-Agent or delete it refused ([failed], a banner saying why over the page until the next try).
+ * A subscription's page: which sheet is open, if any, the name or User-Agent being typed into it or the [interval]
+ * picked in it (seconds), the code of the last rename the core refused ([renameFailed], why under the field until the
+ * name changes), and the last update, User-Agent, interval or delete it refused ([failed], a banner saying why over the
+ * page until the next try).
  */
 @Immutable
 internal data class RvSubDetailState(
     val sheet: RvSubSheet? = null,
     val name: String = "",
     val userAgent: String = "",
+    val interval: Int? = null,
     val renameFailed: ErrorCode? = null,
     val failed: RvSubDetailFailure? = null,
 )
@@ -58,16 +63,21 @@ internal sealed interface RvSubDetailFailure {
     /** Saving [userAgent] (null: back to the default). */
     data class UserAgent(override val code: ErrorCode, val userAgent: String?) : RvSubDetailFailure
 
+    /** Saving an update interval of [seconds]. */
+    data class Interval(override val code: ErrorCode, val seconds: Int) : RvSubDetailFailure
+
     data class Delete(override val code: ErrorCode) : RvSubDetailFailure
 }
 
-internal enum class RvSubSheet { Rename, UserAgent, Delete }
+internal enum class RvSubSheet { Rename, UserAgent, Interval, Delete }
 
 /**
  * A subscription's page, pushed from 訂閱: the name as the large title; its key stats (nodes, used of its quota, end
- * date, last update, format); 更新 with the auto-update interval and the subscription's own User-Agent (預設 until it
- * has one; a sheet with a field, as 重新命名, opens on it and saves it to this subscription through [onUserAgent], and
- * an empty field goes back to the default, null); 訂閱 with the name
+ * date, last update, format); 更新 with the auto-update interval and the User-Agent honk fetches with. The interval
+ * opens a sheet of presets when [onInterval] is set, none chosen, since honk does not say the current one. The
+ * User-Agent opens a sheet with an empty field, the current one its placeholder: 儲存 saves what was typed through
+ * [onUserAgent], and 恢復預設 sends null, back to honk's default. [cleared] says honk dropped the nodes after an edit,
+ * with 立即更新. 訂閱 with the name
  * (重新命名 in a sheet with a field) and the link's host; then 刪除訂閱 alone in its card, its glyph in the error hue,
  * asking in the confirm sheet. 立即更新 floats at the bottom, disabled while [updating]. A saved name goes to [onRename], a confirmed delete to [onDelete].
  */
@@ -79,10 +89,12 @@ internal fun RvSubDetail(
     onBack: () -> Unit,
     onUpdate: () -> Unit,
     onUserAgent: (String?) -> Unit = {},
+    onInterval: ((Int) -> Unit)? = null,
     onRename: (String) -> Unit = {},
     onDelete: () -> Unit = {},
     readFailure: RvNotice? = null,
     updating: Boolean = false,
+    cleared: Boolean = false,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     if (sub == null) {
@@ -101,9 +113,15 @@ internal fun RvSubDetail(
         RvLargeTitle(sub.name, titleBlock, insets)
         // honk's published nodes stay said when the read after them failed.
         val degraded = (state.failed as? RvSubDetailFailure.Update)?.takeIf { it.code == ErrorCode.PublicationDegraded }
-        RvGutter(banner = degraded?.let { rvFailedBanner(sub, it.code, onUpdate) } ?: readFailure ?: state.failed?.let { rvSubDetailBanner(sub, it, onUpdate, onUserAgent, onDelete) }) { KeyStats(sub) }
+        val banner = degraded?.let { rvFailedBanner(sub, it.code, onUpdate) } ?: readFailure ?: state.failed?.let { rvSubDetailBanner(sub, it, onUpdate, onUserAgent, onInterval, onDelete) }
+        RvGutter(banner = banner ?: if (cleared) rvClearedBanner(onUpdate) else null) { KeyStats(sub) }
         RvSectionTitle(stringResource(R.string.rv_sub_updates), Modifier.padding(horizontal = RvSpace.gutter))
-        RvGutter { UpdatesCard(sub.userAgent ?: RV_NO_VALUE.takeIf { readFailure != null }) { onChange(state.copy(sheet = RvSubSheet.UserAgent, userAgent = sub.userAgent.orEmpty())) } }
+        RvGutter {
+            UpdatesCard(
+                sub.userAgent,
+                onInterval?.let { { onChange(state.copy(sheet = RvSubSheet.Interval, interval = null)) } },
+            ) { onChange(state.copy(sheet = RvSubSheet.UserAgent, userAgent = "")) }
+        }
         RvSectionTitle(stringResource(R.string.rv_sub_section), Modifier.padding(horizontal = RvSpace.gutter))
         RvGutter {
             RvCard {
@@ -135,15 +153,38 @@ internal fun RvSubDetail(
         title = stringResource(R.string.rv_sub_user_agent),
         body = null,
         confirm = stringResource(R.string.rv_save),
-        dismiss = stringResource(R.string.rv_cancel),
+        dismiss = stringResource(R.string.rv_sub_user_agent_reset),
         onConfirm = {
             // Closes first: the call clears the banner, and closing on this state would bring it back.
             close()
             onUserAgent(rvAgentOf(state.userAgent))
         },
+        onDismiss = {
+            close()
+            onUserAgent(null)
+        },
+        confirmEnabled = rvAgentOf(state.userAgent) != null && rvAgentValid(state.userAgent),
+        onDismissRequest = close,
+    ) { RvUserAgentField(state.userAgent, { onChange(state.copy(userAgent = it)) }, current = sub.userAgent) }
+    RvConfirmSheet(
+        visible = state.sheet == RvSubSheet.Interval,
+        title = stringResource(R.string.rv_settings_update_interval),
+        body = null,
+        confirm = stringResource(R.string.rv_save),
+        dismiss = stringResource(R.string.rv_cancel),
+        onConfirm = {
+            close()
+            state.interval?.let { onInterval?.invoke(it) }
+        },
         onDismiss = close,
-        confirmEnabled = rvAgentValid(state.userAgent),
-    ) { RvUserAgentField(state.userAgent, { onChange(state.copy(userAgent = it)) }) }
+        confirmEnabled = state.interval != null,
+    ) {
+        RvCard {
+            INTERVAL_SECONDS.forEach { seconds ->
+                RvRadioRow(null, rvIntervalLabel(seconds), seconds == state.interval) { onChange(state.copy(interval = seconds)) }
+            }
+        }
+    }
     RvConfirmSheet(
         visible = state.sheet == RvSubSheet.Delete,
         title = stringResource(R.string.rv_sub_delete_title, sub.name),
@@ -166,10 +207,21 @@ private fun rvSubDetailBanner(
     failed: RvSubDetailFailure,
     onUpdate: () -> Unit,
     onUserAgent: (String?) -> Unit,
+    onInterval: ((Int) -> Unit)?,
     onDelete: () -> Unit,
 ) = when (failed) {
     is RvSubDetailFailure.Update -> rvFailedBanner(sub, failed.code, onUpdate)
+
     is RvSubDetailFailure.UserAgent -> rvAgentFailedBanner(failed.code) { onUserAgent(failed.userAgent) }
+
+    is RvSubDetailFailure.Interval -> RvNotice(
+        RvNoticeKind.Error,
+        stringResource(R.string.rv_sub_interval_failed_title),
+        rvReasonLine(failed.code, stringResource(R.string.rv_sub_interval_failed_reason)),
+        stringResource(R.string.rv_retry),
+        { onInterval?.invoke(failed.seconds) },
+    )
+
     is RvSubDetailFailure.Delete -> rvDeleteFailedBanner(sub, failed.code, onDelete)
 }
 
@@ -198,14 +250,14 @@ private const val PARAGRAPH_SEPARATOR = '\u2029'
 
 /**
  * A subscription's User-Agent field, in the User-Agent sheet (named by its title) and on 新增訂閱 (named by [label]).
- * Empty while the subscription sends honk's own User-Agent, which it shows as 預設 in its placeholder.
+ * Its placeholder is the [current] User-Agent, which the field does not hold until typed over, or 預設 for honk's own.
  * A value the core would refuse shows the inline error.
  */
 @Composable
-internal fun RvUserAgentField(userAgent: String, onUserAgent: (String) -> Unit, label: String? = null, enabled: Boolean = true) {
-    val default = stringResource(R.string.rv_sub_user_agent_default)
+internal fun RvUserAgentField(userAgent: String, onUserAgent: (String) -> Unit, label: String? = null, enabled: Boolean = true, current: String? = null) {
+    val placeholder = current ?: stringResource(R.string.rv_sub_user_agent_default)
     val error = if (rvAgentValid(userAgent)) null else stringResource(R.string.rv_sub_user_agent_invalid)
-    RvTextField(userAgent, onUserAgent, label, name = stringResource(R.string.rv_sub_user_agent), placeholder = default, error = error, enabled = enabled)
+    RvTextField(userAgent, onUserAgent, label, name = stringResource(R.string.rv_sub_user_agent), placeholder = placeholder, error = error, enabled = enabled)
 }
 
 /** Whether [agent] can be saved, by the core's rule: empty or blank for the default, else 256 printable ASCII characters at most. */
@@ -229,19 +281,20 @@ private fun KeyStats(sub: RvSubscription) {
         RvStatRow(stringResource(R.string.rv_sub_expires), sub.expiresAtEpochMs?.let { format.date(it) } ?: stringResource(R.string.rv_subs_no_expiry))
         // A subscription never fetched has neither yet.
         RvStatRow(stringResource(R.string.rv_sub_updated), sub.updatedAtEpochMs?.let(format::time) ?: RV_NO_VALUE)
-        // honk-gap:sub-format-ua
         RvStatRow(stringResource(R.string.rv_sub_format), sub.format?.let { stringResource(it.label) } ?: RV_NO_VALUE)
     }
 }
 
 @Composable
-private fun UpdatesCard(userAgent: String?, onUserAgent: () -> Unit) {
+private fun UpdatesCard(userAgent: String?, onInterval: (() -> Unit)?, onUserAgent: () -> Unit) {
     RvCard {
         RvRow(
             { RvIconDisc(R.drawable.rv_sym_schedule) },
             stringResource(R.string.rv_sub_auto_update),
             // honk-gap:sub-interval
             RV_NO_VALUE,
+            onClick = onInterval,
+            trailing = onInterval?.let { { RvChevron() } },
         )
         RvRow(
             { RvIconDisc(R.drawable.rv_sym_dns) },
@@ -260,4 +313,24 @@ internal val RvSubFormat.label: Int
         RvSubFormat.SingBox -> R.string.rv_sub_format_sing_box
         RvSubFormat.Sip008 -> R.string.rv_sub_format_sip008
         RvSubFormat.Links -> R.string.rv_sub_format_links
+        RvSubFormat.Records -> R.string.rv_sub_format_records
     }
+
+/** The update interval's presets in seconds: none, then 設定's hours. */
+private val INTERVAL_SECONDS = listOf(0) + SUBSCRIPTION_INTERVAL_HOURS.map { it * SECONDS_PER_HOUR }
+
+private const val SECONDS_PER_HOUR = 3600
+
+@Composable
+private fun rvIntervalLabel(seconds: Int) =
+    if (seconds == 0) stringResource(R.string.rv_sub_interval_off) else pluralStringResource(R.plurals.rv_interval_hours, seconds / SECONDS_PER_HOUR, seconds / SECONDS_PER_HOUR)
+
+/** honk dropped the nodes of the old User-Agent: 立即更新 fetches the new ones. */
+@Composable
+private fun rvClearedBanner(onUpdate: () -> Unit) = RvNotice(
+    RvNoticeKind.Info,
+    stringResource(R.string.rv_sub_cleared_title),
+    stringResource(R.string.rv_sub_cleared_reason),
+    stringResource(R.string.rv_sub_update_now),
+    onUpdate,
+)

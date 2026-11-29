@@ -76,7 +76,7 @@ internal class HonkPolicyRead(
             rules = policyRules(groups, withPaused(rules.rules, paused).take(RV_POLICY_CARD_RULES)),
             ruleCount = rules.rules.size + paused.size,
             nodes = nodes.values.toList(),
-            subscriptions = subscriptions.map { rvSubscription(it, null) },
+            subscriptions = subscriptions.map { rvSubscription(it) },
             nowEpochMs = nowEpochMs,
             source = honkRuleSource(routing),
         )

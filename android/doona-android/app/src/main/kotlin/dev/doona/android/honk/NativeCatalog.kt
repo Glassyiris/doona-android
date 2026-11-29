@@ -45,6 +45,23 @@ internal class NativeCatalog(private val api: NativeApi) {
         return resource(response, Provider.serializer())
     }
 
+    /** Whether honk edits a subscription declared in its main file through [editProvider] (`x-honk.provider_edit`). */
+    fun canEditProviders(): Boolean =
+        api.read("GET", "/api/v1/capabilities", JsonObject.serializer())["resources"]?.jsonObject?.get("x-honk")?.jsonObject?.get("provider_edit")?.jsonObject?.get("available")?.jsonPrimitive?.booleanOrNull == true
+
+    /**
+     * Changes only the [fields] given of subscription [id]: `name`, `user_agent` (JSON null for honk's default) or
+     * `update_interval` in seconds (0: no periodic refresh). A new User-Agent can give it a new id. A name in use fails
+     * with [ErrorCode.DuplicateProviderName], a subscription not declared in honk's main file with [ErrorCode.Unsupported].
+     */
+    fun editProvider(id: String, fields: JsonObject): ProviderEdit = api.read(
+        "PATCH",
+        "/api/v1/x-honk/providers/$id",
+        ProviderEdit.serializer(),
+        fields.toString(),
+        conflict = if ("name" in fields) ErrorCode.DuplicateProviderName else ErrorCode.Conflict,
+    )
+
     suspend fun removeProvider(id: String) = removed("/api/v1/providers/$id")
 
     /** Fetches [id] now and waits for honk to publish its nodes; another refresh of it in flight fails with [ErrorCode.Busy]. */

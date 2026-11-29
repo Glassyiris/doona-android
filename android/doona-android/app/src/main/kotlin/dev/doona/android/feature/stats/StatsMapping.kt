@@ -49,7 +49,7 @@ internal fun rvStatsState(input: StatsInput, places: NodePlaces = CoreNodePlaces
         range = input.range,
         today = null, // honk-gap:daily-usage
         yesterdaySoFar = null,
-        subscriptions = providers.map { rvSubscription(it, userAgent = null) },
+        subscriptions = providers.map { rvSubscription(it) },
         nodes = nodes,
         selectedId = main?.runtime?.selection?.tcp?.resolvedLeafNodeId,
         split = input.outbounds?.let(::rvSplit),

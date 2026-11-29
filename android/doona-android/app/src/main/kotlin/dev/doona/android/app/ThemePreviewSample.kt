@@ -24,7 +24,7 @@ internal object ThemePreviewSample {
     private val byId = providers.associateBy { it.id }
 
     val nodes: List<RvNode> = nativeJson.decodeFromString(NodeList.serializer(), NODES).nodes.map { rvNode(it, byId, CoreNodePlaces) }
-    val subscriptions = providers.map { rvSubscription(it, userAgent = null) }
+    val subscriptions = providers.map { rvSubscription(it) }
 
     private val main = nodes.first()
 

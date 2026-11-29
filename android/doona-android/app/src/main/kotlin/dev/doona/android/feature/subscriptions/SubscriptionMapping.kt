@@ -1,6 +1,7 @@
 package dev.doona.android.feature.subscriptions
 
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.model.RvSubFormat
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.honk.Provider
 import dev.doona.android.honk.errorCode
@@ -8,11 +9,11 @@ import java.net.URI
 import java.time.OffsetDateTime
 
 /**
- * Used is known only when honk received both upload and download in the `subscription-userinfo` header.
- * honk names no body format, so [RvSubscription.format] is null. [userAgent] is the entry's `ua` in honk's
- * configuration, null for honk's default. The link is reduced to its host, since the rest of a link carries its token.
+ * Used is known only when honk received both upload and download in the `subscription-userinfo` header. The format is
+ * that of the last body honk accepted, and [RvSubscription.userAgent] the one honk fetches with, its default included.
+ * The link is reduced to its host: `url_redacted` masks only honk's listener secrets, and the rest of a link carries its token.
  */
-internal fun rvSubscription(provider: Provider, userAgent: String?): RvSubscription = RvSubscription(
+internal fun rvSubscription(provider: Provider): RvSubscription = RvSubscription(
     id = provider.id,
     name = provider.name,
     nodes = provider.nodeCount,
@@ -21,11 +22,21 @@ internal fun rvSubscription(provider: Provider, userAgent: String?): RvSubscript
     totalBytes = provider.traffic?.totalBytes?.byteCount(),
     expiresAtEpochMs = provider.expiresAt?.let(::epochMs),
     host = provider.urlRedacted?.let(::subscriptionHost).orEmpty(),
-    // honk-gap:sub-format-ua
-    format = null,
-    userAgent = userAgent,
+    format = rvSubFormat(provider.format),
+    userAgent = provider.userAgent,
     lastFetchError = provider.lastError?.errorCode(),
 )
+
+/** honk's `format`: null for a subscription never fetched, and for a format this build does not know. */
+internal fun rvSubFormat(format: String?): RvSubFormat? = when (format) {
+    "clash" -> RvSubFormat.Clash
+    "sing_box" -> RvSubFormat.SingBox
+    "sip008" -> RvSubFormat.Sip008
+    "uri" -> RvSubFormat.Links
+    "records" -> RvSubFormat.Records
+    null -> null
+    else -> null
+}
 
 /** honk sends byte counts as unsigned 64-bit decimals; two of them added need more than 64 bits. */
 private fun String.byteCount() = toULong().toString().toBigInteger()

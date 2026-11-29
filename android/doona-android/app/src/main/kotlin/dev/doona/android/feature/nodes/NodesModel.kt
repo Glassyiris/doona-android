@@ -101,7 +101,7 @@ internal fun nodesState(
     return NodesState(
         nodes = rows,
         // honk always lists its inline provider; its nodes are 組態內, not a subscription.
-        subscriptions = providers.filter { it.kind != ProviderKind.Inline }.map { rvSubscription(it, null) },
+        subscriptions = providers.filter { it.kind != ProviderKind.Inline }.map { rvSubscription(it) },
         currentId = tcpId,
         mainGroupId = main?.id,
         testedAt = nodes.zip(rows).associate { (node, row) -> node.id to if (row.history.isEmpty()) emptyList() else listOfNotNull((tested[node.id] ?: node.latestProbe)?.epochMs()) },

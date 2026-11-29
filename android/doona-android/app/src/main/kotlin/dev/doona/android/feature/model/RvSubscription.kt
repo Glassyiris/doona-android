@@ -7,8 +7,7 @@ import java.math.BigInteger
 /**
  * A subscription: its name, the nodes it gave, when it was refreshed, its quota used of total, when it ends, if it does,
  * the host of its link (the page shows only the host: the rest of a link carries its token), how its body is written,
- * and the User-Agent it is fetched with, null for doona's default. The refresh time and the format are both null while
- * it has never been fetched.
+ * and the User-Agent honk fetches it with. The refresh time and the format are both null while it has never been fetched.
  */
 @Immutable
 internal data class RvSubscription(
@@ -28,5 +27,8 @@ internal data class RvSubscription(
     val leftBytes: BigInteger? = if (totalBytes != null && usedBytes != null) (totalBytes - usedBytes).max(BigInteger.ZERO) else null
 }
 
-/** How a subscription's body is written: Clash YAML, sing-box JSON, SIP008 JSON (Shadowsocks servers), or a list of share links (plain or base64). */
-internal enum class RvSubFormat { Clash, SingBox, Sip008, Links }
+/**
+ * How a subscription's body is written: Clash YAML, sing-box JSON, SIP008 JSON (Shadowsocks servers), a list of share
+ * links (plain or base64), or the comma-separated lines of Surge, Loon and Quantumult X.
+ */
+internal enum class RvSubFormat { Clash, SingBox, Sip008, Links, Records }

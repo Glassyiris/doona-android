@@ -15,11 +15,18 @@
     <string name="rv_sub_format_sing_box">sing-box JSON</string>
     <string name="rv_sub_format_sip008">SIP008 JSON</string>
     <string name="rv_sub_format_links">Share-link list</string>
+    <string name="rv_sub_format_records">Surge-style list</string>
     <string name="rv_sub_updates">Updates</string>
     <string name="rv_sub_auto_update">Auto-update</string>
     <string name="rv_sub_user_agent">User-Agent</string>
     <string name="rv_sub_user_agent_default">Default</string>
     <string name="rv_sub_user_agent_invalid">Up to 256 printable ASCII characters</string>
+    <string name="rv_sub_user_agent_reset">Reset to default</string>
+    <string name="rv_sub_interval_off">Off</string>
+    <string name="rv_sub_interval_failed_title">Could not save the update interval</string>
+    <string name="rv_sub_interval_failed_reason">The update interval is unchanged.</string>
+    <string name="rv_sub_cleared_title">Nodes cleared</string>
+    <string name="rv_sub_cleared_reason">honk dropped the nodes fetched with the old User-Agent. Update now to fetch them again.</string>
     <string name="rv_sub_name_invalid">Up to 64 characters on one line</string>
     <!-- The User-Agent doona sends while a subscription keeps the default; %1$s is the app version. -->
     <string name="rv_sub_section">Subscription</string>

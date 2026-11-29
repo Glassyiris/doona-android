@@ -25,13 +25,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * A subscription's page as it is drawn: the subscription and the sheet open on it. Once a
  * read finds no such provider (removed here or elsewhere, or before a back stack restored after process death) [gone]
  * is set and the page leaves; [sub] then stays the last one read, so the page is still drawn while it leaves. Before
  * the first read the page draws nothing and stays. While the page's own update runs, [updating] is set and 立即更新 waits;
- * one another page started is honk's to refuse ([ErrorCode.Busy]).
+ * one another page started is honk's to refuse ([ErrorCode.Busy]). [editable] while honk edits the subscription itself,
+ * which the update interval needs; [cleared] after an edit for which honk dropped the nodes, until the next read.
  */
 @Immutable
 internal data class SubDetailUiState(
@@ -40,19 +44,28 @@ internal data class SubDetailUiState(
     val gone: Boolean = false,
     val readError: ErrorCode? = null,
     val updating: Boolean = false,
+    val editable: Boolean = false,
+    val cleared: Boolean = false,
 )
 
-/** honk's provider as last read, with the User-Agent its configuration entry sets; [gone] once a read finds none. */
-private data class SubRead(val sub: RvSubscription? = null, val gone: Boolean = false, val error: ErrorCode? = null, val retryName: String? = null)
+/** honk's provider as last read, and whether honk edits it; [gone] once a read finds none. */
+private data class SubRead(
+    val sub: RvSubscription? = null,
+    val gone: Boolean = false,
+    val error: ErrorCode? = null,
+    val retryName: String? = null,
+    val editable: Boolean = false,
+    val cleared: Boolean = false,
+)
 
 /**
- * Subscription [id]'s page state holder (plan §2.2): honk's provider and the User-Agent of its entry in honk's
- * configuration, read on [io] at start and after each change. The page offers 立即更新, 重新命名,
- * the User-Agent sheet and 刪除訂閱. honk's API has no call that renames a provider or sets its
- * User-Agent, so both rewrite the provider's entry in the `subscription {}` block of the configuration file that holds
- * it, as doona web edits the main file, and honk reloads; honk keeps a provider's id across a reload only while its URL
- * and User-Agent stay, so the page follows the provider by its name after such a change. A call that fails leaves the
- * subscription as honk has it and says why: a rename under its field, the others in the page's banner.
+ * Subscription [id]'s page state holder (plan §2.2): honk's provider, read on [io] at start and after each change. The
+ * page offers 立即更新, 重新命名, the User-Agent and update interval sheets and 刪除訂閱. honk edits a subscription
+ * declared in its main file itself (`PATCH /x-honk/providers/{id}`) and answers with it, its id new when its
+ * User-Agent changed; one declared in an included file is renamed or given a User-Agent by rewriting its entry in the
+ * `subscription {}` block, as doona web does, and honk reloads, after which the page follows it by its name. Only
+ * honk's edit sets the interval. A call that fails leaves the subscription as honk has it and says why: a rename
+ * under its field, the others in the page's banner.
  */
 internal class SubDetailViewModel(
     api: NativeApi,
@@ -68,7 +81,7 @@ internal class SubDetailViewModel(
     private var reading: Job? = null
 
     val uiState: StateFlow<SubDetailUiState> =
-        combine(read, sheet, updating) { read, sheet, updating -> SubDetailUiState(read.sub, sheet, read.gone, read.error, updating) }
+        combine(read, sheet, updating) { read, sheet, updating -> SubDetailUiState(read.sub, sheet, read.gone, read.error, updating, read.editable, read.cleared) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), SubDetailUiState(null))
 
     init {
@@ -89,9 +102,10 @@ internal class SubDetailViewModel(
                 read.update { it.copy(gone = true) }
                 return@launch
             }
-            val agent = attempt { entry(provider.name)?.second?.userAgent }
+            // Unknown, the page keeps to rewriting the entry, which works wherever it is declared.
+            val editable = attempt { canEditProviders() && inMainFile(provider.name) }.getOrDefault(false)
             id = provider.id
-            read.value = SubRead(rvSubscription(provider, agent.getOrElse { read.value.sub?.userAgent }), error = agent.exceptionOrNull()?.errorCode())
+            read.value = SubRead(rvSubscription(provider), editable = editable)
         }
     }
 
@@ -104,12 +118,14 @@ internal class SubDetailViewModel(
         call({ code ->
             if (code == ErrorCode.FetchFailed || code == ErrorCode.ParseFailed || code == ErrorCode.TooLarge || code == ErrorCode.PublicationDegraded) load()
             RvSubDetailFailure.Update(code)
-        }, then = { load() }) {
-            try {
-                catalog.refreshAsking(id, localNetwork)
-            } finally {
-                updating.value = false
-            }
+        }) {
+            attempt {
+                try {
+                    refreshAsking(id, localNetwork)
+                } finally {
+                    updating.value = false
+                }
+            }.onSuccess { load() }
         }
     }
 
@@ -119,14 +135,18 @@ internal class SubDetailViewModel(
      */
     fun rename(name: String) {
         viewModelScope.launch {
-            attempt { edit { it.renamed(name) } }
-                .onSuccess { load(name) }
+            save(buildJsonObject { put("name", name) }, follow = name) { it.renamed(name) }
                 .onFailure { e -> sheet.update { it.copy(sheet = RvSubSheet.Rename, name = name, renameFailed = e.errorCode()) } }
         }
     }
 
-    /** Saves [userAgent] in the provider's entry, null for honk's default (重試 on the banner, again); a refusal shows the banner, saying why. */
-    fun setUserAgent(userAgent: String?) = call({ RvSubDetailFailure.UserAgent(it, userAgent) }, then = ::load) { edit { it.withUserAgent(userAgent) } }
+    /** Saves [userAgent], null for honk's default (重試 on the banner, again); a refusal shows the banner, saying why. */
+    fun setUserAgent(userAgent: String?) = call({ RvSubDetailFailure.UserAgent(it, userAgent) }) {
+        save(buildJsonObject { put("user_agent", userAgent) }) { it.withUserAgent(userAgent) }
+    }
+
+    /** Sets the update interval in [seconds], 0 for none, through honk's edit (重試 on the banner, again). */
+    fun setInterval(seconds: Int) = call({ RvSubDetailFailure.Interval(it, seconds) }) { patch(buildJsonObject { put("update_interval", seconds) }) }
 
     /**
      * Deletes through honk (重試 on the banner, again); a refusal shows the banner over the page, saying why.
@@ -134,12 +154,27 @@ internal class SubDetailViewModel(
     fun delete() = call({ code ->
         if (code == ErrorCode.NotFound) load()
         RvSubDetailFailure.Delete(code)
-    }, then = { read.update { it.copy(gone = true) } }) {
-        catalog.removeProvider(id)
-    }
+    }) { attempt { removeProvider(id) }.onSuccess { read.update { it.copy(gone = true) } } }
 
     /** The provider [name]'s entry and the configuration file that holds it; null when no file has one. */
     private fun entry(name: String) = config.config().sources.firstNotNullOfOrNull { source -> daeSubscription(source.content, name)?.let { source to it } }
+
+    /** Whether the provider [name] is declared in honk's main file, the one honk's edit changes. */
+    private fun inMainFile(name: String) = config.config().let { config -> config.sources.firstOrNull { daeSubscription(it.content, name) != null }?.id == config.main.id }
+
+    /**
+     * [fields] through honk's edit when it makes one, else [source] of the provider's entry and a read by its name
+     * after the change, [follow] for a rename.
+     */
+    private suspend fun save(fields: JsonObject, follow: String? = null, source: (DaeSubscription) -> String): Result<Unit> =
+        if (read.value.editable) patch(fields) else attempt { edit(source) }.map { load(follow ?: it) }
+
+    /** [fields] through honk's edit; the page takes the provider honk answers, its id and node count included. */
+    private suspend fun patch(fields: JsonObject): Result<Unit> = attempt { editProvider(id, fields) }.map { edit ->
+        reading?.cancel()
+        id = edit.provider.id
+        read.value = SubRead(rvSubscription(edit.provider), editable = true, cleared = edit.nodesCleared)
+    }
 
     /** Replaces the file holding the provider's entry with [change] of it, and waits for honk's reload; the provider's name. */
     private suspend fun edit(change: (DaeSubscription) -> String): String {
@@ -149,11 +184,11 @@ internal class SubDetailViewModel(
         return name
     }
 
-    /** Runs [action] on [io] in place of the banner, [then] on its result; its refusal becomes the banner [failure] makes of its code. */
-    private fun <T> call(failure: (ErrorCode) -> RvSubDetailFailure, then: (T) -> Unit, action: suspend () -> T) {
+    /** Runs [action] in place of the banner; its refusal becomes the banner [failure] makes of its code. */
+    private fun call(failure: (ErrorCode) -> RvSubDetailFailure, action: suspend () -> Result<*>) {
         sheet.update { it.copy(failed = null) }
         viewModelScope.launch {
-            attempt { action() }.onSuccess(then).onFailure { e ->
+            action().onFailure { e ->
                 val failed = failure(e.errorCode())
                 sheet.update { it.copy(failed = failed) }
             }

@@ -52,7 +52,7 @@ internal fun subsUiState(listed: List<Provider>?, local: SubsLocal, nowEpochMs: 
     val failed = local.failed?.takeIf { it.id in ids } ?: reported
     return SubsUiState(
         page = RvSubsState(
-            providers.map { rvSubscription(it, userAgent = null) },
+            providers.map { rvSubscription(it) },
             nowEpochMs,
             failed,
             local.deletingId?.takeIf { it in ids },

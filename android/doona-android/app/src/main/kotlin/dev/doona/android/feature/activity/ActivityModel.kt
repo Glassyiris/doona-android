@@ -114,7 +114,7 @@ internal fun activityCatalog(data: ActivityData, profileNodes: ActivityNodes): A
         mode = mode,
         node = mainLeaf?.takeIf { mode != RvRouteMode.Direct }?.let { RvMainNode(it.id, it.name, probe, failed = it.history.isNotEmpty() && probe == null) },
         nodes = profileNodes.nodes,
-        subscriptions = profile?.providers.orEmpty().mapNotNull { if (it.kind == ProviderKind.Subscription) rvSubscription(it, userAgent = null) else null },
+        subscriptions = profile?.providers.orEmpty().mapNotNull { if (it.kind == ProviderKind.Subscription) rvSubscription(it) else null },
         rules = profile?.let { data.rules?.let { rules -> ruleRows(it, rules) } },
         cards = cards,
         allFailed = profileNodes.allFailed,

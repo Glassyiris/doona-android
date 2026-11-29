@@ -119,7 +119,7 @@ private fun rvEffectiveConfig(policies: HonkPolicyRead, config: HonkConfig, dns:
         groups = groups.values.filter { it.id != main?.id },
         rules = policies.policyRules(groups, withPaused(policies.rules.rules, pausedRules(config))),
         source = honkRuleSource(HonkRouting.of(config)),
-        subscriptions = policies.subscriptions.map { rvSubscription(it, null) },
+        subscriptions = policies.subscriptions.map { rvSubscription(it) },
         dns = upstreams.map { dnsShown(it.address) },
         dnsVia = when (via) {
             null, DIRECT -> RvLabel.Res(R.string.mode_direct)
