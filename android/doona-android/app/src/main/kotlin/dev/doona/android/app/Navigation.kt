@@ -10,6 +10,7 @@ import dev.doona.android.designsystem.rv.RV_NAV_CONNECTIONS
 import dev.doona.android.designsystem.rv.RV_NAV_POLICY
 import dev.doona.android.designsystem.rv.RV_NAV_SETTINGS
 import dev.doona.android.designsystem.rv.RvNavItem
+import dev.doona.android.feature.diagnostics.RvDiagPageKind
 import kotlinx.serialization.Serializable
 import dev.doona.android.icons.R as IconsR
 
@@ -195,6 +196,18 @@ data object DiagnosticsKey : AppKey
 /** One page 總覽 opens, by its [RvDiagPageKind][dev.doona.android.feature.diagnostics.RvDiagPageKind] name. */
 @Serializable
 data class DiagPageKey(val page: String) : AppKey
+
+/** 流量路徑, a step of 流量記錄, whose flows it maps. */
+@Serializable
+data object DiagFlowMapKey : StepKey {
+    override val parent: AppKey get() = DiagPageKey(RvDiagPageKind.Flows.name)
+}
+
+/** A record of DNS 記錄, a step of that page, by its [index] in the pages it holds. */
+@Serializable
+data class DnsRecordKey(val index: Int) : StepKey {
+    override val parent: AppKey get() = DiagPageKey(RvDiagPageKind.DnsLog.name)
+}
 
 /** A flow of 流量記錄, by honk's [flowId]. */
 @Serializable

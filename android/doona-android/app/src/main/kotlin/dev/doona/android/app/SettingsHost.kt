@@ -23,10 +23,12 @@ import dev.doona.android.engine.BuildInfo
 import dev.doona.android.engine.Engine
 import dev.doona.android.feature.activity.RvActivityRoutes
 import dev.doona.android.feature.activity.RvActivityScreen
+import dev.doona.android.feature.diagnostics.DiagFlowMapRoute
 import dev.doona.android.feature.diagnostics.DiagFlowRoute
 import dev.doona.android.feature.diagnostics.DiagNav
 import dev.doona.android.feature.diagnostics.DiagOverviewRoute
 import dev.doona.android.feature.diagnostics.DiagPageRoute
+import dev.doona.android.feature.diagnostics.DnsRecordRoute
 import dev.doona.android.feature.diagnostics.RvDiagPageKind
 import dev.doona.android.feature.model.RvAppearance
 import dev.doona.android.feature.model.RvThemeMode
@@ -319,16 +321,20 @@ private fun rememberSettingsSystem(): SettingsSystem {
 /** honk's name of a DNS list: `request` for queries, `response`. */
 private fun dnsList(query: Boolean) = if (query) "request" else "response"
 
-/** 診斷: 總覽, the pages it opens and a flow's page, on honk's routes; they lead out to a connection, a new rule and DNS. */
+/** 診斷: 總覽, the pages it opens with their steps, and a flow's page, on honk's routes; they lead out to a connection, a new rule and DNS. */
 private fun EntryProviderScope<NavKey>.diagnosticsEntries(backStack: MutableList<NavKey>) {
     fun nav() = DiagNav(
         onPage = { backStack.push(DiagPageKey(it.name)) },
         onFlow = { backStack.push(FlowKey(it)) },
+        onFlowMap = { backStack.push(DiagFlowMapKey) },
+        onDnsRecord = { backStack.push(DnsRecordKey(it)) },
         onConnection = { backStack.push(ConnectionKey(it)) },
         onAddRule = { backStack.push(RuleEditKey(null, destination = it)) },
         onDnsConfig = { backStack.push(DnsKey) },
     )
     entry<DiagnosticsKey> { key -> DiagOverviewRoute(nativeApi(), onBack = { backStack.pop(key) }, onPage = { backStack.push(DiagPageKey(it.name)) }) }
     entry<DiagPageKey> { key -> DiagPageRoute(nativeApi(), RvDiagPageKind.valueOf(key.page), remember(backStack) { nav() }, onBack = { backStack.pop(key) }) }
+    entry<DiagFlowMapKey> { key -> DiagFlowMapRoute(nativeApi(), onBack = { backStack.pop(key) }) }
+    entry<DnsRecordKey> { key -> DnsRecordRoute(nativeApi(), key.index, remember(backStack) { nav() }, onBack = { backStack.pop(key) }) }
     entry<FlowKey> { key -> DiagFlowRoute(nativeApi(), container().installedApps, key.flowId, remember(backStack) { nav() }, onBack = { backStack.pop(key) }) }
 }

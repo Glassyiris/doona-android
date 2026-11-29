@@ -1,0 +1,75 @@
+package dev.doona.android.feature.diagnostics
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.errorCode
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * What a diagnostic page has read: [value], the last answer honk gave, and [failure], why the last read failed (null:
+ * it did not); neither until honk first answers. [busy] while 載入較舊記錄 asks for more, and [moreFailure] when it failed.
+ */
+internal data class DiagReadState<T>(
+    val value: T? = null,
+    val failure: ErrorCode? = null,
+    val answered: Boolean = false,
+    val busy: Boolean = false,
+    val moreFailure: ErrorCode? = null,
+)
+
+/**
+ * A diagnostic page's read, held by its entry, so a page pushed as a step of it (流量路徑, a DNS record) shows what the
+ * page read and the page shows it again when the step is popped, without reading again. It reads when it is made and
+ * on [reload], on [reads]; a reload keeps the last answer until honk answers again.
+ */
+internal class DiagReadModel<T>(private val read: () -> T, private val reads: CoroutineDispatcher = Dispatchers.IO) : ViewModel() {
+    private val state = MutableStateFlow(DiagReadState<T>())
+    val uiState: StateFlow<DiagReadState<T>> = state.asStateFlow()
+    private var job: Job? = null
+
+    init {
+        reload()
+    }
+
+    fun reload() {
+        job?.cancel()
+        job = viewModelScope.launch {
+            val answer = withContext(reads) { runCatching(read) }
+            state.update { s ->
+                answer.fold({ DiagReadState(it, answered = true) }, { s.copy(failure = it.errorCode(), answered = true, busy = false) })
+            }
+        }
+    }
+
+    /** Reads [next] and adds it to the value with [add], once at a time; a read again or a failure keeps what was read. */
+    fun <R> more(next: () -> R, add: (T, R) -> T) {
+        if (state.value.busy) return
+        state.update { it.copy(busy = true) }
+        val reading = job
+        viewModelScope.launch {
+            val answer = withContext(reads) { runCatching(next) }
+            // A read again since this started replaced what this would add to.
+            if (job !== reading) return@launch
+            state.update { s ->
+                val value = s.value
+                if (value == null) s.copy(busy = false) else answer.fold({ s.copy(value = add(value, it), busy = false, moreFailure = null) }, { s.copy(busy = false, moreFailure = it.errorCode()) })
+            }
+        }
+    }
+
+    companion object {
+        fun <T> factory(read: () -> T): ViewModelProvider.Factory = viewModelFactory { initializer { DiagReadModel(read) } }
+    }
+}
