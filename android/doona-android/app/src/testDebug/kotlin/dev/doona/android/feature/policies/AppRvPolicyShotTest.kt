@@ -2,7 +2,10 @@ package dev.doona.android.feature.policies
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
@@ -151,7 +154,13 @@ class AppRvPolicyShotTest {
         io: CoroutineDispatcher = Dispatchers.Unconfined,
     ) {
         val vm = remember { PoliciesViewModel(engine, honk(), clock = { SAMPLE_NOW }, io = io) }
-        PoliciesRoute(vm, onOpenGroup = { _, _ -> }, onOpenSubscriptions = onOpenSubscriptions)
+        // 新增群組 and its 新增成員 are pages of their own over 策略, on its ViewModels, as the app pushes them.
+        var page by remember { mutableIntStateOf(0) }
+        when (page) {
+            0 -> PoliciesRoute(vm, onOpenGroup = { _, _ -> }, onOpenSubscriptions = onOpenSubscriptions, onNewGroup = { page = 1 })
+            1 -> GroupNewRoute(vm, onBack = { page = 0 }, onPick = {}, onAddMember = { page = 2 }, onConfig = {})
+            else -> GroupMembersRoute(null, vm, onBack = { page = 1 })
+        }
     }
 
     /** The sample whose rules honk cannot read. */

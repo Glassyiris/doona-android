@@ -59,6 +59,35 @@ data class GroupKey(val groupId: String) : AppKey
 @Serializable
 data class GroupEditKey(val groupId: String) : AppKey
 
+/**
+ * A page that is a step of the page [parent] names: pushed and popped as any page, with its own saved state, but on
+ * the ViewModels of [parent] (and of its parent, for a step of a step), so a draft made there is the one it changes
+ * ([RvNavHost]). [parent] is worked out from the key's ids, never saved.
+ */
+sealed interface StepKey : AppKey {
+    val parent: AppKey
+}
+
+/** 新增群組, from 策略's 新增: a step of 策略, whose profile it reads and which holds its draft. */
+@Serializable
+data object GroupNewKey : StepKey {
+    override val parent: AppKey get() = PoliciesKey
+}
+
+/** 新增成員 of the editor of honk's group [groupId], or of 新增群組 when it is null. */
+@Serializable
+data class GroupMembersKey(val groupId: String?) : StepKey {
+    override val parent: AppKey get() = groupEditor(groupId)
+}
+
+/** The picker of [option] (an [RvGroupOption][dev.doona.android.feature.policies.RvGroupOption] name) of the editor of honk's group [groupId], or of 新增群組 when it is null. */
+@Serializable
+data class GroupOptionKey(val groupId: String?, val option: String) : StepKey {
+    override val parent: AppKey get() = groupEditor(groupId)
+}
+
+private fun groupEditor(groupId: String?): AppKey = groupId?.let(::GroupEditKey) ?: GroupNewKey
+
 @Serializable
 data object MainNodeChoiceKey : AppKey
 
@@ -238,6 +267,16 @@ fun MutableList<NavKey>.reselectTab(): Boolean {
 /** [selectTab] by the RV bar's id ([RvNavItem.id]); an id the app does not ship changes nothing. */
 internal fun MutableList<NavKey>.selectTab(navId: Int) {
     Tab.entries.firstOrNull { it.navId == navId }?.let { selectTab(it) }
+}
+
+/**
+ * Leaves the group editor [key] once honk took its change, the group now [id]: a rename gives the group a new id, and
+ * the group page under the editor follows it, so back from there lands under that group.
+ */
+fun MutableList<NavKey>.leaveGroupEditor(key: GroupEditKey, id: String) {
+    pop(key)
+    val page = lastIndexOf(GroupKey(key.groupId))
+    if (page >= 0 && id != key.groupId) this[page] = GroupKey(id)
 }
 
 /**

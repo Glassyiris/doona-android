@@ -2,7 +2,10 @@ package dev.doona.android.feature.policies
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
@@ -90,7 +93,10 @@ class AppRvGroupEditShotTest {
             val honk = PolicyHonkFixtures.rvSample().apply { on("GET", "/api/v1/groups/g-Streaming", 200, group) }
             GroupEditViewModel(honk, "g-Streaming", io = Dispatchers.Unconfined)
         }
-        GroupEditRoute(vm, onBack = {}, onOpenSource = onOpenSource)
+        // A picker is a page of its own over the editor, as the app pushes it.
+        var picking by remember { mutableStateOf<RvGroupOption?>(null) }
+        picking?.let { GroupOptionRoute(vm, null, it, onBack = { picking = null }) }
+            ?: GroupEditRoute(vm, onBack = {}, onOpenSource = onOpenSource, onPick = { picking = it })
     }
 
     private companion object {

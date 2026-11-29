@@ -10,10 +10,13 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
@@ -22,6 +25,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import androidx.savedstate.compose.LocalSavedStateRegistryOwner
 import dev.doona.android.designsystem.rv.LocalRvNav
 import dev.doona.android.designsystem.rv.LocalRvShared
 import dev.doona.android.designsystem.rv.LocalRvTabEntry
@@ -72,7 +76,7 @@ internal fun RvNavHost(backStack: MutableList<NavKey>, modifier: Modifier = Modi
             NavDisplay(
                 backStack = backStack,
                 onBack = { backStack.popShown(moves) },
-                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator(), rv),
+                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberRvViewModels { provider(it).contentKey }, rv),
                 sharedTransitionScope = this,
                 transitionSpec = { rvSceneMove(motion, shift, forward = true) },
                 popTransitionSpec = { rvSceneMove(motion, shift, forward = false) },
@@ -81,6 +85,31 @@ internal fun RvNavHost(backStack: MutableList<NavKey>, modifier: Modifier = Modi
             )
         }
     }
+}
+
+/**
+ * Navigation 3's ViewModel decorator ([androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator]),
+ * except that a [StepKey]'s page gets the ViewModels of the page it is a step of, found by [contentKeyOf] its root
+ * key: they are cleared when that page is popped, as every page's are, and never by popping a step.
+ */
+@Composable
+private fun rememberRvViewModels(contentKeyOf: (NavKey) -> Any): NavEntryDecorator<NavKey> {
+    val provider = rememberViewModelStoreProvider(checkNotNull(LocalViewModelStoreOwner.current) { "RvNavHost runs inside a ViewModelStoreOwner" })
+    val keyOf by rememberUpdatedState(contentKeyOf)
+    return remember(provider) {
+        NavEntryDecorator(onPop = provider::clearKey) { entry ->
+            val step = rvKeyOf(entry) as? StepKey
+            val store = step?.let { keyOf(it.root()) } ?: entry.contentKey
+            val owner = rememberViewModelStoreOwner(store, provider, LocalSavedStateRegistryOwner.current)
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { entry.Content() }
+        }
+    }
+}
+
+/** The page this step is, in the end, a step of. */
+private tailrec fun StepKey.root(): AppKey = when (val up = parent) {
+    is StepKey -> up.root()
+    else -> up
 }
 
 /**

@@ -16,7 +16,7 @@ import org.junit.Test
 class AppKeyTest {
     private val keys: List<AppKey> = listOf(
         ActivityKey, PoliciesKey, SettingsKey, ConnectionsKey, ConnectionKey("c-1"), TrafficKey, StatsKey, NodesKey, NodeSearchKey, NodeKey("n-1"), GroupKey("g-Proxy"),
-        GroupEditKey("g-Proxy"), MainNodeChoiceKey, RulesKey, RuleEditKey("traffic:0"), RuleEditKey(null), TemplateKey, ServiceRulesKey, TemplateImpactKey("t-1"), EffectiveConfigKey, RouteTraceKey, SubscriptionsKey, SubAddKey,
+        GroupEditKey("g-Proxy"), GroupNewKey, GroupMembersKey("g-Proxy"), GroupMembersKey(null), GroupOptionKey("g-Proxy", "Default"), GroupOptionKey(null, "Exit"), MainNodeChoiceKey, RulesKey, RuleEditKey("traffic:0"), RuleEditKey(null), TemplateKey, ServiceRulesKey, TemplateImpactKey("t-1"), EffectiveConfigKey, RouteTraceKey, SubscriptionsKey, SubAddKey,
         SubDetailKey("s-1"), PerAppKey, ReportKey, AboutKey, LanguageKey, IntervalKey, LabKey, ThemeKey, DnsKey, DnsServersKey, DnsRulesKey, DnsRuleEditKey("request", "dns_request:0"), DnsRuleEditKey("response", null), DiagnosticsKey, DiagPageKey("Flows"), FlowKey("f-1"), LicensesKey, OtherLicensesKey,
         LicenseTextKey("0"), LogLevelKey, GeoIntervalKey, ConfigKey, ConfigTemplateKey, ConfigSkippedKey, ConfigSourceKey("config.dae"),
         ConfigHistoryKey, ConfigRevisionKey(2147483648L),

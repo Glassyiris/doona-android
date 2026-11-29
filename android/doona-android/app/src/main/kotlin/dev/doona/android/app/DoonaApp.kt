@@ -54,12 +54,16 @@ import dev.doona.android.feature.onboarding.FirstRunGate
 import dev.doona.android.feature.perapp.PerAppRoute
 import dev.doona.android.feature.policies.EffectiveConfigRoute
 import dev.doona.android.feature.policies.GroupEditRoute
+import dev.doona.android.feature.policies.GroupMembersRoute
+import dev.doona.android.feature.policies.GroupNewRoute
+import dev.doona.android.feature.policies.GroupOptionRoute
 import dev.doona.android.feature.policies.GroupRoute
 import dev.doona.android.feature.policies.PoliciesRoute
 import dev.doona.android.feature.policies.RouteTraceRoute
 import dev.doona.android.feature.policies.RuleEditRoute
 import dev.doona.android.feature.policies.RulesRoute
 import dev.doona.android.feature.policies.RvGroupContent
+import dev.doona.android.feature.policies.RvGroupOption
 import dev.doona.android.feature.policies.RvPolicyRoutes
 import dev.doona.android.feature.policies.RvRuleDraft
 import dev.doona.android.feature.policies.RvRulesRoutes
@@ -161,6 +165,7 @@ internal fun DoonaApp(
                         backStack.push(GroupKey(id))
                     },
                     onOpenSubscriptions = { backStack.push(SubscriptionsKey) },
+                    onNewGroup = { backStack.push(GroupNewKey) },
                     routes = RvPolicyRoutes(
                         mainNode = { backStack.push(MainNodeChoiceKey) },
                         rules = { backStack.push(RulesKey) },
@@ -189,15 +194,23 @@ internal fun DoonaApp(
                 GroupEditRoute(
                     key.groupId,
                     onBack = { backStack.pop(key) },
-                    // A rename gives the group a new id: the group page under the editor follows it.
-                    onDone = { id ->
-                        backStack.pop(key)
-                        val page = backStack.lastIndexOf(GroupKey(key.groupId))
-                        if (page >= 0 && id != key.groupId) backStack[page] = GroupKey(id)
-                    },
+                    onDone = { id -> backStack.leaveGroupEditor(key, id) },
                     onOpenSource = { backStack.push(ConfigSourceKey(it)) },
+                    onPick = { backStack.push(GroupOptionKey(key.groupId, it.name)) },
+                    onAddMember = { backStack.push(GroupMembersKey(key.groupId)) },
                 )
             }
+            entry<GroupNewKey> { key ->
+                GroupNewRoute(
+                    engine,
+                    onBack = { backStack.pop(key) },
+                    onPick = { backStack.push(GroupOptionKey(null, it.name)) },
+                    onAddMember = { backStack.push(GroupMembersKey(null)) },
+                    onConfig = { backStack.push(ConfigKey) },
+                )
+            }
+            entry<GroupMembersKey> { key -> GroupMembersRoute(engine, key.groupId, onBack = { backStack.pop(key) }) }
+            entry<GroupOptionKey> { key -> GroupOptionRoute(engine, key.groupId, RvGroupOption.valueOf(key.option), onBack = { backStack.pop(key) }) }
             entry<RulesKey> { key ->
                 RulesRoute(
                     onBack = { backStack.pop(key) },

@@ -1,6 +1,5 @@
 package dev.doona.android.feature.policies
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.WindowInsets
@@ -55,7 +54,8 @@ internal enum class RvGroupOption { Default, Final, Exit }
 /**
  * The group editor, in the rule editor's grammar: the large title; 名稱 and 成員, edited in place through [onName] and
  * [onMembers] where honk takes them, else opened in the file that writes them ([onOpenSource]); 策略, honk's five
- * policies as radio rows; 選項 with 預設, 全部不可用時 and 出口節點, each opening its picker ([onPick]); and 套用 at the
+ * policies as radio rows, 新增成員 opening its page ([onAddMember]); 選項 with 預設, 全部不可用時 and 出口節點, each opening its
+ * picker ([onPick]); and 套用 at the
  * bottom, on once something changed, asking first when the members change. A [banner] (a write honk did not take, a
  * failed read) heads the page. A [read] with no revision is a group not yet written: 新增群組, which cannot be created
  * yet.
@@ -76,30 +76,12 @@ internal fun RvGroupEditPage(
     nameError: String? = null,
     available: List<RvGroupMember> = emptyList(),
     onMembers: ((List<String>) -> Unit)? = null,
+    onAddMember: () -> Unit = {},
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val creating = read.revision == null
     val title = stringResource(if (creating) R.string.rv_group_new else R.string.rv_group_edit_title)
-    var adding by rememberSaveable { mutableStateOf(false) }
     var replacing by rememberSaveable { mutableStateOf(false) }
-    if (adding) {
-        BackHandler { adding = false }
-        val add = stringResource(R.string.rv_group_edit_add_member)
-        RvScrollPage(add, insets, onBack = { adding = false }) { block ->
-            RvLargeTitle(add, block, insets)
-            RvGutter {
-                RvCard {
-                    available.filterNot { it in members }.forEach { member ->
-                        RvRow({ MemberMark(member) }, member.name, null, onClick = {
-                            onMembers?.invoke(members.map { it.id } + member.id)
-                            adding = false
-                        })
-                    }
-                }
-            }
-        }
-        return
-    }
     RvScrollPage(
         title,
         insets,
@@ -125,7 +107,7 @@ internal fun RvGroupEditPage(
         RvGutter {
             RvCard {
                 members.forEach { member -> MemberRow(member, onMembers?.let { change -> { change(members.filterNot { it.id == member.id }.map { it.id }) } }) }
-                RvAddRow(stringResource(R.string.rv_group_edit_add_member), onMembers?.takeIf { members.size < available.size }?.let { { adding = true } })
+                RvAddRow(stringResource(R.string.rv_group_edit_add_member), onAddMember.takeIf { onMembers != null && members.size < available.size })
             }
         }
         if (onName == null || onMembers == null) RvFootnote(stringResource(R.string.rv_group_edit_in_source))
@@ -144,6 +126,29 @@ internal fun RvGroupEditPage(
         },
         onDismiss = { replacing = false },
     )
+}
+
+/**
+ * 新增成員, the editor's page of the [available] groups and nodes not yet among [members]: a tap adds it ([onMembers]
+ * with the new list) and goes back ([onBack]).
+ */
+@Composable
+internal fun RvGroupMembersPage(available: List<RvGroupMember>, members: List<RvGroupMember>, onMembers: (List<String>) -> Unit, onBack: () -> Unit) {
+    val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
+    val add = stringResource(R.string.rv_group_edit_add_member)
+    RvScrollPage(add, insets, onBack = onBack) { block ->
+        RvLargeTitle(add, block, insets)
+        RvGutter {
+            RvCard {
+                available.filterNot { it in members }.forEach { member ->
+                    RvRow({ MemberMark(member) }, member.name, null, onClick = {
+                        onMembers(members.map { it.id } + member.id)
+                        onBack()
+                    })
+                }
+            }
+        }
+    }
 }
 
 /**

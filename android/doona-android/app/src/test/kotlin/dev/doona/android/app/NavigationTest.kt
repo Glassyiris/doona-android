@@ -70,6 +70,17 @@ class NavigationTest {
     }
 
     @Test
+    fun `a rename after picking members leaves the editor onto the renamed group, and back from it onto 策略`() {
+        val stack = mutableListOf<NavKey>(ActivityKey, PoliciesKey, GroupKey("g-Proxy"), GroupEditKey("g-Proxy"))
+        stack.push(GroupMembersKey("g-Proxy"))
+        stack.pop(GroupMembersKey("g-Proxy"))
+        stack.leaveGroupEditor(GroupEditKey("g-Proxy"), "g-Relay")
+        assertEquals(listOf(ActivityKey, PoliciesKey, GroupKey("g-Relay")), stack)
+        stack.pop(GroupKey("g-Relay"))
+        assertEquals(listOf(ActivityKey, PoliciesKey), stack)
+    }
+
+    @Test
     fun `pop leaves only the top key and never the root`() {
         val stack = GROUP.toMutableList()
         stack.pop(GroupKey("g-Proxy"))

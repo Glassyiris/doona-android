@@ -1,12 +1,8 @@
 package dev.doona.android.feature.policies
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -23,59 +19,39 @@ import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.text
 import dev.doona.android.feature.nodes.ui.RvApplyTo
-import dev.doona.android.honk.HonkGroupConfig
-import dev.doona.android.honk.HonkGroupOptions
-import dev.doona.android.honk.HonkGroupPolicy
 
 /**
  * The 策略 entry: builds the ViewModel and draws the RV page from its state while the screen is started. [onOpenGroup]
  * pushes a group's page with what the profile shows of it ([groupContent]), and [onOpenSubscriptions] runs the empty state's 新增訂閱; [routes] carries the page's other
- * links (the main node's picker, all rules, the template, a new rule, the tabs, the search). The bar's two actions are the
+ * links (the main node's picker, all rules, the template, a new rule, the tabs, the search); 新增 under the groups starts
+ * [NewGroupViewModel]'s draft afresh and opens 新增群組 ([onNewGroup]). The bar's two actions are the
  * ViewModel's, and a failed action shows as the page's banner with 重試 until an attempt succeeds (plan 8).
  */
 @Composable
-internal fun PoliciesRoute(engine: Engine, onOpenGroup: (String, RvGroupContent?) -> Unit, onOpenSubscriptions: () -> Unit, routes: RvPolicyRoutes = RvPolicyRoutes()) {
+internal fun PoliciesRoute(
+    engine: Engine,
+    onOpenGroup: (String, RvGroupContent?) -> Unit,
+    onOpenSubscriptions: () -> Unit,
+    routes: RvPolicyRoutes = RvPolicyRoutes(),
+    onNewGroup: () -> Unit = {},
+) {
     val viewModel: PoliciesViewModel = viewModel(factory = PoliciesViewModel.factory(engine, nativeApi(), localNetwork()))
-    PoliciesRoute(viewModel, onOpenGroup, onOpenSubscriptions, routes)
+    PoliciesRoute(viewModel, onOpenGroup, onOpenSubscriptions, routes, onNewGroup)
 }
 
 /** 策略 on a given [viewModel]: the page as [PoliciesRoute] draws it, for a caller (a test) that makes its own. */
 @Composable
-internal fun PoliciesRoute(viewModel: PoliciesViewModel, onOpenGroup: (String, RvGroupContent?) -> Unit, onOpenSubscriptions: () -> Unit, routes: RvPolicyRoutes = RvPolicyRoutes()) {
+internal fun PoliciesRoute(
+    viewModel: PoliciesViewModel,
+    onOpenGroup: (String, RvGroupContent?) -> Unit,
+    onOpenSubscriptions: () -> Unit,
+    routes: RvPolicyRoutes = RvPolicyRoutes(),
+    onNewGroup: () -> Unit = {},
+) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    var creating by rememberSaveable { mutableStateOf(false) }
     val profile = ui.profile
-    if (creating && profile != null) {
-        var name by rememberSaveable { mutableStateOf("") }
-        var ids by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-        var kind by rememberSaveable { mutableStateOf(RvGroupPolicyKind.Selector.kind) }
-        var default by rememberSaveable { mutableStateOf<String?>(null) }
-        var final by rememberSaveable { mutableStateOf<String?>(null) }
-        var picking by rememberSaveable { mutableStateOf<RvGroupOption?>(null) }
-        val groups = listOfNotNull(profile.main) + profile.groups
-        val all = groups.map { RvGroupMember(it.id, it.name.text(), true) } + profile.nodes.map { RvGroupMember(it.id, it.name, false, it.place.flag) }
-        val byId = all.associateBy { it.id }
-        val members = ids.mapNotNull(byId::get)
-        val options = HonkGroupOptions(default, final)
-        val draft = HonkGroupConfig(HonkGroupPolicy(kind, kind), options)
-        val back = { if (picking != null) picking = null else creating = false }
-        BackHandler(onBack = back)
-        picking?.let { option ->
-            return RvGroupOptionPage(option, members, draft, {
-                default = it.config.defaultMemberId
-                final = it.config.finalOutbound
-            }, back, all.map { it.name })
-        }
-        return RvGroupEditPage(
-            name, members, draft, draft, { kind = it.policy.kind }, back, {}, routes.config, { picking = it },
-            onName = { name = it }, nameError = if (groups.any { it.name.text() == name.trim() }) stringResource(R.string.rv_group_name_taken) else null,
-            available = all, onMembers = { selected ->
-                ids = ArrayList(selected)
-                default = default?.takeIf { it in selected }
-            },
-        )
-    }
+    val newGroup: NewGroupViewModel = viewModel()
     RvPolicyScreen(
         ui.state,
         viewModel::onChange,
@@ -96,7 +72,10 @@ internal fun PoliciesRoute(viewModel: PoliciesViewModel, onOpenGroup: (String, R
         banner = ui.failure?.let { policyBanner(it, viewModel::retry) },
         profile = ui.profile,
         configRev = ui.configRev,
-        groupsEdit = RvListEdit(onAdd = { creating = true }, onRemove = viewModel::removeGroup),
+        groupsEdit = RvListEdit(onAdd = {
+            newGroup.reset()
+            onNewGroup()
+        }, onRemove = viewModel::removeGroup),
     )
 }
 
