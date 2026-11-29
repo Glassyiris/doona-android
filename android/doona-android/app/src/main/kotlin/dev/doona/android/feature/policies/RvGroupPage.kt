@@ -26,6 +26,7 @@ import dev.doona.android.designsystem.rv.RvEmptyCaption
 import dev.doona.android.designsystem.rv.RvFilterChipRow
 import dev.doona.android.designsystem.rv.RvGlassButton
 import dev.doona.android.designsystem.rv.RvGutter
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLatencyChange
 import dev.doona.android.designsystem.rv.RvNameDisc
 import dev.doona.android.designsystem.rv.RvNodesSize
@@ -204,7 +205,8 @@ internal fun RvGroupPage(
         if (builtins.isNotEmpty()) {
             RvGutter {
                 RvCard {
-                    rvSectionOrder(builtins, sorted, titles).forEachIndexed { order, node ->
+                    // A new test or order moves the rows; a search folds the rows it leaves out, as in the sections.
+                    RvItems(rvSectionOrder(builtins, sorted, titles).withIndex().toList(), { it.value.id }) { (order, node) ->
                         SectionRow(node, labels.getValue(node.id), order, choice, lead(choice, node.id, content.score), pickNode, actions.detail)
                     }
                 }

@@ -1,5 +1,6 @@
 package dev.doona.android.feature.activity
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -22,7 +22,9 @@ import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCardHeader
 import dev.doona.android.designsystem.rv.RvFigure
 import dev.doona.android.designsystem.rv.RvFigureText
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLatencyChange
+import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvSize
 import dev.doona.android.designsystem.rv.RvSpace
@@ -32,7 +34,6 @@ import dev.doona.android.designsystem.rv.RvUsageLegend
 import dev.doona.android.designsystem.rv.RvUsageSize
 import dev.doona.android.designsystem.rv.figure
 import dev.doona.android.designsystem.rv.rememberRvFormat
-import dev.doona.android.designsystem.rv.rvMoves
 import dev.doona.android.feature.model.RvDay
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvSubscription
@@ -65,7 +66,11 @@ internal fun RvUsageCard(day: RvDay?, nowHour: Float, yesterdayByNow: Long?) {
                 Column {
                     RvText(stringResource(R.string.rv_today_usage), type.cardTitle, color = colors.textSecondary)
                     Spacer(Modifier.height(RvSpace.tight))
-                    RvFigureText(day?.let { format.bytes(it.total).figure() } ?: RvFigure(RV_NO_VALUE, ""), type.cardValue, type.cardUnit)
+                    // The day's total cross-fades as what it shows grows, as a state's value does.
+                    val total = day?.let { format.bytes(it.total).figure() } ?: RvFigure(RV_NO_VALUE, "")
+                    Crossfade(total.whole to total.unit, animationSpec = Rv.motion.tween(RvMotion.FADE_MS), label = "usage") { (whole, unit) ->
+                        RvFigureText(RvFigure(whole, unit), type.cardValue, type.cardUnit)
+                    }
                     if (change != null) {
                         val compare = if (change < 0) R.string.rv_less_than_yesterday else R.string.rv_more_than_yesterday
                         RvText(stringResource(compare, format.bytes(abs(change)).toString()), type.tileCaption, color = colors.textSecondary, maxLines = Int.MAX_VALUE)
@@ -132,12 +137,10 @@ internal fun RvSubscriptionsCard(subscriptions: List<RvSubscription>, nowEpochMs
 internal fun RvFastestCard(nodes: List<RvNode>, currentId: String, onOpen: () -> Unit) {
     RvCard {
         RvCardHeader(stringResource(R.string.rv_fastest_nodes), onOpen)
-        // A new test re-sorts the rows: each moves to its new place, keyed by its node.
-        nodes.forEachIndexed { order, node ->
-            key(node.id) {
-                RvRow({ RvNodeDisc(node, RvSize.rowDisc, current = node.id == currentId) }, rvNodeTitle(node), rvNodeLine(node.protocol, stringResource(node.place.label)), Modifier.rvMoves(), titleKeepWords = false) {
-                    RvLatencyChange(node.latencyMs, node.changeMs, order = order)
-                }
+        // A new test re-sorts the rows: each moves to its new place, and a node that enters or leaves the top comes or goes.
+        RvItems(nodes.withIndex().toList(), { it.value.id }) { (order, node) ->
+            RvRow({ RvNodeDisc(node, RvSize.rowDisc, current = node.id == currentId) }, rvNodeTitle(node), rvNodeLine(node.protocol, stringResource(node.place.label)), titleKeepWords = false) {
+                RvLatencyChange(node.latencyMs, node.changeMs, order = order)
             }
         }
     }

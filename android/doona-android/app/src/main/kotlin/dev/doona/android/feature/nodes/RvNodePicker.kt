@@ -57,6 +57,7 @@ import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageHeader
 import dev.doona.android.designsystem.rv.RvSearchField
 import dev.doona.android.designsystem.rv.RvSize
+import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.rememberRvGlass
 import dev.doona.android.designsystem.rv.rvGlassSource
@@ -150,12 +151,12 @@ internal fun RvNodePicker(
     val titles = rememberRvNodeTitles()
     val scoped = nodes.filter { inPicked(it, picked) }
     val matching = scoped.filter { it.matches(query.trim(), labels.getValue(it.id)) }.mapTo(mutableSetOf()) { it.id }
-    // The sections shown: the picked subscription's, or all, then 組態內 (a null subscription) when it has nodes.
+    // Every subscription that gave nodes, then 組態內 (a null subscription) when it has nodes: one the 訂閱 chip leaves
+    // out folds away, as one no search matches does.
     val given = nodes.mapTo(HashSet()) { it.subscriptionId }
-    val ours = RV_INLINE in given && (picked == null || picked == RV_INLINE)
-    // A subscription whose fetch gave no node has no section, as the 訂閱 chip's menu leaves it out.
-    val sections: List<RvSubscription?> = subscriptions.filter { it.id in given && (picked == null || it.id == picked) } + if (ours) listOf(null) else emptyList()
-    val composed = rememberRowsComposed(sections.size + scoped.size)
+    val sections: List<RvSubscription?> = subscriptions.filter { it.id in given } + if (RV_INLINE in given) listOf(null) else emptyList()
+    val composed = rememberRowsComposed(sections.size + nodes.size)
+    val empty = !loading && nodes.isEmpty()
     RvLongPressTiming {
         Box(Modifier.fillMaxSize().testTag(RV_PICKER)) {
             // A pull down at the top, which closes the picker, moves the list under the bar with the finger.
@@ -164,21 +165,30 @@ internal fun RvNodePicker(
                     val (subChip, orderChip) = rvNodeChips(subscriptions, nodes, picked, order, { chosen = it }, { order = it })
                     // With no node the chips have nothing to pick or order; the empty state takes the list's place. Before the
                     // catalog is read the chips stand (their labels are known) over the list's skeleton.
-                    val empty = !loading && nodes.isEmpty()
                     val chips: (@Composable () -> Unit)? = if (empty || (loading && banner != null)) null else ({ RvFilterChipRow(subChip, orderChip) })
                     RvPageHeader(title, Modifier, insets, caption = caption?.let { line -> { RvCaption(line) } }, control = chips)
                     RvBannerSlot(banner)
-                    if (loading && banner != null) return@Column
-                    ListStart(loading, empty, apply, onApply, onAdd, onAddNode, noMatch = query.isNotBlank() && matching.isEmpty(), memberGroups)
                 }
-                var first = 0
-                sections.forEachIndexed { i, sub ->
-                    val members = rvSectionOrder(scoped.filter { it.subscriptionId == (sub?.id ?: RV_INLINE) }, order, titles)
-                    // Keyed by section, so each keeps its open state while the 訂閱 chip changes which are listed.
-                    key(sub?.id ?: RV_INLINE) {
-                        RvNodeSection(sub, members, matching, labels, currentId, searching = query.isNotBlank(), onPick, onDetail, RvRowsComposed(first, composed), nowEpochMs, section(2 + i), alsoCurrent = alsoCurrent, score = score)
+                // The list's skeleton fades into the list in its place, under the same field and scroll.
+                if (!loading || banner == null) {
+                    RvSkeletonFade(loading, { Column(section(1)) { RvNodeSectionSkeleton() } }) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Column(section(1)) { ListStart(empty, apply, onApply, onAdd, onAddNode, noMatch = query.isNotBlank() && matching.isEmpty(), memberGroups) }
+                            var first = 0
+                            var at = 2
+                            sections.forEach { sub ->
+                                val members = rvSectionOrder(nodes.filter { it.subscriptionId == (sub?.id ?: RV_INLINE) }, order, titles)
+                                // Keyed by section, so each keeps its open state while the 訂閱 chip changes which are listed.
+                                key(sub?.id ?: RV_INLINE) {
+                                    RvNodeSection(sub, members, matching, labels, currentId, searching = query.isNotBlank(), onPick, onDetail, RvRowsComposed(first, composed), nowEpochMs, section(at), alsoCurrent = alsoCurrent, score = score)
+                                }
+                                if (members.any { it.id in matching }) {
+                                    first += 1 + members.size
+                                    at++
+                                }
+                            }
+                        }
                     }
-                    first += 1 + members.size
                 }
                 Spacer(Modifier.windowInsetsBottomHeight(bottom))
             }
@@ -195,14 +205,12 @@ internal fun RvNodePicker(
 }
 
 /**
- * What stands over the picker's sections: before the catalog is read ([loading]) the list's skeleton; with no node
- * ([empty]) the empty state and its 新增訂閱 ([onAdd]); else 套用到 while the main group's networks are apart ([apply]),
- * then the main group's member groups ([memberGroups]). A search that matches no node ([noMatch]) says so under the
- * chips, where the list would start.
+ * What stands over the picker's sections once the catalog is read: with no node ([empty]) the empty state and its
+ * 新增訂閱 ([onAdd]); else 套用到 while the main group's networks are apart ([apply]), then the main group's member groups
+ * ([memberGroups]). A search that matches no node ([noMatch]) says so under the chips, where the list would start.
  */
 @Composable
 private fun ListStart(
-    loading: Boolean,
     empty: Boolean,
     apply: RvApplyTo?,
     onApply: (RvApplyTo) -> Unit,
@@ -212,8 +220,6 @@ private fun ListStart(
     memberGroups: (@Composable () -> Unit)?,
 ) {
     when {
-        loading -> return RvNodeSectionSkeleton()
-
         empty -> RvGutter { RvNoSubscription(onAdd, onAddNode) }
 
         apply != null -> {

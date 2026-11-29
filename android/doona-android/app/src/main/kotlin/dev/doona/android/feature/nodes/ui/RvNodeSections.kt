@@ -48,6 +48,7 @@ import dev.doona.android.designsystem.rv.RvSkeletonRow
 import dev.doona.android.designsystem.rv.RvSkeletonText
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.rememberRvFormat
+import dev.doona.android.designsystem.rv.rvMoves
 import dev.doona.android.designsystem.rv.rvSharedFlag
 import dev.doona.android.designsystem.rv.rvSkeletonRowsToFill
 import dev.doona.android.feature.model.RV_INLINE
@@ -89,6 +90,11 @@ internal fun RvNodeSection(
     var open by rememberSaveable(sub?.id ?: RV_INLINE) { mutableStateOf(initiallyOpen) }
     val fold = motion.tween<Float>(RvMotion.MOVE_MS)
     val size = motion.tween<IntSize>(RvMotion.MOVE_MS)
+    // A new test or order moves the rows that stay to their new places; a fold above a row moves it smoothly already.
+    val ids = members.map { it.id }
+    val before = remember { arrayOf(ids) }
+    val reordered = ids.filter { it in before[0] } != before[0].filter { it in ids }
+    before[0] = ids
     AnimatedVisibility(members.any { it.id in matching }, modifier, enter = fadeIn(fold) + expandVertically(size), exit = fadeOut(fold) + shrinkVertically(size)) {
         Column(Modifier.padding(horizontal = RvSpace.gutter)) {
             RvCard {
@@ -103,7 +109,7 @@ internal fun RvNodeSection(
                             // The group's 訂閱 row is its first row.
                             if (1 + order >= limit) return@forEachIndexed
                             key(node.id) {
-                                AnimatedVisibility(node.id in matching, enter = fadeIn(fold) + expandVertically(size), exit = fadeOut(fold) + shrinkVertically(size)) {
+                                AnimatedVisibility(node.id in matching, Modifier.rvMoves(reordered), enter = fadeIn(fold) + expandVertically(size), exit = fadeOut(fold) + shrinkVertically(size)) {
                                     val label = labels.getValue(node.id)
                                     val current = node.id == currentId || node.id in alsoCurrent
                                     if (row != null) row(node, label, current, order) else RvNodePickRow(node, label, current, order, onPick, onDetail, lead = score?.mark(node.id))
