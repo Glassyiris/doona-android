@@ -1,6 +1,7 @@
 package dev.doona.android.designsystem.rv
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.Layout
@@ -76,7 +79,7 @@ import kotlin.math.roundToInt
  * and the row ends [RvSpace.rowTextInset] under it. While [endBusy] (a
  * latency test runs for the row), a busy bar stands at the row's end in place of [titleEnd] and [subtitleEnd], which
  * keep their room, so the text keeps its width and its lines: centred on the text, or on the line of an end that went
- * under it.
+ * under it. When the test ends the bar fades out where the ends come back.
  *
  * [endFirstLine] puts the end of a row with a subtitle on the title's first line (R11): a control's.
  *
@@ -193,12 +196,8 @@ private class LineEnds(val title: (@Composable () -> Unit)?, val subtitle: (@Com
 @Composable
 private fun RowTextBlock(titleText: RowText, subtitleText: RowText?, titleOverflow: TextOverflow, ends: LineEnds, minHeight: Dp, top: Boolean, modifier: Modifier, line: Dp?) {
     val lineWise = ends.title != null || ends.subtitle != null
-    if (lineWise && ends.busy) {
-        BusyAtEnd(modifier) {
-            LineWiseText(titleText, subtitleText, titleOverflow, ends.title?.let(::hidden), ends.subtitle?.let(::hidden), minHeight, top, Modifier)
-        }
-    } else if (lineWise) {
-        LineWiseText(titleText, subtitleText, titleOverflow, ends.title, ends.subtitle, minHeight, top, modifier)
+    if (lineWise) {
+        LineWiseEnds(titleText, subtitleText, titleOverflow, ends, minHeight, top, modifier)
     } else if (top) {
         RowTextColumn(minHeight, modifier, line) {
             titleText.Shown(overflow = titleOverflow)
@@ -209,6 +208,24 @@ private fun RowTextBlock(titleText: RowText, subtitleText: RowText?, titleOverfl
             titleText.Shown(overflow = titleOverflow)
             subtitleText?.let { UnderTitle { it.Shown() } }
         }
+    }
+}
+
+/**
+ * A line-wise row's text with its [ends], or under a busy bar while they are busy ([BusyAtEnd]). The bar fades out over
+ * [RvMotion.FADE_MS] where the ends come back, as [RvLatencyChange]'s does; a row never busy draws no bar.
+ */
+@Composable
+private fun LineWiseEnds(titleText: RowText, subtitleText: RowText?, titleOverflow: TextOverflow, ends: LineEnds, minHeight: Dp, top: Boolean, modifier: Modifier) {
+    val bar = animateFloatAsState(if (ends.busy) 1f else 0f, Rv.motion.tween(RvMotion.FADE_MS), label = "busy")
+    val barShown by remember { derivedStateOf { bar.value > 0f } }
+    if (ends.busy || barShown) {
+        val shown: (@Composable () -> Unit) -> @Composable () -> Unit = if (ends.busy) ::hidden else { end -> end }
+        BusyAtEnd(modifier, { bar.value }) {
+            LineWiseText(titleText, subtitleText, titleOverflow, ends.title?.let(shown), ends.subtitle?.let(shown), minHeight, top, Modifier)
+        }
+    } else {
+        LineWiseText(titleText, subtitleText, titleOverflow, ends.title, ends.subtitle, minHeight, top, modifier)
     }
 }
 
@@ -284,13 +301,14 @@ private fun hidden(end: @Composable () -> Unit): @Composable () -> Unit = { Box(
 
 /**
  * A line-wise row's [text] with a busy bar at its end, in place of its hidden ends: on the line of the title's end
- * where that end went under the title ([RvEndUnder]), where its figure stands at rest; else centred on the text.
+ * where that end went under the title ([RvEndUnder]), where its figure stands at rest; else centred on the text. The
+ * bar is drawn at [alpha], so it can fade out as the ends fade in.
  */
 @Composable
-private fun BusyAtEnd(modifier: Modifier, text: @Composable () -> Unit) {
+private fun BusyAtEnd(modifier: Modifier, alpha: () -> Float, text: @Composable () -> Unit) {
     Layout({
         text()
-        RvBusy(Modifier.width(RvSize.busy).testTag(RvPart.BUSY))
+        RvBusy(Modifier.width(RvSize.busy).testTag(RvPart.BUSY).graphicsLayer { this.alpha = alpha() })
     }, modifier) { (textPart, busyPart), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val shown = textPart.measure(loose)
