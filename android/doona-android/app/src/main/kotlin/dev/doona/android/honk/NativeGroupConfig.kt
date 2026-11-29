@@ -70,9 +70,14 @@ internal data class HonkGroupConfig(
 @Serializable
 internal data class HonkGroupPolicy(val kind: String, val native: String)
 
-/** [defaultMemberId] is a direct member's id; [finalOutbound] an outbound's name; null leaves dae's default. */
+/**
+ * [defaultMemberId] is a direct member's id; [finalOutbound] an outbound's name; null leaves dae's default. [memberIds]
+ * are the direct node and subgroup ids in runtime order; [exit] the name of the configured exit node.
+ */
 @Serializable
 internal data class HonkGroupOptions(
     @SerialName("default_member_id") val defaultMemberId: String?,
     @SerialName("final_outbound") val finalOutbound: String?,
+    @SerialName("member_ids") val memberIds: List<String> = emptyList(),
+    val exit: String? = null,
 )

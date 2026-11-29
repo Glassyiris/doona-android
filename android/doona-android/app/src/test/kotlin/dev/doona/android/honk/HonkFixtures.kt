@@ -27,6 +27,8 @@ internal object HonkFixtures {
         on("GET", "/api/v1/rules", 200, body("rules/running"))
         on("GET", "/api/v1/dns/rules", 200, body("dns-rules/running"))
         on("GET", "/api/v1/runtime", 200, body("runtime/runtime-example"))
+        on("GET", "/api/v1/x-honk/runtime/mode", 200, body("runtime-mode/rule"))
+        on("GET", "/api/v1/x-honk/nodes/node-hk-01/share-link", 200, body("share-link/node-hk-01"))
     }
 
     /**

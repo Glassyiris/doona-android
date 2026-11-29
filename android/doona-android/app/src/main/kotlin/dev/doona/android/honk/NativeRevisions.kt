@@ -52,7 +52,10 @@ internal class HonkRevisions(
     val previous: HonkRevision? get() = active?.let { active -> revisions.firstOrNull { it.revision < active } }
 }
 
-/** [origin] is `import` (startup imports revision 1), `write` or `activate`; [principal] is who made it. */
+/**
+ * [origin] is `import` (startup imports revision 1), `write` or `activate`; [principal] is who made it; [name] the name
+ * given to it, null for none. Only `GET /x-honk/config/revisions/{number}` sends [files].
+ */
 @Serializable
 internal class HonkRevision(
     val revision: Long,
@@ -63,10 +66,16 @@ internal class HonkRevision(
     @SerialName("content_sha256") val sha256: String,
     val bytes: Long,
     val sources: List<HonkRevisionSource>,
+    val name: String? = null,
+    val files: List<HonkRevisionFile> = emptyList(),
 )
 
 @Serializable
 internal class HonkRevisionSource(val path: String, val sha256: String)
+
+/** A stored file of a revision, listener secrets masked; [parent] is the index in `files` of the file including it, null for the main file. */
+@Serializable
+internal class HonkRevisionFile(val path: String, val parent: Int?, val sha256: String, val content: String)
 
 /** honk's safe diagnostic: [line] is one-based, null when honk does not know it. */
 @Serializable

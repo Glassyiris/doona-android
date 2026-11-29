@@ -12,6 +12,10 @@ import java.time.Instant
 @Serializable
 internal class ProviderList(val providers: List<Provider>, @SerialName("next_cursor") val nextCursor: String?)
 
+/**
+ * [format] is the format of the last accepted subscription body (`clash`, `sing_box`, `sip008`, `uri` or `records`) and
+ * [userAgent] the User-Agent its fetches send, listener secrets masked; both null for an inline provider.
+ */
 @Serializable
 internal class Provider(
     val id: String,
@@ -25,6 +29,8 @@ internal class Provider(
     val status: ProviderStatus,
     @SerialName("last_error") val lastError: SafeError?,
     val download: ProviderDownload? = null,
+    val format: String? = null,
+    @SerialName("user_agent") val userAgent: String? = null,
 )
 
 /** The route a subscription's fetches take: `routing`, `group` or `direct`; null for file and inline providers. */
@@ -70,7 +76,10 @@ internal class SafeError(val code: String, val message: String, val details: Jso
 @Serializable
 internal class NodeList(val nodes: List<Node>, @SerialName("next_cursor") val nextCursor: String?)
 
-/** Built-ins have no [providerId]; configured nodes use the inline provider. */
+/**
+ * Built-ins have no [providerId]; configured nodes use the inline provider. [server], [port] and [tls] are the configured
+ * endpoint, null for built-ins and chains; [hops] are a chain's node names from entry to exit, null for any other node.
+ */
 @Serializable
 internal class Node(
     val id: String,
@@ -81,6 +90,10 @@ internal class Node(
     @SerialName("provider_id") val providerId: String? = null,
     @SerialName("group_ids") val groupIds: List<String>,
     val health: List<HealthObservation>,
+    val server: String? = null,
+    val port: Int? = null,
+    val tls: Boolean? = null,
+    val hops: List<String>? = null,
 ) {
     /** The probe the pages show: the latest over TCP, else the latest over any network. */
     val latestProbe: HealthObservation? get() = health.maxWithOrNull(compareBy({ it.transport == Transport.Tcp }, { Instant.parse(it.observedAt) }))
@@ -118,9 +131,9 @@ internal enum class HealthState {
     Unknown,
 }
 
-/** One entry of `GET /groups`. */
+/** One entry of `GET /groups`; [exit] is the name of the group's configured exit node. */
 @Serializable
-internal class GroupSummary(val id: String, val name: String)
+internal class GroupSummary(val id: String, val name: String, val exit: String? = null)
 
 /** Group ids last as long as the honk process: never store them. */
 @Serializable
@@ -162,8 +175,16 @@ internal enum class PolicyKind {
     Fixed,
 }
 
+/** [coverage] is set for the members of a Score group only. */
 @Serializable
-internal class GroupMember(val id: String, val name: String, val kind: MemberKind)
+internal class GroupMember(val id: String, val name: String, val kind: MemberKind, val coverage: MemberCoverage? = null)
+
+/**
+ * A Score member's evidence: [state] is `evaluated`, `pending`, `unevaluated` or `excluded`; [question] is `none`,
+ * `availability`, `response`, `qualification` or `recovery`.
+ */
+@Serializable
+internal class MemberCoverage(val state: String, val usable: Boolean, val question: String)
 
 @Serializable
 internal enum class MemberKind {
@@ -174,8 +195,22 @@ internal enum class MemberKind {
     Group,
 }
 
+/** [score] is set for a Score group only. */
 @Serializable
-internal class GroupRuntime(val selection: GroupSelections, val health: List<GroupHealthObservation>)
+internal class GroupRuntime(val selection: GroupSelections, val health: List<GroupHealthObservation>, val score: GroupScore? = null)
+
+/** A Score group's trials summed over TCP and UDP, and how many of its candidate leaves it has verified. */
+@Serializable
+internal class GroupScore(
+    @SerialName("connections_started") val connectionsStarted: String,
+    @SerialName("trials_succeeded") val trialsSucceeded: String,
+    @SerialName("trials_failed") val trialsFailed: String,
+    @SerialName("trials_cancelled") val trialsCancelled: String,
+    val coverage: ScoreCoverage,
+)
+
+@Serializable
+internal class ScoreCoverage(val candidates: Long, val evaluated: Long, val unevaluated: Long, val pending: Long)
 
 /** The member each network uses now; null before the group has chosen one. */
 @Serializable
@@ -197,10 +232,12 @@ internal class GroupHealthObservation(
     @SerialName("latency_ms") val latencyMs: Double?,
 )
 
+/** [mutableConfig] names the fields `PATCH /groups/{id}/config` can write, such as `name`, `member_ids` and `exit`. */
 @Serializable
 internal class GroupCapabilities(
     @SerialName("can_select") val canSelect: Boolean,
     @SerialName("can_override") val canOverride: Boolean,
+    @SerialName("mutable_config") val mutableConfig: List<String> = emptyList(),
 )
 
 /** The network a selection applies to: [Both] chooses for TCP and UDP at once. */
@@ -259,3 +296,11 @@ internal class ProbeResultItem(
 
 @Serializable
 internal class DeleteCount(val deleted: Int)
+
+/** `GET /x-honk/nodes/{id}/share-link`: the node as a share URI, credentials included. */
+@Serializable
+internal class NodeShareLink(val link: String)
+
+/** `PATCH /x-honk/providers/{id}`: the provider, whose id can change, and whether its nodes were cleared. */
+@Serializable
+internal class ProviderEdit(val provider: Provider, @SerialName("nodes_cleared") val nodesCleared: Boolean)

@@ -19,6 +19,9 @@
     "events": {"active": false},
     "grace_remaining_seconds": 0
   },
+  "subscriptions": {
+    "auto_update": true
+  },
   "geodata": {
     "source": "default",
     "geosite": {

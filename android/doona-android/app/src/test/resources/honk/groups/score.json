@@ -1,0 +1,110 @@
+{
+  "id": "group-score",
+  "name": "score",
+  "icon": "https://icons.example/proxy.png",
+  "config_revision": "17",
+  "policy": {
+    "kind": "score",
+    "native": "score"
+  },
+  "members": [
+    {
+      "id": "node-hk-01",
+      "name": "hk-01",
+      "kind": "node",
+      "coverage": {
+        "state": "evaluated",
+        "usable": true,
+        "question": "none"
+      }
+    },
+    {
+      "id": "group-jp",
+      "name": "jp",
+      "kind": "group",
+      "coverage": {
+        "state": "pending",
+        "usable": false,
+        "question": "availability"
+      }
+    }
+  ],
+  "config": {
+    "member_ids": [
+      "node-hk-01",
+      "group-jp"
+    ],
+    "exit": null,
+    "default_member_id": null,
+    "final_outbound": "direct",
+    "check_url": null,
+    "check_interval": 30,
+    "tolerance": 50,
+    "idle_timeout": null,
+    "interrupt_connections": false
+  },
+  "runtime": {
+    "selection": {
+      "tcp": {
+        "member_id": "node-hk-01",
+        "resolved_leaf_node_id": "node-hk-01",
+        "source": "health"
+      },
+      "udp": null
+    },
+    "health": [
+      {
+        "member_id": "node-hk-01",
+        "resolved_leaf_node_id": "node-hk-01",
+        "transport": "tcp",
+        "purpose": "shared",
+        "ip_version": "ipv4",
+        "warmth": "unknown",
+        "measurement": "http_round_trip",
+        "sample_source": "probe",
+        "state": "healthy",
+        "latency_ms": 45,
+        "moving_avg_ms": 47.5,
+        "avg10_ms": null,
+        "sorting_latency_ms": 72.5,
+        "ranking": null,
+        "observed_at": "2026-08-15T10:00:00Z",
+        "error": null
+      }
+    ],
+    "score": {
+      "connections_started": "1284",
+      "trials_succeeded": "96",
+      "trials_failed": "7",
+      "trials_cancelled": "2",
+      "coverage": {
+        "candidates": 3,
+        "evaluated": 1,
+        "unevaluated": 1,
+        "pending": 1
+      }
+    }
+  },
+  "capabilities": {
+    "can_select": false,
+    "can_override": true,
+    "supports_nested_groups": true,
+    "mutable_config": [
+      "policy",
+      "name",
+      "member_ids",
+      "default_member_id",
+      "final_outbound",
+      "exit",
+      "check_url",
+      "check_interval",
+      "tolerance",
+      "idle_timeout",
+      "interrupt_connections"
+    ],
+    "probe_transports": [
+      "tcp",
+      "udp"
+    ]
+  }
+}

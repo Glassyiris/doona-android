@@ -56,6 +56,9 @@ internal class HonkRule(
     val must: Boolean,
     val source: HonkSourceAt?,
     val kind: String,
+    /** The bytes honk tracked under this rule in this generation. */
+    @SerialName("upload_bytes") val uploadBytes: String,
+    @SerialName("download_bytes") val downloadBytes: String,
 ) {
     val isFallback: Boolean get() = kind == FALLBACK
 }

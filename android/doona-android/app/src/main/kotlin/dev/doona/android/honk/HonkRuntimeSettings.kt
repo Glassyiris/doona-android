@@ -8,7 +8,11 @@ import kotlinx.serialization.Serializable
  * geodata sources are configurable. Fields the app has no use for are skipped.
  */
 @Serializable
-internal class RuntimeSettings(val geodata: GeoDataSettings? = null)
+internal class RuntimeSettings(val geodata: GeoDataSettings? = null, val subscriptions: SubscriptionSettings? = null)
+
+/** honk's `HonkSubscriptionSettings`: whether honk fetches subscriptions on their intervals. */
+@Serializable
+internal class SubscriptionSettings(@SerialName("auto_update") val autoUpdate: Boolean)
 
 /** honk's `GeoDataSettings`, the part the app reads. */
 @Serializable

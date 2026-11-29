@@ -66,6 +66,8 @@ internal class ConnectionDto(
     @SerialName("started_at") val startedAt: String?,
     @SerialName("upload_bytes") val upload: String? = null,
     @SerialName("download_bytes") val download: String? = null,
+    /** The Android UID owning the socket; null while honk has not resolved it. */
+    @SerialName("owner_uid") val ownerUid: Long? = null,
 ) {
     fun toConnection(udp: Boolean): HonkConnection {
         // `1.2.3.4:443` or `[2001:db8::1]:443`: the port follows the last colon.

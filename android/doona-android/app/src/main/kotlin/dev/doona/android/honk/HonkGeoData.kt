@@ -15,6 +15,8 @@ internal class GeoData(
     @SerialName("last_updated_at") val lastUpdatedAt: String? = null,
     @SerialName("last_error") val lastError: SafeError? = null,
     @SerialName("required_codes") val requiredCodes: Map<String, List<String>> = emptyMap(),
+    /** A manual or scheduled update is pending or running. */
+    val updating: Boolean,
 )
 
 /** honk's `GeoAsset`: one loaded file of [kind] (`geosite`, `geoip`); [modifiedAt] is null when the filesystem reports no time. */

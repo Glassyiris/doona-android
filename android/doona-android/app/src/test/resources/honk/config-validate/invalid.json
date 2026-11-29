@@ -1,0 +1,21 @@
+{
+  "valid": false,
+  "diagnostics": [
+    {
+      "level": "error",
+      "source_id": "candidate-main",
+      "line": 1,
+      "column": 8,
+      "span": {
+        "start_line": 1,
+        "start_column": 8,
+        "end_line": 1,
+        "end_column": 9
+      },
+      "code": "unclosed_block",
+      "message": "Block is not closed."
+    }
+  ],
+  "generation_id": "generation-42",
+  "validated_at": "2026-08-15T10:00:00Z"
+}

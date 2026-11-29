@@ -3,6 +3,8 @@ package dev.doona.android.honk
 import dev.doona.android.feature.model.RvGeoInterval
 import dev.doona.android.feature.settings.RvLogLevel
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -111,6 +113,48 @@ class HonkFixtureContractTest {
             }
         }
         assertEquals("", problems.joinToString("\n"))
+    }
+
+    /** The fields honk b17561d6e added decode from the fixtures, which the first test holds to its schemas. */
+    @Test
+    fun theFieldsHonkAddedDecode() {
+        fun <T> decode(serializer: KSerializer<T>, name: String): T = nativeJson.decodeFromString(serializer, HonkFixtures.body(name))
+        val (hk, chain) = decode(NodeList.serializer(), "nodes/chain").nodes
+        assertEquals(listOf("example.com", 443, true, null), listOf(hk.server, hk.port, hk.tls, hk.hops))
+        assertEquals(listOf(null, null, null, listOf("hk-01", "jp-01")), listOf(chain.server, chain.port, chain.tls, chain.hops))
+        val provider = decode(ProviderList.serializer(), "providers/list").providers.first()
+        assertEquals(listOf("uri", "honk/0.1.0"), listOf(provider.format, provider.userAgent))
+        assertEquals(false, decode(ProviderEdit.serializer(), "provider-edit/renamed").nodesCleared)
+        assertEquals("hk-01", decode(NodeShareLink.serializer(), "share-link/node-hk-01").link.substringAfter('#'))
+        assertEquals(listOf<String?>(null), decode(ListSerializer(GroupSummary.serializer()), "groups/list").map { it.exit })
+        val group = decode(HonkGroupConfig.serializer(), "groups/group-proxy").config
+        assertEquals(listOf("node-hk-01", "group-jp"), group.memberIds)
+        assertEquals(null, group.exit)
+        assertTrue("exit" in decode(Group.serializer(), "groups/group-proxy").capabilities.mutableConfig)
+        val score = decode(Group.serializer(), "groups/score")
+        assertEquals(listOf("1284", "96", "7", "2"), score.runtime.score?.let { listOf(it.connectionsStarted, it.trialsSucceeded, it.trialsFailed, it.trialsCancelled) })
+        assertEquals(listOf(3L, 1L, 1L, 1L), score.runtime.score?.coverage?.let { listOf(it.candidates, it.evaluated, it.unevaluated, it.pending) })
+        assertEquals(listOf("evaluated", "pending"), score.members.map { it.coverage?.state })
+        assertEquals("availability", score.members.last().coverage?.question)
+        val revision = decode(HonkRevision.serializer(), "revisions/detail-3")
+        assertEquals("before rules", revision.name)
+        assertEquals(listOf<Int?>(null), revision.files.map { it.parent })
+        assertEquals(null, decode(HonkRevisions.serializer(), "revisions/list").revisions.first().name)
+        val rule = decode(HonkRules.serializer(), "rules/running").rules.first()
+        assertEquals(listOf("8192", "65536"), listOf(rule.uploadBytes, rule.downloadBytes))
+        assertEquals(listOf(10042L, null), decode(ConnectionListDto.serializer(), "connections/connections-example").let { it.tcp + it.udp }.map { it.ownerUid })
+        assertEquals(false, decode(GeoData.serializer(), "geodata/loaded").updating)
+        assertEquals(true, decode(RuntimeSettings.serializer(), "runtime-settings/current").subscriptions?.autoUpdate)
+        assertEquals("rule", decode(RuntimeDto.serializer(), "runtime/runtime-example").mode)
+        val history = decode(TrafficHistoryDto.serializer(), "runtime/traffic-history-example")
+        assertEquals(listOf("8192", "32768"), listOf(history.peakUpload, history.peakDownload))
+        val mode = decode(HonkRuntimeMode.serializer(), "runtime-mode/global-group")
+        assertEquals(listOf("global", "group-proxy", true), listOf(mode.mode, mode.target?.id, mode.target?.available))
+        assertEquals(null, decode(HonkRuntimeMode.serializer(), "runtime-mode/rule").target)
+        val days = decode(HonkUsage.serializer(), "usage/day").buckets
+        assertEquals(listOf("2026-08-14", "2026-08-15"), days.map { it.date })
+        assertEquals("1288490188", days.first().downloadBytes)
+        assertEquals(listOf<String?>(null, null), decode(HonkUsage.serializer(), "usage/hour").buckets.map { it.date })
     }
 
     /** The validator rejects what the schema forbids: a missing field, a wrong type, a value outside an enum. */
@@ -290,7 +334,7 @@ class HonkFixtureContractTest {
         val FIXTURES: Map<Regex, String> = mapOf(
             "errors/.*" to "#/components/schemas/ErrorResponse",
             "groups/(list|rv-sample|rv-sample-long|honk-groups|report-secrets)" to "GET /api/v1/groups 200",
-            "groups/(group-proxy|(rv-sample(-long)?|honk-groups)-g-.+|report-secrets-.+)" to "GET /api/v1/groups/{group_id} 200",
+            "groups/(group-proxy|score|(rv-sample(-long)?|honk-groups)-g-.+|report-secrets-.+)" to "GET /api/v1/groups/{group_id} 200",
             "nodes/.*" to "GET /api/v1/nodes 200",
             "providers/(?!created-|deleted$).*" to "GET /api/v1/providers 200",
             "providers/created-.*" to "POST /api/v1/providers 201",
@@ -310,13 +354,19 @@ class HonkFixtureContractTest {
             "geodata/(loaded|packaged|rv-sample)" to "GET /api/v1/geodata 200",
             "geodata/update-queued" to "POST /api/v1/geodata/update 202",
             "geodata/update-in-flight" to "#/components/schemas/ErrorResponse",
-            "revisions/.*" to "GET /api/v1/x-honk/config/revisions 200",
+            "revisions/(?!detail-).*" to "GET /api/v1/x-honk/config/revisions 200",
+            "revisions/detail-.*" to "GET /api/v1/x-honk/config/revisions/{number} 200",
+            "runtime-mode/.*" to "GET /api/v1/x-honk/runtime/mode 200",
+            "usage/.*" to "GET /api/v1/x-honk/runtime/usage 200",
+            "share-link/.*" to "GET /api/v1/x-honk/nodes/{node_id}/share-link 200",
+            "provider-edit/.*" to "PATCH /api/v1/x-honk/providers/{provider_id} 200",
             "config-validate/.*" to "POST /api/v1/config/validate 200",
             "routing-trace/.*" to "POST /api/v1/routing/trace 200",
             "group-config/patch-queued" to "PATCH /api/v1/groups/{group_id}/config 202",
             "flows/.*" to "GET /api/v1/flows 200",
             "runtime-settings/.*" to "GET /api/v1/runtime/settings 200",
             "version/.*" to "GET /api/v1/version 200",
+            "capabilities/.*" to "GET /api/v1/capabilities 200",
             "connections/connections-.*" to "GET /api/v1/connections 200",
             "connections/close-all-.*" to "DELETE /api/v1/connections 200",
             "connections/close-gone-.*" to "#/components/schemas/ErrorResponse",

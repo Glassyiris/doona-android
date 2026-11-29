@@ -50,7 +50,28 @@ internal fun ULong.wide() = java.math.BigInteger(toString())
 internal enum class OutboundKind { Group, Node, Builtin }
 
 @Serializable
-internal class RuntimeDto(val traffic: TrafficSummaryDto)
+internal class RuntimeDto(val traffic: TrafficSummaryDto, val mode: String? = null)
+
+/** `GET /x-honk/runtime/mode`: [mode] is `rule`, `direct` or `global`; [target] the group or node Global is pinned to. */
+@Serializable
+internal class HonkRuntimeMode(val mode: String, val writable: Boolean, val target: HonkModeTarget?)
+
+/** [kind] is `group` or `node`; [available] is false when the active configuration no longer has it. */
+@Serializable
+internal class HonkModeTarget(val kind: String, val id: String, val name: String, val available: Boolean)
+
+/** `GET /x-honk/runtime/usage`: bytes per UTC hour or per local day, oldest first. */
+@Serializable
+internal class HonkUsage(val buckets: List<HonkUsageBucket>)
+
+/** [date] is the local day of a `day` bucket, null for an hour. */
+@Serializable
+internal class HonkUsageBucket(
+    @SerialName("bucket_start") val bucketStart: String,
+    val date: String?,
+    @SerialName("upload_bytes") val uploadBytes: String,
+    @SerialName("download_bytes") val downloadBytes: String,
+)
 
 /** honk sends 64-bit counts as decimal strings, each null while it has none. */
 @Serializable
@@ -78,7 +99,13 @@ internal class TrafficRatesDto(
 )
 
 @Serializable
-internal class TrafficHistoryDto(@SerialName("observed_at") val observedAt: String, val samples: List<TrafficSampleDto>) {
+internal class TrafficHistoryDto(
+    @SerialName("observed_at") val observedAt: String,
+    val samples: List<TrafficSampleDto>,
+    /** The highest rates in the window before honk thinned its samples; null while it observed none. */
+    @SerialName("peak_upload_bytes_per_second") val peakUpload: String? = null,
+    @SerialName("peak_download_bytes_per_second") val peakDownload: String? = null,
+) {
     fun toHistory() = TrafficHistory(
         observedAt = epochMs(observedAt),
         sampledAt = samples.map { epochMs(it.sampledAt) },

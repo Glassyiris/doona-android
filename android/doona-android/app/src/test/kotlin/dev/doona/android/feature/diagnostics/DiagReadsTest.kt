@@ -2,6 +2,7 @@ package dev.doona.android.feature.diagnostics
 
 import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.honk.FakeHonk
+import dev.doona.android.honk.HonkFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -34,6 +35,18 @@ class DiagReadsTest {
         assertEquals(listOf(RvLabel.Text("outbound") to RvLabel.Text("proxy")), step.facts.map { it.label to it.value })
         assertEquals(null, step.atEpochMs)
         assertEquals(100L, step.elapsedUs)
+    }
+
+    /** 總覽 reads the datapath summary of honk's `GET /runtime` example. */
+    @Test
+    fun theOverviewReadsTheDatapathSummary() {
+        val api = FakeHonk().apply {
+            on("GET", "/api/v1/runtime", 200, HonkFixtures.body("runtime/runtime-example"))
+            on("GET", "/api/v1/version", 200, HonkFixtures.body("version/build"))
+            on("GET", "/api/v1/capabilities", 200, HonkFixtures.body("capabilities/available"))
+        }
+        val overview = api.overview()
+        assertEquals(listOf(RvLabel.Text("ebpf"), RvLabel.Text("active")), listOf(overview.datapathKind, overview.datapathState))
     }
 
     private fun flows(next: String?, id: String): String {

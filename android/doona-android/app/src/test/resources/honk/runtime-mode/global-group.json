@@ -1,0 +1,12 @@
+{
+  "mode": "global",
+  "source": "runtime",
+  "revision": 4,
+  "writable": true,
+  "target": {
+    "kind": "group",
+    "id": "group-proxy",
+    "name": "proxy",
+    "available": true
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "observed_at": "2026-08-15T10:00:00Z",
+  "granularity": "hour",
+  "tz_offset_minutes": 0,
+  "retention_days": 90,
+  "buckets": [
+    {
+      "bucket_start": "2026-08-15T08:00:00Z",
+      "date": null,
+      "upload_bytes": "5242880",
+      "download_bytes": "104857600"
+    },
+    {
+      "bucket_start": "2026-08-15T09:00:00Z",
+      "date": null,
+      "upload_bytes": "0",
+      "download_bytes": "0"
+    }
+  ]
+}

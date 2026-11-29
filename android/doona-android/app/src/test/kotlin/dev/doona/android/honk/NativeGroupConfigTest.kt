@@ -19,7 +19,7 @@ class NativeGroupConfigTest {
     fun aChangeTestsEachOldValueBeforeItReplacesItAndWaitsForTheReload() = runTest {
         val groups = NativeGroupConfig(honk)
         val before = groups.read("group-proxy")
-        assertEquals(HonkGroupConfig(HonkGroupPolicy("urltest", "urltest"), HonkGroupOptions(null, "direct"), "17"), before)
+        assertEquals(HonkGroupConfig(HonkGroupPolicy("urltest", "urltest"), HonkGroupOptions(null, "direct", listOf("node-hk-01", "group-jp")), "17"), before)
         groups.write("group-proxy", before, before.copy(policy = HonkGroupPolicy("selector", "selector"), config = HonkGroupOptions("node-hk-01", "direct")))
         val patch = honk.calls.single { it.method == "PATCH" }
         val expected = """[{"op":"test","path":"/policy","value":{"kind":"urltest","native":"urltest"}},""" +

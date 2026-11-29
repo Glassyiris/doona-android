@@ -175,7 +175,7 @@ class AppRvPolicyShotTest {
         on("GET", "/api/v1/config", 200, config)
         on("GET", "/api/v1/groups", 200, "[]")
         on("GET", "/api/v1/nodes", 200, HonkFixtures.emptyNodes)
-        on("GET", "/api/v1/rules", 200, """{"generation_id":"generation-42","rules":[{"rule_id":"traffic:0","index":0,"expression":"fallback: direct","outbound":"direct","must":false,"source":null,"kind":"fallback"}],"fallback":{"outbound":"direct","source":null}}""")
+        on("GET", "/api/v1/rules", 200, """{"generation_id":"generation-42","rules":[{"rule_id":"traffic:0","index":0,"expression":"fallback: direct","outbound":"direct","must":false,"source":null,"kind":"fallback","upload_bytes":"0","download_bytes":"0"}],"fallback":{"outbound":"direct","source":null}}""")
         on("GET", "/api/v1/providers", 200, """{"providers": [], "next_cursor": null}""")
     }
 

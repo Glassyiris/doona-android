@@ -25,6 +25,14 @@ class NativeConfigTest {
         assertEquals("GET /api/v1/operations/op-config-01", honk.calls.last().let { "${it.method} ${it.path}" })
     }
 
+    /** honk's example of a rejected candidate: its diagnostic carries the span the editor marks. */
+    @Test
+    fun aRejectedCandidateCarriesTheSpanOfItsDiagnostic() {
+        honk.on("POST", "/api/v1/config/validate", 200, HonkFixtures.body("config-validate/invalid"))
+        val span = checkNotNull(NativeConfig(honk).validate(listOf("config.dae" to "global {")).diagnostics.single().span)
+        assertEquals(listOf(1, 8, 1, 9), listOf(span.startLine, span.startColumn, span.endLine, span.endColumn))
+    }
+
     @Test
     fun aFileChangedSinceItWasReadIsBusyAndAReloadThatFailsIsRefused() = runTest {
         val config = NativeConfig(honk)

@@ -1,0 +1,24 @@
+{
+  "revision": 3,
+  "name": "before rules",
+  "parent": 2,
+  "created_at": "2026-08-15T09:40:00Z",
+  "principal": "administrator",
+  "origin": "write",
+  "content_sha256": "c3b0e3c0bdbf7cf2a9a5b4e8f1d2c3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0",
+  "bytes": 412,
+  "sources": [
+    {
+      "path": "config.dae",
+      "sha256": "d1f62f00c6da9ec33956e66b8cc3b4670f164556fc12453193904af23451dec1"
+    }
+  ],
+  "files": [
+    {
+      "path": "config.dae",
+      "sha256": "d1f62f00c6da9ec33956e66b8cc3b4670f164556fc12453193904af23451dec1",
+      "parent": null,
+      "content": "routing {\n  fallback: direct\n}\n"
+    }
+  ]
+}
