@@ -87,7 +87,7 @@ class NodesRouteTest {
             "/api/v1/groups" -> ok("""[{"id":"$group","name":"$name"}]""")
             "/api/v1/groups/$group" -> ok(groupBody())
             "/api/v1/rules" -> ok("""{"generation_id":"1","rules":[],"fallback":{"outbound":"$fallback","source":null}}""")
-            "/api/v1/operations/op-probe" -> ok(succeeded("{}"))
+            "/api/v1/operations/op-probe" -> ok(succeeded("""{"results":[]}"""))
             "/api/v1/operations/op-refresh" -> ok(succeeded(provider(providers.first())))
             else -> NativeResponse(404, ERROR)
         }

@@ -72,7 +72,7 @@ class GroupViewModelTest {
             "/api/v1/nodes" -> if (failNodes) NativeResponse(500, ERROR) else ok(NODE_LIST).also { onNodes?.invoke() }
             "/api/v1/providers" -> ok(PROVIDERS)
             "/api/v1/groups/$id" -> groups[id]?.let { ok(json(it)) } ?: NativeResponse(404, MISSING)
-            "/api/v1/operations/op-1" -> ok("""{"operation_id":"op-1","kind":"probe","status":"succeeded","result":{},"error":null}""")
+            "/api/v1/operations/op-1" -> ok("""{"operation_id":"op-1","kind":"probe","status":"succeeded","result":{"results":[]},"error":null}""")
             else -> NativeResponse(404, MISSING)
         }
 

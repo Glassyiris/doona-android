@@ -12,10 +12,12 @@ import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
 import dev.doona.android.feature.model.RvPolicyGroup
 import dev.doona.android.feature.model.RvSubscription
+import dev.doona.android.feature.model.byLeaf
 import dev.doona.android.feature.model.rvNode
 import dev.doona.android.feature.nodes.ui.RvApplyTo
 import dev.doona.android.feature.subscriptions.rvSubscription
 import dev.doona.android.honk.Group
+import dev.doona.android.honk.HealthObservation
 import dev.doona.android.honk.MemberKind
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
@@ -67,6 +69,9 @@ internal class GroupViewModel(
 
     /** The call that failed last, for the banner's 重試; null once an attempt succeeds. */
     private var retry: (() -> Unit)? = null
+
+    /** The members' results of the test just run here, by node, for the read after it only. */
+    private var tested = emptyMap<String, HealthObservation>()
 
     /** Whether the networks differed in the last read; null before the first. */
     private var differed: Boolean? = null
@@ -137,7 +142,7 @@ internal class GroupViewModel(
         perform(GroupAction.Test) {
             try {
                 // honk-gap:local-network: probes do not distinguish local-network denial.
-                withContext(io) { probes.groups(listOf(group)) }
+                tested = withContext(io) { probes.groups(listOf(group)) }.byLeaf()
             } finally {
                 testing.value = false
             }
@@ -162,7 +167,9 @@ internal class GroupViewModel(
     }
 
     private suspend fun load() {
-        val error = attempt { shown(withContext(io) { readGroup() }) }
+        val results = tested
+        tested = emptyMap()
+        val error = attempt { shown(withContext(io) { readGroup(results) }) }
         if (error != null) {
             retry = ::onResume
             failure.value = GroupFailure(GroupAction.Read, error.errorCode())
@@ -173,13 +180,13 @@ internal class GroupViewModel(
      * The page's one read of honk: the group, the groups among its members (for the nodes they end on), every node and
      * every provider. A group honk no longer has reads as none, and the page leaves.
      */
-    private fun readGroup(): Read {
+    private fun readGroup(tested: Map<String, HealthObservation> = emptyMap()): Read {
         val group = groupOrNull(groupId) ?: return Read.None
         val groups = (group.members.filter { it.kind == MemberKind.Group }.mapNotNull { groupOrNull(it.id) } + group).associateBy { it.id }
         val nodes = catalog.nodes()
         val providers = catalog.providers()
         val byProvider = providers.associateBy { it.id }
-        val mapped = rvPolicyGroup(group, groups, nodes.associate { it.id to rvNode(it, byProvider, places) })
+        val mapped = rvPolicyGroup(group, groups, nodes.associate { it.id to rvNode(it, byProvider, places, tested[it.id]) })
         val members = mapped.members.map { it.id } + mapped.groups.map { it.id }
         val own = group.members.filter { it.kind == MemberKind.Node }.mapTo(HashSet()) { it.id }
         val held = nodes.filter { it.id in own }.mapNotNullTo(HashSet()) { it.providerId }

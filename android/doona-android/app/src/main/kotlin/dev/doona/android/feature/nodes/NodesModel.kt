@@ -15,6 +15,7 @@ import dev.doona.android.feature.model.rvNode
 import dev.doona.android.feature.subscriptions.rvSubscription
 import dev.doona.android.honk.Group
 import dev.doona.android.honk.GroupSelection
+import dev.doona.android.honk.HealthObservation
 import dev.doona.android.honk.HonkRules
 import dev.doona.android.honk.Node
 import dev.doona.android.honk.Provider
@@ -77,22 +78,22 @@ internal enum class NodesAction { Select, Test, Read, Update, Remove }
  * The pages' state from honk's [nodes] (in honk's order), its [providers] and the [main] group, with each node placed by
  * [places]. honk keeps each node's last probe only, so [NodesState.testedAt] holds that probe's time when the history
  * shows it. The current nodes are what the main group's TCP and UDP selections end on, through nested groups as honk
- * resolves them; with no main group no node is the current one.
+ * resolves them; with no main group no node is the current one. A test just run here gives its results as [tested], by node.
  */
-internal fun nodesState(nodes: List<Node>, providers: List<Provider>, main: Group?, places: NodePlaces): NodesState {
+internal fun nodesState(nodes: List<Node>, providers: List<Provider>, main: Group?, places: NodePlaces, tested: Map<String, HealthObservation> = emptyMap()): NodesState {
     val byId = providers.associateBy { it.id }
     val tcp = main?.runtime?.selection?.tcp
     val udp = main?.runtime?.selection?.udp
     val tcpId = tcp?.leaf().orEmpty()
     val udpId = udp?.leaf().orEmpty()
-    val rows = nodes.map { rvNode(it, byId, places) }
+    val rows = nodes.map { rvNode(it, byId, places, tested[it.id]) }
     return NodesState(
         nodes = rows,
         // honk always lists its inline provider; its nodes are 組態內, not a subscription.
         subscriptions = providers.filter { it.kind != ProviderKind.Inline }.map { rvSubscription(it, null) },
         currentId = tcpId,
         mainGroupId = main?.id,
-        testedAt = nodes.zip(rows).associate { (node, row) -> node.id to if (row.history.isEmpty()) emptyList() else listOfNotNull(node.probedAt()) },
+        testedAt = nodes.zip(rows).associate { (node, row) -> node.id to if (row.history.isEmpty()) emptyList() else listOfNotNull((tested[node.id] ?: node.latestProbe)?.epochMs()) },
         split = tcp?.memberId != udp?.memberId || tcpId != udpId,
         udpId = udpId,
     )
@@ -107,7 +108,7 @@ internal fun mainGroup(groups: List<Group>, rules: HonkRules): Group? = groups.f
 /** The node a selection ends on: honk's resolved leaf, else the member itself. */
 private fun GroupSelection.leaf(): String = resolvedLeafNodeId ?: memberId
 
-private fun Node.probedAt(): Long? = latestProbe?.observedAt?.let { OffsetDateTime.parse(it).toInstant().toEpochMilli() }
+private fun HealthObservation.epochMs(): Long = OffsetDateTime.parse(observedAt).toInstant().toEpochMilli()
 
 /** The subscription a node came from: its id, its name and its format (null for a legacy one the core has not refetched). */
 internal class RvSource(val id: String, val name: String, val format: SubscriptionFormat?)

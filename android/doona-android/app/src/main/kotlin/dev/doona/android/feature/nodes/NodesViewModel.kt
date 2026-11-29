@@ -8,7 +8,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.model.byLeaf
+import dev.doona.android.feature.policies.memberFor
 import dev.doona.android.honk.Group
+import dev.doona.android.honk.HealthObservation
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeProbes
@@ -78,9 +81,9 @@ class NodesViewModel internal constructor(
      * Reads everything again. A failed read keeps what was shown under its banner; a first read that fails shows no node,
      * so the pages leave their skeletons.
      */
-    internal fun load() {
+    internal fun load(tested: Map<String, HealthObservation> = emptyMap()) {
         reading?.cancel()
-        reading = viewModelScope.launch { attempt(NodesAction.Read) { read.value = withContext(io) { readAll() } } }
+        reading = viewModelScope.launch { attempt(NodesAction.Read) { read.value = withContext(io) { readAll(tested) } } }
     }
 
     internal suspend fun catalogState(): NodesState? {
@@ -88,10 +91,10 @@ class NodesViewModel internal constructor(
         return read.value?.state?.takeUnless { failure.value?.action == NodesAction.Read }
     }
 
-    private fun readAll(): Read {
+    private fun readAll(tested: Map<String, HealthObservation>): Read {
         val groups = catalog.groups()
         val nodes = catalog.nodes()
-        val state = nodesState(nodes, catalog.providers(), mainGroup(groups, NativeRouting(api).rules()), places)
+        val state = nodesState(nodes, catalog.providers(), mainGroup(groups, NativeRouting(api).rules()), places, tested)
         val scoring = groups.filter { it.policy.kind == PolicyKind.Score }
         val marks = scoring.takeIf { it.isNotEmpty() }?.let {
             RvScoreMarks(
@@ -105,13 +108,17 @@ class NodesViewModel internal constructor(
     /**
      * Makes [nodeId] the main group's node on [network] (both, unless the caller's 套用到 row chose one). [onPicked] runs
      * once honk has switched, never after a failure (Busy included), so a page that closes on a pick stays open to show
-     * the failure and its 重試. Does nothing before the first read, or with no main group (the pages say so).
+     * the failure and its 重試. Does nothing before the first read, or with no main group (the pages say so). honk selects
+     * the group's own members, so the node goes as the member that carries it ([memberFor]).
      */
     internal fun pick(nodeId: String, network: SelectionNetwork = SelectionNetwork.Both, onPicked: () -> Unit = {}) {
-        val main = read.value?.state?.mainGroupId ?: return
+        val shown = read.value ?: return
+        val main = shown.state.mainGroupId ?: return
+        val groups = shown.groups.associateBy { it.id }
+        val member = groups[main]?.let { memberFor(it, nodeId, groups) } ?: nodeId
         val pick = Pick(nodeId, network, onPicked).also { lastPick = it }
         viewModelScope.launch {
-            val done = attempt(NodesAction.Select) { withContext(io) { catalog.select(main, nodeId, network) } }
+            val done = attempt(NodesAction.Select) { withContext(io) { catalog.select(main, member, network) } }
             // A pick a later one superseded does not close the page while the later one is still switching.
             if (!done || lastPick !== pick) return@launch
             // Done: the page's callback is not kept past its pick.
@@ -124,7 +131,7 @@ class NodesViewModel internal constructor(
     /** Probes every group's members and each node in no group; the rows show the test running until honk has recorded the results. */
     fun test() = probe(null)
 
-    /** Probes [nodeId] alone (a row's menu, the node's page). */
+    /** Probes [nodeId] alone (a row's menu, the node's page); the read after it shows this test's result, not honk's latest probe. */
     fun testNode(nodeId: String) = probe(nodeId)
 
     private fun probe(nodeId: String?) {
@@ -135,13 +142,12 @@ class NodesViewModel internal constructor(
         val nodes = read.value?.nodes.orEmpty()
         viewModelScope.launch {
             try {
+                var tested = emptyMap<String, HealthObservation>()
                 attempt(NodesAction.Test) {
-                    withContext(io) {
-                        // honk-gap:local-network: probes do not distinguish local-network denial.
-                        if (nodeId != null) probes.node(nodeId) else probes.groups(groups, nodes)
-                    }
+                    // honk-gap:local-network: probes do not distinguish local-network denial.
+                    if (nodeId != null) tested = withContext(io) { probes.node(nodeId) }.byLeaf() else withContext(io) { probes.groups(groups, nodes) }
                 }
-                load()
+                load(tested)
             } finally {
                 running.value = null
             }

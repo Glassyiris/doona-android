@@ -18,10 +18,11 @@ internal class NativeProbes(private val api: NativeApi) {
      * cold, and waits until every admitted probe ends; honk keeps the results as the members' health. Groups go four at a
      * time (honk runs at most four probe jobs); a group over honk's 64-member limit is sent in lists of 64 member ids, one
      * after another. A target or a list that fails does not stop the others, but a busy honk stops everything after its
-     * batch, or after the node it refused; the first failure is thrown at the end.
+     * batch, or after the node it refused; the first failure is thrown at the end. Returns the groups' results.
      */
-    suspend fun groups(groups: List<Group>, nodes: List<Node> = emptyList()) {
+    suspend fun groups(groups: List<Group>, nodes: List<Node> = emptyList()): List<ProbeResultItem> {
         var failure: EngineException? = null
+        val results = mutableListOf<ProbeResultItem>()
         for (batch in groups.chunked(4)) {
             val errors = coroutineScope {
                 batch.map { group ->
@@ -29,7 +30,7 @@ internal class NativeProbes(private val api: NativeApi) {
                         var failed: EngineException? = null
                         for (members in if (group.members.size <= 64) listOf(null) else group.members.chunked(64)) {
                             try {
-                                probe(body(group.id, members))
+                                probe(body(group.id, members)).let { synchronized(results) { results += it } }
                             } catch (error: EngineException) {
                                 if (error.code == ErrorCode.Busy) return@async error
                                 failed = failed ?: error
@@ -53,10 +54,11 @@ internal class NativeProbes(private val api: NativeApi) {
             }
         }
         failure?.let { throw it }
+        return results
     }
 
-    /** Tests node [nodeId] the same way and waits until its probe ends; a probe honk could not run fails with its error. */
-    suspend fun node(nodeId: String) {
+    /** Tests node [nodeId] the same way and waits until its probe ends, for its results; a probe honk could not run fails with its error. */
+    suspend fun node(nodeId: String): List<ProbeResultItem> {
         val body = buildJsonObject {
             putJsonObject("target") {
                 put("type", "node")
@@ -67,10 +69,10 @@ internal class NativeProbes(private val api: NativeApi) {
             put("ip_version", "any")
             put("warmth", "cold")
         }.toString()
-        probe(body)
+        return probe(body)
     }
 
-    private suspend fun probe(body: String) {
+    private suspend fun probe(body: String): List<ProbeResultItem> {
         val accepted = api.read("POST", "/api/v1/probes", OperationAccepted.serializer(), body)
         val operation = api.finished(accepted.href)
         if (operation.status == OperationStatus.Failed) {
@@ -81,6 +83,7 @@ internal class NativeProbes(private val api: NativeApi) {
                 },
             )
         }
+        return operation.result?.let { nativeJson.decodeFromJsonElement(ProbeResult.serializer(), it).results }.orEmpty()
     }
 
     private fun body(groupId: String, members: List<GroupMember>?) = buildJsonObject {

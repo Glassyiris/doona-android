@@ -217,6 +217,37 @@ class NodesViewModelTest {
     }
 
     @Test
+    fun aOneNodeTestShowsItsOwnResultOverANewerObservation() = runTest {
+        val api = honk().apply {
+            on("POST", "/api/v1/probes", 202, HonkFixtures.body("probes/queued"))
+            val result = """{"member_id":"n-1","resolved_leaf_node_id":"n-1","transport":"tcp","state":"healthy","latency_ms":24,"observed_at":"$TESTED","error":null}"""
+            on("GET", "/api/v1/operations/op-01HZX4K8W9", 200, """{"operation_id":"op-01HZX4K8W9","kind":"probe","status":"succeeded","result":{"results":[$result]},"error":null}""")
+        }
+        val vm = collected(api)
+        vm.testNode("n-1")
+        advanceUntilIdle()
+        // honk's catalog still says 30 ms, observed after this test.
+        assertEquals(listOf(24), vm.ui.value.state.node("n-1")!!.history)
+        assertEquals(listOf(Instant.parse(TESTED).toEpochMilli()), vm.ui.value.state.testedAt["n-1"])
+        vm.load()
+        assertEquals("the next read is honk's again", listOf(30), vm.ui.value.state.node("n-1")!!.history)
+    }
+
+    @Test
+    fun aPickOfANodeThatASubgroupCarriesSelectsTheSubgroup() = runTest {
+        val groups = listOf(
+            group("g-HK", "HK", members = listOf("n-1" to "node"), tcp = sel("n-1")),
+            group("g-Main", "Main", members = listOf("g-HK" to "group", "n-2" to "node"), tcp = sel("n-2"), udp = sel("n-2")),
+        )
+        val api = honk(groups = groups, fallback = "Main").apply { on("PUT", "/api/v1/groups/g-Main/selection", 200, HonkFixtures.SELECTED) }
+        val vm = collected(api)
+        vm.pick("n-1")
+        vm.pick("n-2")
+        val members = api.calls.filter { it.method == "PUT" }.map { Json.parseToJsonElement(it.body!!).jsonObject.getValue("member_id").jsonPrimitive.content }
+        assertEquals(listOf("g-HK", "n-2"), members)
+    }
+
+    @Test
     fun aFailedReadKeepsWhatWasShownAndRetryReadsAgain() = runTest {
         val api = HonkFixtures.rvSample()
         val vm = collected(api)
@@ -292,6 +323,7 @@ class NodesViewModelTest {
         const val HK2 = "n-0001938f00000000"
         const val TOKYO = "n-00019bab00000000"
         const val PROBED = "2026-11-22T10:00:00Z"
+        const val TESTED = "2026-11-22T09:59:00Z"
         const val ERROR = """{"error":{"code":"conflict","message":"The request conflicts with the current state."},"request_id":"request-1"}"""
 
         /** [api] with a probe honk accepts and finishes. */

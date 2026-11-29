@@ -234,5 +234,23 @@ internal enum class OperationStatus {
     Failed,
 }
 
+/** A probe's [results]: one per member, transport and IP version honk measured. */
+@Serializable
+internal class ProbeResult(val results: List<ProbeResultItem>)
+
+/** One measurement of a probe, by the member probed and the node it ended on. */
+@Serializable
+internal class ProbeResultItem(
+    @SerialName("member_id") val memberId: String,
+    @SerialName("resolved_leaf_node_id") val leafNodeId: String?,
+    val transport: Transport,
+    val state: HealthState,
+    @SerialName("latency_ms") val latencyMs: Double?,
+    @SerialName("observed_at") val observedAt: String,
+    val error: String?,
+) {
+    fun observation() = HealthObservation(transport, state, latencyMs, observedAt = observedAt, error = error)
+}
+
 @Serializable
 internal class DeleteCount(val deleted: Int)

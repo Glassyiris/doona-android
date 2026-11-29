@@ -138,7 +138,7 @@ class ActivityViewModel internal constructor(
     /** Probes every group's direct members, then reads the profile again for their results. */
     private suspend fun testAll(): Result<Unit> = withContext(io) {
         val snapshot = profile.value?.getOrNull()
-        runCatching { probes.groups(snapshot?.groups ?: catalog.groups(), snapshot?.nodes ?: catalog.nodes()) }
+        runCatching<Unit> { probes.groups(snapshot?.groups ?: catalog.groups(), snapshot?.nodes ?: catalog.nodes()) }
     }.also { load() }
 
     /** Runs [call]; its failure is shown until the next attempt, its success clears what was shown. */
