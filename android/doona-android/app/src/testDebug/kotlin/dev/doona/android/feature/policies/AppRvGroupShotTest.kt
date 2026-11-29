@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
+import dev.doona.android.honk.ActivityHonkFixtures
 import dev.doona.android.honk.FakeHonk
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.prototype.rv.RV_FS200
@@ -51,7 +52,8 @@ import kotlin.coroutines.CoroutineContext
  * s1125d sample (goldens `app-rv-group-*`). It is the 串流 selector over the sample's two subscriptions, with the switch
  * off as honk's networks agree, and on once UDP uses another node; before honk has answered it is the skeleton under the
  * group's name. The sample instant is the page's now. A Score group over the sample's Hong Kong nodes ([scored]) has the
- * approved Score cards' layout; honk reports no Score evidence, so they show none. A group with no member says so.
+ * approved Score cards' layout and honk's example `runtime.score`: the combined card shows the group's coverage, split
+ * cards none, as honk gives no evidence per network. A group with no member says so.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -245,7 +247,9 @@ class AppRvGroupShotTest {
         }
         val fastest = members("HK").map { it.jsonObject.text("id") }.sortedBy { latency[it] ?: Double.MAX_VALUE }
         val udp = if (apart) fastest[1] else fastest[0]
-        on("GET", "/api/v1/groups/$SCORE", 200, group(SCORE, "Hong Kong", "score", members("HK"), selection(fastest[0], fastest[0], "runtime"), selection(udp, udp, "runtime")))
+        val group = Json.parseToJsonElement(group(SCORE, "Hong Kong", "score", members("HK"), selection(fastest[0], fastest[0], "runtime"), selection(udp, udp, "runtime"))).jsonObject
+        val runtime = JsonObject(group.getValue("runtime").jsonObject + ("score" to ActivityHonkFixtures.SCORE_RUNTIME))
+        on("GET", "/api/v1/groups/$SCORE", 200, JsonObject(group + ("runtime" to runtime)).toString())
     }
 
     private fun fixture(name: String): JsonObject = Json.parseToJsonElement(HonkFixtures.body("groups/rv-sample-g-$name")).jsonObject

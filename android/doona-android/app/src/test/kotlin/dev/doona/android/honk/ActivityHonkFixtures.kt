@@ -76,7 +76,7 @@ internal object ActivityHonkFixtures {
             val runtime = group.jsonObject.getValue("runtime")
             val selection = runtime.jsonObject.getValue("selection")
             val udp = JsonObject(mapOf("member_id" to JsonPrimitive(HK_01), "resolved_leaf_node_id" to JsonPrimitive(HK_01), "source" to JsonPrimitive("health")))
-            group.with("policy", score).with("runtime", runtime.with("selection", selection.with("udp", udp)))
+            group.with("policy", score).with("runtime", runtime.with("selection", selection.with("udp", udp)).with("score", SCORE_RUNTIME))
         }
         on("GET", "/api/v1/groups/g-HK", OK, hk)
     }
@@ -101,6 +101,9 @@ internal object ActivityHonkFixtures {
     fun FakeHonk.refusingProbes() = apply { on("POST", PROBES_PATH, UNAVAILABLE, HonkExamples.UNAVAILABLE) }
 
     private fun JsonObject.unavailable() = JsonObject(this + mapOf("state" to JsonPrimitive("unavailable"), "latency_ms" to JsonNull, "moving_avg_ms" to JsonNull))
+
+    /** honk's own example `runtime.score` (`groups/score`): trial counters and coverage. */
+    val SCORE_RUNTIME: JsonElement = nativeJson.parseToJsonElement(HonkFixtures.body("groups/score")).jsonObject.getValue("runtime").jsonObject.getValue("score")
 
     private fun String.edit(change: (JsonElement) -> JsonElement): String = change(nativeJson.parseToJsonElement(this)).toString()
 

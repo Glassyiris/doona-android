@@ -111,9 +111,9 @@ class StatsMappingTest {
     }
 
     @Test
-    fun `a Score group's card reads what it chose per network, with no counters`() {
+    fun `a Score group's card reads what it chose per network, and honk's counters`() {
         val score = rvStatsState(input(profile = profile(ActivityHonkFixtures.sample().scoring()))).score!!
-        assertEquals(listOf(null, null, null), listOf(score.starts, score.trialsOk, score.trialsFailed))
+        assertEquals(listOf(1284L, 96L, 7L), listOf(score.starts, score.trialsOk, score.trialsFailed))
         val group = score.groups.single()
         assertEquals("HK", group.name)
         assertEquals("n-0001938f00000000", group.tcp.selectedId)
