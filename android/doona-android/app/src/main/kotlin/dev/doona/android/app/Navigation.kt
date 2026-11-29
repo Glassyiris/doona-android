@@ -131,6 +131,12 @@ data object ConfigSkippedKey : AppKey
 @Serializable
 data class ConfigSourceKey(val path: String, val line: Int = 0) : AppKey
 
+/** 檢視變更's diff, a step of the source editor ([ConfigSourceKey] of [path] and [line]) whose draft it shows. */
+@Serializable
+data class ConfigDiffKey(val path: String, val line: Int = 0) : StepKey {
+    override val parent: AppKey get() = ConfigSourceKey(path, line)
+}
+
 @Serializable
 data object ConfigHistoryKey : AppKey
 

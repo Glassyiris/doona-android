@@ -1,7 +1,9 @@
 package dev.doona.android.app
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import dev.doona.android.feature.config.ConfigDiffRoute
 import dev.doona.android.feature.config.ConfigHistoryRoute
 import dev.doona.android.feature.config.ConfigOverviewRoute
 import dev.doona.android.feature.config.ConfigRevisionRoute
@@ -9,8 +11,9 @@ import dev.doona.android.feature.config.ConfigRoutes
 import dev.doona.android.feature.config.ConfigSkippedRoute
 import dev.doona.android.feature.config.ConfigSourceRoute
 import dev.doona.android.feature.config.ConfigTemplateRoute
+import dev.doona.android.feature.config.configSource
 
-/** The configuration overview, skipped files, source editor and revision history. */
+/** The configuration overview, skipped files, source editor with its diff, and revision history. */
 internal fun EntryProviderScope<NavKey>.configEntries(backStack: MutableList<NavKey>) {
     val routes = ConfigRoutes(
         file = { backStack.push(ConfigSourceKey(it)) },
@@ -24,12 +27,21 @@ internal fun EntryProviderScope<NavKey>.configEntries(backStack: MutableList<Nav
     entry<ConfigTemplateKey> { key -> ConfigTemplateRoute(nativeApi(), onBack = { backStack.pop(key) }) }
     entry<ConfigSkippedKey> { key -> ConfigSkippedRoute(nativeApi(), onBack = { backStack.pop(key) }) { path, line -> backStack.push(ConfigSourceKey(path, line)) } }
     entry<ConfigSourceKey> { key ->
-        ConfigSourceRoute(nativeApi(), key.path, key.line, onBack = { backStack.pop(key) }, onApplied = { backStack.pop(key) }, onFile = { path ->
+        ConfigSourceRoute(nativeApi(), key.path, key.line, onBack = { backStack.pop(key) }, onDiff = { backStack.push(ConfigDiffKey(key.path, key.line)) }, onFile = { path ->
             val target = ConfigSourceKey(path)
             if (path != key.path) {
                 backStack.remove(target)
                 backStack.add(target)
             }
+        })
+    }
+    entry<ConfigDiffKey> { key ->
+        val source = configSource(nativeApi(), key.path, key.line)
+        // The review closes once the diff has left the stack, however it left; the editor under it then shows alone.
+        DisposableEffect(key) { onDispose { if (key !in backStack) source.closeDiff() } }
+        ConfigDiffRoute(source, onBack = { backStack.pop(key) }, onApplied = {
+            backStack.pop(key)
+            backStack.pop(key.parent)
         })
     }
     entry<ConfigHistoryKey> { key -> ConfigHistoryRoute(nativeApi(), onBack = { backStack.pop(key) }, routes) }

@@ -120,7 +120,8 @@ class AppRvConfigShotTest {
         val vm = ConfigSourceViewModel(PolicyHonkFixtures.configTree(), RvConfigSourceData.CN, reads = Dispatchers.Unconfined)
         vm.onValueChange(TextFieldValue(CLEAN))
         vm.review()
-        compose.rvContent(dark = false) { ConfigSourceRoute(vm, onBack = {}, onApplied = {}, onFile = {}) }
+        var diff by mutableStateOf(true)
+        compose.rvContent(dark = false) { if (diff) ConfigDiffRoute(vm, onBack = { diff = false }, onApplied = {}) else ConfigSourceRoute(vm, onBack = {}, onDiff = {}, onFile = {}) }
         compose.onNodeWithContentDescription("移除，第 7 行：  domain(keyword: 影音) -> proxy").performScrollTo().performClick()
         compose.onNodeWithContentDescription(RvConfigSourceData.CN).assertExists()
         val value = vm.uiState.value.value
@@ -246,7 +247,8 @@ class AppRvConfigShotTest {
                 if (review) review()
             }
         }
-        ConfigSourceRoute(vm, onBack = {}, onApplied = {}, onFile = {})
+        // A review that passed shows its diff, a page of its own over the editor.
+        if (remember { vm.uiState.value.diff != null }) ConfigDiffRoute(vm, onBack = {}, onApplied = {}) else ConfigSourceRoute(vm, onBack = {}, onDiff = {}, onFile = {})
     }
 
     @Composable

@@ -1,6 +1,5 @@
 package dev.doona.android.feature.config
 
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
@@ -217,70 +216,92 @@ internal fun ConfigSkippedRoute(viewModel: ConfigOverviewViewModel, onBack: () -
     RvConfigSkippedPage(config, onBack) { onOpen(checkNotNull(it.source), checkNotNull(it.line)) }
 }
 
+/** The source editor's ViewModel for the file at [path], open at [line]: the editor's and its diff's, which is a step of it. */
 @Composable
-internal fun ConfigSourceRoute(api: NativeApi, path: String, line: Int, onBack: () -> Unit, onApplied: () -> Unit, onFile: (String) -> Unit) =
-    ConfigSourceRoute(viewModel<ConfigSourceViewModel>(key = path, factory = ConfigSourceViewModel.factory(api, path, line)), onBack, onApplied, onFile)
+internal fun configSource(api: NativeApi, path: String, line: Int): ConfigSourceViewModel =
+    viewModel(key = path, factory = ConfigSourceViewModel.factory(api, path, line))
+
+@Composable
+internal fun ConfigSourceRoute(api: NativeApi, path: String, line: Int, onBack: () -> Unit, onDiff: () -> Unit, onFile: (String) -> Unit) =
+    ConfigSourceRoute(configSource(api, path, line), onBack, onDiff, onFile)
 
 /**
- * 原始碼 and, once 檢視變更 passed, its diff over it; Back from the diff returns to the editor with the draft kept, Back
- * from the editor drops the draft. [onApplied] runs once 套用 made a new head.
+ * 原始碼; once 檢視變更 passed, its diff opens as a page of its own ([onDiff], [ConfigDiffRoute]) on the same draft, which
+ * closes the diff once it has left. Back from the editor drops the draft.
  */
 @Composable
-internal fun ConfigSourceRoute(viewModel: ConfigSourceViewModel, onBack: () -> Unit, onApplied: () -> Unit, onFile: (String) -> Unit) {
+internal fun ConfigSourceRoute(viewModel: ConfigSourceViewModel, onBack: () -> Unit, onDiff: () -> Unit, onFile: (String) -> Unit) {
+    val ui by viewModel.uiState.collectAsStateWithLifecycle()
+    val draft = ui.draft ?: return ConfigWaitPage(R.string.rv_config_source, onBack, readFailed(ui.failure, viewModel::reload))
+    // Opened once per review: the editor shows again under the diff while that leaves, the review still held.
+    var diffShown by rememberSaveable(draft.path) { mutableStateOf(false) }
+    val reviewed = ui.diff != null
+    LaunchedEffect(reviewed) {
+        if (reviewed && !diffShown) onDiff()
+        diffShown = reviewed
+    }
+    var picking by rememberSaveable(draft.path) { mutableStateOf(false) }
+    var query by remember(draft.path) { mutableStateOf<String?>(null) }
+    var searchRequest by remember(draft.path) { mutableIntStateOf(0) }
+    RvConfigSourcePage(draft, ui.value, viewModel::onValueChange, onBack, { picking = true }, { query = "" }, viewModel::review, readFailed(ui.failure, viewModel::review), searchRequest)
+    RvSheet(picking, { picking = false }, stringResource(R.string.rv_config_files)) {
+        RvSettingsRadioCard {
+            ui.paths.forEach { path ->
+                RvRadioRow(null, path, path == draft.path, onSelect = {
+                    picking = false
+                    onFile(path)
+                })
+            }
+        }
+    }
+    val search = stringResource(R.string.rv_config_search)
+    RvSheet(query != null, { query = null }, search) {
+        val term = query.orEmpty()
+        val start = if (term.isEmpty()) -1 else ui.value.text.indexOf(term, ignoreCase = true)
+        RvSearchField(null, term, { query = it }, hint = search)
+        RvPrimaryButton(search, {
+            viewModel.onValueChange(ui.value.copy(selection = TextRange(start, start + term.length)))
+            searchRequest++
+            query = null
+        }, enabled = start >= 0)
+    }
+}
+
+/**
+ * 檢視變更's diff over the source editor's draft ([viewModel], the editor's): Back returns to the editor with the draft
+ * kept, a tapped line goes back there with that line selected, and [onApplied] runs once 套用 made a new head. Restored
+ * without its review, it goes back to the editor.
+ */
+@Composable
+internal fun ConfigDiffRoute(viewModel: ConfigSourceViewModel, onBack: () -> Unit, onApplied: () -> Unit) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.applied) { if (ui.applied) onApplied() }
-    val draft = ui.draft ?: return ConfigWaitPage(R.string.rv_config_source, onBack, readFailed(ui.failure, viewModel::reload))
     val diff = ui.diff
-    BackHandler(enabled = diff != null, onBack = viewModel::closeDiff)
     if (diff == null) {
-        var picking by rememberSaveable(draft.path) { mutableStateOf(false) }
-        var query by remember(draft.path) { mutableStateOf<String?>(null) }
-        var searchRequest by remember(draft.path) { mutableIntStateOf(0) }
-        RvConfigSourcePage(draft, ui.value, viewModel::onValueChange, onBack, { picking = true }, { query = "" }, viewModel::review, readFailed(ui.failure, viewModel::review), searchRequest)
-        RvSheet(picking, { picking = false }, stringResource(R.string.rv_config_files)) {
-            RvSettingsRadioCard {
-                ui.paths.forEach { path ->
-                    RvRadioRow(null, path, path == draft.path, onSelect = {
-                        picking = false
-                        onFile(path)
-                    })
-                }
-            }
-        }
-        val search = stringResource(R.string.rv_config_search)
-        RvSheet(query != null, { query = null }, search) {
-            val term = query.orEmpty()
-            val start = if (term.isEmpty()) -1 else ui.value.text.indexOf(term, ignoreCase = true)
-            RvSearchField(null, term, { query = it }, hint = search)
-            RvPrimaryButton(search, {
-                viewModel.onValueChange(ui.value.copy(selection = TextRange(start, start + term.length)))
-                searchRequest++
-                query = null
-            }, enabled = start >= 0)
-        }
-    } else {
-        val failure = ui.failure?.let { RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_apply_failed), stringResource(it.messageRes()), stringResource(R.string.rv_config_reload), viewModel::reload) }
-        RvConfigDiffPage(diff, viewModel::closeDiff, viewModel::apply, viewModel::reload, onOpen = { path, at ->
-            val line = if (!at.base) {
-                at.line
-            } else {
-                val hunk = diff.files.orEmpty().first { it.source == path }.hunks.first { rows -> rows.any { it.at == at } }
-                val i = hunk.indexOfFirst { it.at == at }
-                (i + 1..hunk.lastIndex).firstNotNullOfOrNull { n -> hunk[n].takeUnless { it.kind == RvDiffKind.Removed }?.line }
-                    ?: (i - 1 downTo 0).firstNotNullOfOrNull { n -> hunk[n].takeUnless { it.kind == RvDiffKind.Removed }?.line } ?: 1
-            }
-            val text = ui.value.text
-            val breaks = charArrayOf('\r', '\n')
-            var start = 0
-            repeat(line - 1) {
-                val end = text.indexOfAny(breaks, start)
-                start = end + if (text.startsWith("\r\n", end)) 2 else 1
-            }
-            val end = text.indexOfAny(breaks, start)
-            viewModel.onValueChange(ui.value.copy(selection = TextRange(start, if (end < 0) text.length else end)))
-            viewModel.closeDiff()
-        }, failure = failure)
+        LaunchedEffect(Unit) { onBack() }
+        return
     }
+    val failure = ui.failure?.let { RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_apply_failed), stringResource(it.messageRes()), stringResource(R.string.rv_config_reload), viewModel::reload) }
+    RvConfigDiffPage(diff, onBack, viewModel::apply, viewModel::reload, onOpen = { path, at ->
+        val line = if (!at.base) {
+            at.line
+        } else {
+            val hunk = diff.files.orEmpty().first { it.source == path }.hunks.first { rows -> rows.any { it.at == at } }
+            val i = hunk.indexOfFirst { it.at == at }
+            (i + 1..hunk.lastIndex).firstNotNullOfOrNull { n -> hunk[n].takeUnless { it.kind == RvDiffKind.Removed }?.line }
+                ?: (i - 1 downTo 0).firstNotNullOfOrNull { n -> hunk[n].takeUnless { it.kind == RvDiffKind.Removed }?.line } ?: 1
+        }
+        val text = ui.value.text
+        val breaks = charArrayOf('\r', '\n')
+        var start = 0
+        repeat(line - 1) {
+            val end = text.indexOfAny(breaks, start)
+            start = end + if (text.startsWith("\r\n", end)) 2 else 1
+        }
+        val end = text.indexOfAny(breaks, start)
+        viewModel.onValueChange(ui.value.copy(selection = TextRange(start, if (end < 0) text.length else end)))
+        onBack()
+    }, failure = failure)
 }
 
 @Composable
