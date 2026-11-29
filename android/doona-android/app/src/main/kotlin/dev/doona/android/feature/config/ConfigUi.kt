@@ -33,6 +33,9 @@ internal enum class RvSkipReason(@StringRes val label: Int) {
     MacAddress(R.string.rv_config_reason_mac),
     DnsCondition(R.string.rv_config_reason_dns_condition),
     InvalidDnsRule(R.string.rv_config_reason_invalid_dns_rule),
+    InvalidEntry(R.string.rv_config_reason_invalid_entry),
+    GroupFilter(R.string.rv_config_reason_group_filter),
+    UnknownStatement(R.string.rv_config_reason_unknown_statement),
 }
 
 /**

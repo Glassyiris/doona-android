@@ -38,6 +38,9 @@
     </plurals>
     <string name="rv_config_reason_dns_condition">Unsupported DNS condition</string>
     <string name="rv_config_reason_invalid_dns_rule">Invalid DNS rule</string>
+    <string name="rv_config_reason_invalid_entry">Invalid entry</string>
+    <string name="rv_config_reason_group_filter">Invalid group filter</string>
+    <string name="rv_config_reason_unknown_statement">Unrecognized statement</string>
     <string name="rv_config_no_revisions">No revisions available</string>
     <string name="rv_config_history">History</string>
     <string name="rv_config_import">Import configuration</string>

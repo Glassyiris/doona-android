@@ -33,6 +33,9 @@
     </plurals>
     <string name="rv_config_reason_dns_condition">不支持的 DNS 条件</string>
     <string name="rv_config_reason_invalid_dns_rule">无效的 DNS 规则</string>
+    <string name="rv_config_reason_invalid_entry">无效的条目</string>
+    <string name="rv_config_reason_group_filter">无效的策略组筛选</string>
+    <string name="rv_config_reason_unknown_statement">无法识别的语句</string>
     <string name="rv_config_no_revisions">没有可用的版本</string>
     <string name="rv_config_history">版本记录</string>
     <string name="rv_config_import">导入配置文件</string>

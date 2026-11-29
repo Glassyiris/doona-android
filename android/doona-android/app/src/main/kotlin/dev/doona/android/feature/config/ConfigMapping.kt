@@ -20,7 +20,8 @@ internal fun rvConfigFiles(config: HonkConfig): List<RvConfigFile> {
 
 /**
  * The overview of honk's accepted [config], loaded when its entry was: its files, what honk runs ([policies], the DNS
- * servers of the files, the DNS rules [dns]), and the omissions honk explicitly reports.
+ * servers of the files, the DNS rules [dns]), and the omissions honk explicitly reports: DNS rules, node and
+ * subscription entries, group filters and unknown statements, each in its file even when honk gives no line.
  */
 internal fun rvConfigState(config: HonkConfig, policies: HonkPolicyRead, dns: HonkDnsRules, nowEpochMs: Long): RvConfigState = RvConfigState(
     rev = config.revision,
@@ -40,15 +41,25 @@ internal fun rvConfigState(config: HonkConfig, policies: HonkPolicyRead, dns: Ho
             val reason = when (diagnostic.code) {
                 "unsupported-dns-condition" -> RvSkipReason.DnsCondition
                 "invalid-dns-rule", "invalid-dns-network", "incomplete-dns-rule", "invalid-qtype", "trailing-matcher-text" -> RvSkipReason.InvalidDnsRule
+                "invalid-node-entry", "trailing-entry-text" -> RvSkipReason.InvalidEntry
+                "unknown-statement", "unknown-block", "unknown-key" -> RvSkipReason.UnknownStatement
+                "legacy-config-warning" -> if (diagnostic.message in GROUP_FILTER_IGNORED) RvSkipReason.GroupFilter else return@mapNotNull null
                 else -> return@mapNotNull null
             }
             val source = files.firstOrNull { it.id == diagnostic.sourceId }
             val line = diagnostic.line?.takeIf { source != null && it in 1L..source.lineCount.toLong() }?.toInt()
             val text = line?.let { source?.content?.splitToSequence("\r\n", "\n")?.elementAtOrNull(it - 1) }
-            RvSkipped(text.orEmpty(), source?.path?.takeIf { text != null }, line?.takeIf { text != null }, listOf(reason))
+            RvSkipped(text.orEmpty(), source?.path, line?.takeIf { text != null }, listOf(reason))
         }
     },
     nowEpochMs = nowEpochMs,
+)
+
+/** honk's messages for a group filter it ignores (`legacy-config-warning` on `groups.filter`). */
+private val GROUP_FILTER_IGNORED = setOf(
+    "group(...) is unterminated; ignored",
+    "group(...) must be the whole filter line; ignored",
+    "honk could not parse this filter; ignored",
 )
 
 /** A revision of honk's configuration db: `import`, `activate` (a restore) or `write` (an edit), and its name. */
