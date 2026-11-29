@@ -53,7 +53,7 @@ import org.robolectric.annotation.GraphicsMode
  * The configuration pages as the app draws them: honk's native API answering with the sample tree's honk-shaped JSON
  * (PolicyHonkFixtures.configTree), the page's view model, the mapper, then the page (goldens `app-rv-config-*`). The
  * editor and its diffs are rules/cn.dae with 影音 sent to `media` and the wiki rule added; the stale diff has another
- * write of the file land first; the revision is 8; the imports are a pick past honk's check budget and one within it.
+ * write of the file land first; the revision is 8.
  * Where honk's data differs from the old sample engine's (no skipped records, includes under the entry, one file per
  * write, revisions by hash without names or text), the goldens moved with it: dt/k3-panels/REASONS.md.
  */
@@ -221,18 +221,6 @@ class AppRvConfigShotTest {
     @Test
     fun revisionDark() = shot("config-revision", dark = true) { Revision() }
 
-    @Test
-    fun importLimitLight() = shot("config-import-limit", dark = false) { Import(PAST_BUDGET) }
-
-    @Test
-    fun importLimitDark() = shot("config-import-limit", dark = true) { Import(PAST_BUDGET) }
-
-    @Test
-    fun importEscapeLight() = shot("config-import-escape", dark = false) { Import(WITHIN) }
-
-    @Test
-    fun importEscapeDark() = shot("config-import-escape", dark = true) { Import(WITHIN) }
-
     private fun shot(screen: String, dark: Boolean, whole: Boolean = false, english: Boolean = false, content: @Composable () -> Unit) =
         compose.rvShot(screen, dark, before = { if (whole) assertWhole() }, prefix = APP, english = english, content = content)
 
@@ -273,20 +261,10 @@ class AppRvConfigShotTest {
         ConfigRevisionRoute(vm, onBack = {}, onRestored = {})
     }
 
-    @Composable
-    private fun Import(text: String) {
-        val vm = remember { ConfigImportViewModel(PolicyHonkFixtures.configTree(), text, PICKED, reads = Dispatchers.Unconfined) }
-        ConfigImportRoute(vm, onBack = {}, onPickAgain = {})
-    }
-
     private companion object {
         const val APP = "app-rv"
         const val UNNAMED = 8L
-        const val PICKED = "router.dae"
 
-        /** A pick past honk's check budget, and one within it (the sample tree's entry). */
-        val PAST_BUDGET = "#".repeat(RvConfigLimits.BYTES + 1)
-        val WITHIN = RvSampleConfig.texts().getValue(RvSampleConfig.ENTRY)
         val CLEAN = RvSampleConfig.cn("media", wiki = true)
         val BROKEN = RvSampleConfig.cn("stream", wiki = true)
 

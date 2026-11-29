@@ -330,24 +330,3 @@ internal class ConfigRevisionViewModel(
         fun factory(api: NativeApi, rev: Long): ViewModelProvider.Factory = viewModelFactory { initializer { ConfigRevisionViewModel(api, rev) } }
     }
 }
-
-/**
- * 匯入設定檔 for the picked file [name] with [text], as the entry file: refused past honk's check budget
- * ([RvConfigLimits.BYTES]), the configuration unchanged. What an import writes is an owner question.
- */
-internal class ConfigImportViewModel(
-    private val api: NativeApi,
-    private val text: String,
-    private val name: String,
-    reads: CoroutineDispatcher = Dispatchers.IO,
-) : ConfigReadViewModel<RvImportState>(reads) {
-    init {
-        retry()
-    }
-
-    override suspend fun load(): RvImportState {
-        val config = NativeConfig(api).config()
-        if (text.encodeToByteArray().size > RvConfigLimits.BYTES) return RvImportState(name, config.revision, refusedAtLimit = true)
-        return RvImportState(name, config.revision, files = listOf(RvConfigFile(name, null, text.lines().size)))
-    }
-}

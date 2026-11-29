@@ -19,8 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
@@ -420,16 +418,4 @@ private fun exportFailed(code: ErrorCode, onRetry: () -> Unit): RvNotice = if (c
     RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_export_failed), stringResource(R.string.rv_config_export_denied), stringResource(R.string.rv_retry), onRetry, titleKeepWords = false)
 } else {
     changeBanner(stringResource(R.string.rv_config_export_failed), code, onRetry)
-}
-
-@Composable
-internal fun ConfigImportRoute(api: NativeApi, text: String, name: String, onBack: () -> Unit, onPickAgain: () -> Unit) =
-    ConfigImportRoute(viewModel<ConfigImportViewModel>(key = name, factory = viewModelFactory { initializer { ConfigImportViewModel(api, text, name) } }), onBack, onPickAgain)
-
-/** 匯入設定檔 for a staged pick. */
-@Composable
-internal fun ConfigImportRoute(viewModel: ConfigImportViewModel, onBack: () -> Unit, onPickAgain: () -> Unit) {
-    val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    val state = ui.value ?: return ConfigWaitPage(R.string.rv_config_import, onBack, readFailed(ui.failure, viewModel::retry))
-    RvConfigImportPage(state, onBack, onPickAgain)
 }
