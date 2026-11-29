@@ -1,5 +1,7 @@
 package dev.doona.android.designsystem.rv
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,12 +27,15 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 internal fun RvStatsDots(count: Int, current: Int, modifier: Modifier = Modifier, band: Dp? = null) {
+    val motion = Rv.motion
     Row(modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.Center) {
         repeat(count) { i ->
             val tall = band?.let { Modifier.height(it) } ?: Modifier
             Box(tall.width(RvPageDotsSize.dotPitch), contentAlignment = Alignment.Center) {
-                val size = if (i == current) RvPageDotsSize.dot else RvPageDotsSize.dotIdle
-                Box(Modifier.size(size).clip(CircleShape).background(if (i == current) Rv.colors.textSecondary else Rv.colors.control))
+                // The dot grows and darkens as the page turns to it, as the switch moves and turns colour ([RvSpring.Fast]).
+                val size by animateDpAsState(if (i == current) RvPageDotsSize.dot else RvPageDotsSize.dotIdle, motion.spatial(RvSpring.Fast), label = "dot")
+                val ink by animateColorAsState(if (i == current) Rv.colors.textSecondary else Rv.colors.control, motion.effects(RvSpring.Fast), label = "dot ink")
+                Box(Modifier.size(size).clip(CircleShape).background(ink))
             }
         }
     }

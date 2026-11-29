@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -50,20 +51,28 @@ internal fun RvFlag(code: String?, size: Dp, modifier: Modifier = Modifier, curr
                 RvText(code?.uppercase() ?: RV_NO_VALUE, Rv.type.flagCode, color = colors.textSecondary)
             }
         }
-        // The check leaves the old node and comes to the new one by scale and fade as the current node changes.
-        val shown by animateFloatAsState(if (current) 1f else 0f, Rv.motion.tween(RvMotion.FADE_MS), label = "check")
-        if (shown > 0f) {
-            val grow = if (shown < 1f) {
-                Modifier.graphicsLayer {
-                    scaleX = shown
-                    scaleY = shown
-                    alpha = shown
-                }
-            } else {
-                Modifier
+        RvCurrentMark(current, ring)
+    }
+}
+
+/**
+ * The [current] node's badge at a disc's bottom end, ringed in [ring], on a flag or a glyph disc alike: the check leaves
+ * the old node and comes to the new one by scale and fade over [RvMotion.FADE_MS] as the current node changes.
+ */
+@Composable
+internal fun BoxScope.RvCurrentMark(current: Boolean, ring: Color) {
+    val shown by animateFloatAsState(if (current) 1f else 0f, Rv.motion.tween(RvMotion.FADE_MS), label = "check")
+    if (shown > 0f) {
+        val grow = if (shown < 1f) {
+            Modifier.graphicsLayer {
+                scaleX = shown
+                scaleY = shown
+                alpha = shown
             }
-            RvCurrentBadge(ring, Modifier.align(Alignment.BottomEnd).offset(RvSize.badgeOverhang, RvSize.badgeOverhang).then(grow))
+        } else {
+            Modifier
         }
+        RvCurrentBadge(ring, Modifier.align(Alignment.BottomEnd).offset(RvSize.badgeOverhang, RvSize.badgeOverhang).then(grow))
     }
 }
 

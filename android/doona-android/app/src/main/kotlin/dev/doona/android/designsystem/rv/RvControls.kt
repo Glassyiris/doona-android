@@ -3,6 +3,7 @@ package dev.doona.android.designsystem.rv
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -150,7 +151,8 @@ internal fun RvFilterChip(label: String, onClick: (() -> Unit)?, modifier: Modif
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RvSpace.tight),
     ) {
-        RvText(label, Rv.type.rowTitle, Modifier.weight(1f, fill = false))
+        // A new choice fades its label through; the chip and its chevron stay.
+        RvFadeThrough(label, "chip label", Modifier.weight(1f, fill = false), Alignment.CenterStart) { RvText(it, Rv.type.rowTitle) }
         RvGlyph(R.drawable.rv_sym_keyboard_arrow_down, size.chipGlyph, Rv.colors.text)
     }
 }
@@ -183,18 +185,23 @@ internal fun RvRangeRow(labels: List<String>, selected: Int, onSelect: (Int) -> 
 @Composable
 private fun RvRangePill(label: String, selected: Boolean, fit: RvRangeFit, height: Dp, enabled: Boolean, onClick: () -> Unit) {
     val colors = Rv.colors
+    val motion = Rv.motion
     val bold = rvBoldWidth(label, fit.style)
-    Box(
-        Modifier
-            .height(height)
-            .testTag(RvPart.FRAME)
-            .then(if (selected) Modifier.rvRaised(CircleShape) else Modifier.clip(CircleShape))
-            .selectable(selected, enabled = enabled, interactionSource = null, indication = rvPressIndication(CircleShape), role = Role.Tab, onClick = onClick)
-            .padding(horizontal = RvChartSize.rangePad),
-        contentAlignment = Alignment.Center,
-    ) {
-        val ink = (if (selected) colors.text else colors.textSecondary).let { if (enabled) it else it.copy(alpha = RvAlpha.DISABLED) }
-        RvChoiceLabel(label, selected, fit.style, Rv.type.action, ink, Modifier.widthIn(min = bold + fit.room(selected)), check = fit.check)
+    // As the segmented control's pill: the raised fill, the ink and the check's room move in [RvMotion.SLIDE_MS].
+    val lift by animateFloatAsState(if (selected) 1f else 0f, motion.tween(RvMotion.SLIDE_MS), label = "range fill")
+    val room by animateDpAsState(fit.room(selected), motion.tween(RvMotion.SLIDE_MS), label = "range room")
+    val shade = (if (selected) colors.text else colors.textSecondary).let { if (enabled) it else it.copy(alpha = RvAlpha.DISABLED) }
+    val ink by animateColorAsState(shade, motion.tween(RvMotion.SLIDE_MS), label = "range ink")
+    Box(Modifier.height(height).testTag(RvPart.FRAME)) {
+        if (lift > 0f) Box(Modifier.matchParentSize().then(if (lift < 1f) Modifier.graphicsLayer { alpha = lift } else Modifier).rvRaised(CircleShape))
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .selectable(selected, enabled = enabled, interactionSource = null, indication = rvPressIndication(CircleShape), role = Role.Tab, onClick = onClick)
+                .padding(horizontal = RvChartSize.rangePad),
+            contentAlignment = Alignment.Center,
+        ) { RvChoiceLabel(label, selected, fit.style, Rv.type.action, ink, Modifier.widthIn(min = bold + room), check = fit.check) }
     }
 }
 
@@ -234,8 +241,10 @@ internal fun RvSegmented(options: List<String>, selected: Int, onSelect: (Int) -
     Box(modifier.fillMaxWidth().height(rvSegmentHeight(Rv.type.segment)).onSizeChanged { width = it.width }.testTag(RvPart.SEGMENTED)) {
         Box(Modifier.matchParentSize().clip(CircleShape).background(colors.segmentTrack))
         slots.getOrNull(selected)?.let { slot ->
+            // Its width moves with it, so between parts of unequal width its edges do not jump.
             val x by animateIntAsState(slot.left, motion.tween(RvMotion.SLIDE_MS), label = "segment")
-            Box(Modifier.align(Alignment.TopStart).offset { IntOffset(x, slot.top) }.exactSize(slot.width, slot.height).rvRaised(CircleShape))
+            val w by animateIntAsState(slot.width, motion.tween(RvMotion.SLIDE_MS), label = "segment width")
+            Box(Modifier.align(Alignment.TopStart).offset { IntOffset(x, slot.top) }.exactSize(w, slot.height).rvRaised(CircleShape))
         }
         Row(Modifier.fillMaxSize()) {
             options.forEachIndexed { i, label ->
@@ -461,13 +470,19 @@ internal fun RvSwitch(checked: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** A radio: a 2 dp ring in [RvColors.control], in the accent with a dot inside once selected. */
+/**
+ * A radio: a 2 dp ring in [RvColors.control], in the accent with a dot inside once selected. The ring turns colour as the
+ * switch's track does ([RvSpring.Fast], effects) and the dot grows in and shrinks out as the current node's check does
+ * ([RvMotion.FADE_MS]).
+ */
 @Composable
 internal fun RvRadio(selected: Boolean, modifier: Modifier = Modifier) {
-    val ring = if (selected) Rv.colors.positive else Rv.colors.control
+    val motion = Rv.motion
+    val ring by animateColorAsState(if (selected) Rv.colors.positive else Rv.colors.control, motion.effects(RvSpring.Fast), label = "radio ring")
+    val dot by animateFloatAsState(if (selected) 1f else 0f, motion.tween(RvMotion.FADE_MS), label = "radio dot")
     Canvas(modifier.size(RvControlSize.radio).clearAndSetSemantics { testTag = RvRowPart.RADIO }) {
         val stroke = RvControlSize.radioStroke.toPx()
         drawCircle(ring, radius = (size.minDimension - stroke) / 2, style = Stroke(stroke))
-        if (selected) drawCircle(ring, radius = RvControlSize.radioDot.toPx() / 2)
+        if (dot > 0f) drawCircle(ring, radius = RvControlSize.radioDot.toPx() / 2 * dot)
     }
 }

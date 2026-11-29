@@ -1,15 +1,21 @@
 package dev.doona.android.designsystem.rv
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +69,8 @@ internal fun rvBoldWidth(text: String, bold: TextStyle): Dp {
 /**
  * The label of one choice of a segmented control or a range row, centred in [modifier]: when [chosen], in [bold] (the
  * size the whole row was fitted at) after a check; else in the same size at [plain]'s weight. The semantics are the
- * choice's own (selected, role tab), so the check and the weight add nothing for a screen reader to read.
+ * choice's own (selected, role tab), so the check and the weight add nothing for a screen reader to read. The check's
+ * room opens and closes in [RvMotion.SLIDE_MS] as the pill slides, the check fading with it.
  */
 @Composable
 internal fun RvChoiceLabel(
@@ -76,10 +83,16 @@ internal fun RvChoiceLabel(
     @DrawableRes glyph: Int? = null,
     check: Boolean = true,
 ) {
+    val shown by animateFloatAsState(if (chosen && check) 1f else 0f, Rv.motion.tween(RvMotion.SLIDE_MS), label = "check")
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        if (chosen && check) {
-            RvGlyph(R.drawable.rv_sym_check, RvChartSize.segmentCheck, color)
-            Spacer(Modifier.width(RvChartSize.segmentGlyphGap))
+        if (shown > 0f) {
+            val fade = if (shown < 1f) Modifier.clipToBounds().graphicsLayer { alpha = shown } else Modifier
+            Box(Modifier.width(rvCheckReserve * shown).then(fade), contentAlignment = Alignment.CenterEnd) {
+                Row(Modifier.wrapContentWidth(Alignment.End, unbounded = true), verticalAlignment = Alignment.CenterVertically) {
+                    RvGlyph(R.drawable.rv_sym_check, RvChartSize.segmentCheck, color)
+                    Spacer(Modifier.width(RvChartSize.segmentGlyphGap))
+                }
+            }
         }
         if (glyph != null) {
             RvGlyph(glyph, RvChartSize.segmentGlyph, color)

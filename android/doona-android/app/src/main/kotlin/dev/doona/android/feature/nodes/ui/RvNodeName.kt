@@ -8,7 +8,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import dev.doona.android.designsystem.rv.RvFlag
-import dev.doona.android.designsystem.rv.RvNameDisc
+import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvNameMark
 import dev.doona.android.designsystem.rv.RvPlace
 import dev.doona.android.designsystem.rv.rvMarkLabel
@@ -53,8 +53,11 @@ internal fun rememberRvNodeTitles(): (RvNode) -> String {
 internal fun RvNodeDisc(node: RvNode, size: Dp, modifier: Modifier = Modifier, current: Boolean = false) {
     when (val mark = remember(node.name) { rvShownName(node.name) }.mark) {
         null -> RvFlag(node.place.flag, size, modifier, current = current)
+
         is RvNameMark.Flag -> RvFlag(mark.code, size, modifier, current = current)
-        is RvNameMark.Icon -> RvNameDisc(mark, null, current, size)
+
+        // The glyph disc takes [modifier] as the flag does, so its row shares its disc with the node page as a flag row does.
+        is RvNameMark.Icon -> RvIconDisc(mark.glyph, modifier, size = size, current = current)
     }
 }
 

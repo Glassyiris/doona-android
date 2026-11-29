@@ -3,6 +3,7 @@ package dev.doona.android.designsystem.rv
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Indication
@@ -343,13 +344,15 @@ internal object RvPart {
 
 /**
  * A row's leading disc: a glyph on the raised fill (a header takes [RvSize.headerDisc]; [glyph] keeps the row's proportion
- * unless it says otherwise, a notice's [RvSize.noticeGlyph]); the [current] node's carries the flag's check badge. A
+ * unless it says otherwise, a notice's [RvSize.noticeGlyph]); the [current] node's carries the flag's check badge, which
+ * comes and goes as the flag's does ([RvCurrentMark]). A
  * [destructive] row's disc (delete, discard, close) draws its glyph in the error hue, as a destructive menu entry does,
  * and its title stays in ink (owner, q-e4 2026-11-26).
  */
 @Composable
 internal fun RvIconDisc(
     @DrawableRes icon: Int,
+    modifier: Modifier = Modifier,
     color: Color = Rv.colors.text,
     size: Dp = RvSize.rowDisc,
     glyph: Dp = RvSize.rowGlyph * (size / RvSize.rowDisc),
@@ -357,11 +360,11 @@ internal fun RvIconDisc(
     destructive: Boolean = false,
 ) {
     val tint = if (destructive) Rv.colors.error else color
-    Box(Modifier.size(size).testTag(RvRowPart.ICON_DISC)) {
+    Box(modifier.size(size).testTag(RvRowPart.ICON_DISC)) {
         Box(Modifier.matchParentSize().clip(CircleShape).background(Rv.colors.discOnCard), contentAlignment = Alignment.Center) {
             RvGlyph(icon, glyph, tint)
         }
-        if (current) RvCurrentBadge(Rv.colors.card, Modifier.align(Alignment.BottomEnd).offset(RvSize.badgeOverhang, RvSize.badgeOverhang))
+        RvCurrentMark(current, Rv.colors.card)
     }
 }
 
@@ -412,20 +415,23 @@ internal fun RvCheckRow(
 
 /**
  * [RvCheckRow]'s check in [RvRadio]'s box: off, the radio's ring in [RvColors.control]; on, the check glyph of 已選's
- * chip in the radio's accent, its disc grown to the ring's size, so both states are one size.
+ * chip in the radio's accent, its disc grown to the ring's size, so both states are one size. The check grows in over
+ * the ring and shrinks out of it as the radio's dot does ([RvMotion.FADE_MS]); the row's checked state changes at once.
  */
 @Composable
 private fun Check(checked: Boolean) {
     val mark = painterResource(R.drawable.rv_nodes_ic_check_circle)
     val on = Rv.colors.positive
     val ring = Rv.colors.control
+    val shown by animateFloatAsState(if (checked) 1f else 0f, Rv.motion.tween(RvMotion.FADE_MS), label = "check")
     Canvas(Modifier.size(RvControlSize.radio).clearAndSetSemantics { testTag = RvRowPart.CHECK }) {
-        if (checked) {
-            val box = size.minDimension / CHECK_DISC
-            translate((size.width - box) / 2, (size.height - box) / 2) { with(mark) { draw(Size(box, box), colorFilter = ColorFilter.tint(on)) } }
-        } else {
+        if (shown < 1f) {
             val stroke = RvControlSize.radioStroke.toPx()
-            drawCircle(ring, radius = (size.minDimension - stroke) / 2, style = Stroke(stroke))
+            drawCircle(ring, radius = (size.minDimension - stroke) / 2, alpha = 1f - shown, style = Stroke(stroke)) // literal: the ring keeps what the check has not taken
+        }
+        if (shown > 0f) {
+            val box = size.minDimension / CHECK_DISC * shown
+            translate((size.width - box) / 2, (size.height - box) / 2) { with(mark) { draw(Size(box, box), alpha = shown, colorFilter = ColorFilter.tint(on)) } }
         }
     }
 }
