@@ -254,7 +254,6 @@ private fun AdvancedGroup(state: RvSettingsState, routes: RvSettingsRoutes, conf
         RvSettingsNavRow(stringResource(R.string.rv_report_title), R.drawable.rv_sym_ios_share, routes.report)
         RvSettingsNavRow(stringResource(R.string.rv_diag_title), R.drawable.rv_sym_info, routes.diagnostics)
         RvSettingsNavRow(stringResource(R.string.rv_settings_log_level), R.drawable.rv_settings_ic_description, routes.logLevel, stringResource(logLevel.label))
-        // honk-gap:settings-revision
         RvSettingsNavRow(stringResource(R.string.rv_config_title), R.drawable.rv_sym_edit, routes.config, configRev?.let { stringResource(R.string.rv_config_revision, it) } ?: RV_NO_VALUE)
         RvSettingsNavRow(stringResource(R.string.rv_effective_open), R.drawable.rv_sym_rule, routes.effectiveConfig)
     }

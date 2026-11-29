@@ -4,6 +4,7 @@ import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,22 +34,33 @@ internal fun NativeApi.expect(
 ): String {
     val response = call(method, path, body, headers)
     if (response.status in 200..299) return response.body
-    throw EngineException(nativeErrorCode(response, conflict))
+    val error = runCatching { nativeJson.parseToJsonElement(response.body).jsonObject["error"]?.jsonObject }.getOrNull()
+    val details = error?.get("details") as? JsonObject
+    if (landed(details)) throw EngineException(ErrorCode.Unconfirmed)
+    // A node a group or proxy chain still uses: honk names them, and only removing them there lets it go.
+    val users = listOf("groups", "chains").flatMap { key -> (details?.get(key) as? JsonArray).orEmpty().map { it.jsonPrimitive.content } }
+    if (response.status == 409 && users.isNotEmpty()) throw EngineException(ErrorCode.InUse, users)
+    // Text that holds honk's listener secret: sending it again cannot help.
+    if (response.status == 403 && details?.get("reason")?.jsonPrimitive?.content == "listener_secret_in_content") throw EngineException(ErrorCode.SecretInContent)
+    throw EngineException(nativeErrorCode(response.status, error, details, method, path, conflict))
 }
 
+/** The node and provider reads, which build their whole list before the first page. */
+private val LISTS = listOf("/api/v1/nodes", "/api/v1/providers")
+
 /**
- * The status of honk's error envelope decides the code, unless its details say the write may have [landed]
- * ([ErrorCode.Unconfirmed]). 409 and 412 (a file changed since it was read) are the caller's [conflict]. A flow honk no
- * longer keeps (410 `flow_expired`) is [ErrorCode.NotFound]; an expired cursor (other 410s) and 503 (honk cannot take the
- * request now) can be retried, so they are [ErrorCode.Busy].
+ * The [status] of honk's error envelope decides the code of a call that cannot have landed. 409 and 412 (a file changed
+ * since it was read) are the caller's [conflict]. A flow honk no longer keeps (410 `flow_expired`) is
+ * [ErrorCode.NotFound]; an expired cursor (other 410s) and 503 (honk cannot take the request now) can be retried, so
+ * they are [ErrorCode.Busy], except a GET honk could not take with no change in progress: [ErrorCode.ReadFailed], or
+ * [ErrorCode.ListTooLarge] for one of [LISTS], which no smaller page or retry makes fit.
  */
-private fun nativeErrorCode(response: NativeResponse, conflict: ErrorCode): ErrorCode {
-    val error = runCatching { nativeJson.parseToJsonElement(response.body).jsonObject["error"]?.jsonObject }.getOrNull()
-    if (landed(error?.get("details") as? JsonObject)) return ErrorCode.Unconfirmed
-    return when (response.status) {
+private fun nativeErrorCode(status: Int, error: JsonObject?, details: JsonObject?, method: String, path: String, conflict: ErrorCode): ErrorCode {
+    val code = error?.get("code")?.jsonPrimitive?.content
+    return when (status) {
         400, 422 -> ErrorCode.InvalidArgument
 
-        404 -> when (error?.get("code")?.jsonPrimitive?.content) {
+        404 -> when (code) {
             "resource_not_found" -> ErrorCode.NotFound
             "capability_not_supported" -> ErrorCode.Unsupported
             else -> ErrorCode.Internal
@@ -56,9 +68,16 @@ private fun nativeErrorCode(response: NativeResponse, conflict: ErrorCode): Erro
 
         409, 412 -> conflict
 
-        410 -> if (error?.get("code")?.jsonPrimitive?.content == "flow_expired") ErrorCode.NotFound else ErrorCode.Busy
+        410 -> if (code == "flow_expired") ErrorCode.NotFound else ErrorCode.Busy
 
-        429, 503 -> ErrorCode.Busy
+        503 -> when {
+            method != "GET" -> ErrorCode.Busy
+            code == "snapshot_unavailable" -> if (LISTS.any(path::startsWith)) ErrorCode.ListTooLarge else ErrorCode.ReadFailed
+            details?.get("stage")?.jsonPrimitive?.content == "store" -> ErrorCode.ReadFailed
+            else -> ErrorCode.Busy
+        }
+
+        429 -> ErrorCode.Busy
 
         413 -> ErrorCode.RequestTooLarge
 

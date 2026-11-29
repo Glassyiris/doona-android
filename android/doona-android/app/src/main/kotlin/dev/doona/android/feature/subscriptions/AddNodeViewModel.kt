@@ -2,6 +2,7 @@ package dev.doona.android.feature.subscriptions
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
@@ -154,14 +155,20 @@ internal class AddNodeViewModel(
 
     /**
      * Deletes node [id] after the question (重試 on the banner, again). A refusal leaves it in the list, with the banner
-     * explaining why.
+     * explaining why: a node still in use names the groups and chains using it.
      */
     fun confirmDelete(id: String) {
         val name = catalogNodes.value?.first?.firstOrNull { it.id == id }?.name ?: local.value.deleteFailed?.name.orEmpty()
         local.update { it.copy(deletingId = null, deleteFailed = null, added = null) }
         viewModelScope.launch {
-            val code = attempt { removeNode(id) }.exceptionOrNull()?.errorCode()
-            if (code != null) local.update { it.copy(deleteFailed = RvNodeDeleteFailed(id, name, code)) }
+            val error = attempt { removeNode(id) }.exceptionOrNull()
+            if (error != null) {
+                // The groups and chains still using it, by name; one honk named that doona cannot find leaves them all unnamed.
+                val ids = (error as? EngineException)?.users.orEmpty()
+                val known = if (ids.isEmpty()) emptyMap() else attempt { summaries() }.getOrDefault(emptyList()).associate { it.id to it.name } + catalogNodes.value?.first.orEmpty().associate { it.id to it.name }
+                val users = ids.mapNotNull(known::get).takeIf { it.size == ids.size }.orEmpty()
+                local.update { it.copy(deleteFailed = RvNodeDeleteFailed(id, name, error.errorCode(), users)) }
+            }
             load()
         }
     }

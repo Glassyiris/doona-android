@@ -48,7 +48,7 @@ class ServiceRulesViewModelTest {
         vm.toggle("youtube")
         vm.toggle("steam")
         assertEquals(setOf("youtube"), vm.uiState.value.selected)
-        assertEquals(ErrorCode.Busy, vm.uiState.value.failure)
+        assertEquals(ErrorCode.ReadFailed, vm.uiState.value.failure)
         honk.on("GET", "/api/v1/rules", 200, HonkFixtures.body("rules/rv-sample"))
         vm.load()
         assertEquals(null, vm.uiState.value.failure)

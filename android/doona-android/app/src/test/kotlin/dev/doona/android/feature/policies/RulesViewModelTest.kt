@@ -54,7 +54,7 @@ class RulesViewModelTest {
 
         vm.retry()
 
-        assertEquals(RulesFailure.Read(ErrorCode.Busy), vm.uiState.value.failure)
+        assertEquals(RulesFailure.Read(ErrorCode.ReadFailed), vm.uiState.value.failure)
         assertEquals(3, vm.uiState.value.rules.size)
 
         honk.on("GET", "/api/v1/rules", 200, HonkFixtures.body("rules/running"))
@@ -70,7 +70,7 @@ class RulesViewModelTest {
         val state = viewModel().uiState.value
 
         assertFalse(state.loading)
-        assertEquals(RulesFailure.Read(ErrorCode.Busy), state.failure)
+        assertEquals(RulesFailure.Read(ErrorCode.ReadFailed), state.failure)
         assertEquals(emptyList<Any>(), state.rules)
     }
 

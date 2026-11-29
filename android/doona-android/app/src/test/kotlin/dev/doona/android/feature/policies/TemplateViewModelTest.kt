@@ -40,7 +40,7 @@ class TemplateViewModelTest {
         val honk = PolicyHonkFixtures.rvSample().apply { on("GET", "/api/v1/config", 503, HonkFixtures.body("errors/snapshot-unavailable")) }
         val vm = TemplateViewModel(honk, io = UnconfinedTestDispatcher(testScheduler))
         advanceUntilIdle()
-        assertEquals(ErrorCode.Busy, vm.uiState.value.failure)
+        assertEquals(ErrorCode.ReadFailed, vm.uiState.value.failure)
         assertNull(vm.uiState.value.templates)
 
         honk.on("GET", "/api/v1/config", 200, HonkFixtures.body("config/rv-sample"))

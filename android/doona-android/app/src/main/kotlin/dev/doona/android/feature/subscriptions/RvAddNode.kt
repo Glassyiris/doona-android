@@ -28,6 +28,7 @@ import dev.doona.android.designsystem.rv.RvSegmented
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvTextField
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.nodes.ui.RvNodePickRow
@@ -217,16 +218,22 @@ internal fun rvAddedBanner(added: RvAddedNodes, onViewGroups: () -> Unit): RvNot
     )
 }
 
-/** The banner of a node honk would not delete, an error: why (its error's text), and 重試 deletes it again. */
+/**
+ * The banner of a node honk would not delete, an error: why (its error's text), and 重試 deletes it again; a node still
+ * in use names who uses it when it can, and 檢視策略群組 opens the groups instead, as deleting again cannot help.
+ */
 @Composable
-internal fun rvNodeDeleteFailedBanner(failed: RvNodeDeleteFailed, onRetry: () -> Unit) = RvNotice(
-    RvNoticeKind.Error,
-    stringResource(R.string.rv_sub_delete_failed_title, failed.name),
-    stringResource(failed.code.messageRes()),
-    stringResource(R.string.rv_retry),
-    onRetry,
-    titleKeepWords = false,
-)
+internal fun rvNodeDeleteFailedBanner(failed: RvNodeDeleteFailed, onRetry: () -> Unit, onViewGroups: () -> Unit): RvNotice {
+    val inUse = failed.code == ErrorCode.InUse
+    return RvNotice(
+        RvNoticeKind.Error,
+        stringResource(R.string.rv_sub_delete_failed_title, failed.name),
+        if (failed.users.isEmpty()) stringResource(failed.code.messageRes()) else stringResource(R.string.rv_reason_in_use_by, failed.users.joinToString(" / ")),
+        stringResource(if (inUse) R.string.rv_addnode_view_groups else R.string.rv_retry),
+        if (inUse) onViewGroups else onRetry,
+        titleKeepWords = false,
+    )
+}
 
 /** 刪除節點's question, the confirm sheet a subscription's delete asks in. */
 @Composable

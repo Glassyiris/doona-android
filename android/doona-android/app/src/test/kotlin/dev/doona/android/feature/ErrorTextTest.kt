@@ -46,6 +46,10 @@ class ErrorTextTest {
             ErrorCode.ActivationFailed to Triple(R.string.rv_reason_activation_failed, "設定檔無法啟用。", "配置文件无法启用。"),
             ErrorCode.Unconfirmed to Triple(R.string.rv_reason_unconfirmed, "honk 未確認這項變更，變更可能已經生效。", "honk 未确认这项更改，更改可能已经生效。"),
             ErrorCode.PublicationDegraded to Triple(R.string.rv_reason_publication_degraded, "新節點已套用，但 honk 的運作狀態異常。", "新节点已应用，但 honk 的运行状态异常。"),
+            ErrorCode.InUse to Triple(R.string.rv_reason_in_use, "仍有群組或鏈式節點使用這個節點，請先從中移除。", "仍有策略组或链式节点使用这个节点，请先从中移除。"),
+            ErrorCode.SecretInContent to Triple(R.string.rv_reason_secret_in_content, "內容含有 honk 的 API 金鑰，honk 不會儲存。", "内容含有 honk 的 API 密钥，honk 不会保存。"),
+            ErrorCode.ListTooLarge to Triple(R.string.rv_reason_list_too_large, "清單太大，honk 無法傳送。", "列表太大，honk 无法发送。"),
+            ErrorCode.ReadFailed to Triple(R.string.rv_reason_read_failed, "honk 暫時無法讀取。", "honk 暂时无法读取。"),
         )
         val english = mapOf(
             ErrorCode.InvalidArgument to "The value is not valid.",
@@ -70,6 +74,10 @@ class ErrorTextTest {
             ErrorCode.ActivationFailed to "The configuration could not be activated.",
             ErrorCode.Unconfirmed to "honk did not confirm the change; it may already be in effect.",
             ErrorCode.PublicationDegraded to "The new nodes are in, but honk is running degraded.",
+            ErrorCode.InUse to "A group or proxy chain still uses it. Remove it there first.",
+            ErrorCode.SecretInContent to "It contains honk's API secret, which honk will not save.",
+            ErrorCode.ListTooLarge to "The list is too large for honk to send.",
+            ErrorCode.ReadFailed to "honk could not read it right now.",
         )
         assertEquals(ErrorCode.entries.toSet(), expected.keys)
         val (tw, cn, en) = listOf(Locale.TRADITIONAL_CHINESE, Locale.SIMPLIFIED_CHINESE, Locale.ENGLISH).map(::localized)

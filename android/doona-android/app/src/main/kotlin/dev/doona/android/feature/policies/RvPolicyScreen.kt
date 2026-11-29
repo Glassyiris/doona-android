@@ -443,7 +443,6 @@ private fun RulesCard(profile: RvPolicyProfile, onAll: () -> Unit) {
 private fun OptionsCard(state: RvPolicyState, onChange: (RvPolicyState) -> Unit, routes: RvPolicyRoutes, configRev: Long?, source: RvRuleSource) {
     RvCard {
         ValueRow(R.drawable.rv_sym_rule, stringResource(R.string.rv_policy_template), source.text(), routes.template)
-        // honk-gap:policy-config-revision
         ValueRow(R.drawable.rv_sym_edit, stringResource(R.string.rv_config_title), configRev?.let { stringResource(R.string.rv_config_revision, it) } ?: RV_NO_VALUE, routes.config)
         RvAddRow(stringResource(R.string.rv_policy_new_rule), routes.newRule)
         RvSwitchRow(R.drawable.rv_sym_ad_off, stringResource(R.string.rv_policy_block_ads), state.blockAds) { onChange(state.copy(blockAds = it)) }

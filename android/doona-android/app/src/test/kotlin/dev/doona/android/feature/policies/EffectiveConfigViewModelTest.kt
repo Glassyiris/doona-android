@@ -72,7 +72,7 @@ class EffectiveConfigViewModelTest {
     fun `a failed read shows why over the config last read, and 重試 reads again`() = runTest {
         honk.on("GET", "/api/v1/rules", 503, HonkFixtures.body("errors/snapshot-unavailable"))
         val vm = collected()
-        assertEquals(ErrorCode.Busy, vm.uiState.value.failure)
+        assertEquals(ErrorCode.ReadFailed, vm.uiState.value.failure)
         assertNull(vm.uiState.value.config)
 
         honk.on("GET", "/api/v1/rules", 200, HonkFixtures.body("rules/rv-sample"))
@@ -82,7 +82,7 @@ class EffectiveConfigViewModelTest {
 
         honk.on("GET", "/api/v1/rules", 503, HonkFixtures.body("errors/snapshot-unavailable"))
         vm.retry()
-        assertEquals(ErrorCode.Busy, vm.uiState.value.failure)
+        assertEquals(ErrorCode.ReadFailed, vm.uiState.value.failure)
         assertEquals("the config last read stays", "g-Proxy", vm.uiState.value.config?.main?.id)
     }
 }

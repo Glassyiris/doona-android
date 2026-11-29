@@ -84,7 +84,7 @@ internal fun SubscriptionsRoute(
     }
     val readError = state.readError ?: inline.readError
     val banner = readError?.let { changeBanner(stringResource(if (state.readError != null) R.string.rv_subscriptions else R.string.rv_failed_read_nodes), it, if (state.readError != null) viewModel::load else nodes::load) }
-        ?: inline.deleteFailed?.let { rvNodeDeleteFailedBanner(it) { nodes.confirmDelete(it.id) } } ?: inline.added?.let { rvAddedBanner(it, if (it.unconfirmed.isEmpty()) onViewGroups else nodes::confirmGroups) }
+        ?: inline.deleteFailed?.let { rvNodeDeleteFailedBanner(it, { nodes.confirmDelete(it.id) }, onViewGroups) } ?: inline.added?.let { rvAddedBanner(it, if (it.unconfirmed.isEmpty()) onViewGroups else nodes::confirmGroups) }
     // honk-gap:node-share
     CompositionLocalProvider(LocalRvUpdating provides state.updating, LocalRvRowActions provides remember(nodes) { RvRowActions(deleteNode = nodes::delete, noShareLinks = true) }) {
         RvSubsPage(state.page, actions, loading = readError == null && (state.loading || inline.loading), extra = { RvInlineCard(inline.nodes, inlineActions) }, extraKeepsPage = readError != null || inline.nodes.isNotEmpty(), banner = banner, addNode = inlineActions.add, removable = true)

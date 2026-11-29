@@ -157,7 +157,7 @@ internal fun groupPicks(groups: List<Group>, sources: List<HonkSource>): List<Rv
 
 /** A node honk would not delete: its name for the banner and why. */
 @Immutable
-internal data class RvNodeDeleteFailed(val id: String, val name: String, val code: ErrorCode)
+internal data class RvNodeDeleteFailed(val id: String, val name: String, val code: ErrorCode, val users: List<String> = emptyList())
 
 /**
  * The 組態內 source on 訂閱: its [nodes]; the add sheet while it is open ([sheet]); what the last add did ([added]); the

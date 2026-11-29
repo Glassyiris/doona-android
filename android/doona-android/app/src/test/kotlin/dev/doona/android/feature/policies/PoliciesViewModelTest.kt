@@ -204,7 +204,7 @@ class PoliciesViewModelTest {
 
         assertFalse(vm.uiState.value.loading)
         assertNull(vm.uiState.value.profile)
-        assertEquals(PolicyFailure(PolicyAction.Read, ErrorCode.Busy), vm.uiState.value.failure)
+        assertEquals(PolicyFailure(PolicyAction.Read, ErrorCode.ReadFailed), vm.uiState.value.failure)
 
         honk.on("GET", "/api/v1/rules", 200, HonkFixtures.body("rules/rv-sample"))
         vm.retry()

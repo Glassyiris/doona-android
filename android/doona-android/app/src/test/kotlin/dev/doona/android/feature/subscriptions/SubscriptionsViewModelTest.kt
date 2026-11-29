@@ -60,7 +60,7 @@ class SubscriptionsViewModelTest {
         honk.on("GET", "/api/v1/providers", 503, HonkFixtures.body("errors/snapshot-unavailable"))
         val state = list().uiState.value
         assertFalse(state.loading)
-        assertEquals(ErrorCode.Busy, state.readError)
+        assertEquals(ErrorCode.ListTooLarge, state.readError)
         assertEquals(emptyList<Any>(), state.page.subscriptions)
     }
 

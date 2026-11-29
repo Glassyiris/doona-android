@@ -57,9 +57,9 @@ class HonkPolicyReadTest {
     }
 
     @Test
-    fun aGenerationHonkCannotPinIsBusy() {
+    fun aGenerationHonkCannotPinIsAFailedRead() {
         honk.on("GET", "/api/v1/rules", 503, HonkFixtures.body("errors/snapshot-unavailable"))
 
-        assertEquals(ErrorCode.Busy, assertThrows(EngineException::class.java) { HonkPolicyRead.read(honk) }.code)
+        assertEquals(ErrorCode.ReadFailed, assertThrows(EngineException::class.java) { HonkPolicyRead.read(honk) }.code)
     }
 }

@@ -174,7 +174,9 @@ interface Engine {
  * reach only with the `ACCESS_LOCAL_NETWORK` permission (ARCH D26). [StorageFull], [WriteFailed]: `state.json` was not
  * written, as the disk or the app's quota is full, or for another I/O error. [Unconfirmed]: a write honk may have
  * taken although it failed, so it is read again before it is sent again. [PublicationDegraded]: honk published a
- * provider's new nodes but runs degraded.
+ * provider's new nodes but runs degraded. honk's own refusals: [InUse], a node a group or proxy chain still uses;
+ * [SecretInContent], submitted text that holds honk's listener secret; [ListTooLarge], a node or provider list too large
+ * for honk to send at all; [ReadFailed], a read honk could not take now, with no change in progress.
  */
 enum class ErrorCode {
     Unsupported,
@@ -199,9 +201,14 @@ enum class ErrorCode {
     ActivationFailed,
     Unconfirmed,
     PublicationDegraded,
+    InUse,
+    SecretInContent,
+    ListTooLarge,
+    ReadFailed,
 }
 
-class EngineException(val code: ErrorCode) : Exception(code.name)
+/** [users]: for [ErrorCode.InUse], the IDs of the groups and proxy chains honk named as still using the node. */
+class EngineException(val code: ErrorCode, val users: List<String> = emptyList()) : Exception(code.name)
 
 /**
  * A policy that was stored, but the tunnel rebuilt with it failed to start for [reason], with the core's [code] when it
