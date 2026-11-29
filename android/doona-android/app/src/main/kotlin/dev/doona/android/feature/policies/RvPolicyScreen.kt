@@ -346,11 +346,12 @@ private fun GlobalPicker(state: RvPolicyState, profile: RvPolicyProfile, onChang
     val sort = if (!comparable && state.nodeSort == RvNodeSort.Stability) RvNodeSort.Latency else state.nodeSort
     val groups = remember(sort, profile.nodes, profile.subscriptions, titles) { rvNodeGroups(profile.nodes, profile.subscriptions, sort, titles) }
     // A pick pins 全域 to that group or node; the main group's choice stays as it is.
-    val pinned = state.globalTarget ?: main?.selectedId.orEmpty()
     val pin: (String) -> Unit = { onChange(state.copy(globalTarget = it)) }
     RvControlRow({ RvNodeListControls(sort, { onChange(state.copy(nodeSort = it)) }, onSearch = null, comparable = comparable) })
     if (main != null && main.groups.isNotEmpty()) {
-        RvGutter { MemberGroupsCard(main.groups, RvApplyChoice(pinned, pinned, false), main.kind == RvGroupKind.Score, pin) }
+        // A pin is one member on both networks; with none the card marks each network's member as honk gave it.
+        val marked = state.globalTarget?.let { RvApplyChoice(it, it, false) } ?: RvApplyChoice(main.selectedId, main.udpId, main.udpId != main.selectedId)
+        RvGutter { MemberGroupsCard(main.groups, marked, main.kind == RvGroupKind.Score, pin) }
         Spacer(Modifier.height(RvSpace.cardGap))
     }
     val carried = main?.carried.orEmpty()

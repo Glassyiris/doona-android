@@ -87,6 +87,7 @@ internal fun NodeRoute(viewModel: NodesViewModel, nodeId: String, onBack: () -> 
             banner = ui.failure?.let { nodesBanner(it, viewModel::retry) },
             score = ui.score,
             canUse = node.id in ui.state.carried,
+            reason = if (ui.state.main == null) stringResource(R.string.rv_main_node_none) else null,
         )
     }
 }
@@ -253,7 +254,7 @@ private fun NodesLocals(viewModel: NodesViewModel, ui: NodesUi, shown: Boolean =
 @Composable
 private fun mainCaption(ui: NodesUi): String = stringResource(
     when {
-        ui.loaded && ui.state.mainGroupId == null -> R.string.rv_main_node_none
+        ui.loaded && ui.state.main == null -> R.string.rv_main_node_none
         ui.state.nodes.any { it.id !in ui.state.carried } -> R.string.rv_main_node_hint_some
         else -> R.string.rv_main_node_hint
     },

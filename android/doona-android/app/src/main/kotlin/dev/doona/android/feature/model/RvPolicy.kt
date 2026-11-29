@@ -6,7 +6,7 @@ import dev.doona.android.R
 
 /**
  * A policy group: its id, its name as the profile gives it, how it picks, its node members, the groups among its members
- * ([groups]) and the member it uses now ([selectedId], a node or a group). honk lets a group list nodes and groups in any
+ * ([groups]) and the member it uses now ([selectedId], a node or a group; [udpId] for UDP, empty without one). honk lets a group list nodes and groups in any
  * mix, or nothing at all, so [selected] is the node its traffic goes through: the chosen node, the node the chosen group
  * ends on, or null when the choice leads to no node. [latencyMs] is what the group's row shows for it: honk's measurement
  * of that node over TCP for this group, null without one; the hand-built samples take the node's last test. [compared]
@@ -21,6 +21,7 @@ internal class RvPolicyGroup(
     val members: List<RvNode>,
     val selectedId: String,
     val groups: List<RvMemberGroup> = emptyList(),
+    val udpId: String = selectedId,
     val tcpLeaf: RvNode? = null,
     val udpLeaf: RvNode? = null,
     val latencyMs: Int? = selectedNode(members, groups, selectedId)?.latencyMs,
@@ -37,8 +38,12 @@ internal class RvPolicyGroup(
     /** The group once [memberId] is chosen here, before honk measured it there. */
     fun choosing(memberId: String) = RvPolicyGroup(id, name, kind, members, memberId, groups, latencyMs = null)
 
-    /** The nodes a member carries, so that selecting that member picks them: the node members and each member group's node. */
-    val carried: Set<String> get() = members.mapTo(HashSet()) { it.id } + groups.mapNotNull { it.node?.id }
+    /**
+     * The nodes a member carries, so that selecting that member picks them: the node members and each member group's node.
+     * A member group whose TCP and UDP choices end on two nodes ([RvMemberGroup.apart]) carries neither: it is chosen as
+     * itself, so one leaf never stands for both networks (as [dev.doona.android.feature.policies.memberFor] selects).
+     */
+    val carried: Set<String> get() = members.mapTo(HashSet()) { it.id } + groups.filter { !it.apart }.mapNotNull { it.node?.id }
 
     /** Whether TCP and UDP end on nodes in two known places, so no one flag stands for the group. */
     val splitPlaces: Boolean get() = tcpLeaf?.place?.mapped == true && udpLeaf?.place?.mapped == true && tcpLeaf.place != udpLeaf.place
@@ -48,11 +53,11 @@ private fun selectedNode(members: List<RvNode>, groups: List<RvMemberGroup>, sel
     members.firstOrNull { it.id == selectedId } ?: groups.firstOrNull { it.id == selectedId }?.node
 
 /**
- * A group listed as another group's member: its id, its name, how it picks, the node its own choice ends on (null for
- * none) and that node's latency as [RvPolicyGroup.latencyMs] has it.
+ * A group listed as another group's member: its id, its name, how it picks, the node its own TCP choice ends on (null
+ * for none), that node's latency as [RvPolicyGroup.latencyMs] has it, and whether its UDP choice ends on another node ([apart]).
  */
 @Immutable
-internal data class RvMemberGroup(val id: String, val name: RvLabel, val kind: RvGroupKind, val node: RvNode?, val latencyMs: Int? = node?.latencyMs)
+internal data class RvMemberGroup(val id: String, val name: RvLabel, val kind: RvGroupKind, val node: RvNode?, val latencyMs: Int? = node?.latencyMs, val apart: Boolean = false)
 
 /** What a rule matches. */
 internal sealed interface RvRuleMatch {

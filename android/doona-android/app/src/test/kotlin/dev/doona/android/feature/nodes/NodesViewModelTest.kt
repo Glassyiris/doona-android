@@ -71,7 +71,7 @@ class NodesViewModelTest {
         assertTrue(hk.shareable)
         assertEquals(HK2, ui.state.currentId)
         assertEquals(setOf(HK2), ui.state.current)
-        assertEquals("g-Proxy", ui.state.mainGroupId)
+        assertEquals("g-Proxy", ui.state.main?.id)
         assertFalse(ui.state.split)
         assertEquals(listOf("Harbor Cloud", "Lantern Net"), ui.state.subscriptions.map { it.name })
         assertNull("honk reports no Score evidence", ui.score)
@@ -105,7 +105,7 @@ class NodesViewModelTest {
             group("g-Main", "Main", members = listOf("g-HK" to "group", "n-2" to "node"), tcp = sel("g-HK", leaf = "n-1"), udp = sel("n-2")),
         )
         val state = collected(honk(groups = groups, fallback = "Main")).ui.value.state
-        assertEquals("g-Main", state.mainGroupId)
+        assertEquals("g-Main", state.main?.id)
         assertEquals("n-1", state.currentId)
         assertEquals("n-2", state.udpId)
         assertTrue(state.split)
@@ -127,7 +127,7 @@ class NodesViewModelTest {
     fun withADirectFallbackTheNodesStillListButNoneIsCurrentAndAPickDoesNothing() = runTest {
         val api = honk(fallback = "direct")
         val vm = collected(api)
-        assertNull(vm.ui.value.state.mainGroupId)
+        assertNull(vm.ui.value.state.main?.id)
         assertEquals("", vm.ui.value.state.currentId)
         assertEquals(2, vm.ui.value.state.nodes.size)
         vm.pick("n-1")
@@ -221,7 +221,7 @@ class NodesViewModelTest {
     fun aOneNodeTestShowsItsOwnResultOverANewerObservation() = runTest {
         val api = honk().apply {
             on("POST", "/api/v1/probes", 202, HonkFixtures.body("probes/queued"))
-            val result = """{"member_id":"n-1","resolved_leaf_node_id":"n-1","transport":"tcp","state":"healthy","latency_ms":24,"observed_at":"$TESTED","error":null}"""
+            val result = """{"member_id":"n-1","resolved_leaf_node_id":"n-1","kind":"http","transport":"tcp","state":"healthy","latency_ms":24,"observed_at":"$TESTED","error":null}"""
             on("GET", "/api/v1/operations/op-01HZX4K8W9", 200, """{"operation_id":"op-01HZX4K8W9","kind":"probe","status":"succeeded","result":{"results":[$result]},"error":null}""")
         }
         val vm = collected(api)

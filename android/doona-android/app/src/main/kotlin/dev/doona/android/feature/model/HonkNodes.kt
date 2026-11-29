@@ -5,13 +5,15 @@ import dev.doona.android.honk.HealthState
 import dev.doona.android.honk.Node
 import dev.doona.android.honk.ProbeResultItem
 import dev.doona.android.honk.Provider
+import dev.doona.android.honk.Transport
 import kotlin.math.roundToInt
 
 /**
  * honk's [node] as the pages show it. honk reports each node's last probe, not a series, so the history is that one
  * result: its latency, a timeout for a node honk found unavailable, none before a probe. A built-in (no provider) and a
  * chain (its hops) have no share link. Its trend is the probe's latency less
- * the average of its last ten (owner, q-latency-trend 2026-11-26); none before ten. [providers] names the subscription
+ * the average of its last ten that the same observation gives (owner, q-latency-trend 2026-11-26); none before ten, and
+ * none for [tested], which carries no average. [providers] names the subscription
  * by id; a node added by its link ([isInline]) is 組態內. A page that has just tested the node passes that test's result as
  * [tested], which stands for the last probe.
  */
@@ -25,7 +27,7 @@ internal fun rvNode(node: Node, providers: Map<String, Provider>, places: NodePl
         HealthState.Unavailable -> listOf(null)
         HealthState.Unknown, null -> emptyList()
     }
-    val trend = probe?.takeIf { it.state == HealthState.Healthy }?.let { p -> p.latencyMs?.let { ms -> node.latestProbe?.avg10Ms?.let { (ms - it).roundToInt() } } }
+    val trend = probe?.takeIf { it.state == HealthState.Healthy }?.let { p -> p.latencyMs?.let { ms -> p.avg10Ms?.let { (ms - it).roundToInt() } } }
     return RvNode(
         id = node.id,
         name = node.name,
@@ -46,9 +48,13 @@ internal fun rvNode(node: Node, providers: Map<String, Provider>, places: NodePl
     )
 }
 
-/** A test's results by the node each ended on; where honk measured a node more than once, its healthy measurement. */
-internal fun List<ProbeResultItem>.byLeaf(): Map<String, HealthObservation> =
-    groupBy { it.leafNodeId ?: it.memberId }.mapValues { (_, items) -> items.minWith(compareBy({ it.state != HealthState.Healthy }, { it.latencyMs })).observation() }
+/**
+ * A test's results by node: each node's own HTTP measurement over TCP, where the member probed is the node itself. A
+ * result through a member group measures that group's path and stays out, so a node never shows another path's latency.
+ * Where honk measured a node more than once (each IP version, or as a member of two groups), its healthy, fastest one.
+ */
+internal fun List<ProbeResultItem>.byNode(): Map<String, HealthObservation> =
+    filter { it.memberId == it.leafNodeId && it.kind == "http" && it.transport == Transport.Tcp }.groupBy { it.memberId }.mapValues { (_, items) -> items.minWith(compareBy({ it.state != HealthState.Healthy }, { it.latencyMs })).observation() }
 
 /** Whether [this] was written into the configuration (組態內): honk's inline provider. A built-in has no provider. */
 internal fun Node.isInline(): Boolean = providerId == "inline"

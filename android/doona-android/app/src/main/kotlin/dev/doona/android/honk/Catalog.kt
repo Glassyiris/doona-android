@@ -282,11 +282,12 @@ internal enum class OperationStatus {
 @Serializable
 internal class ProbeResult(val results: List<ProbeResultItem>)
 
-/** One measurement of a probe, by the member probed and the node it ended on. */
+/** One measurement of a probe, by the member probed, the node it ended on and its [kind] (`http`, `tcp_connect`, `dns`). */
 @Serializable
 internal class ProbeResultItem(
     @SerialName("member_id") val memberId: String,
     @SerialName("resolved_leaf_node_id") val leafNodeId: String?,
+    val kind: String,
     val transport: Transport,
     val state: HealthState,
     @SerialName("latency_ms") val latencyMs: Double?,

@@ -1,10 +1,14 @@
 package dev.doona.android.feature.model
 
 import dev.doona.android.designsystem.rv.RvPlace
+import dev.doona.android.honk.HealthObservation
+import dev.doona.android.honk.HealthState
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.Node
 import dev.doona.android.honk.NodeList
+import dev.doona.android.honk.ProbeResultItem
 import dev.doona.android.honk.Provider
+import dev.doona.android.honk.Transport
 import dev.doona.android.honk.nativeJson
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -47,6 +51,19 @@ class HonkNodesTest {
         assertEquals(45 to null, young.latencyMs to young.changeMs)
         assertEquals(null, down.changeMs)
         assertEquals(null, faster.withTest(40).trendMs)
+        val tested = HealthObservation(Transport.Tcp, HealthState.Healthy, 30.0, observedAt = "2026-08-15T11:00:00Z", error = null)
+        assertEquals("a test carries no average of ten, so no trend", 30 to null, rvNode(probed("healthy", 45.0, 51.4), emptyMap(), NOWHERE, tested).let { it.latencyMs to it.changeMs })
+    }
+
+    @Test
+    fun aTestShowsEachNodesOwnMeasurementNotAGroupPathEndingOnIt() {
+        fun item(member: String, leaf: String, ms: Int, family: String = "ipv4", kind: String = "http") = nativeJson.decodeFromString(
+            ProbeResultItem.serializer(),
+            """{"member_id":"$member","resolved_leaf_node_id":"$leaf","kind":"$kind","purpose":"data","transport":"tcp","ip_version":"$family",""" +
+                """"warmth":"cold","state":"healthy","latency_ms":$ms,"health_updated":true,"error":null,"observed_at":"2026-08-15T10:00:00Z"}""",
+        )
+        val results = listOf(item("n-1", "n-1", 40), item("n-1", "n-1", 35, "ipv6"), item("g-JP", "n-1", 12), item("g-JP", "n-2", 20), item("n-3", "n-3", 9, kind = "dns"))
+        assertEquals(mapOf("n-1" to 35.0), results.byNode().mapValues { it.value.latencyMs })
     }
 
     private fun node(providerId: String?, health: String = "") = nativeJson.decodeFromString(

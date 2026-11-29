@@ -18,7 +18,7 @@ internal class NativeProbes(private val api: NativeApi) {
      * cold, and waits until every admitted probe ends; honk keeps the results as the members' health. Groups go four at a
      * time (honk runs at most four probe jobs); a group over honk's 64-member limit is sent in lists of 64 member ids, one
      * after another. A target or a list that fails does not stop the others, but a busy honk stops everything after its
-     * batch, or after the node it refused; the first failure is thrown at the end. Returns the groups' results.
+     * batch, or after the node it refused; the first failure is thrown at the end. Returns every result.
      */
     suspend fun groups(groups: List<Group>, nodes: List<Node> = emptyList()): List<ProbeResultItem> {
         var failure: EngineException? = null
@@ -47,7 +47,7 @@ internal class NativeProbes(private val api: NativeApi) {
         for (target in nodes) {
             if (target.providerId == null || target.groupIds.isNotEmpty()) continue
             try {
-                node(target.id)
+                results += node(target.id)
             } catch (error: EngineException) {
                 if (failure == null) failure = error
                 if (error.code == ErrorCode.Busy) break

@@ -102,11 +102,11 @@ internal fun PoliciesRoute(viewModel: PoliciesViewModel, onOpenGroup: (String, R
 
 /**
  * Group [id]'s page as this profile already read it, for that page to draw until its own read lands (owner, q-group-cold
- * 2026-11-29): its nodes' subscriptions, and each network's member, found by the node it ends on.
+ * 2026-11-29): its nodes' subscriptions, and each network's member as honk gave it.
  */
 internal fun RvPolicyProfile.groupContent(id: String): RvGroupContent? {
     val group = (listOfNotNull(main) + groups).firstOrNull { it.id == id } ?: return null
-    val udp = group.udpLeaf?.id?.let { leaf -> group.members.firstOrNull { it.id == leaf }?.id ?: group.groups.firstOrNull { it.node?.id == leaf }?.id } ?: group.selectedId
+    val udp = group.udpId
     val held = group.members.mapNotNullTo(HashSet()) { it.subscriptionId }
     val choice = RvApplyChoice(group.selectedId, udp, apart = udp != group.selectedId)
     return RvGroupContent(group, subscriptions.filter { it.id in held }, choice, RvApplyTo.Tcp, group.kind == RvGroupKind.Score, nowEpochMs, tcpLeaf = group.tcpLeaf, udpLeaf = group.udpLeaf)

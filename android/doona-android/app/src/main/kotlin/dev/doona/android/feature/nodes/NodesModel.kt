@@ -31,7 +31,6 @@ internal data class NodesState(
     val nodes: List<RvNode>,
     val subscriptions: List<RvSubscription>,
     val currentId: String,
-    val mainGroupId: String?,
     val testedAt: Map<String, List<Long>>,
     val split: Boolean,
     val udpId: String = currentId,
@@ -48,7 +47,7 @@ internal data class NodesState(
     val carried: Set<String> get() = main?.carried.orEmpty()
 
     companion object {
-        val Empty = NodesState(emptyList(), emptyList(), "", null, emptyMap(), split = false)
+        val Empty = NodesState(emptyList(), emptyList(), "", emptyMap(), split = false)
     }
 }
 
@@ -103,7 +102,6 @@ internal fun nodesState(
         // honk always lists its inline provider; its nodes are 組態內, not a subscription.
         subscriptions = providers.filter { it.kind != ProviderKind.Inline }.map { rvSubscription(it) },
         currentId = tcpId,
-        mainGroupId = main?.id,
         testedAt = nodes.zip(rows).associate { (node, row) -> node.id to if (row.history.isEmpty()) emptyList() else listOfNotNull((tested[node.id] ?: node.latestProbe)?.epochMs()) },
         split = tcp?.memberId != udp?.memberId || tcpId != udpId,
         udpId = udpId,

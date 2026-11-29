@@ -12,7 +12,7 @@ import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
 import dev.doona.android.feature.model.RvPolicyGroup
 import dev.doona.android.feature.model.RvSubscription
-import dev.doona.android.feature.model.byLeaf
+import dev.doona.android.feature.model.byNode
 import dev.doona.android.feature.model.rvNode
 import dev.doona.android.feature.nodes.ui.RvApplyTo
 import dev.doona.android.feature.subscriptions.rvSubscription
@@ -142,7 +142,7 @@ internal class GroupViewModel(
         perform(GroupAction.Test) {
             try {
                 // honk-gap:local-network: probes do not distinguish local-network denial.
-                tested = withContext(io) { probes.groups(listOf(group)) }.byLeaf()
+                tested = withContext(io) { probes.groups(listOf(group)) }.byNode()
             } finally {
                 testing.value = false
             }

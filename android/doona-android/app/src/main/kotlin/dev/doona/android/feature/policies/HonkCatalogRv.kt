@@ -27,7 +27,7 @@ internal fun rvGroupKind(kind: PolicyKind): RvGroupKind = when (kind) {
 internal fun rvPolicyGroup(group: Group, groups: Map<String, Group>, nodes: Map<String, RvNode>): RvPolicyGroup {
     val members = group.members.filter { it.kind == MemberKind.Node }.mapNotNull { nodes[it.id] }.distinctBy { it.id }
     val nested = group.members.filter { it.kind == MemberKind.Group }.distinctBy { it.id }.mapNotNull { member ->
-        groups[member.id]?.let { RvMemberGroup(it.id, RvLabel.Text(it.name), rvGroupKind(it.policy.kind), it.leafNodeId()?.let(nodes::get), it.tcpLatencyMs()) }
+        groups[member.id]?.let { RvMemberGroup(it.id, RvLabel.Text(it.name), rvGroupKind(it.policy.kind), it.leafNodeId()?.let(nodes::get), it.tcpLatencyMs(), it.leavesDiffer()) }
     }
     val ids = members.map { it.id } + nested.map { it.id }
     val selected = group.runtime.selection.tcp?.memberId?.takeIf { it in ids }.orEmpty()
@@ -39,6 +39,7 @@ internal fun rvPolicyGroup(group: Group, groups: Map<String, Group>, nodes: Map<
         members,
         selected,
         nested,
+        selection.udp?.memberId?.takeIf { it in ids }.orEmpty(),
         nodes[selection.tcp?.resolvedLeafNodeId],
         nodes[selection.udp?.resolvedLeafNodeId],
         group.tcpLatencyMs(),
@@ -58,11 +59,15 @@ internal fun Group.tcpLatencyMs(): Int? {
 /** The node this group's TCP selection ends on, through any nested groups, as honk resolves it; null before it chose one. */
 internal fun Group.leafNodeId(): String? = runtime.selection.tcp?.resolvedLeafNodeId
 
+/** Whether this group's UDP selection ends on a node other than its TCP selection's. */
+internal fun Group.leavesDiffer(): Boolean = runtime.selection.udp?.resolvedLeafNodeId.let { it != null && it != leafNodeId() }
+
 /**
  * The member of [group] to select so that it carries [nodeId]: the node itself when it is a member, else the first member
- * group whose selection ends on it, as the pages list member groups by their leaf node.
+ * group whose selection ends on it on both networks, as the pages list member groups by their leaf node
+ * ([dev.doona.android.feature.model.RvPolicyGroup.carried]).
  */
 internal fun memberFor(group: Group, nodeId: String, groups: Map<String, Group>): String =
     group.members.firstOrNull { it.kind == MemberKind.Node && it.id == nodeId }?.id
-        ?: group.members.firstOrNull { it.kind == MemberKind.Group && groups[it.id]?.leafNodeId() == nodeId }?.id
+        ?: group.members.firstOrNull { it.kind == MemberKind.Group && groups[it.id]?.let { g -> g.leafNodeId() == nodeId && !g.leavesDiffer() } == true }?.id
         ?: nodeId

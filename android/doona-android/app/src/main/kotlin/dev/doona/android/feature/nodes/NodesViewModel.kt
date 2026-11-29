@@ -9,7 +9,7 @@ import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
-import dev.doona.android.feature.model.byLeaf
+import dev.doona.android.feature.model.byNode
 import dev.doona.android.feature.policies.memberFor
 import dev.doona.android.feature.subscriptions.refreshAsking
 import dev.doona.android.honk.Group
@@ -119,7 +119,7 @@ class NodesViewModel internal constructor(
      */
     internal fun pick(nodeId: String, network: SelectionNetwork = SelectionNetwork.Both, onPicked: () -> Unit = {}) {
         val shown = read.value ?: return
-        val main = shown.state.mainGroupId ?: return
+        val main = shown.state.main?.id ?: return
         val groups = shown.groups.associateBy { it.id }
         val member = groups[main]?.let { memberFor(it, nodeId, groups) } ?: nodeId
         val pick = Pick(nodeId, network, onPicked).also { lastPick = it }
@@ -134,7 +134,11 @@ class NodesViewModel internal constructor(
         }
     }
 
-    /** Probes every group's members and each node in no group; the rows show the test running until honk has recorded the results. */
+    /**
+     * Probes every group's members and each node in no group; the rows show the test running until honk has recorded the
+     * results. The read after it shows each node's own result ([byNode]); a node this test reached only through a member
+     * group keeps honk's last probe (f-act/as5-04).
+     */
     fun test() = probe(null)
 
     /** Probes [nodeId] alone (a row's menu, the node's page); the read after it shows this test's result, not honk's latest probe. */
@@ -151,7 +155,7 @@ class NodesViewModel internal constructor(
                 var tested = emptyMap<String, HealthObservation>()
                 attempt(NodesAction.Test) {
                     // honk-gap:local-network: probes do not distinguish local-network denial.
-                    if (nodeId != null) tested = withContext(io) { probes.node(nodeId) }.byLeaf() else withContext(io) { probes.groups(groups, nodes) }
+                    tested = withContext(io) { if (nodeId != null) probes.node(nodeId) else probes.groups(groups, nodes) }.byNode()
                 }
                 load(tested)
             } finally {
