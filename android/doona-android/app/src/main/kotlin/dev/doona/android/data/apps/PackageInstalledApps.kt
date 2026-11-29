@@ -27,4 +27,12 @@ class PackageInstalledApps(context: Context, private val io: CoroutineDispatcher
             .map { (pkg, label) -> InstalledApp(pkg, label.ifBlank { pkg }) }
             .sortedWith(compareBy<InstalledApp, String>(collator) { it.label }.thenBy { it.packageName })
     }
+
+    override fun owner(uid: Long): InstalledApp? {
+        val pm = context.packageManager
+        val pkg = pm.getPackagesForUid(uid.toInt())?.singleOrNull() ?: return null
+        // The package can go between the two calls.
+        val label = runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrNull() ?: return null
+        return InstalledApp(pkg, label.ifBlank { pkg })
+    }
 }

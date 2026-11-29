@@ -138,7 +138,7 @@ internal fun DoonaApp(
     }
     // The 連線 list and a connection's page read one list, held by the owner 節點's is held by; built when 連線 first shows.
     val owner = checkNotNull(LocalViewModelStoreOwner.current) { "DoonaApp runs inside a ViewModelStoreOwner" }
-    val connections: @Composable () -> ConnectionsViewModel = { viewModel(owner, factory = ConnectionsViewModel.factory(nativeApi())) }
+    val connections: @Composable () -> ConnectionsViewModel = { viewModel(owner, factory = ConnectionsViewModel.factory(nativeApi(), installedApps)) }
     val status by engine.status.collectAsStateWithLifecycle()
     RvOverDoona {
         RvNavHost(backStack, Modifier.fillMaxSize()) {

@@ -7,7 +7,7 @@
     {
       "id": "tcp-sample-01",
       "flow_id": "flow-1",
-      "owner_uid": null,
+      "owner_uid": 10042,
       "pname": "Chrome",
       "state": "active",
       "src": "172.19.0.1:40000",
@@ -61,7 +61,7 @@
     {
       "id": "tcp-sample-03",
       "flow_id": "flow-3",
-      "owner_uid": null,
+      "owner_uid": 10077,
       "pname": "WeChat",
       "state": "active",
       "src": "172.19.0.1:40002",
@@ -85,7 +85,7 @@
     {
       "id": "tcp-sample-05",
       "flow_id": "flow-5",
-      "owner_uid": null,
+      "owner_uid": 10063,
       "pname": "Telegram",
       "state": "active",
       "src": "172.19.0.1:40004",
@@ -168,7 +168,7 @@
     {
       "id": "udp-sample-04",
       "flow_id": "flow-4",
-      "owner_uid": null,
+      "owner_uid": 10051,
       "pname": "YouTube",
       "state": "active",
       "src": "172.19.0.1:40003",

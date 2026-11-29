@@ -28,6 +28,7 @@ class NativeConnectionsTest {
                 port = 53,
                 hasDomain = false,
                 process = null,
+                ownerUid = null,
                 outbound = "direct",
                 chain = emptyList(),
                 ruleId = null,
@@ -41,6 +42,7 @@ class NativeConnectionsTest {
         assertEquals("example.com", tcp.host)
         assertEquals(443, tcp.port)
         assertEquals("curl", tcp.process)
+        assertEquals(10_042L, tcp.ownerUid)
         assertEquals(listOf("group-proxy", "node-hk-01"), tcp.chain)
         assertEquals(20_480uL to 1_048_576uL, tcp.upBytes to tcp.downBytes)
         assertEquals(listOf(tcp, udp.copy(startedAtEpochMs = null)), connections.list().rows)

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -65,7 +66,8 @@ internal class RvConnectionsRoutes(
 
 /**
  * 連線, the third of the four tabs, in the language of 節點: the tabs' bar, its capsule 搜尋連線; a caption counting the
- * open connections and their bytes, and the app and order chips as its control row; then one card of the connections
+ * open connections and their bytes, and the app and order chips as its control row (the app chip keeps one app's
+ * connections, while one is open, and lists the apps known by their owner); then one card of the connections
  * open now ([connections], newest first), each its app's icon, where it went over the app and the rule's group, and its
  * bytes over how long it has been open. A connection opens its page. The capsule starts a search ([query] set): it
  * becomes the field, the count of matches replaces the caption and the chips, and the card keeps the connections whose
@@ -88,8 +90,12 @@ internal fun RvConnectionsPage(
     val scroll = rememberLazyListState()
     val hint = stringResource(R.string.rv_conn_search)
     var order by rememberSaveable { mutableIntStateOf(R.string.rv_conn_newest) }
-    val shown = remember(connections, query, order) {
-        val matches = if (query.isNullOrBlank()) connections else connections.filter { it.host.contains(query, ignoreCase = true) || it.app.contains(query, ignoreCase = true) }
+    var app by rememberSaveable { mutableStateOf<String?>(null) }
+    // A search, which hides the chips, looks through every app.
+    val picked = app?.takeIf { query == null && connections.any { c -> c.packageName == it } }
+    val shown = remember(connections, query, order, picked) {
+        val ofApp = if (picked == null) connections else connections.filter { it.packageName == picked }
+        val matches = if (query.isNullOrBlank()) ofApp else ofApp.filter { it.host.contains(query, ignoreCase = true) || it.app.contains(query, ignoreCase = true) }
         if (order == R.string.rv_conn_oldest) matches.sortedWith(compareBy(nullsLast()) { it.startedAtEpochMs }) else matches
     }
     // The bar has no close: back ends a search.
@@ -107,7 +113,7 @@ internal fun RvConnectionsPage(
         item {
             when {
                 !connected || !loaded -> RvTabHeader(insets)
-                query == null -> RvTabHeader(insets, caption = { Summary(connections, truncatedTotal) }, control = { Filters(order) { order = it } })
+                query == null -> RvTabHeader(insets, caption = { Summary(connections, truncatedTotal) }, control = { Filters(connections, picked, { app = it }, order) { order = it } })
                 else -> RvTabHeader(insets, caption = { RvCaption(pluralStringResource(R.plurals.rv_conn_matches, shown.size, shown.size)) })
             }
         }
@@ -165,14 +171,16 @@ private fun Summary(connections: List<RvConnection>, truncatedTotal: Long?) {
     RvCaption(pluralStringResource(R.plurals.rv_conn_summary, connections.size, truncatedTotal ?: connections.size.toLong(), down, up))
 }
 
-/** The app and order chips, the header's control row: one at each end of the gutter. */
+/** The app and order chips, the header's control row: one at each end of the gutter. With no app known, the app chip has no menu. */
 @Composable
-private fun Filters(order: Int, onOrder: (Int) -> Unit) {
+private fun Filters(connections: List<RvConnection>, picked: String?, onApp: (String?) -> Unit, order: Int, onOrder: (Int) -> Unit) {
     val choices = listOf(R.string.rv_conn_newest, R.string.rv_conn_oldest).map { label ->
         RvMenuItem(stringResource(label), R.drawable.rv_sym_schedule) { onOrder(label) }
     }
-    // honk-gap:conn-uid
-    RvFilterChipRow(RvChipPick(stringResource(R.string.rv_conn_all_apps)), RvChipPick(stringResource(order), items = choices))
+    val all = stringResource(R.string.rv_conn_all_apps)
+    val owned = connections.filter { it.packageName.isNotEmpty() }.distinctBy { it.packageName }.sortedBy { it.app }
+    val apps = if (owned.isEmpty()) emptyList() else listOf(RvMenuItem(all, R.drawable.rv_sym_apps) { onApp(null) }) + owned.map { RvMenuItem(it.app, R.drawable.rv_sym_apps) { onApp(it.packageName) } }
+    RvFilterChipRow(RvChipPick(owned.firstOrNull { it.packageName == picked }?.app ?: all, items = apps), RvChipPick(stringResource(order), items = choices))
 }
 
 /**

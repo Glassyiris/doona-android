@@ -125,7 +125,6 @@ private fun StatsCard(connection: RvConnection, nowEpochMs: Long) {
 @Composable
 private fun PathCard(connection: RvConnection) {
     RvCard {
-        // honk-gap:conn-uid
         RvRow({ RvAppDisc(connection.packageName) }, connection.app.ifEmpty { RV_NO_VALUE }, connection.packageName.ifEmpty { RV_NO_VALUE }, titleKeepWords = false, subtitleKeepWords = false)
         val rule = connection.rule
         val index = connection.ruleIndex?.let { stringResource(R.string.rv_conn_rule_index, it) } ?: RV_NO_VALUE // honk-gap:conn-rule

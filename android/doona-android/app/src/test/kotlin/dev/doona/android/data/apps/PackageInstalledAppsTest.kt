@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.ResolveInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -71,5 +72,27 @@ class PackageInstalledAppsTest {
         launcherActivity(context.packageName, "doona")
 
         assertEquals(emptyList<InstalledApp>(), launchable())
+    }
+
+    /** A connection's owner is its uid's app only when the uid has exactly one package. */
+    @Test
+    fun anOwnerIsTheOnePackageOfItsUid() {
+        val pm = shadowOf(context.packageManager)
+        pm.installPackage(
+            PackageInfo().apply {
+                packageName = "com.example.browser"
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = "com.example.browser"
+                    nonLocalizedLabel = "Browser"
+                }
+            },
+        )
+        pm.setPackagesForUid(10_001, "com.example.browser")
+        pm.setPackagesForUid(10_002, "com.example.a", "com.example.b")
+        val apps = PackageInstalledApps(context)
+
+        assertEquals(InstalledApp("com.example.browser", "Browser"), apps.owner(10_001))
+        assertEquals(null, apps.owner(10_002))
+        assertEquals(null, apps.owner(10_003))
     }
 }

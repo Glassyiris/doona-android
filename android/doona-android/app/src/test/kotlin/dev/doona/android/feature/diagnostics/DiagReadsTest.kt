@@ -1,5 +1,6 @@
 package dev.doona.android.feature.diagnostics
 
+import dev.doona.android.engine.fake.FakeInstalledApps
 import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.honk.FakeHonk
 import dev.doona.android.honk.HonkFixtures
@@ -35,6 +36,19 @@ class DiagReadsTest {
         assertEquals(listOf(RvLabel.Text("outbound") to RvLabel.Text("proxy")), step.facts.map { it.label to it.value })
         assertEquals(null, step.atEpochMs)
         assertEquals(100L, step.elapsedUs)
+    }
+
+    /** A flow's page names the app that owns its uid (`input.uid`); an owner no one app has keeps the process honk saw. */
+    @Test
+    fun aFlowIsItsOwnersApp() {
+        fun flow(uid: Long?) = """{"id":"f","network":"tcp","state":"active","pname":"chrome_child","input":{"uid":$uid}}"""
+        val api = FakeHonk().apply {
+            on("GET", "/api/v1/flows/a", 200, flow(10_042))
+            on("GET", "/api/v1/flows/b", 200, flow(1_000))
+        }
+        val apps = FakeInstalledApps()
+        assertEquals("Chrome" to "com.android.chrome", api.flow("a", apps).let { it.app to it.packageName })
+        assertEquals("chrome_child", api.flow("b", apps).app)
     }
 
     /** 總覽 reads the datapath summary of honk's `GET /runtime` example. */

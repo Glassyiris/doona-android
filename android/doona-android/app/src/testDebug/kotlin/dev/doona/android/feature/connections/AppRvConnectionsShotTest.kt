@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvPart
+import dev.doona.android.engine.fake.FakeInstalledApps
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.prototype.rv.RV_EN
@@ -67,6 +68,7 @@ class AppRvConnectionsShotTest {
     private val honk = HonkFixtures.rvSample().apply { on("GET", LIST_PATH, 200, HonkFixtures.body("connections/connections-sample")) }
     private val model = ConnectionsViewModel(
         honk,
+        FakeInstalledApps(),
         CoreNodePlaces,
         { RV_NOW },
         io = Dispatchers.Unconfined,
@@ -131,7 +133,8 @@ class AppRvConnectionsShotTest {
     @Test
     @Config(qualifiers = WHOLE_LIST)
     fun sortsOldestFirstWithoutAppIdentity() {
-        honk.on("GET", LIST_PATH, 200, HonkFixtures.body("connections/connections-sample").replace("\"1842310\"", "null"))
+        val body = HonkFixtures.body("connections/connections-sample").replace("\"1842310\"", "null").replace(Regex("\"owner_uid\": \\d+"), "\"owner_uid\": null")
+        honk.on("GET", LIST_PATH, 200, body)
         compose.rvContent(dark = false) { ConnectionsRoute(model, session = 1L, onOpen = {}, onTab = {}) }
         compose.onNodeWithText("7 條連線，下載 —，上傳 8.68 MB").assertIsDisplayed()
         val ruler = RvMeasure(compose.rvParts(), rvBarBottom(Top.Tab))
@@ -143,6 +146,17 @@ class AppRvConnectionsShotTest {
         val oldest = compose.onNodeWithText("imap.gmail.com", substring = true).fetchSemanticsNode().boundsInRoot.top
         val newest = compose.onNodeWithText("gemini.google.com", substring = true).fetchSemanticsNode().boundsInRoot.top
         assertTrue("the oldest connection is above the newest", oldest < newest)
+    }
+
+    /** The app chip lists the apps known by their owner's uid, and keeps the connections of the one picked. */
+    @Test
+    @Config(qualifiers = WHOLE_LIST)
+    fun theAppChipKeepsOneAppsConnections() {
+        compose.rvContent(dark = false) { ConnectionsRoute(model, session = 1L, onOpen = {}, onTab = {}) }
+        compose.onNodeWithText(rvText(R.string.rv_conn_all_apps)).performClick()
+        compose.onNodeWithText("Telegram").performClick()
+        compose.onNodeWithText("91.108.56.130", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("gemini.google.com", substring = true).assertDoesNotExist()
     }
 
     @Test

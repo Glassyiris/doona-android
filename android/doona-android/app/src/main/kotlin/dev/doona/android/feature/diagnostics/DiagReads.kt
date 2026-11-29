@@ -1,6 +1,8 @@
 package dev.doona.android.feature.diagnostics
 
 import dev.doona.android.R
+import dev.doona.android.engine.InstalledApp
+import dev.doona.android.engine.InstalledApps
 import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.epochMs
@@ -40,8 +42,11 @@ internal fun NativeApi.flowRecording(): RvLabel? = read("GET", "/api/v1/runtime/
     token(it, "auto" to R.string.rv_diag_automatic, "on" to R.string.ui_on, "off" to R.string.ui_off)
 }
 
-/** `GET /flows/{id}`: one flow with its trace. */
-internal fun NativeApi.flow(id: String): RvFlow = read("GET", "/api/v1/flows/${encode(id)}", FlowDto.serializer()).toFlow()
+/** `GET /flows/{id}`: one flow with its trace, and its app when [apps] knows the one that owns it. */
+internal fun NativeApi.flow(id: String, apps: InstalledApps): RvFlow {
+    val dto = read("GET", "/api/v1/flows/${encode(id)}", FlowDto.serializer())
+    return dto.toFlow(dto.input?.uid?.let(apps::owner))
+}
 
 /** `POST /dns/query` for [domain] in [RV_DNS_TYPES], [bypass] skipping the cache. */
 internal fun NativeApi.dnsQuery(domain: String, bypass: Boolean): List<RvDnsResult> {
@@ -201,14 +206,14 @@ private class FlowDto(
     /** The node the group picked: the chain's end when it is not the outbound itself. */
     fun node(): String? = chain.lastOrNull()?.takeIf { it != outbound }
 
-    fun toFlow(): RvFlow {
+    fun toFlow(owner: InstalledApp? = null): RvFlow {
         val dst = input?.dst
         return RvFlow(
             id = id,
             target = input?.domain ?: dst?.let(::host),
             port = dst?.substringAfterLast(':')?.toIntOrNull(),
-            app = pname ?: "",
-            packageName = pname ?: "",
+            app = owner?.label ?: pname ?: "",
+            packageName = owner?.packageName ?: pname ?: "",
             udp = network == "udp",
             rule = rule,
             out = outbound?.let { RvFlowOut(RvLabel.Text(it), node()) },
@@ -232,7 +237,7 @@ private fun step(o: JsonObject): RvFlowStep {
 }
 
 @Serializable
-private class FlowInputDto(val src: String? = null, val dst: String? = null, val domain: String? = null)
+private class FlowInputDto(val src: String? = null, val dst: String? = null, val domain: String? = null, val uid: Long? = null)
 
 @Serializable
 private class FlowTraceDto(val status: String? = null, val missing: List<String> = emptyList(), val steps: List<JsonObject> = emptyList())

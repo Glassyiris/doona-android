@@ -1,5 +1,6 @@
 package dev.doona.android.feature.connections
 
+import dev.doona.android.engine.fake.FakeInstalledApps
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.RvMatchKind
@@ -20,14 +21,16 @@ class ConnectionsModelTest {
     private val catalog = NativeCatalog(honk)
     private val groups = catalog.groups()
     private val nodes = catalog.nodes()
+    private val apps = FakeInstalledApps()
 
-    private fun map(connections: List<HonkConnection>) = connections.map(connectionMapper(groups, nodes, CoreNodePlaces))
+    private fun map(connections: List<HonkConnection>) = connections.map(connectionMapper(groups, nodes, CoreNodePlaces, apps::owner))
 
     @Test
     fun aProxiedConnectionNamesItsGroupNodeAndRule() {
         val chrome = map(NativeConnections(honk).list().rows).first { it.id == "tcp-sample-01" }
 
         assertEquals("Chrome", chrome.title)
+        assertEquals("com.android.chrome", chrome.packageName)
         assertEquals("gemini.google.com", chrome.host)
         assertEquals(443, chrome.port)
         assertEquals("gemini.google.com:443", chrome.endpoint)
@@ -91,9 +94,16 @@ class ConnectionsModelTest {
     fun standaloneNodeWithDuplicateNameNeedsTheObservedId() {
         val first = nodes.first { it.name == "Tokyo 02" }
         val duplicate = Node("other", first.name, "vmess", subscriptionTag = null, groupIds = emptyList(), health = emptyList())
-        val show = connectionMapper(groups, nodes + duplicate, CoreNodePlaces)
+        val show = connectionMapper(groups, nodes + duplicate, CoreNodePlaces, apps::owner)
         assertEquals("Trojan", show(connection(first.name).copy(chain = listOf(first.id))).node?.protocol)
         assertEquals("—", show(connection(first.name)).node?.protocol)
+    }
+
+    @Test
+    fun anOwnerNotKnownKeepsTheProcess() {
+        val wechat = map(NativeConnections(honk).list().rows).first { it.id == "tcp-sample-03" }
+        assertEquals("WeChat" to "", wechat.app to wechat.packageName)
+        assertEquals(3, wechat.ruleIndex)
     }
 
     private fun connection(outbound: String?) = HonkConnection(
@@ -103,6 +113,7 @@ class ConnectionsModelTest {
         port = 443,
         hasDomain = false,
         process = null,
+        ownerUid = null,
         outbound = outbound,
         chain = emptyList(),
         ruleId = null,

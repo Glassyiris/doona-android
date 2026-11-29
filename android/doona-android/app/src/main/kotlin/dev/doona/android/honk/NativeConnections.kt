@@ -30,7 +30,8 @@ internal class NativeConnections(private val api: NativeApi) {
 /**
  * An open connection: [host] is the domain honk read for it, or the address when it had none ([hasDomain] false).
  * [outbound] is the group's name, `direct` or `block` routing chose, null when honk did not record it; [chain] the group ids from the root to the node id it ended on, empty
- * when honk did not record it. [process] is the process name honk captured, null when none.
+ * when honk did not record it. [process] is the process name honk captured, null when none; [ownerUid] the Android uid
+ * owning the socket, null while honk has not resolved it.
  */
 internal data class HonkConnection(
     val id: String,
@@ -39,6 +40,7 @@ internal data class HonkConnection(
     val port: Int,
     val hasDomain: Boolean,
     val process: String?,
+    val ownerUid: Long?,
     val outbound: String?,
     val chain: List<String>,
     val ruleId: String?,
@@ -80,6 +82,7 @@ internal class ConnectionDto(
             port = dst.substring(colon + 1).toInt(),
             hasDomain = domain != null,
             process = pname,
+            ownerUid = ownerUid,
             outbound = outbound,
             chain = chain,
             ruleId = ruleId,

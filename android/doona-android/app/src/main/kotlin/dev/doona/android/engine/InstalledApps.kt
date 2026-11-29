@@ -7,6 +7,9 @@ package dev.doona.android.engine
 interface InstalledApps {
     /** Every launchable app except doona itself, sorted by [InstalledApp.label]. Reads the device, so it may take a moment. */
     suspend fun launchable(): List<InstalledApp>
+
+    /** The app that owns Android [uid]; null when no package or several (a shared uid) have it. Blocks: call it on `Dispatchers.IO`. */
+    fun owner(uid: Long): InstalledApp? = null
 }
 
 /** [label] is what the launcher shows; [packageName] is what the routing stores. */

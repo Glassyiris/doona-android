@@ -330,5 +330,5 @@ private fun EntryProviderScope<NavKey>.diagnosticsEntries(backStack: MutableList
     )
     entry<DiagnosticsKey> { key -> DiagOverviewRoute(nativeApi(), onBack = { backStack.pop(key) }, onPage = { backStack.push(DiagPageKey(it.name)) }) }
     entry<DiagPageKey> { key -> DiagPageRoute(nativeApi(), RvDiagPageKind.valueOf(key.page), remember(backStack) { nav() }, onBack = { backStack.pop(key) }) }
-    entry<FlowKey> { key -> DiagFlowRoute(nativeApi(), key.flowId, remember(backStack) { nav() }, onBack = { backStack.pop(key) }) }
+    entry<FlowKey> { key -> DiagFlowRoute(nativeApi(), container().installedApps, key.flowId, remember(backStack) { nav() }, onBack = { backStack.pop(key) }) }
 }

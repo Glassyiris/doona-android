@@ -1,6 +1,7 @@
 package dev.doona.android.feature.connections
 
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.engine.fake.FakeInstalledApps
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.honk.HonkFixtures
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +28,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectionsViewModelTest {
     private val honk = HonkFixtures.rvSample().apply { on("GET", LIST_PATH, 200, HonkFixtures.body("connections/connections-sample")) }
-    private val model = ConnectionsViewModel(honk, CoreNodePlaces, { NOW }, io = Dispatchers.Unconfined)
+    private val model = ConnectionsViewModel(honk, FakeInstalledApps(), CoreNodePlaces, { NOW }, io = Dispatchers.Unconfined)
     private val main = UnconfinedTestDispatcher()
 
     @Before
@@ -68,7 +69,7 @@ class ConnectionsViewModelTest {
 
     @Test
     fun rotatingWhileClosingDoesNotResendAndKeepsTheRefusal() = runTest {
-        val vm = ConnectionsViewModel(honk, CoreNodePlaces, { NOW }, StandardTestDispatcher(testScheduler))
+        val vm = ConnectionsViewModel(honk, FakeInstalledApps(), CoreNodePlaces, { NOW }, StandardTestDispatcher(testScheduler))
         val id = "tcp-sample-01"
         honk.on("DELETE", "/api/v1/connections/$id", 409, """{"error":{"code":"state_conflict","message":"Connection is not owned by a closable userspace transport"},"request_id":"r1"}""")
         val first = vm.watch(NOW, id)

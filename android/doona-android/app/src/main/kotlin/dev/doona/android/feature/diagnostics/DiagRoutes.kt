@@ -16,6 +16,7 @@ import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.engine.InstalledApps
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.honk.NativeApi
@@ -63,12 +64,12 @@ internal fun DiagPageRoute(api: NativeApi, page: RvDiagPageKind, nav: DiagNav, o
 }
 
 /**
- * A flow by honk's [id] (`GET /flows/{id}`): 檢視連線 opens its connection, 新增規則 starts a rule for its target, or an
+ * A flow by honk's [id] (`GET /flows/{id}`), its app found by its owner's uid in [apps]: 檢視連線 opens its connection, 新增規則 starts a rule for its target, or an
  * empty one when honk gives no host or address.
  */
 @Composable
-internal fun DiagFlowRoute(api: NativeApi, id: String, nav: DiagNav, onBack: () -> Unit) {
-    DiagRead(stringResource(R.string.rv_diag_flows), onBack, { api.flow(id) }) { flow, _ ->
+internal fun DiagFlowRoute(api: NativeApi, apps: InstalledApps, id: String, nav: DiagNav, onBack: () -> Unit) {
+    DiagRead(stringResource(R.string.rv_diag_flows), onBack, { api.flow(id, apps) }) { flow, _ ->
         // A flow with no domain gives its address, which a rule matches as a CIDR (as 連線 does).
         val target = flow.target?.let {
             if (':' in it) {

@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.engine.InstalledApp
+import dev.doona.android.engine.InstalledApps
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
@@ -36,6 +38,7 @@ internal sealed interface CloseResult {
  */
 class ConnectionsViewModel internal constructor(
     api: NativeApi,
+    private val apps: InstalledApps,
     private val places: NodePlaces,
     private val clock: () -> Long,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -54,7 +57,10 @@ class ConnectionsViewModel internal constructor(
             state.value = RvConnectionsUi(session = session)
         }
         if (session == null) return@launch
-        val map by lazy(LazyThreadSafetyMode.NONE) { connectionMapper(catalog.groups(), catalog.nodes(), places) }
+        // An app is looked up once a watch: honk repeats a uid on every read.
+        val owners = HashMap<Long, InstalledApp?>()
+        val owner = { uid: Long -> if (uid in owners) owners[uid] else apps.owner(uid).also { owners[uid] = it } }
+        val map by lazy(LazyThreadSafetyMode.NONE) { connectionMapper(catalog.groups(), catalog.nodes(), places, owner) }
         while (true) {
             withContext(io) {
                 runCatching {
@@ -88,8 +94,8 @@ class ConnectionsViewModel internal constructor(
     }
 
     companion object {
-        internal fun factory(api: NativeApi, places: NodePlaces = CoreNodePlaces): ViewModelProvider.Factory = viewModelFactory {
-            initializer { ConnectionsViewModel(api, places, System::currentTimeMillis) }
+        internal fun factory(api: NativeApi, apps: InstalledApps, places: NodePlaces = CoreNodePlaces): ViewModelProvider.Factory = viewModelFactory {
+            initializer { ConnectionsViewModel(api, apps, places, System::currentTimeMillis) }
         }
     }
 }
