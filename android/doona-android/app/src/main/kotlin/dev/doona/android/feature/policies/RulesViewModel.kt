@@ -77,6 +77,9 @@ internal class RulesViewModel(
     private var seen: Pair<HonkPolicyRead, Map<String, RvPolicyGroup>>? = null
     private var held: List<String> = emptyList()
 
+    /** The last 套用's edit of the fallback's file, kept until it lands: a 套用 after an unconfirmed one must not add the rules again. */
+    private var heldEdit: Pair<HonkSource, String>? = null
+
     init {
         load()
     }
@@ -110,7 +113,9 @@ internal class RulesViewModel(
     fun hold(draft: RvRuleDraft): Boolean {
         val (read, groups) = seen ?: return false
         held = held + paused(draft, ruleText(draft, null, read))
-        state.update { it.copy(pending = it.pending + heldRow(draft, groups)) }
+        heldEdit = null
+        failedWrite = null
+        state.update { it.copy(pending = it.pending + heldRow(draft, groups), writeFailure = null) }
         return true
     }
 
@@ -121,8 +126,8 @@ internal class RulesViewModel(
         if (held.isEmpty() || state.value.applying) return
         val lines = held
         state.update { it.copy(applying = true) }
-        write(generation, landed = { discard() }) { config ->
-            insertStatements(config, read.rules.rules.lastOrNull { it.isFallback }?.source ?: read.rules.fallback.source, lines, "routing")
+        write(generation, heldEdit, landed = { discard() }) { config ->
+            insertStatements(config, read.rules.rules.lastOrNull { it.isFallback }?.source ?: read.rules.fallback.source, lines, "routing").also { heldEdit = it }
         }
     }
 
@@ -130,7 +135,9 @@ internal class RulesViewModel(
     fun discard() {
         if (state.value.applying) return
         held = emptyList()
-        state.update { it.copy(pending = emptyList()) }
+        heldEdit = null
+        failedWrite = null
+        state.update { it.copy(pending = emptyList(), writeFailure = null) }
     }
 
     private fun write(index: Int, edit: (Statement) -> Pair<HonkSource, String>) {
@@ -157,7 +164,7 @@ internal class RulesViewModel(
                     val config = native.config()
                     if (prepared != null && config.sources.firstOrNull { it.id == prepared.first.id }?.content == prepared.second) return@withContext true
                     if (config.generationId != generation) return@withContext false
-                    val (source, text) = edit ?: candidate(config).also { edit = it }
+                    val (source, text) = candidate(config).also { edit = it }
                     native.replace(source, text)
                     true
                 }

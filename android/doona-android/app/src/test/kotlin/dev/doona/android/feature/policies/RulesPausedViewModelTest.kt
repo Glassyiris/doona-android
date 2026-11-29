@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -146,6 +147,45 @@ class RulesPausedViewModelTest {
         val lines = listOf("domain(suffix: a.example) -> direct", "dip(203.0.113.0/24) -> block(must)").map { indent + it }
         assertEquals(before.toMutableList().also { it.addAll(fallback, lines) }, written())
         assertNull(vm.uiState.value.writeFailure)
+        assertEquals(emptyList<Any>(), vm.uiState.value.pending)
+    }
+
+    @Test
+    fun `捨棄 drops a failed 套用, so 重試 cannot write it over the next rule`() = runTest {
+        val vm = RulesViewModel(honk, io = io)
+        honk.on("PUT", "/api/v1/config/sources/source-main", 503, HonkFixtures.body("errors/snapshot-unavailable"))
+        vm.hold(RvRuleDraft(RvMatchKind.Suffix, "a.example", RV_DIRECT))
+        vm.applyHeld()
+        vm.discard()
+        vm.hold(RvRuleDraft(RvMatchKind.Suffix, "b.example", RV_DIRECT))
+        honk.on("PUT", "/api/v1/config/sources/source-main", 202, HonkFixtures.body("config-replace/queued"))
+        honk.calls.clear()
+
+        vm.retryWrite()
+        assertEquals(0, honk.calls.count { it.method == "PUT" })
+        vm.applyHeld()
+        io.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf("domain(suffix: b.example) -> direct"), written().map(String::trim) - before.map(String::trim).toSet())
+        assertEquals(emptyList<Any>(), vm.uiState.value.pending)
+    }
+
+    @Test
+    fun `套用 after a failed one that landed does not add the rules again`() = runTest {
+        val vm = RulesViewModel(honk, io = io)
+        honk.on("PUT", "/api/v1/config/sources/source-main", 503, HonkFixtures.body("errors/snapshot-unavailable"))
+        vm.hold(RvRuleDraft(RvMatchKind.Suffix, "a.example", RV_DIRECT))
+        vm.applyHeld()
+        val landed = written().joinToString("\n")
+        val quoted = { text: String -> Json.encodeToString(String.serializer(), text) }
+        honk.on("GET", "/api/v1/config", 200, config.replace(quoted(before.joinToString("\n")), quoted(landed)).also { check(it != config) })
+        vm.retry()
+        honk.calls.clear()
+
+        vm.applyHeld()
+        io.scheduler.advanceUntilIdle()
+
+        assertEquals(0, honk.calls.count { it.method == "PUT" })
         assertEquals(emptyList<Any>(), vm.uiState.value.pending)
     }
 
