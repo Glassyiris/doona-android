@@ -3,6 +3,7 @@ package dev.doona.android.feature.report
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import dev.doona.android.designsystem.rv.RvBannerSlot
 import dev.doona.android.designsystem.rv.RvBusy
 import dev.doona.android.designsystem.rv.RvButtonPair
 import dev.doona.android.designsystem.rv.RvFootnote
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
@@ -67,15 +69,17 @@ internal fun RvReportScreen(
     RvScrollPage(title, insets, onBack = onBack, bottomAction = { Actions(ready, actions) }) { titleBlock ->
         RvLargeTitle(title, titleBlock, insets)
         val banner = failure(build, actions.retry) ?: linkFailure(linkFailed && ready, actions.share)
-        // The banner stands where the first section title stood, which then keeps its own gap above it.
-        RvBannerSlot(banner, gapBelow = RvSpace.none)
+        // The banner, or the busy card while the report is written, stands where the first section title stood and brings
+        // the title's gap above it under itself: each comes and goes as a row does, its gap with it, so the page moves
+        // instead of jumping.
+        RvBannerSlot(banner, gapBelow = RvSpace.sectionAbove)
         RvSettingsColumn {
-            if (building) {
-                RvSettingsCard {
+            RvItems(listOfNotNull(BUILDING.takeIf { building }), { BUILDING }) {
+                RvSettingsCard(Modifier.padding(bottom = RvSpace.sectionAbove)) {
                     RvSettingsRow(stringResource(R.string.rv_report_building), icon = R.drawable.rv_stats_ic_sync) { RvBusy(Modifier.width(RvSize.busy)) }
                 }
             }
-            RvSettingsSection(stringResource(R.string.rv_report_shared), first = banner == null && !building)
+            RvSettingsSection(stringResource(R.string.rv_report_shared), first = true)
             Contents(preview)
             RvSettingsSection(stringResource(R.string.rv_report_redact))
             Redaction(redaction, onRedaction)
@@ -143,3 +147,6 @@ private fun failure(build: RvReportBuild, onRetry: () -> Unit): RvNotice? = if (
 } else {
     null
 }
+
+/** The key of the busy card while the report is written. */
+private val BUILDING = Any()
