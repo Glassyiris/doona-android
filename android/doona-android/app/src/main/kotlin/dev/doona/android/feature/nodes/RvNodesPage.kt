@@ -130,12 +130,13 @@ internal fun RvNodesPage(
         }
         RvPageHeader(title, titleBlock, insets, caption = caption?.let { line -> { RvCaption(line) } }, control = chips)
         RvBannerSlot(banner)
-        if (loading && banner != null) return@RvScrollPage
-        if (empty) {
-            RvGutter { RvNoSubscription(onAdd, onAddNode) }
-        } else {
-            RvSkeletonFade(loading, { Column { NodesSkeleton(onAllNodes) } }) {
-                Column {
+        // One host: the skeleton only while the catalog is still coming; a failed read (the banner alone), the empty
+        // state and the cards fade in over it.
+        RvSkeletonFade(loading && banner == null, { Column { NodesSkeleton(onAllNodes) } }) {
+            Column {
+                if (empty) {
+                    RvGutter { RvNoSubscription(onAdd, onAddNode) }
+                } else if (!loading) {
                     RvGutter {
                         TopCard(shown.top(showSteadiest), shown.current, showSteadiest, comparable, { steadiest = it }, onOpen, onAllNodes)
                         MapCard(shown)

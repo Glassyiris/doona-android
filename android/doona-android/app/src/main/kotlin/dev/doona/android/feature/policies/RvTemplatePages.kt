@@ -48,7 +48,8 @@ import dev.doona.android.feature.model.text
  * one line on what it does, and a radio; the one in use says so after its line, and one the core cannot build yet is
  * listed, dimmed, with the reason after its line, and cannot be chosen. 檢視變更 opens the impact review, and only once a
  * template other than [current] is [selected]; [current] is null when the rules come from no template, and [selected]
- * when nothing is chosen yet. The card lists [templates]; a failed read shows as [banner] above it.
+ * when nothing is chosen yet. The card lists [templates], null until they are read, when the page shows the title alone
+ * and the card fades in once they come; a failed read shows as [banner] above it.
  */
 @Composable
 internal fun RvTemplatePage(
@@ -57,7 +58,7 @@ internal fun RvTemplatePage(
     onSelect: (RvTemplate) -> Unit,
     onBack: () -> Unit,
     onReview: () -> Unit,
-    templates: List<RvTemplate>,
+    templates: List<RvTemplate>?,
     banner: RvNotice? = null,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
@@ -69,8 +70,12 @@ internal fun RvTemplatePage(
         bottomAction = { RvPrimaryButton(stringResource(R.string.rv_template_review), onReview, enabled = selected != null && selected.id != current?.id) },
     ) { titleBlock ->
         RvLargeTitle(title, titleBlock, insets)
-        RvGutter(banner = banner) {
-            if (templates.isNotEmpty()) RvCard { templates.forEach { RvTemplateRow(it, it.id == selected?.id, it.id == current?.id) { onSelect(it) } } }
+        RvBannerSlot(banner)
+        // Until the templates are read nothing stands under the title; the card then fades in rather than appearing.
+        RvSkeletonFade(templates == null && banner == null, {}) {
+            RvGutter {
+                if (!templates.isNullOrEmpty()) RvCard { templates.forEach { RvTemplateRow(it, it.id == selected?.id, it.id == current?.id) { onSelect(it) } } }
+            }
         }
     }
 }
@@ -95,7 +100,7 @@ internal fun RvTemplateRow(template: RvTemplate, selected: Boolean, inUse: Boole
  * the groups and rules it changes, with a dash where the preview has no data; and 套用
  * floating at the bottom. A failed 套用 shows as [banner] above the stats. Before the rules are read ([impact] null: a
  * back stack restored after the process died) the page's skeleton stands in ([ImpactSkeleton]), 套用 is off and the line
- * under the rules waits for them; the page fades in over the skeleton.
+ * under the rules waits for them; the page fades in over the skeleton. A first read that failed shows its [banner] alone.
  */
 @Composable
 internal fun RvTemplateImpactPage(impact: RvImpact?, onBack: () -> Unit, onApply: (() -> Unit)?, banner: RvNotice? = null, source: @Composable () -> Unit = {}) {
@@ -109,7 +114,8 @@ internal fun RvTemplateImpactPage(impact: RvImpact?, onBack: () -> Unit, onApply
     ) { titleBlock ->
         RvLargeTitle(title, titleBlock, insets)
         RvBannerSlot(banner)
-        RvSkeletonFade(impact == null, { Column(Modifier.fillMaxWidth()) { ImpactSkeleton() } }) {
+        // The skeleton only while the rules are still coming: a failed first read leaves the banner alone.
+        RvSkeletonFade(impact == null && banner == null, { Column(Modifier.fillMaxWidth()) { ImpactSkeleton() } }) {
             Column(Modifier.fillMaxWidth()) {
                 impact?.let {
                     ImpactBody(it)

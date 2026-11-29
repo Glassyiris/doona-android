@@ -114,7 +114,8 @@ internal class RvPolicyRoutes(
  * picker); the groups, each with how it picks and the node it uses (a row pushes its page); the rules in order with
  * today's bytes, as Karing lists them; and the template and the switches that shape the rules. 全域 has one decision,
  * the node everything goes through, so under the mode the page is the node picker itself; 直連 shows the mode alone.
- * For an empty profile, [noSubscription] puts the empty state with 新增訂閱 in place of the cards; the bar and nav stay.
+ * For an empty profile, [noSubscription] puts the empty state with 新增訂閱 in place of the cards, fading in over the
+ * skeleton as they do; the bar and nav stay.
  * [configRev] is a preview flag (PV-f): set, 設定檔
  * joins the card under 範本 with the applied revision and opens the configuration's overview ([RvPolicyRoutes.config]).
  * While [loading] (before the engine is ready) the page is a skeleton of what its mode lays out ([PolicySkeleton]), and
@@ -156,19 +157,22 @@ internal fun RvPolicyScreen(
         end = RvPageEnd.Nav,
     ) {
         RvTabHeader(insets)
-        if (noSubscription != null) {
-            RvGutter(banner = banner) {
-                RvEmptyState(
-                    stringResource(R.string.rv_empty_subscription),
-                    stringResource(R.string.rv_empty_subscription_line),
-                    stringResource(R.string.rv_add_subscription),
-                    noSubscription,
-                )
-            }
-        } else {
-            RvBannerSlot(banner)
-            RvSkeletonFade(loading, { Column { PolicySkeleton(state, profile) } }) {
-                Column { profile?.let { PolicyContent(state, onChange, routes, configRev, it, groupsEditable) } }
+        RvBannerSlot(banner)
+        // One host: the skeleton only while the cards are still waiting; the empty state and the cards fade in over it.
+        RvSkeletonFade(loading && noSubscription == null, { Column { PolicySkeleton(state, profile) } }) {
+            Column {
+                if (noSubscription != null) {
+                    RvGutter {
+                        RvEmptyState(
+                            stringResource(R.string.rv_empty_subscription),
+                            stringResource(R.string.rv_empty_subscription_line),
+                            stringResource(R.string.rv_add_subscription),
+                            noSubscription,
+                        )
+                    }
+                } else {
+                    profile?.let { PolicyContent(state, onChange, routes, configRev, it, groupsEditable) }
+                }
             }
         }
     }

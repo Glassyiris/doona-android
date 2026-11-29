@@ -122,13 +122,16 @@ internal fun RvRulesPage(
         }
         RvPageHeader(title, titleBlock, insets, caption = captions.takeIf { !editing && banner == null })
         RvGutter(banner = banner) {
-            if (banner != null && rules.isEmpty()) return@RvGutter
-            RvSkeletonCards(loading, { RulesSkeleton() }) {
-                if (pending.isNotEmpty() && !editing) PendingCard(pending, routes.discard.takeUnless { applying })
-                RulesCard(rules, editing, routes, removable)
-                if (!editing) {
-                    CountsCard(rules)
-                    RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_rule) }, stringResource(R.string.rv_effective_open), null, onClick = routes.effective) { RvChevron() } }
+            // A failed read that kept no rules leaves the banner alone; the skeleton fades out under it as it would into the cards.
+            val failed = banner != null && rules.isEmpty()
+            RvSkeletonCards(loading && !failed, { RulesSkeleton() }) {
+                if (!failed) {
+                    if (pending.isNotEmpty() && !editing) PendingCard(pending, routes.discard.takeUnless { applying })
+                    RulesCard(rules, editing, routes, removable)
+                    if (!editing) {
+                        CountsCard(rules)
+                        RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_rule) }, stringResource(R.string.rv_effective_open), null, onClick = routes.effective) { RvChevron() } }
+                    }
                 }
             }
         }

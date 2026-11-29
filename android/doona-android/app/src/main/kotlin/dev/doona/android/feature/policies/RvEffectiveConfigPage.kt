@@ -1,6 +1,8 @@
 package dev.doona.android.feature.policies
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
@@ -15,6 +17,7 @@ import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
+import dev.doona.android.designsystem.rv.RvBannerSlot
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvGutter
@@ -26,6 +29,7 @@ import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSectionTitle
 import dev.doona.android.designsystem.rv.RvSeeAll
+import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvText
@@ -52,7 +56,8 @@ import dev.doona.android.feature.model.text
  * ([onTrace]). It ends with 複製 and 匯出 (the text carries no credentials, D21). When the core cut the text at 1 MiB
  * ([truncated]) a line under the title says so; a
  * [banner] (the config could not be read) stands in [RvGutter]'s slot: in place of the cards before the first read,
- * above them after it. What the cards say is [config]'s, which is null until the first read: the title stands alone.
+ * above them after it. What the cards say is [config]'s, which is null until the first read: the title stands alone,
+ * and the cards fade in under it once read.
  */
 @Composable
 internal fun RvEffectiveConfigPage(
@@ -75,37 +80,41 @@ internal fun RvEffectiveConfigPage(
         } else {
             RvLargeTitle(title, titleBlock, insets)
         }
-        RvGutter(banner = banner) {
-            config?.let { ModeCard(policy, it.main) }
-        }
-        if (config != null) {
-            Section(R.string.rv_policy_groups) { GroupsCard(policy, listOfNotNull(config.main) + config.groups) }
-            Section(R.string.rv_policy_rules) {
-                RulesCard(config.rules, onRules)
-                // q-trace-entry = 1 (review page v85): one row under the rules card.
-                RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_call_split) }, stringResource(R.string.rv_trace_title), null, onClick = onTrace) }
-            }
-            Section(R.string.rv_settings_dns) {
-                RvCard {
-                    RvStatRow(stringResource(R.string.rv_settings_dns_server), dnsLine(config.dns), valueKeepWords = false)
-                    RvStatRow(stringResource(R.string.rv_effective_dns_via), config.dnsVia.text())
-                    RvStatRow(stringResource(R.string.rv_policy_lan), stringResource(R.string.rv_effective_lan_value))
-                }
-            }
-            Section(R.string.rv_effective_per_app) {
-                RvCard {
-                    RvStatRow(stringResource(R.string.rv_group_edit_policy), perApp?.let { stringResource(it.policy.label) } ?: RV_NO_VALUE)
-                    if (perApp != null && perApp.policy != RvAppPolicy.All) {
-                        val count = perApp.packages.size
-                        RvStatRow(stringResource(R.string.perapp_checked_apps), pluralStringResource(R.plurals.rv_effective_apps, count, count))
+        RvBannerSlot(banner)
+        // Until the first read the title stands alone; the cards then fade in under it together.
+        RvSkeletonFade(config == null && banner == null, {}) {
+            Column(Modifier.fillMaxWidth()) {
+                if (config != null) {
+                    RvGutter { ModeCard(policy, config.main) }
+                    Section(R.string.rv_policy_groups) { GroupsCard(policy, listOfNotNull(config.main) + config.groups) }
+                    Section(R.string.rv_policy_rules) {
+                        RulesCard(config.rules, onRules)
+                        // q-trace-entry = 1 (review page v85): one row under the rules card.
+                        RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_call_split) }, stringResource(R.string.rv_trace_title), null, onClick = onTrace) }
                     }
-                }
-            }
-            Section(R.string.rv_effective_source) {
-                SourceCard(config)
-                RvCard {
-                    RvRow({ RvIconDisc(R.drawable.rv_sym_content_copy) }, stringResource(R.string.rv_effective_copy), null, if (onCopy == null) Modifier.semantics { disabled() } else Modifier, onClick = onCopy)
-                    RvRow({ RvIconDisc(R.drawable.rv_sym_ios_share) }, stringResource(R.string.rv_effective_export), null, if (onExport == null) Modifier.semantics { disabled() } else Modifier, onClick = onExport)
+                    Section(R.string.rv_settings_dns) {
+                        RvCard {
+                            RvStatRow(stringResource(R.string.rv_settings_dns_server), dnsLine(config.dns), valueKeepWords = false)
+                            RvStatRow(stringResource(R.string.rv_effective_dns_via), config.dnsVia.text())
+                            RvStatRow(stringResource(R.string.rv_policy_lan), stringResource(R.string.rv_effective_lan_value))
+                        }
+                    }
+                    Section(R.string.rv_effective_per_app) {
+                        RvCard {
+                            RvStatRow(stringResource(R.string.rv_group_edit_policy), perApp?.let { stringResource(it.policy.label) } ?: RV_NO_VALUE)
+                            if (perApp != null && perApp.policy != RvAppPolicy.All) {
+                                val count = perApp.packages.size
+                                RvStatRow(stringResource(R.string.perapp_checked_apps), pluralStringResource(R.plurals.rv_effective_apps, count, count))
+                            }
+                        }
+                    }
+                    Section(R.string.rv_effective_source) {
+                        SourceCard(config)
+                        RvCard {
+                            RvRow({ RvIconDisc(R.drawable.rv_sym_content_copy) }, stringResource(R.string.rv_effective_copy), null, if (onCopy == null) Modifier.semantics { disabled() } else Modifier, onClick = onCopy)
+                            RvRow({ RvIconDisc(R.drawable.rv_sym_ios_share) }, stringResource(R.string.rv_effective_export), null, if (onExport == null) Modifier.semantics { disabled() } else Modifier, onClick = onExport)
+                        }
+                    }
                 }
             }
         }

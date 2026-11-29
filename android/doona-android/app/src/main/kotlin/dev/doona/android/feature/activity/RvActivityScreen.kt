@@ -61,7 +61,7 @@ import dev.doona.android.feature.model.fastest
  * ([RvGutter]'s slot); with no subscription, [noSubscription] puts the empty state with 新增訂閱 (which runs it) in their
  * place, as on 策略. While [loading] (before the engine is ready)
  * the hero's three lines and the cards are skeletons of themselves ([RvSkeletonHero], [ActivitySkeleton]), and the
- * content fades in over them in place; the map, the actions, the bar and the nav are there from the start. [navFade] (a
+ * content fades in over them in place, as the empty state and a failed read's two cards do; the map, the actions, the bar and the nav are there from the start. [navFade] (a
  * sample for the owner, off by default) lays [RvNavFade] under the nav.
  */
 @Composable
@@ -106,18 +106,20 @@ internal fun RvActivityScreen(
             Column(Modifier.fillMaxSize().rvPullBlur(pull.progress).rvGlassSource(glass).background(Rv.colors.page).verticalScroll(scroll)) {
                 Header(steady, ticking, mode, motion, insets, look, cards.node) { HeroActions(steady, onAction, onConnect, routes, cycleMode) }
                 RvGutter(pushed ?: Modifier, banner) {
-                    if (subscriptions == null) {
-                        TrafficTiles(state, routes.traffic)
-                        RvUsageCard(cards.today, cards.nowHour, cards.yesterdayByNow)
-                    } else if (noSubscription != null) {
-                        RvEmptyState(
-                            stringResource(R.string.rv_empty_subscription),
-                            stringResource(R.string.rv_empty_subscription_line),
-                            stringResource(R.string.rv_add_subscription),
-                            noSubscription,
-                        )
-                    } else {
-                        RvSkeletonCards(loading, { ActivitySkeleton(mode, steady.node?.name ?: RV_NO_VALUE) }) {
+                    // One host: the skeleton only while the cards are still waiting; a failed read, the empty state and
+                    // the cards all fade in over it in its place.
+                    RvSkeletonCards(loading && subscriptions != null && noSubscription == null, { ActivitySkeleton(mode, steady.node?.name ?: RV_NO_VALUE) }) {
+                        if (subscriptions == null) {
+                            TrafficTiles(state, routes.traffic)
+                            RvUsageCard(cards.today, cards.nowHour, cards.yesterdayByNow)
+                        } else if (noSubscription != null) {
+                            RvEmptyState(
+                                stringResource(R.string.rv_empty_subscription),
+                                stringResource(R.string.rv_empty_subscription_line),
+                                stringResource(R.string.rv_add_subscription),
+                                noSubscription,
+                            )
+                        } else {
                             OutboundCard(steady, mode, routes, nodes, rules, cards)
                             TrafficTiles(state, routes.traffic)
                             RvUsageCard(cards.today, cards.nowHour, cards.yesterdayByNow)

@@ -19,19 +19,27 @@ internal fun ServiceRulesRoute(onBack: () -> Unit) {
     ServiceRulesRoute(viewModel(factory = ServiceRulesViewModel.factory(nativeApi())), onBack)
 }
 
-/** 新增服務規則 on a given [viewModel], for a caller (a test) that makes its own. */
+/**
+ * 新增服務規則 on a given [viewModel], for a caller (a test) that makes its own. A failed read keeps the page and its
+ * services as they stand before a read, under the read's banner with 重試.
+ */
 @Composable
 internal fun ServiceRulesRoute(viewModel: ServiceRulesViewModel, onBack: () -> Unit) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    ui.failure?.let { return RvRuleFormFailed(stringResource(R.string.rv_service_add), readBanner(it, viewModel::load), onBack) }
     LaunchedEffect(ui.done) { if (ui.done) onBack() }
+    // A failed read shows nothing it read before (keeping that is the owner's call), so 加入並套用 has no group and stays off.
+    val failure = ui.failure
     RvServiceRulesPage(
-        ui.main,
-        ui.rules,
+        ui.main.takeIf { failure == null },
+        if (failure == null) ui.rules else emptyMap(),
         ui.selected,
         onBack,
         viewModel::toggle,
         onApply = viewModel::apply,
-        banner = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, if (it == ErrorCode.Busy || it.rereads) viewModel::load else viewModel::apply) },
+        banner = if (failure != null) {
+            readBanner(failure, viewModel::load)
+        } else {
+            ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, if (it == ErrorCode.Busy || it.rereads) viewModel::load else viewModel::apply) }
+        },
     )
 }

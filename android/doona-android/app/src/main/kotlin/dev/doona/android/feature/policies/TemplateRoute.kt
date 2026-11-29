@@ -35,9 +35,9 @@ internal fun TemplateRoute(onBack: () -> Unit, onReview: (String) -> Unit) {
 internal fun TemplateRoute(viewModel: TemplateViewModel, onBack: () -> Unit, onReview: (String) -> Unit) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val current = (ui.source as? RvRuleSource.Template)?.template
-    val templates = ui.templates.orEmpty()
+    val templates = ui.templates
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
-    val selected = templates.firstOrNull { it.id == picked } ?: current ?: templates.firstOrNull { it.unsupported == null }
+    val selected = templates?.firstOrNull { it.id == picked } ?: current ?: templates?.firstOrNull { it.unsupported == null }
     val banner = ui.failure?.let {
         RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_template_read_failed), stringResource(it.messageRes()), stringResource(R.string.rv_retry), viewModel::retry)
     }
