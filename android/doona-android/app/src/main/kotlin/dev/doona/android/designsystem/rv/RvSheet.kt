@@ -1,5 +1,8 @@
 package dev.doona.android.designsystem.rv
 
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
@@ -26,10 +29,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +55,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import dev.doona.android.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /**
  * Revolut's modal sheet (measured §2): 8 dp in from the screen's sides and 10 dp above its bottom edge, about 41 dp round,
@@ -79,15 +87,18 @@ internal object RvSheetSize {
 /**
  * A modal sheet while [visible]: its own window, so a screen reader stays inside it, with the scrim drawn here (the
  * platform's dim is off). It rises in [RvMotion.MENU_MS] and falls in [RvMotion.MENU_OUT_MS] (the menu's measured
- * timings; Revolut's sheet was not timed). Back, a tap on the scrim, or a drag down past [RvMotion.SHEET_DISMISS_SHARE]
- * or let go faster than [RvMotion.sheetFling] calls [onDismiss].
- * [label] names the pane for a screen reader.
+ * timings; Revolut's sheet was not timed); closed while it rises, it falls back from where it got to. Back, a tap on
+ * the scrim, or a drag down past [RvMotion.SHEET_DISMISS_SHARE] or let go faster than [RvMotion.sheetFling] calls
+ * [onDismiss]; the system's predictive back moves it down with the gesture ([rvOverlayBack]). [onGone] runs once a
+ * close has settled and the window is gone. [label] names the pane for a screen reader.
  */
 @Composable
-internal fun RvSheet(visible: Boolean, onDismiss: () -> Unit, label: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun RvSheet(visible: Boolean, onDismiss: () -> Unit, label: String, onGone: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val shown = remember { MutableTransitionState(false) }
     shown.targetState = visible
-    if (!shown.currentState && !shown.targetState) return
+    val settled = rvSettledClosed(shown)
+    onGone?.let { RvGone(visible, settled, it) }
+    if (settled) return
     val motion = Rv.motion
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
@@ -96,8 +107,56 @@ internal fun RvSheet(visible: Boolean, onDismiss: () -> Unit, label: String, con
             transitionSpec = { if (targetState) motion.tween(RvMotion.MENU_MS, RvMotion.Decelerate) else motion.tween(RvMotion.MENU_OUT_MS, RvMotion.Accelerate) },
             label = "open",
         ) { if (it) 1f else 0f }
-        RvSheetLayout({ progress }, onDismiss, label, content)
+        // A cancelled gesture lands the card back in place as a let-go drag does.
+        val back = rvOverlayBack(visible, onDismiss, motion.spatial(RvSpring.Default))
+        RvSheetLayout({ progress * (1f - back()) }, onDismiss, label, content)
     }
+}
+
+/**
+ * Whether an overlay of [shown] (a sheet, a menu) is closed and its close has run out, so its window can go. Both ends
+ * false is not enough: closed while it still comes in, the transition is on its way back from where it got to.
+ */
+internal fun rvSettledClosed(shown: MutableTransitionState<Boolean>): Boolean = !shown.targetState && shown.isIdle
+
+/** Runs [onGone] once each time a sheet that was [visible] has [settled] closed. */
+@Composable
+private fun RvGone(visible: Boolean, settled: Boolean, onGone: () -> Unit) {
+    // A plain holder, set while it is open: read only by the effect below, which a change of [settled] starts.
+    val opened = remember { booleanArrayOf(false) }
+    if (visible) opened[0] = true
+    val gone by rememberUpdatedState(onGone)
+    LaunchedEffect(settled) {
+        if (settled && opened[0]) {
+            opened[0] = false
+            gone()
+        }
+    }
+}
+
+/**
+ * The system's predictive back in an overlay's own window ([RvSheet]'s dialog, [RvMenu]'s popup; each window has its
+ * own back dispatcher, so the page under it never hears of it), while [enabled]: how far the gesture has gone, 0 to 1,
+ * which the overlay takes off its own progress. The finger drives it frame by frame with animations off too (owner
+ * item a11y-pull). Completed, it calls [onDismiss] once and the overlay's close carries on from where the gesture left
+ * it; cancelled, it runs back to 0 by [cancel]. A back key is a gesture with no progress: it only dismisses.
+ */
+@Composable
+internal fun rvOverlayBack(enabled: Boolean, onDismiss: () -> Unit, cancel: AnimationSpec<Float>): () -> Float {
+    val gone = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    // Opened again while it leaves after a gesture, it comes back all the way, not to where the gesture left it.
+    LaunchedEffect(enabled) { if (enabled && gone.value > 0f) gone.animateTo(0f, cancel) }
+    PredictiveBackHandler(enabled) { events ->
+        try {
+            events.collect { gone.snapTo(it.progress) }
+        } catch (e: CancellationException) {
+            scope.launch { gone.animateTo(0f, cancel) }
+            throw e
+        }
+        onDismiss()
+    }
+    return { gone.value }
 }
 
 /**
@@ -201,6 +260,7 @@ internal fun RvSheetPanel(modifier: Modifier = Modifier, content: @Composable Co
  * ([RvText]'s `keepWords`: 刪除「香港 01」?). Back and a tap above the sheet run [onDismissRequest], by default
  * [onDismiss]; a question whose secondary pill means no, while closing it means not yet, passes its own. While it
  * closes it keeps the words it last showed open: what it asked about may already be gone (a deleted subscription).
+ * [onGone] as [RvSheet]'s.
  */
 @Composable
 internal fun RvConfirmSheet(
@@ -215,6 +275,7 @@ internal fun RvConfirmSheet(
     titleKeepWords: Boolean = true,
     bodyKeepWords: Boolean = true,
     onDismissRequest: () -> Unit = onDismiss,
+    onGone: (() -> Unit)? = null,
     extra: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val words = remember { ShownWords(title, body) }
@@ -222,7 +283,7 @@ internal fun RvConfirmSheet(
         words.title = title
         words.body = body
     }
-    RvSheet(visible, onDismissRequest, words.title) {
+    RvSheet(visible, onDismissRequest, words.title, onGone) {
         RvConfirmContent(words.title, words.body, confirm, dismiss, onConfirm, onDismiss, confirmEnabled, titleKeepWords, bodyKeepWords, extra)
     }
 }

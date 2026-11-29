@@ -87,15 +87,16 @@ internal class RvMenuItem(
 /**
  * The menu as a popup over the screen while [expanded]: at [at] (a point in the anchor, where a finger pressed) or, with
  * none, under the anchor with its end on the anchor's end; it flips above when there is no room under. It scales from
- * [RvMotion.MENU_FROM] and fades in from that point in [RvMotion.MENU_MS] and out in [RvMotion.MENU_OUT_MS]; a tap
- * outside or back calls [onDismiss], and picking an item dismisses it and runs the item. The anchor is the layout this
- * is called in. Closed and settled, it composes nothing: every row of a list may carry one.
+ * [RvMotion.MENU_FROM] and fades in from that point in [RvMotion.MENU_MS] and out in [RvMotion.MENU_OUT_MS]; closed
+ * while it comes in, it goes back from where it got to. A tap outside or back calls [onDismiss], and picking an item
+ * dismisses it and runs the item; the system's predictive back shrinks and fades it with the gesture ([rvOverlayBack]).
+ * The anchor is the layout this is called in. Closed and settled, it composes nothing: every row of a list may carry one.
  */
 @Composable
 internal fun RvMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<RvMenuItem>, at: Offset? = null) {
     val shown = remember { MutableTransitionState(false) }
     shown.targetState = expanded
-    if (!shown.currentState && !shown.targetState) return
+    if (rvSettledClosed(shown)) return
     LaunchedEffect(expanded) {
         val gesture = if (expanded) "menu-open" else "menu-close"
         RvFrames.begin(gesture)
@@ -117,6 +118,8 @@ internal fun RvMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<RvMenu
             transitionSpec = { if (targetState) motion.tween(RvMotion.MENU_MS, RvMotion.Decelerate) else motion.tween(RvMotion.MENU_OUT_MS, RvMotion.Accelerate) },
             label = "open",
         ) { if (it) 1f else 0f }
+        // A cancelled gesture brings it back as it opens.
+        val back = rvOverlayBack(expanded, onDismiss, motion.tween(RvMotion.MENU_MS, RvMotion.Decelerate))
         RvMenuPanel(
             items,
             onPick = {
@@ -129,10 +132,11 @@ internal fun RvMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<RvMenu
                 .padding(RvMenuSize.shadowRoom)
                 .padding(vertical = RvMenuSize.margin)
                 .graphicsLayer {
-                    val scale = lerp(RvMotion.MENU_FROM, 1f, progress)
+                    val now = progress * (1f - back())
+                    val scale = lerp(RvMotion.MENU_FROM, 1f, now)
                     scaleX = scale
                     scaleY = scale
-                    alpha = progress
+                    alpha = now
                     transformOrigin = origin
                 },
         )
