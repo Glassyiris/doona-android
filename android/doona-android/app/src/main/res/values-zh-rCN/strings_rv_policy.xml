@@ -35,7 +35,6 @@
     <string name="rv_policy_block_ads">屏蔽广告</string>
     <string name="rv_policy_block_quic">屏蔽 QUIC</string>
     <string name="rv_policy_selected">已选 %1$s / %2$s</string>
-    <string name="rv_policy_auto">自动</string>
     <string name="rv_policy_auto_note">自动选择延迟最低的节点（容差 50 毫秒）</string>
     <string name="rv_policy_test_group">测试此组</string>
     <string name="rv_policy_nodes">节点</string>
@@ -165,10 +164,7 @@
     <string name="rv_score_faster">较快</string>
     <string name="rv_score_similar">相当</string>
     <string name="rv_score_slower">较慢</string>
-    <string name="rv_network_apart">分别选择 TCP/UDP</string>
     <string name="rv_network_both">TCP/UDP</string>
-    <string name="rv_score_udp_unsupported">%1$s 不支持 UDP</string>
-    <string name="rv_score_udp_failed">UDP 测试失败</string>
     <string name="rv_template_apply_failed">无法应用模板</string>
     <string name="rv_template_read_failed">无法读取模板</string>
     <string name="rv_policy_failed_quic">无法更改“屏蔽 QUIC”</string>

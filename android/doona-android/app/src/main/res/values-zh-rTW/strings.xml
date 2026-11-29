@@ -3,7 +3,6 @@
 <resources>
     <string name="hub_activity">活動</string>
     <string name="hub_settings">設定</string>
-    <string name="nav_overview">系統狀態</string>
     <string name="nav_policies">策略</string>
     <string name="nav_nodes">節點</string>
     <string name="ui_back">返回</string>
@@ -22,17 +21,6 @@
     <string name="policy_kind_score">綜合評分</string>
     <string name="policy_kind_loadbalance">負載平衡</string>
     <string name="group_policy_score_hint">依節點的可靠度與近期連線品質自動選擇</string>
-    <string name="policy_healthy">%1$d 個可用</string>
-    <string name="policy_untested">%1$d 個未測試</string>
-    <string name="ui_all_count">全部 %1$d</string>
-    <plurals name="policy_members">
-        <item quantity="other">%1$d 個成員</item>
-    </plurals>
-    <string name="policy_test_all">測試全部</string>
-    <string name="policy_failed">測試失敗</string>
-    <string name="policy_failed_count">%1$d 個失敗</string>
-    <string name="sub_title">訂閱</string>
-    <string name="sub_add">新增訂閱</string>
     <string name="first_no_nodes">沒有可用的節點。</string>
     <string name="ui_dismiss">關閉</string>
     <string name="ui_clear">清除</string>
@@ -62,13 +50,7 @@
     <string name="error_source_limit">檔案過多或過大</string>
     <string name="error_non_native_source">不是 honk 設定檔</string>
     <string name="error_activation_failed">設定檔無法啟用</string>
-    <string name="local_network_ask_title">允許存取區域網路</string>
-    <string name="local_network_ask_body">存取區域網路上的訂閱與節點需要這項權限。</string>
-    <string name="local_network_ask_continue">繼續</string>
-    <string name="local_network_ask_not_now">暫不</string>
-    <string name="local_network_denied_title">未允許存取區域網路</string>
     <string name="local_network_denied_body">請在 App 設定中允許 doona 存取區域網路。</string>
-    <string name="local_network_open_settings">開啟設定</string>
     <!-- What a screen reader says where the screen shows only a triangle, an arrow or a bar. -->
     <string name="rv_a11y_faster">變快 %1$s</string>
     <string name="rv_a11y_slower">變慢 %1$s</string>

@@ -4,7 +4,6 @@
     <string name="app_name" translatable="false">doona</string>
     <string name="hub_activity">Activity</string>
     <string name="hub_settings">Settings</string>
-    <string name="nav_overview">System status</string>
     <string name="nav_policies">Policies</string>
     <string name="nav_nodes">Nodes</string>
     <string name="ui_back">Back</string>
@@ -23,26 +22,13 @@
     <string name="policy_kind_score">Score</string>
     <string name="policy_kind_loadbalance">Load balance</string>
     <string name="group_policy_score_hint">Picks a node by its observed reliability and recent connection quality</string>
-    <string name="policy_healthy">%1$d available</string>
-    <string name="policy_untested">%1$d untested</string>
     <string name="ui_tcp" translatable="false">TCP</string>
     <string name="ui_udp" translatable="false">UDP</string>
-    <string name="ui_all_count">All %1$d</string>
-    <plurals name="policy_members">
-        <item quantity="one">%1$d member</item>
-        <item quantity="other">%1$d members</item>
-    </plurals>
-    <string name="policy_test_all">Test all</string>
-    <string name="policy_failed">Test failed</string>
-    <string name="policy_failed_count">%1$d failed</string>
-    <string name="sub_title">Subscriptions</string>
-    <string name="sub_add">Add subscription</string>
     <string name="first_no_nodes">No node available.</string>
     <string name="ui_dismiss">Dismiss</string>
     <string name="ui_clear">Clear</string>
     <string name="ui_on">On</string>
     <string name="ui_off">Off</string>
-    <string name="act_rate" translatable="false">%1$s/s</string>
     <string name="status_stopped">Not connected</string>
     <string name="status_starting">Connecting</string>
     <string name="status_stopping">Disconnecting</string>
@@ -67,13 +53,7 @@
     <string name="error_source_limit">Too many or too large files</string>
     <string name="error_non_native_source">Not a honk configuration</string>
     <string name="error_activation_failed">The configuration could not be activated</string>
-    <string name="local_network_ask_title">Allow local network access</string>
-    <string name="local_network_ask_body">doona needs this permission to reach subscriptions and nodes on your local network.</string>
-    <string name="local_network_ask_continue">Continue</string>
-    <string name="local_network_ask_not_now">Not now</string>
-    <string name="local_network_denied_title">Local network access is off</string>
     <string name="local_network_denied_body">Allow local network access for doona in the app settings.</string>
-    <string name="local_network_open_settings">Open settings</string>
     <!-- What a screen reader says where the screen shows only a triangle, an arrow or a bar. -->
     <string name="rv_a11y_faster">Faster by %1$s</string>
     <string name="rv_a11y_slower">Slower by %1$s</string>

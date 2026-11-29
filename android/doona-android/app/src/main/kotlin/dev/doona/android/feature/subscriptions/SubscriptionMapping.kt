@@ -1,31 +1,11 @@
 package dev.doona.android.feature.subscriptions
 
 import dev.doona.android.engine.ErrorCode
-import dev.doona.android.engine.Subscription
-import dev.doona.android.engine.SubscriptionFormat
-import dev.doona.android.feature.model.RvSubFormat
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.honk.Provider
 import dev.doona.android.honk.errorCode
 import java.net.URI
 import java.time.OffsetDateTime
-
-/**
- * A subscription that was never fetched has no update time or format. Only the host of its URL is shown.
- */
-internal fun rvSubscription(sub: Subscription): RvSubscription = RvSubscription(
-    id = sub.id,
-    name = sub.name,
-    nodes = sub.nodes,
-    updatedAtEpochMs = sub.lastFetch?.atEpochMs,
-    usedBytes = sub.usedBytes?.toBigInteger(),
-    // The old engine wrote no quota as a total of 0.
-    totalBytes = sub.totalBytes?.takeIf { it > 0 }?.toBigInteger(),
-    expiresAtEpochMs = sub.expiresAtEpochMs,
-    host = subscriptionHost(sub.url),
-    format = sub.lastFetch?.let { rvSubFormat(it.format) },
-    userAgent = sub.userAgent,
-)
 
 /**
  * Used is known only when honk received both upload and download in the `subscription-userinfo` header.
@@ -51,13 +31,6 @@ internal fun rvSubscription(provider: Provider, userAgent: String?): RvSubscript
 private fun String.byteCount() = toULong().toString().toBigInteger()
 
 private fun epochMs(timestamp: String): Long = OffsetDateTime.parse(timestamp).toInstant().toEpochMilli()
-
-internal fun rvSubFormat(format: SubscriptionFormat): RvSubFormat = when (format) {
-    SubscriptionFormat.Clash -> RvSubFormat.Clash
-    SubscriptionFormat.SingBox -> RvSubFormat.SingBox
-    SubscriptionFormat.Sip008 -> RvSubFormat.Sip008
-    SubscriptionFormat.ShareLinks, SubscriptionFormat.Base64 -> RvSubFormat.Links
-}
 
 /** Use the import-specific explanations for content and network failures, and the engine's reason for other refusals. */
 internal fun rvAddFailure(code: ErrorCode): RvAddFailure = when (code) {

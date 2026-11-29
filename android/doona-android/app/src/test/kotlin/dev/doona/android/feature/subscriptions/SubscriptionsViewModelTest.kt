@@ -1,10 +1,6 @@
 package dev.doona.android.feature.subscriptions
 
 import dev.doona.android.engine.ErrorCode
-import dev.doona.android.engine.Subscription
-import dev.doona.android.engine.SubscriptionFetch
-import dev.doona.android.engine.SubscriptionFormat
-import dev.doona.android.feature.model.RvSubFormat
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.ProviderList
 import dev.doona.android.honk.nativeJson
@@ -221,29 +217,6 @@ class SubscriptionsViewModelTest {
         val never = rvSubscription(nativeJson.decodeFromString(ProviderList.serializer(), json).providers.single { it.id == "s1" }, userAgent = null)
         assertNull(never.updatedAtEpochMs)
         assertNull(never.leftBytes)
-    }
-
-    @Test
-    fun `the engine's subscription maps to the page's`() {
-        val sub = Subscription("s1", "Harbor", " https://sub.harbor.example/api?token=x ", 32, SubscriptionFetch(3, SubscriptionFormat.Base64))
-        val mapped = rvSubscription(sub)
-        assertEquals("sub.harbor.example", mapped.host)
-        assertEquals(3L, mapped.updatedAtEpochMs)
-        assertNull(mapped.leftBytes)
-        assertEquals(RvSubFormat.Links, mapped.format)
-        assertEquals(
-            listOf(RvSubFormat.Links, RvSubFormat.Links, RvSubFormat.Sip008, RvSubFormat.Clash, RvSubFormat.SingBox),
-            SubscriptionFormat.entries.map(::rvSubFormat),
-        )
-        val quota = rvSubscription(sub.copy(usedBytes = 5, totalBytes = 10, expiresAtEpochMs = 7))
-        assertEquals(listOf(5.toBigInteger(), 10.toBigInteger(), 7L), listOf(quota.usedBytes, quota.totalBytes, quota.expiresAtEpochMs))
-    }
-
-    @Test
-    fun `a subscription the core never fetched has no update time and no format`() {
-        val declared = rvSubscription(Subscription("s1", "office", "https://example.invalid/sub", 0, lastFetch = null))
-        assertNull(declared.updatedAtEpochMs)
-        assertNull(declared.format)
     }
 
     /** [id]'s refresh accepted, then ended as the operation fixture [operation] says. */

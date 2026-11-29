@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="perapp_title">依 App</string>
     <string name="perapp_policy_all">全部 App</string>
     <string name="perapp_policy_only">只有勾選的</string>
     <string name="perapp_checked_apps">已勾選的 App</string>

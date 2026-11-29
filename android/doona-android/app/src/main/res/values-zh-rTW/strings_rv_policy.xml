@@ -35,7 +35,6 @@
     <string name="rv_policy_block_ads">封鎖廣告</string>
     <string name="rv_policy_block_quic">封鎖 QUIC</string>
     <string name="rv_policy_selected">已選 %1$s / %2$s</string>
-    <string name="rv_policy_auto">自動</string>
     <string name="rv_policy_auto_note">自動選擇延遲最低的節點（容差 50 毫秒）</string>
     <string name="rv_policy_test_group">測試此群組</string>
     <string name="rv_policy_nodes">節點</string>
@@ -165,10 +164,7 @@
     <string name="rv_score_faster">較快</string>
     <string name="rv_score_similar">相當</string>
     <string name="rv_score_slower">較慢</string>
-    <string name="rv_network_apart">分開選擇 TCP/UDP</string>
     <string name="rv_network_both">TCP/UDP</string>
-    <string name="rv_score_udp_unsupported">%1$s 不支援 UDP</string>
-    <string name="rv_score_udp_failed">UDP 測試失敗</string>
     <string name="rv_template_apply_failed">無法套用範本</string>
     <string name="rv_template_read_failed">無法讀取範本</string>
     <string name="rv_policy_failed_quic">無法變更「封鎖 QUIC」</string>

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="perapp_title">Per-app</string>
     <string name="perapp_policy_all">All apps</string>
     <string name="perapp_policy_only">Only checked</string>
     <string name="perapp_checked_apps">Checked apps</string>

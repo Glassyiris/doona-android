@@ -14,7 +14,6 @@ import dev.doona.android.engine.RuleRow
 import dev.doona.android.engine.RuleTarget
 import dev.doona.android.engine.RuleTemplate
 import dev.doona.android.engine.fake.FakeEngine
-import dev.doona.android.engine.fake.rvSampleEngine
 import dev.doona.android.feature.model.NodePlace
 import dev.doona.android.feature.model.NodePlaces
 import dev.doona.android.feature.model.RvLabel
@@ -42,16 +41,6 @@ class TemplateAndEffectiveConfigTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private val source = rvSampleEngine().catalog.value!!.ruleSource
-    private val subs = rvSampleEngine().catalog.value!!.subscriptions
-
-    @Test
-    fun `the rules come from a template, a subscription by its name, or the configuration file`() {
-        assertEquals(RvRuleSource.Template(rvTemplate("cn-direct")), rvRuleSource(source.copy(template = "cn-direct"), subs))
-        assertEquals(RvRuleSource.Subscription(subs.first().name), rvRuleSource(source.copy(template = null, subscriptionId = subs.first().id), subs))
-        assertEquals(RvRuleSource.File, rvRuleSource(source.copy(template = null, subscriptionId = null), subs))
-    }
-
     @Test
     fun `a template the app has no words for shows its id, and one that needs GeoSite says so`() {
         val unknown = rvTemplate("future")
@@ -59,7 +48,6 @@ class TemplateAndEffectiveConfigTest {
         assertNull(unknown.line)
         assertNull(unknown.unsupported)
         assertEquals(R.string.rv_template_needs_geosite, rvTemplate("gfw", needsGeosite = true).unsupported)
-        assertEquals(RvRuleSource.Template(unknown), rvRuleSource(source.copy(template = "future"), subs))
     }
 
     @Test

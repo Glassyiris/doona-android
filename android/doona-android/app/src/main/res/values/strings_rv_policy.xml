@@ -43,7 +43,6 @@
     <string name="rv_policy_selected">Selected %1$s / %2$s</string>
     <!-- A network and the node it uses, where a group's TCP and UDP use different nodes: "TCP Taipei 04". -->
     <string name="rv_network_node" translatable="false">%1$s %2$s</string>
-    <string name="rv_policy_auto">Auto</string>
     <string name="rv_policy_auto_note">Picks the node with the lowest latency (50 ms tolerance)</string>
     <string name="rv_policy_test_group">Test this group</string>
     <string name="rv_policy_nodes">Nodes</string>
@@ -184,11 +183,8 @@
     <string name="rv_score_faster">Faster</string>
     <string name="rv_score_similar">Similar</string>
     <string name="rv_score_slower">Slower</string>
-    <!-- Choosing TCP and UDP apart (Score and selectors, samples): the switch, the joint card's header and the network-choice menu's "both", and why UDP left the TCP node. -->
-    <string name="rv_network_apart">Choose TCP/UDP separately</string>
+    <!-- Choosing TCP and UDP apart (Score and selectors, samples): the joint card's header and the network-choice menu's "both". -->
     <string name="rv_network_both">TCP/UDP</string>
-    <string name="rv_score_udp_unsupported">%1$s does not support UDP</string>
-    <string name="rv_score_udp_failed">UDP test failed</string>
     <string name="rv_template_apply_failed">Could not apply the template</string>
     <string name="rv_template_read_failed">Could not read the templates</string>
     <string name="rv_policy_failed_quic">Could not change Block QUIC</string>

@@ -3,7 +3,6 @@
 <resources>
     <string name="hub_activity">活动</string>
     <string name="hub_settings">设置</string>
-    <string name="nav_overview">系统状态</string>
     <string name="nav_policies">策略</string>
     <string name="nav_nodes">节点</string>
     <string name="ui_back">返回</string>
@@ -22,17 +21,6 @@
     <string name="policy_kind_score">综合评分</string>
     <string name="policy_kind_loadbalance">负载均衡</string>
     <string name="group_policy_score_hint">根据节点的可靠性和近期连接质量自动选择</string>
-    <string name="policy_healthy">%1$d 个可用</string>
-    <string name="policy_untested">%1$d 个未测试</string>
-    <string name="ui_all_count">全部 %1$d</string>
-    <plurals name="policy_members">
-        <item quantity="other">%1$d 个成员</item>
-    </plurals>
-    <string name="policy_test_all">测试全部</string>
-    <string name="policy_failed">测试失败</string>
-    <string name="policy_failed_count">%1$d 个失败</string>
-    <string name="sub_title">订阅</string>
-    <string name="sub_add">添加订阅</string>
     <string name="first_no_nodes">没有可用的节点。</string>
     <string name="ui_dismiss">关闭</string>
     <string name="ui_clear">清除</string>
@@ -55,13 +43,7 @@
     <string name="error_busy">另一项更改正在应用。</string>
     <string name="error_internal">发生内部错误</string>
     <string name="error_local_network">无法连接局域网中的地址</string>
-    <string name="local_network_ask_title">允许访问局域网</string>
-    <string name="local_network_ask_body">访问局域网中的订阅和节点需要此权限。</string>
-    <string name="local_network_ask_continue">继续</string>
-    <string name="local_network_ask_not_now">暂不</string>
-    <string name="local_network_denied_title">未允许访问局域网</string>
     <string name="local_network_denied_body">请在应用设置中允许 doona 访问局域网。</string>
-    <string name="local_network_open_settings">打开设置</string>
     <string name="error_dns_failed">DNS 查询失败</string>
     <string name="error_storage_full">存储空间不足</string>
     <string name="error_write_failed">无法写入数据文件</string>

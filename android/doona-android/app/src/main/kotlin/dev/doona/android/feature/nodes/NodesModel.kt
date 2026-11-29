@@ -2,16 +2,10 @@ package dev.doona.android.feature.nodes
 
 import androidx.compose.runtime.Immutable
 import dev.doona.android.engine.ErrorCode
-import dev.doona.android.engine.Member
-import dev.doona.android.engine.NodeInfo
-import dev.doona.android.engine.Subscription
-import dev.doona.android.engine.SubscriptionFormat
 import dev.doona.android.feature.model.NodePlaces
-import dev.doona.android.feature.model.RV_TESTS
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvPolicyGroup
 import dev.doona.android.feature.model.RvSubscription
-import dev.doona.android.feature.model.protocolName
 import dev.doona.android.feature.model.rvNode
 import dev.doona.android.feature.policies.rvPolicyGroup
 import dev.doona.android.feature.subscriptions.rvSubscription
@@ -127,55 +121,3 @@ internal fun mainGroup(groups: List<Group>, rules: HonkRules): Group? = groups.f
 private fun GroupSelection.leaf(): String = resolvedLeafNodeId ?: memberId
 
 private fun HealthObservation.epochMs(): Long = OffsetDateTime.parse(observedAt).toInstant().toEpochMilli()
-
-/** The subscription a node came from: its id, its name and its format (null for a legacy one the core has not refetched). */
-internal class RvSource(val id: String, val name: String, val format: SubscriptionFormat?)
-
-/** [member]'s subscription among [subscriptions] (by id); null for a node of no subscription (組態內). */
-internal fun rvSource(member: Member, subscriptions: Map<String, Subscription>): RvSource? =
-    member.subscriptionId?.let { id -> RvSource(id, subscriptions[id]?.name.orEmpty(), subscriptions[id]?.lastFetch?.format) }
-
-/**
- * A node as the pages show it. The history is the core's last tests, oldest first; a node the core has no details for
- * shows the catalog's last probe alone (a real probe, never one made up), so a probed node never reads as untested.
- * The name stays the subscription's: only the rows draw its emoji as marks (q-emoji1). [source] is null for a node of no
- * subscription (組態內).
- */
-internal fun rvNode(member: Member, info: NodeInfo?, source: RvSource?, places: NodePlaces): RvNode {
-    val placed = places.of(member.name)
-    val history = when {
-        info != null -> info.tests.map { it.ms }.takeLast(RV_TESTS)
-        member.latencyMs != null || member.failed -> listOf(member.latencyMs)
-        else -> emptyList()
-    }
-    return RvNode(
-        id = member.id,
-        name = member.name,
-        short = placed.short,
-        place = placed.place,
-        city = placed.city,
-        protocol = info?.protocol?.let(::protocolName).orEmpty(),
-        host = info?.server.orEmpty(),
-        port = info?.port ?: 0,
-        transport = info?.transport?.let(::transportName).orEmpty(),
-        tls = info?.tls ?: false,
-        subscription = source?.name.orEmpty(),
-        subscriptionId = source?.id.orEmpty(),
-        history = history,
-        shareable = source?.format == SubscriptionFormat.ShareLinks,
-    )
-}
-
-/** A transport as the pages name it (gRPC, WebSocket), from the core's lower-case id; an id not listed is shown as sent. */
-internal fun transportName(id: String): String = TRANSPORTS[id] ?: id
-
-private val TRANSPORTS = mapOf(
-    "tcp" to "TCP",
-    "ws" to "WebSocket",
-    "grpc" to "gRPC",
-    "h2" to "HTTP/2",
-    "http" to "HTTP",
-    "quic" to "QUIC",
-    "httpupgrade" to "HTTPUpgrade",
-    "xhttp" to "XHTTP",
-)
