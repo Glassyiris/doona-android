@@ -198,12 +198,12 @@ private const val PARAGRAPH_SEPARATOR = '\u2029'
 
 /**
  * A subscription's User-Agent field, in the User-Agent sheet (named by its title) and on 新增訂閱 (named by [label]).
- * Empty while the subscription sends the default, which it shows as its placeholder: the value doona sends, not a hint.
+ * Empty while the subscription sends honk's own User-Agent, which it shows as 預設 in its placeholder.
  * A value the core would refuse shows the inline error.
  */
 @Composable
 internal fun RvUserAgentField(userAgent: String, onUserAgent: (String) -> Unit, label: String? = null, enabled: Boolean = true) {
-    val default = stringResource(R.string.rv_sub_user_agent_value, stringResource(R.string.rv_settings_version_value))
+    val default = stringResource(R.string.rv_sub_user_agent_default)
     val error = if (rvAgentValid(userAgent)) null else stringResource(R.string.rv_sub_user_agent_invalid)
     RvTextField(userAgent, onUserAgent, label, name = stringResource(R.string.rv_sub_user_agent), placeholder = default, error = error, enabled = enabled)
 }

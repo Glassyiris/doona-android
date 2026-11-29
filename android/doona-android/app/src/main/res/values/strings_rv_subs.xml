@@ -22,7 +22,6 @@
     <string name="rv_sub_user_agent_invalid">Up to 256 printable ASCII characters</string>
     <string name="rv_sub_name_invalid">Up to 64 characters on one line</string>
     <!-- The User-Agent doona sends while a subscription keeps the default; %1$s is the app version. -->
-    <string name="rv_sub_user_agent_value" translatable="false">doona/%1$s (clash.meta; mihomo)</string>
     <string name="rv_sub_section">Subscription</string>
     <string name="rv_sub_name">Name</string>
     <string name="rv_sub_link">Link</string>
@@ -37,7 +36,7 @@
     <string name="rv_done">Done</string>
     <string name="rv_add_failed">Could not add the subscription</string>
     <string name="rv_add_first_refresh_failed">Subscription added, but the first update failed</string>
-    <string name="rv_add_unreachable">The server did not answer. Check the link and the network, then try again.</string>
+    <string name="rv_add_unreachable">The server returned no subscription. Check that the link is still valid and the network is up, then try again.</string>
     <string name="rv_add_not_subscription_reason">This link did not return a subscription. Check that it is the subscription link from your provider.</string>
     <string name="rv_add_too_large">The subscription is larger than the %1$s limit.</string>
     <string name="rv_import_title">Add %1$s</string>

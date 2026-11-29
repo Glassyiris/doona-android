@@ -61,9 +61,10 @@ fun ErrorCode.reasonRes(): Int = when (this) {
 /** Whether a write that failed with this code may have met a change, its own or another's: read before writing again. */
 val ErrorCode.rereads: Boolean get() = this == ErrorCode.Conflict || this == ErrorCode.Unconfirmed
 
-/** A failure banner's line: why [code] failed, then [after], what stayed the same. */
+/** A failure banner's line: why [code] failed, then [after], what stayed the same; an unconfirmed change may have landed, so its reason stands alone. */
 @Composable
-fun rvReasonLine(code: ErrorCode, after: String): String = stringResource(R.string.rv_sentences, stringResource(code.reasonRes()), after)
+fun rvReasonLine(code: ErrorCode, after: String): String =
+    if (code == ErrorCode.Unconfirmed) stringResource(code.reasonRes()) else stringResource(R.string.rv_sentences, stringResource(code.reasonRes()), after)
 
 /** The code of a failed engine action; anything that is not an [EngineException] is a bug, shown as internal. */
 fun Throwable.errorCode(): ErrorCode = (this as? EngineException)?.code ?: ErrorCode.Internal

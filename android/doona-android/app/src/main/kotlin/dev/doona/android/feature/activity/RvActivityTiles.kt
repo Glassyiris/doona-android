@@ -56,7 +56,7 @@ internal fun ActivitySkeleton(mode: RvRouteMode, node: String) {
  */
 @Composable
 internal fun TrafficTiles(state: RvActivityState, onOpenTraffic: () -> Unit) {
-    val quiet = state.status !is Status.Running || (state.downHistory.all { it == 0f } && state.upHistory.all { it == 0f } && (state.downRate ?: 0uL) == 0uL && (state.upRate ?: 0uL) == 0uL)
+    val quiet = state.status !is Status.Running || (state.downHistory.all { it == 0f || it.isNaN() } && state.upHistory.all { it == 0f || it.isNaN() } && (state.downRate ?: 0uL) == 0uL && (state.upRate ?: 0uL) == 0uL)
     RvTileRow {
         TrafficTile(R.string.ui_download, R.drawable.rv_sym_arrow_downward, rvGlidingRate(state.liveRate(state.downRate), state.status), minutePeak(state.downHistory), state.downHistory, Rv.colors.down, quiet, onOpenTraffic, Modifier.weight(1f))
         TrafficTile(R.string.ui_upload, R.drawable.rv_sym_arrow_upward, rvGlidingRate(state.liveRate(state.upRate), state.status), minutePeak(state.upHistory), state.upHistory, Rv.colors.up, quiet, onOpenTraffic, Modifier.weight(1f), RV_GHOST_UP)

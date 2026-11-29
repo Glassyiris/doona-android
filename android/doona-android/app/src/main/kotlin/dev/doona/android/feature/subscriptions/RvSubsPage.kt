@@ -174,7 +174,7 @@ internal fun rvFailedBanner(sub: RvSubscription, code: ErrorCode, onRetry: () ->
     if (code == ErrorCode.PublicationDegraded) RvNoticeKind.Warning else RvNoticeKind.Error,
     stringResource(if (code == ErrorCode.PublicationDegraded) R.string.rv_sub_degraded_title else R.string.rv_sub_failed_title, sub.name),
     when {
-        code == ErrorCode.PublicationDegraded || code == ErrorCode.Unconfirmed -> stringResource(code.reasonRes())
+        code == ErrorCode.PublicationDegraded -> stringResource(code.reasonRes())
 
         code == ErrorCode.FetchFailed && sub.lastFetchError != null ->
             stringResource(R.string.rv_sentences, stringResource(R.string.rv_recent_fetch_error, stringResource(sub.lastFetchError.reasonRes())), pluralStringResource(R.plurals.rv_sub_kept_nodes, sub.nodes, sub.nodes))

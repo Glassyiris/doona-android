@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -108,7 +109,11 @@ internal class StatsViewModel(
      */
     fun updateAll() = attempt(StatsTool.UpdateAll) {
         val providers = (profile.value?.providers ?: catalog.providers()).filter { it.kind == ProviderKind.Subscription }
-        val results = providers.map { provider -> provider to runCatching { catalog.refreshAsking(provider.id, localNetwork) }.exceptionOrNull() }
+        val results = providers.map { provider ->
+            // refreshAsking blocks, and runCatching keeps a cancellation: a cleared ViewModel stops here.
+            ensureActive()
+            provider to runCatching { catalog.refreshAsking(provider.id, localNetwork) }.exceptionOrNull()
+        }
         results.firstNotNullOfOrNull { (provider, error) -> error?.let { StatsFailure(StatsTool.UpdateAll, it.errorCode(), provider.name) } }
     }
 
