@@ -419,4 +419,3 @@ internal fun RvBackDisc(onBack: () -> Unit, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) { RvGlyph(R.drawable.rv_sym_arrow_back, RvChrome.controlGlyph, colors.text) }
 }
-

@@ -167,7 +167,6 @@ private fun AnimatedContentTransitionScope<List<String>>.back(options: RvMotionO
     else -> rvBackPreview(motion, margin, edge)
 }
 
-
 /** [RvFrames]' name for the move from [from] to [to]: `tab`, or `push-` or `pop-` and the route of the page that moves. */
 private fun stackGesture(from: List<String>, to: List<String>): String = when {
     from.first() != to.first() -> "tab"

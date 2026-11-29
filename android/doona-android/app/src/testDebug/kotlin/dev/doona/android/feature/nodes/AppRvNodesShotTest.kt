@@ -102,7 +102,7 @@ class AppRvNodesShotTest {
     fun pageNoMainDark() = shot("nodes-page-nomain", dark = true, whole = true, honk = ::noMainHonk) { Page(it) }
 
     @Test
-    @Config(qualifiers = WHOLE_DETAIL)
+    @Config(qualifiers = WHOLE_DETAIL_NOMAIN)
     fun detailNoMainLight() = shot("node-detail-nomain", dark = false, whole = true, honk = ::noMainHonk) { Detail(it) }
 
     @Test fun pickerNoMainLight() = shot("node-picker-nomain", dark = false, honk = ::noMainHonk) { Picker(it) }
@@ -278,6 +278,9 @@ class AppRvNodesShotTest {
         const val WHOLE_PAGE_EN = "en-w412dp-h2950dp-notnight-xhdpi"
         const val WHOLE_DETAIL = "+h1266dp"
         const val WHOLE_DETAIL_BANNER = "+h1415dp"
+
+        /** The node's page with the footnote that says why 使用 is disabled: no main group. */
+        const val WHOLE_DETAIL_NOMAIN = "+h1298dp"
         const val INLINE_ID = "inline-home-01"
         const val HK1 = "n-0001938e00000000"
         const val HK2 = "n-0001938f00000000"
