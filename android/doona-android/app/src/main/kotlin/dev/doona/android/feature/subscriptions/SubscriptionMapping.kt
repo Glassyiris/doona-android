@@ -5,7 +5,6 @@ import dev.doona.android.feature.model.RvSubFormat
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.honk.Provider
 import dev.doona.android.honk.errorCode
-import java.net.URI
 import java.time.OffsetDateTime
 
 /**
@@ -62,11 +61,14 @@ internal fun rvProtocolCounts(protocols: List<String>): List<RvProtocolCount> =
     protocols.map(::rvProtocolLabel).groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { RvProtocolCount(it.key, it.value) }
 
 /**
- * The host of a subscription's link as written, without user info or port. [URI.getHost] is null for an
- * internationalized name such as `bücher.example`, which [urlProblem] accepts, so the host is cut from the authority.
+ * The host of a subscription's link as written, without user info or port, cut from the authority as written and not
+ * parsed: [urlProblem] accepts an internationalized name such as `bücher.example`, and honk's `url_redacted` can hold
+ * a literal `<redacted>`, which `java.net.URI` refuses.
  */
 internal fun subscriptionHost(url: String): String {
-    val authority = runCatching { URI(url.trim()).authority }.getOrNull() ?: return ""
+    val link = url.trim()
+    val start = link.indexOf("://").takeIf { it >= 0 }?.plus(3) ?: return ""
+    val authority = link.substring(start).substringBefore('/').substringBefore('?').substringBefore('#')
     val host = authority.substringAfterLast('@')
     return if (host.startsWith('[')) host.substringBefore(']') + "]" else host.substringBefore(':')
 }

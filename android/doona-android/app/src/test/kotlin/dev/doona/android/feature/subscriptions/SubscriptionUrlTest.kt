@@ -2,6 +2,7 @@ package dev.doona.android.feature.subscriptions
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubscriptionUrlTest {
@@ -41,5 +42,7 @@ class SubscriptionUrlTest {
         assertEquals("example.invalid", subscriptionHost(" HTTPS://example.invalid:443/a\n"))
         assertEquals("[2001:db8::1]", subscriptionHost("https://[2001:db8::1]:8443/x"))
         assertEquals("", subscriptionHost("not a url"))
+        assertEquals("a redacted query leaves the host", "192.168.1.20", subscriptionHost("http://192.168.1.20/sub?token=<redacted>#<redacted>"))
+        assertTrue(onLocalNetwork("http://<redacted>@[fd00::1]:8080/sub?k=<redacted>"))
     }
 }
