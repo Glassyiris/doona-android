@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import dev.doona.android.designsystem.rv.RvFlag
@@ -38,9 +38,9 @@ internal fun rvNodeTitle(name: String, place: RvPlace?): String {
  */
 @Composable
 internal fun rememberRvNodeTitles(): (RvNode) -> String {
-    val resources = LocalContext.current.resources
-    val locale = LocalConfiguration.current.locales[0]
-    return remember(resources, locale) {
+    val resources = LocalResources.current
+    val configuration = LocalConfiguration.current
+    return remember(resources, configuration) {
         { node ->
             val shown = rvShownName(node.name)
             shown.text.ifEmpty { rvMarkLabel(shown.mark)?.let { resources.getString(it) } ?: (shown.mark as? RvNameMark.Flag)?.code ?: resources.getString(node.place.label) }
