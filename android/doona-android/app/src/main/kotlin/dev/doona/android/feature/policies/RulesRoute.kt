@@ -22,8 +22,8 @@ import dev.doona.android.feature.settings.changeBanner
  * 全部規則 (查看全部 on 策略): builds the ViewModel on the app's [nativeApi] and draws the page from its state while the
  * screen is started, always editable. A rule opens its page ([onOpen] with honk's rule id), 新增's 規則 a new rule's
  * ([onNew]) and its 服務規則 新增服務規則 ([onService]); 刪除 and 停用 write honk's file here; the reorder mode is the page's own. Coming back to the page reads
- * again, since a rule's page may have changed the rules; a new rule that page [held] joins the rules held for one
- * 套用, and [onHeld] tells the caller it was taken. Files honk did not load show their banner with 範本 ([onTemplate]);
+ * again, since a rule's page may have changed the rules; the new rules that page [held] join the rules held for one
+ * 套用 in order, and [onHeld] tells the caller the first was taken. Files honk did not load show their banner with 範本 ([onTemplate]);
  * a failed read, with 重試.
  */
 @Composable
@@ -34,14 +34,15 @@ internal fun RulesRoute(
     onNew: () -> Unit,
     onService: () -> Unit,
     routes: RvRulesRoutes = RvRulesRoutes(),
-    held: RvRuleDraft? = null,
+    held: List<RvRuleDraft> = emptyList(),
     onHeld: () -> Unit = {},
 ) {
     val viewModel: RulesViewModel = viewModel(factory = RulesViewModel.factory(nativeApi()))
-    // The rule waits for the first read that lands, and is let go only once held.
+    // Each rule waits for the first read that lands, and is let go, first first, only once held.
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(held, ui) {
-        if (held != null && viewModel.hold(held)) onHeld()
+        val next = held.firstOrNull()
+        if (next != null && viewModel.hold(next)) onHeld()
     }
     RulesRoute(viewModel, onBack, onTemplate, onOpen, onNew, routes, onService)
 }

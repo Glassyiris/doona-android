@@ -81,13 +81,12 @@ internal class GroupEditViewModel(
      */
     fun retryWrite() {
         val read = state.value.read
-        val draft = state.value.draft
-        if (state.value.writeFailure?.rereads == true && read != null && draft != null) read(read to draft) else apply()
+        if (state.value.writeFailure?.rereads == true && read != null && state.value.draft != null) read(read) else apply()
     }
 
-    private fun read(edit: Pair<HonkGroupConfig, HonkGroupConfig>? = null) {
+    private fun read(before: HonkGroupConfig? = null) {
         reading?.cancel()
-        reading = viewModelScope.launch { load(edit) }
+        reading = viewModelScope.launch { load(before) }
     }
 
     fun change(draft: HonkGroupConfig) = state.update { it.copy(draft = draft) }
@@ -109,8 +108,11 @@ internal class GroupEditViewModel(
         }
     }
 
-    /** Reads the group; with [edit], the config read and the draft, the draft keeps only the fields the user changed. */
-    private suspend fun load(edit: Pair<HonkGroupConfig, HonkGroupConfig>? = null) {
+    /**
+     * Reads the group; with [before], the config the draft was made on, the draft as it is when the read lands (edits made
+     * while it ran included) keeps only the fields the user changed.
+     */
+    private suspend fun load(before: HonkGroupConfig? = null) {
         try {
             val next = withContext(io) {
                 val read = HonkPolicyRead.read(api)
@@ -124,10 +126,11 @@ internal class GroupEditViewModel(
                     outbounds = nodes.values.map { it.name } + read.groups.filter { it.id != groupId }.map { it.name },
                     source = groupSource(NativeConfig(api).config(), group.name),
                     read = config,
-                    draft = edit?.let { (before, draft) -> kept(config, before, draft) } ?: config,
+                    draft = config,
                 )
             }
-            state.value = next
+            val draft = state.value.draft
+            state.value = if (before == null || next.read == null || draft == null) next else next.copy(draft = kept(next.read, before, draft))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {

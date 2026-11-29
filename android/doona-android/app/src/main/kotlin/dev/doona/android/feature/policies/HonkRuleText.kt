@@ -102,10 +102,11 @@ private fun unquote(text: String): String =
     if (text.length >= 2 && text.first() == text.last() && text.first() in QUOTES) text.substring(1, text.length - 1) else text
 
 /**
- * [text] split at each [separator] outside quotes and parentheses, each part trimmed. honk quotes protect every byte up
- * to the closing quote, `(`, `,`, `&&` and `->` included.
+ * [text] split at each [separator] outside quotes and parentheses, each part trimmed, into at most [limit] parts (0: no
+ * limit), the last part keeping the rest as written. honk quotes protect every byte up to the closing quote, `(`, `,`,
+ * `&&` and `->` included.
  */
-internal fun topLevel(text: String, separator: String): List<String> {
+internal fun topLevel(text: String, separator: String, limit: Int = 0): List<String> {
     val parts = mutableListOf<String>()
     var depth = 0
     var quote: Char? = null
@@ -122,7 +123,7 @@ internal fun topLevel(text: String, separator: String): List<String> {
 
             c == ')' -> depth--
 
-            depth == 0 && text.startsWith(separator, i) -> {
+            depth == 0 && (limit == 0 || parts.size < limit - 1) && text.startsWith(separator, i) -> {
                 parts += text.substring(start, i).trim()
                 i += separator.length
                 start = i

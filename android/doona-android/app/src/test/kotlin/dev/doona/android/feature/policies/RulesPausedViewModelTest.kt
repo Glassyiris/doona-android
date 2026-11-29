@@ -80,6 +80,7 @@ class RulesPausedViewModelTest {
             "港澳(must)" to "港澳",
             "Hong Kong (office)(must)" to "Hong Kong (office)",
             "East -> West(must)" to "East -> West",
+            "East->West" to "East->West",
         )
         for ((target, name) in targets) {
             val text = config.replace(PAUSED, PAUSED.substringBefore(" ->") + " -> $target")

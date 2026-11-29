@@ -14,7 +14,7 @@ import dev.doona.android.honk.daeCode
 internal class HonkPausedRule(val source: HonkSourceAt, val expression: String) {
     val outbound: String
         get() {
-            val target = topLevel(daeCode(expression), "->").drop(1).joinToString(" -> ")
+            val target = topLevel(daeCode(expression), "->", limit = 2).getOrNull(1).orEmpty()
             return if (target.substringBefore('(').trimEnd() == "direct") "direct" else target.removeSuffix("(must)").trimEnd()
         }
 }

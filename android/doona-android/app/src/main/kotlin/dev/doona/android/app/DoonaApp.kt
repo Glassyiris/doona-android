@@ -124,8 +124,9 @@ internal fun DoonaApp(
         openNodeSheet = true
         backStack.push(SubscriptionsKey)
     }
-    // A rule 全部規則's 新增 holds, on its way from the rule's page back to the list (owner, q-rule-draft 2026-11-29).
-    var heldRule by remember { mutableStateOf<RvRuleDraft?>(null) }
+    // The rules 全部規則's 新增 holds, in order, on their way from the rule's page back to the list (owner, q-rule-draft
+    // 2026-11-29): a second can come back before the list's first read lands.
+    var heldRules by remember { mutableStateOf(emptyList<RvRuleDraft>()) }
     // A group as 策略 read it, on its way to the group's page, which draws it until its own read (owner, q-group-cold
     // 2026-11-29); only in memory, never in the GroupKey, which is restored with an id alone.
     var seenGroup by remember { mutableStateOf<RvGroupContent?>(null) }
@@ -205,13 +206,13 @@ internal fun DoonaApp(
                     onNew = { backStack.push(RuleEditKey(null)) },
                     onService = { backStack.push(ServiceRulesKey) },
                     routes = RvRulesRoutes(effective = { backStack.push(EffectiveConfigKey) }),
-                    held = heldRule,
-                    onHeld = { heldRule = null },
+                    held = heldRules,
+                    onHeld = { heldRules = heldRules.drop(1) },
                 )
             }
             entry<RuleEditKey> { key ->
                 val onHold: (RvRuleDraft) -> Unit = {
-                    heldRule = it
+                    heldRules = heldRules + it
                     backStack.pop(key)
                 }
                 // 新增 on 全部規則 holds the rule there; a new rule from anywhere else is written at once.
