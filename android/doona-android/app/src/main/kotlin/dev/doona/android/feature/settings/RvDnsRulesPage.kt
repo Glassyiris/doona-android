@@ -31,6 +31,9 @@ import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSectionTitle
 import dev.doona.android.designsystem.rv.RvSettingsAddRow
 import dev.doona.android.designsystem.rv.RvSettingsNavRow
+import dev.doona.android.designsystem.rv.RvSkeletonCard
+import dev.doona.android.designsystem.rv.RvSkeletonFade
+import dev.doona.android.designsystem.rv.RvSkeletonRow
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.SEPARATOR
 
@@ -61,11 +64,12 @@ internal data class RvDnsLists(val query: List<RvDnsRow>, val response: List<RvD
  * says so. The last row is the list's fallback (其餘查詢, 其餘回應), which stays. A tap opens the statement's page
  * (the DNS rule page). With [edit] each statement ends with the remove control (the fallback keeps its place empty)
  * and 新增規則 ends each card.
- * A [banner] (a removal the phone could not stage) heads the sections.
+ * A [banner] (a removal the phone could not stage, a failed read) heads the sections. Before the first read ([lists]
+ * null) each section's card is a skeleton of nav rows under its title, and the statements fade in over it.
  */
 @Composable
 internal fun RvDnsRulesPage(
-    lists: RvDnsLists,
+    lists: RvDnsLists?,
     onBack: () -> Unit,
     onOpen: (RvDnsList, Int) -> Unit = { _, _ -> },
     onAdd: (RvDnsList) -> Unit = {},
@@ -82,10 +86,10 @@ internal fun RvDnsRulesPage(
     ) { titleBlock ->
         RvPageHeader(title, titleBlock, insets, caption = { RvCaption(stringResource(R.string.rv_policy_rules_order)) })
         RvBannerSlot(banner, RvSpace.none)
-        DnsSection(RvDnsList.Query, lists.query, first = banner == null, edit, onOpen, { onAdd(RvDnsList.Query) }) { deleting = RvDnsList.Query to it }
-        DnsSection(RvDnsList.Response, lists.response, first = false, edit, onOpen, { onAdd(RvDnsList.Response) }) { deleting = RvDnsList.Response to it }
+        DnsSection(RvDnsList.Query, lists?.query, first = banner == null, edit, onOpen, { onAdd(RvDnsList.Query) }) { deleting = RvDnsList.Query to it }
+        DnsSection(RvDnsList.Response, lists?.response, first = false, edit, onOpen, { onAdd(RvDnsList.Response) }) { deleting = RvDnsList.Response to it }
     }
-    val target = deleting?.let { (list, i) -> (if (list == RvDnsList.Query) lists.query else lists.response).getOrNull(i) }
+    val target = deleting?.let { (list, i) -> (if (list == RvDnsList.Query) lists?.query else lists?.response)?.getOrNull(i) }
     RvConfirmSheet(
         visible = target != null,
         title = stringResource(R.string.rv_rule_delete_title),
@@ -101,11 +105,14 @@ internal fun RvDnsRulesPage(
     )
 }
 
-/** One DNS list under its title: its statements, the fallback last; in an editable list the remove controls and 新增規則. */
+/**
+ * One DNS list under its title: its statements, the fallback last; in an editable list the remove controls and 新增規則.
+ * Until the list is read ([rows] null) the card is a skeleton of nav rows.
+ */
 @Composable
 private fun DnsSection(
     list: RvDnsList,
-    rows: List<RvDnsRow>,
+    rows: List<RvDnsRow>?,
     first: Boolean,
     editing: RvListEdit?,
     onOpen: (RvDnsList, Int) -> Unit,
@@ -113,27 +120,36 @@ private fun DnsSection(
     onRemove: (Int) -> Unit,
 ) {
     val heading = if (list == RvDnsList.Query) R.string.rv_config_dns_queries else R.string.rv_config_dns_answers
-    RvSectionTitle(stringResource(heading), Modifier.padding(horizontal = RvSpace.gutter), first = first)
+    val section = stringResource(heading)
+    RvSectionTitle(section, Modifier.padding(horizontal = RvSpace.gutter), first = first)
     RvGutter {
-        RvCard {
-            rows.forEachIndexed { i, row ->
-                val title = row.source ?: stringResource(if (list == RvDnsList.Query) R.string.rv_dns_rest_query else R.string.rv_dns_rest_response)
-                val remove = editing?.let { RvRowRemove(if (row.source == null) null else ({ onRemove(i) })) }
-                RvSettingsNavRow(
-                    title,
-                    row.action.glyph,
-                    { onOpen(list, i) },
-                    subtitle = dnsRowLine(list, row),
-                    code = row.source != null,
-                    // Honk text is what the user looks for in dns.dae: never cut, as on the skipped list.
-                    titleLines = if (row.source != null) Int.MAX_VALUE else RV_ROW_TITLE_LINES,
-                    titleKeepWords = false,
-                    remove = remove,
-                    removeLabel = stringResource(R.string.rv_list_remove, title),
-                )
-            }
-            if (editing != null) RvSettingsAddRow(stringResource(R.string.rv_policy_new_rule), onAdd, disc = true)
+        RvSkeletonFade(rows == null, { RvSkeletonCard(description = section) { repeat(SKELETON_ROWS) { RvSkeletonRow(it, chevron = true) } } }) {
+            if (rows != null) Statements(list, rows, editing, onOpen, onAdd, onRemove)
         }
+    }
+}
+
+/** A read DNS list's card. */
+@Composable
+private fun Statements(list: RvDnsList, rows: List<RvDnsRow>, editing: RvListEdit?, onOpen: (RvDnsList, Int) -> Unit, onAdd: () -> Unit, onRemove: (Int) -> Unit) {
+    RvCard {
+        rows.forEachIndexed { i, row ->
+            val title = row.source ?: stringResource(if (list == RvDnsList.Query) R.string.rv_dns_rest_query else R.string.rv_dns_rest_response)
+            val remove = editing?.let { RvRowRemove(if (row.source == null) null else ({ onRemove(i) })) }
+            RvSettingsNavRow(
+                title,
+                row.action.glyph,
+                { onOpen(list, i) },
+                subtitle = dnsRowLine(list, row),
+                code = row.source != null,
+                // Honk text is what the user looks for in dns.dae: never cut, as on the skipped list.
+                titleLines = if (row.source != null) Int.MAX_VALUE else RV_ROW_TITLE_LINES,
+                titleKeepWords = false,
+                remove = remove,
+                removeLabel = stringResource(R.string.rv_list_remove, title),
+            )
+        }
+        if (editing != null) RvSettingsAddRow(stringResource(R.string.rv_policy_new_rule), onAdd, disc = true)
     }
 }
 
@@ -162,3 +178,6 @@ internal fun rvDnsActionLabel(list: RvDnsList, action: RvDnsAction): Int = when 
     RvDnsAction.Accept -> R.string.rv_dns_action_accept
     RvDnsAction.Upstream -> if (list == RvDnsList.Query) R.string.rv_dns_action_server else R.string.rv_dns_action_requery
 }
+
+/** Rows in each list's skeleton, as on DNS 伺服器. */
+private const val SKELETON_ROWS = 2

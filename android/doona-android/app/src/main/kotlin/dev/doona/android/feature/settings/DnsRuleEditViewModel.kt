@@ -26,7 +26,6 @@ import dev.doona.android.feature.model.RvDnsServer
 import dev.doona.android.feature.model.RvMatchKind
 import dev.doona.android.feature.policies.RvNativeRuleAt
 import dev.doona.android.feature.policies.RvRuleDraft
-import dev.doona.android.feature.policies.RvRuleFormFailed
 import dev.doona.android.feature.policies.builtInUpstream
 import dev.doona.android.feature.policies.formMatch
 import dev.doona.android.feature.policies.honkUpstreams
@@ -221,11 +220,9 @@ internal fun DnsRuleEditRoute(api: NativeApi, query: Boolean, ruleId: String?, o
     val viewModel: DnsRuleEditViewModel = viewModel(factory = DnsRuleEditViewModel.factory(api, list, ruleId))
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.done) { if (ui.done) onBack() }
-    val title = stringResource(if (query) R.string.rv_dns_query_title else R.string.rv_dns_response_title)
-    ui.readFailure?.let { return RvRuleFormFailed(title, readBanner(it, viewModel::retry), onBack) }
-    val draft = ui.draft ?: return RvSettingsLoading()
+    // One page from the first wait on: the title alone, over a failed read's banner, until the rule is read.
     RvDnsRuleEditPage(
-        draft,
+        ui.draft.takeIf { ui.readFailure == null },
         viewModel::change,
         ui.upstreams,
         // A new statement has no place yet: the page then shows no 位置.
@@ -235,10 +232,11 @@ internal fun DnsRuleEditRoute(api: NativeApi, query: Boolean, ruleId: String?, o
         onDelete = viewModel::delete,
         onMove = viewModel::move,
         onOpenSource = { at -> ui.at?.statement?.source?.let { onOpenSource(it, at.line) } },
-        banner = ui.writeFailure?.let { (code, action) ->
+        banner = ui.readFailure?.let { readBanner(it, viewModel::retry) } ?: ui.writeFailure?.let { (code, action) ->
             val label = if (action == viewModel::retry) R.string.rv_config_reload else R.string.rv_retry
             RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_apply_failed), stringResource(code.messageRes()), stringResource(label), action)
         },
+        list = list,
     )
 }
 

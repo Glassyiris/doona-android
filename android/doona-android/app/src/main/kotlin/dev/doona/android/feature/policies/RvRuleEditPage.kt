@@ -227,16 +227,6 @@ internal fun RvRuleFormPage(
     )
 }
 
-/** A rule's page whose first read failed: there is no rule to edit, so under the [title] stands the [banner] alone. */
-@Composable
-internal fun RvRuleFormFailed(title: String, banner: RvNotice, onBack: () -> Unit) {
-    val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-    RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
-        RvLargeTitle(title, titleBlock, insets)
-        RvBannerSlot(banner)
-    }
-}
-
 /** The card of 啟用 (which pauses and resumes a native statement), 所有模式都生效 when the form has it, and 刪除規則. */
 @Composable
 private fun Toggles(form: RvRuleForm, onDelete: () -> Unit) {

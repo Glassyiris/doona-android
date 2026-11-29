@@ -135,8 +135,9 @@ internal fun DnsRulesRoute(api: NativeApi, onBack: () -> Unit, onOpen: (Boolean,
     val viewModel: DnsRulesViewModel = viewModel(factory = DnsRulesViewModel.factory(api))
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
     RvReadOnReturn(viewModel::retry)
-    // A first read that failed has no lists: the page then holds its banner over empty lists.
-    val lists = state.lists ?: state.readFailure?.let { RvDnsLists(emptyList(), emptyList()) } ?: return RvSettingsLoading()
+    // One page from the first wait on: skeleton cards until the lists are read; a first read that failed has none, so
+    // the page then holds its banner over empty lists.
+    val lists = state.lists ?: state.readFailure?.let { RvDnsLists(emptyList(), emptyList()) }
     val removed = state.removeFailure?.let { (title, code, action) ->
         val label = if (action == viewModel::retry) R.string.rv_config_reload else R.string.rv_retry
         RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_list_delete_failed_title, title), stringResource(code.messageRes()), stringResource(label), action, titleKeepWords = false)
