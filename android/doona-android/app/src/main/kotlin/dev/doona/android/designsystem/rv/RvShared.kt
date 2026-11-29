@@ -28,12 +28,17 @@ internal val LocalRvTabEntry = staticCompositionLocalOf<Int?> { null }
 
 /**
  * Makes each tab's floating nav one element, so the bar holds still while a tab switch moves the pages under it. Only
- * the tab roots draw the bar, so only a change of tab matches it. Outside the host it does nothing.
+ * the tab roots draw the bar, so only a change of tab matches it. Bars of one size do not move; from a folded bar to an
+ * open one the bounds take [RvMotion.AXIS_MS], the pill's time, while the capsule folds by its own animation. Outside
+ * the host it does nothing.
  */
 @Composable
 internal fun Modifier.rvSharedNav(): Modifier {
     val shared = LocalRvShared.current ?: return this
-    return with(shared.layout) { this@rvSharedNav.sharedElement(rememberSharedContentState(NAV_KEY), shared.page) }
+    val motion = Rv.motion
+    return with(shared.layout) {
+        this@rvSharedNav.sharedElement(rememberSharedContentState(NAV_KEY), shared.page, boundsTransform = { _, _ -> motion.tween(RvMotion.AXIS_MS) })
+    }
 }
 
 private const val NAV_KEY = "nav"
