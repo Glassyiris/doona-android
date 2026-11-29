@@ -143,7 +143,7 @@ internal fun RvFloatingNav(
                     layout(w, h) { placeable.placeRelative(0, 0) }
                 }
                 .rvSoftShadow(CircleShape, RvChrome.navShadow, RvChrome.navShadowDrop, RvChrome.NAV_SHADOW_ALPHA)
-                .rvGlass(glass, CircleShape, { lerp(tint.over, tint.solid, shrink.value) }, tint.solid)
+                .rvGlass(glass, CircleShape) { lerp(tint.over, tint.solid, shrink.value) }
                 .then(rim)
                 .padding(RvChrome.navPillInset)
                 .drawBehind {

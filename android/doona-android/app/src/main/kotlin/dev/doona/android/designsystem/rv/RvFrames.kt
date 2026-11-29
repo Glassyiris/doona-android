@@ -1,6 +1,5 @@
 package dev.doona.android.designsystem.rv
 
-import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -15,7 +14,7 @@ import kotlin.math.roundToInt
  * - `jank`: the frames that missed their deadline, the measure that counts (brief rv-perf3). A frame misses when its
  *   `total` is over its `DEADLINE`, the time the frame timeline gave it from its intended vsync to its present; this is
  *   the app's side of Perfetto's App Deadline Missed. A frame that queued early and waited for the display (Buffer
- *   Stuffing) made its deadline and is not counted. API 31 and later; `jank=-` before.
+ *   Stuffing) made its deadline and is not counted.
  * - `cpu`: the frame's production time, the work its threads did for it. The UI thread's input, animation, measure
  *   and layout, and draw (recording), plus the RenderThread's sync, command issue and swap. It leaves out the wait
  *   before the frame started and the UI thread's wait for the RenderThread, so a lower refresh rate does not pad it to
@@ -74,11 +73,10 @@ internal object RvFrames {
         if (cpu.isEmpty()) return
         val rate = hz(vsync)
         listOf(cpu, gpu, total).forEach { it.sort() }
-        val missed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) jank.toString() else "-"
         Log.i(
             TAG,
-            "%s frames=%d jank=%s hz=%d cpu p50=%.1f p95=%.1f gpu p50=%.1f p95=%.1f total p50=%.1f p95=%.1f".format(
-                gesture, cpu.size, missed, rate, ms(cpu, P50), ms(cpu, P95), ms(gpu, P50), ms(gpu, P95), ms(total, P50), ms(total, P95),
+            "%s frames=%d jank=%d hz=%d cpu p50=%.1f p95=%.1f gpu p50=%.1f p95=%.1f total p50=%.1f p95=%.1f".format(
+                gesture, cpu.size, jank, rate, ms(cpu, P50), ms(cpu, P95), ms(gpu, P50), ms(gpu, P95), ms(total, P50), ms(total, P95),
             ),
         )
     }
@@ -101,8 +99,8 @@ internal object RvFrames {
             metrics.getMetric(FrameMetrics.SYNC_DURATION) +
             metrics.getMetric(FrameMetrics.COMMAND_ISSUE_DURATION) +
             metrics.getMetric(FrameMetrics.SWAP_BUFFERS_DURATION)
-        val gpu = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) metrics.getMetric(FrameMetrics.GPU_DURATION) else 0L
-        val deadline = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) metrics.getMetric(FrameMetrics.DEADLINE) else 0L
+        val gpu = metrics.getMetric(FrameMetrics.GPU_DURATION)
+        val deadline = metrics.getMetric(FrameMetrics.DEADLINE)
         val total = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
         val vsync = metrics.getMetric(FrameMetrics.VSYNC_TIMESTAMP)
         val missed = missedDeadline(total, deadline)

@@ -1,6 +1,5 @@
 package dev.doona.android.designsystem.rv
 
-import android.os.Build
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -377,7 +376,6 @@ internal fun Modifier.rvPullBlur(progress: () -> Float): Modifier {
     val soft = rememberGraphicsLayer()
     val radius = with(LocalDensity.current) { RvMotion.pullBlur.toPx() }
     val page = Rv.colors.page
-    val blurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val blur = remember(radius) { BlurEffect(radius, radius, TileMode.Clamp) }
     val recorded = remember { RvRecorded() }
     return graphicsLayer {}.drawWithContent {
@@ -386,19 +384,15 @@ internal fun Modifier.rvPullBlur(progress: () -> Float): Modifier {
             recorded.size = Size.Unspecified
             return@drawWithContent drawContent()
         }
-        if (blurs) {
-            if (recorded.size != size) {
-                sharp.record { this@drawWithContent.drawContent() }
-                soft.renderEffect = blur
-                soft.record { drawLayer(sharp) }
-                recorded.size = size
-            }
-            soft.alpha = p
-            drawLayer(sharp)
-            drawLayer(soft)
-        } else {
-            drawContent()
+        if (recorded.size != size) {
+            sharp.record { this@drawWithContent.drawContent() }
+            soft.renderEffect = blur
+            soft.record { drawLayer(sharp) }
+            recorded.size = size
         }
+        soft.alpha = p
+        drawLayer(sharp)
+        drawLayer(soft)
         drawRect(page, alpha = RvMotion.PULL_FADE * p)
     }.graphicsLayer {}
 }

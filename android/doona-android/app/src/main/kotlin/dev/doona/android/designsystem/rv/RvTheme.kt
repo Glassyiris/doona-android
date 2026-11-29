@@ -1,16 +1,12 @@
 package dev.doona.android.designsystem.rv
 
 import android.content.Context
-import android.os.Build
-import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -313,21 +309,17 @@ internal object Rv {
 /** Preview only: the card corner a sample is drawn at. No page sets it, so the token [RvSize.cardRadius] rules. */
 internal val LocalRvCardRadius = staticCompositionLocalOf { RvSize.cardRadius }
 
-/**
- * The sample's tokens for [content], and its overscroll: the platform's stretch on Android 12 and later (Compose's
- * default there), and none below, where the default is the old edge glow that Revolut never shows (brief rv-gestures G9).
- */
+/** The sample's tokens for [content]. Overscroll stays Compose's default, the platform's stretch (brief rv-gestures G9). */
 @Composable
 internal fun RvTheme(scheme: ColorScheme, dark: Boolean, content: @Composable () -> Unit) {
     val motion = rememberRvMotion()
     val tokens = remember(scheme, dark, motion) { RvTokens(RvColors(scheme, dark), RvType(), motion) }
-    val overscroll = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LocalOverscrollFactory.current else null
-    CompositionLocalProvider(LocalRv provides tokens, LocalOverscrollFactory provides overscroll, content = content)
+    CompositionLocalProvider(LocalRv provides tokens, content = content)
 }
 
 /**
- * The wallpaper's scheme on Android 12 and later; below that there is no wallpaper colour, so Material's baseline. Kept
- * per context and [dark]: a new scheme rebuilds [RvTheme]'s tokens and recomposes everything under it.
+ * The wallpaper's scheme, kept per context and [dark]: a new scheme rebuilds [RvTheme]'s tokens and recomposes everything
+ * under it.
  */
 @Composable
 internal fun rvSystemScheme(dark: Boolean): ColorScheme {
@@ -337,11 +329,7 @@ internal fun rvSystemScheme(dark: Boolean): ColorScheme {
 
 /** [rvSystemScheme] for [context], outside composition, where a caller keeps the scheme it builds. */
 internal fun rvSystemScheme(context: Context, dark: Boolean): ColorScheme =
-    when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
+    if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
 
 /**
  * Insets of the status bar and the gesture bar. The app reads the window's; a screenshot frame that draws its own

@@ -1,7 +1,5 @@
 package dev.doona.android.designsystem.rv
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -32,7 +30,7 @@ import kotlin.math.ceil
  * Frosted glass over a screen's content, Revolut's Glass style done with the platform's own blur: [rvGlassSource]
  * records the content into one layer each time it draws, and each [rvGlass] surface above it draws the part of that
  * recording under it, blurred, then its tint. On the GPU the surfaces keep referring to the recording, so they follow
- * the content as it scrolls. RenderEffect blur needs Android 12 (API 31); below it a surface shows its solid tint.
+ * the content as it scrolls.
  */
 @Stable
 internal class RvGlass(val layer: GraphicsLayer) {
@@ -61,28 +59,24 @@ internal fun Modifier.rvGlassSource(glass: RvGlass): Modifier = onGloballyPositi
 internal class RvGlassTint(val over: Color, val solid: Color)
 
 /**
- * This element's background in [shape]: the [glass] content behind it blurred under [tint]'s `over`, or its `solid`.
+ * This element's background in [shape]: the [glass] content behind it blurred under [tint]'s `over`.
  * Each tint is a plain fill. It used to be a gradient from the element's bottom edge to that same edge; Skia draws a
  * gradient of no length as its last colour, transparent, so no glass tint ever showed and the blurred content showed
  * through at full strength (item 23).
  */
 @Composable
-internal fun Modifier.rvGlass(glass: RvGlass, shape: Shape, tint: RvGlassTint): Modifier = rvGlass(glass, shape, { tint.over }, tint.solid)
+internal fun Modifier.rvGlass(glass: RvGlass, shape: Shape, tint: RvGlassTint): Modifier = rvGlass(glass, shape) { tint.over }
 
 /** [rvGlass] whose `over` tint is read as the surface draws, so a tint that moves every frame composes nothing. */
 @Composable
-internal fun Modifier.rvGlass(glass: RvGlass, shape: Shape, over: () -> Color, solid: Color): Modifier {
+internal fun Modifier.rvGlass(glass: RvGlass, shape: Shape, over: () -> Color): Modifier {
     val blur = rememberGraphicsLayer()
     val spot = remember { RvGlassSpot() }
     return onGloballyPositioned { spot.origin = it.positionInRoot() }
         .clip(shape)
         .drawBehind {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                drawBackdrop(glass, blur, spot, spot.origin - glass.origin)
-                drawRect(over())
-            } else {
-                drawRect(solid)
-            }
+            drawBackdrop(glass, blur, spot, spot.origin - glass.origin)
+            drawRect(over())
         }
 }
 
@@ -107,7 +101,6 @@ internal class RvGlassSpot {
  * surface's own rectangle alone made the blur clamp its edge pixels, so whatever crossed an edge was smeared across the
  * fill as a dark or pale streak (item 23). The recording's own edges are the screen's, where clamping is right.
  */
-@RequiresApi(Build.VERSION_CODES.S)
 private fun DrawScope.drawBackdrop(glass: RvGlass, blur: GraphicsLayer, spot: RvGlassSpot, offset: Offset) {
     val radius = RvChrome.blur.toPx()
     val reach = RvChrome.blurReach.toPx()
