@@ -38,6 +38,7 @@ import dev.doona.android.designsystem.rv.RvSettingsNavRow
 import dev.doona.android.designsystem.rv.RvSettingsRow
 import dev.doona.android.designsystem.rv.RvSettingsSection
 import dev.doona.android.designsystem.rv.RvSettingsSpace
+import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.rvRowPress
@@ -52,7 +53,8 @@ import dev.doona.android.honk.NativeApi
  * its address with a radio, and 自訂 last, which opens [RvDnsCustomSheet]; a footer says the query goes out through the
  * main node (rule-mode decision 10). A [selected] null (servers no preset names) leaves every radio empty. Under 設定檔,
  * DNS 規則 opens the config's DNS lists ([onRules]) and DNS 伺服器 the servers it declares ([onServers]; owner 2026-11-26
- * 13:53, q-dns-servers: the servers page sits beside DNS rules).
+ * 13:53, q-dns-servers: the servers page sits beside DNS rules). While honk has not answered yet ([loading]) the title
+ * stands alone, and the cards fade in under it once it has.
  */
 @Composable
 internal fun RvDnsScreen(
@@ -63,28 +65,35 @@ internal fun RvDnsScreen(
     onServers: () -> Unit,
     onRules: () -> Unit = {},
     banner: RvNotice? = null,
+    loading: Boolean = false,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_settings_dns)
     RvScrollPage(title, insets, onBack = onBack, end = RvPageEnd.Inset(RvSettingsSpace.bottom)) { titleBlock ->
         RvLargeTitle(title, titleBlock, insets)
         RvBannerSlot(banner)
-        RvSettingsColumn {
-            // The first section sits on the header's gap, as 主題's does.
-            RvSettingsSection(stringResource(R.string.rv_settings_dns_server), first = true)
-            RvSettingsCard {
-                RvDnsUpstream.entries.forEach { RvRadioRow(null, stringResource(it.label), it == selected, it.address, subtitleKeepWords = false, onSelect = { onSelect(it) }) }
-                // No glyph, so its text lines up with the servers above it.
-                RvSettingsRow(stringResource(R.string.rv_settings_dns_custom), Modifier.rvRowPress(Role.Button, onCustom), subtitle = stringResource(R.string.rv_settings_dns_custom_sub)) {
-                    RvChevron()
-                }
+        RvSkeletonFade(loading, {}) { DnsCards(selected, onSelect, onCustom, onServers, onRules) }
+    }
+}
+
+/** The servers' card under its title, the footer, and 設定檔's card. */
+@Composable
+private fun DnsCards(selected: RvDnsUpstream?, onSelect: (RvDnsUpstream) -> Unit, onCustom: () -> Unit, onServers: () -> Unit, onRules: () -> Unit) {
+    RvSettingsColumn {
+        // The first section sits on the header's gap, as 主題's does.
+        RvSettingsSection(stringResource(R.string.rv_settings_dns_server), first = true)
+        RvSettingsCard {
+            RvDnsUpstream.entries.forEach { RvRadioRow(null, stringResource(it.label), it == selected, it.address, subtitleKeepWords = false, onSelect = { onSelect(it) }) }
+            // No glyph, so its text lines up with the servers above it.
+            RvSettingsRow(stringResource(R.string.rv_settings_dns_custom), Modifier.rvRowPress(Role.Button, onCustom), subtitle = stringResource(R.string.rv_settings_dns_custom_sub)) {
+                RvChevron()
             }
-            RvFootnote(stringResource(R.string.rv_settings_dns_footer))
-            RvSettingsSection(stringResource(R.string.rv_config_title))
-            RvSettingsCard {
-                RvSettingsNavRow(stringResource(R.string.rv_dns_rules_title), R.drawable.rv_sym_rule, onRules)
-                RvSettingsNavRow(stringResource(R.string.rv_config_dns_servers), R.drawable.rv_sym_dns, onServers)
-            }
+        }
+        RvFootnote(stringResource(R.string.rv_settings_dns_footer))
+        RvSettingsSection(stringResource(R.string.rv_config_title))
+        RvSettingsCard {
+            RvSettingsNavRow(stringResource(R.string.rv_dns_rules_title), R.drawable.rv_sym_rule, onRules)
+            RvSettingsNavRow(stringResource(R.string.rv_config_dns_servers), R.drawable.rv_sym_dns, onServers)
         }
     }
 }
@@ -93,10 +102,11 @@ internal fun RvDnsScreen(
 @Composable
 internal fun DnsRoute(api: NativeApi, onBack: () -> Unit, onServers: () -> Unit, onRules: () -> Unit) {
     val viewModel: DnsViewModel = viewModel(factory = DnsViewModel.factory(api))
-    val state = viewModel.uiState.collectAsStateWithLifecycle().value ?: return RvSettingsLoading()
-    val banner = state.presetFailure?.let { (choice, code) -> changeBanner(stringResource(R.string.rv_perapp_save_failed), code) { viewModel.select(choice) } }
-    RvDnsScreen(rvDnsUpstream(state.servers.firstOrNull()), viewModel::select, onBack, onCustom = viewModel::openCustom, onServers = onServers, onRules = onRules, banner = banner)
-    RvDnsCustomSheet(state, viewModel::editCustom, viewModel::saveCustom, viewModel::dismissCustom)
+    // One page from the first wait on: the title alone until honk answers, then the cards fade in under it.
+    val state = viewModel.uiState.collectAsStateWithLifecycle().value
+    val banner = state?.presetFailure?.let { (choice, code) -> changeBanner(stringResource(R.string.rv_perapp_save_failed), code) { viewModel.select(choice) } }
+    RvDnsScreen(rvDnsUpstream(state?.servers?.firstOrNull()), viewModel::select, onBack, onCustom = viewModel::openCustom, onServers = onServers, onRules = onRules, banner = banner, loading = state == null)
+    if (state != null) RvDnsCustomSheet(state, viewModel::editCustom, viewModel::saveCustom, viewModel::dismissCustom)
 }
 
 /**

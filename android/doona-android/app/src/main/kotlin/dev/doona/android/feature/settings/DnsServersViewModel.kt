@@ -17,7 +17,6 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvDnsServer
-import dev.doona.android.feature.policies.RvRuleFormFailed
 import dev.doona.android.feature.policies.builtInUpstream
 import dev.doona.android.feature.policies.dnsRulesNaming
 import dev.doona.android.feature.policies.honkUpstreams
@@ -147,13 +146,9 @@ internal fun DnsServersRoute(api: NativeApi, onBack: () -> Unit, onRules: () -> 
     val viewModel: DnsServersViewModel = viewModel(factory = DnsServersViewModel.factory(api))
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
     val readError = state.readFailure?.let { readBanner(it, viewModel::retry) }
-    val servers = state.servers ?: return if (readError == null) {
-        RvSettingsLoading()
-    } else {
-        RvRuleFormFailed(stringResource(R.string.rv_config_dns_servers), readError, onBack)
-    }
+    // One page from the first wait on: the title over the servers' skeleton, or over the read's failure alone.
     RvDnsServersPage(
-        servers,
+        state.servers,
         onBack,
         removable = !state.builtIn,
         edit = RvListEdit({ viewModel.adding(RvDnsServer("", "")) }, viewModel::remove),
