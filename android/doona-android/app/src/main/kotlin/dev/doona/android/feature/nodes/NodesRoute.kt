@@ -66,27 +66,28 @@ internal fun NodesRoute(viewModel: NodesViewModel, onBack: () -> Unit, onOpen: (
     }
 }
 
-/** A node's page: its tests with their times, 使用 and 測試延遲. A node gone from the catalog leaves the page. */
+/**
+ * A node's page: its tests with their times, 使用 and 測試延遲. Until the catalog is read the same page waits with its
+ * skeleton, or a failed read's banner; a node gone from the catalog leaves the page.
+ */
 @Composable
 internal fun NodeRoute(viewModel: NodesViewModel, nodeId: String, onBack: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val node = ui.state.node(nodeId)
-    if (node == null) {
-        val failure = ui.failure?.takeIf { it.action == NodesAction.Read }
-        if (failure == null) LaunchedEffect(nodeId) { viewModel.catalogState()?.let { if (it.node(nodeId) == null) onBack() } }
-        return RvNodeDetailSkeleton(onBack, failure?.let { nodesBanner(it, viewModel::retry) })
-    }
+    // Before the node is read only a failed read heads the page; once read, any failure.
+    val failure = if (node == null) ui.failure?.takeIf { it.action == NodesAction.Read } else ui.failure
+    if (node == null && failure == null) LaunchedEffect(nodeId) { viewModel.catalogState()?.let { if (it.node(nodeId) == null) onBack() } }
     NodesLocals(viewModel, ui) {
         RvNodeDetail(
             node,
-            current = node.id in ui.state.current,
-            testedAtEpochMs = ui.state.testedAt[node.id].orEmpty(),
+            current = nodeId in ui.state.current,
+            testedAtEpochMs = ui.state.testedAt[nodeId].orEmpty(),
             onBack = onBack,
-            onUse = { viewModel.pick(node.id) },
-            onTest = { viewModel.testNode(node.id) },
-            banner = ui.failure?.let { nodesBanner(it, viewModel::retry) },
+            onUse = { viewModel.pick(nodeId) },
+            onTest = { viewModel.testNode(nodeId) },
+            banner = failure?.let { nodesBanner(it, viewModel::retry) },
             score = ui.score,
-            canUse = node.id in ui.state.carried,
+            canUse = nodeId in ui.state.carried,
             reason = if (ui.state.main == null) stringResource(R.string.rv_main_node_none) else null,
         )
     }

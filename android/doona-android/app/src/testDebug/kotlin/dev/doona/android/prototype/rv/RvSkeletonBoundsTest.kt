@@ -30,7 +30,6 @@ import dev.doona.android.feature.model.RvPolicyState
 import dev.doona.android.feature.model.RvRouteMode
 import dev.doona.android.feature.model.text
 import dev.doona.android.feature.nodes.RvNodeDetail
-import dev.doona.android.feature.nodes.RvNodeDetailSkeleton
 import dev.doona.android.feature.nodes.RvNodesPage
 import dev.doona.android.feature.nodes.ui.RvNodePickRow
 import dev.doona.android.feature.nodes.ui.RvNodeSectionSkeleton
@@ -101,7 +100,7 @@ internal fun RvSkeletonPage(page: String, loading: Boolean) {
         RvSkeletonPages.NODES -> RvNodesPage(sampleNodesPage(), onBack = {}, onOpen = {}, onAllNodes = {}, onAddNode = {}, loading = loading)
 
         // A node with no status chip: the chips come with the node, so the skeleton has none.
-        RvSkeletonPages.NODE -> if (loading) RvNodeDetailSkeleton(onBack = {}) else RvNodeDetail(RvData.nodes.first { latencyTone(it.latencyMs) == Tone.Ok }, current = false, rvTestTimes(), onBack = {}, onUse = {}, onTest = {})
+        RvSkeletonPages.NODE -> RvNodeDetail(RvData.nodes.first { latencyTone(it.latencyMs) == Tone.Ok }.takeUnless { loading }, current = false, rvTestTimes(), onBack = {}, onUse = {}, onTest = {})
 
         RvSkeletonPages.PER_APP_V1 -> RvPerAppLookScreen(rvPerAppLookSample(if (loading) "loading" else ""), rvPerAppActions(), onBack = {}, look = RvPerAppLook.Checks)
 

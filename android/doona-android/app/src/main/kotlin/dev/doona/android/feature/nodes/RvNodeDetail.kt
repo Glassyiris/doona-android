@@ -1,6 +1,7 @@
 package dev.doona.android.feature.nodes
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -11,12 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
@@ -25,19 +28,23 @@ import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCardHeader
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvFigure
 import dev.doona.android.designsystem.rv.RvFigureText
 import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvFootnote
 import dev.doona.android.designsystem.rv.RvGutter
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageEnd
 import dev.doona.android.designsystem.rv.RvPageHeader
+import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSectionTitle
 import dev.doona.android.designsystem.rv.RvSize
 import dev.doona.android.designsystem.rv.RvSkeletonBlock
 import dev.doona.android.designsystem.rv.RvSkeletonCard
+import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSkeletonHeader
 import dev.doona.android.designsystem.rv.RvSkeletonLine
 import dev.doona.android.designsystem.rv.RvSkeletonPageHeader
@@ -65,10 +72,14 @@ import dev.doona.android.feature.nodes.ui.rvNodeLine
  * round 測試延遲 beside it. A [banner] (a test that failed) sits over 延遲紀錄 in [RvGutter]'s slot. Without [canUse] (a
  * profile with no main group, or a node no member of it carries) the main action is disabled; [reason], the pickers'
  * caption for a profile with no main group, says why under the last card (x-fix).
+ *
+ * Before the catalog is read ([node] null, as after process death: the page knows only the node's id) the same page
+ * holds its skeleton under the bar and back disc, or a failed read's [banner] under 詳細資料; the header, cards and
+ * floating actions fade in from it once the node is read.
  */
 @Composable
 internal fun RvNodeDetail(
-    node: RvNode,
+    node: RvNode?,
     current: Boolean,
     testedAtEpochMs: List<Long>,
     onBack: () -> Unit,
@@ -80,6 +91,39 @@ internal fun RvNodeDetail(
     reason: String? = null,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
+    val waiting = node == null && banner == null
+    // Read whether or not it is shown: a string read only on some paths would shift the page's slots, and the page,
+    // its bar and back disc with it, would be built anew when the node arrives.
+    val details = stringResource(R.string.rv_nodes_details)
+    val title = node?.name ?: if (banner == null) "" else details
+    RvScrollPage(
+        title,
+        insets,
+        onBack = onBack,
+        overlay = {
+            RvSkeletonFade(waiting, {}, Modifier.align(Alignment.BottomCenter)) {
+                if (node != null) Actions(current, canUse, onUse, onTest, insets)
+            }
+        },
+        // The floating actions' room under the last card (S7-17, N05): the gap, the companion, and its 16 dp over the inset.
+        end = RvPageEnd.Inset(RvSpace.gutter + RvSize.roundButton + RvSpace.gutter),
+    ) { titleBlock ->
+        RvSkeletonFade(waiting, { DetailSkeleton(insets) }) {
+            Column(Modifier.fillMaxWidth()) {
+                if (node != null) {
+                    Detail(node, current, testedAtEpochMs, titleBlock, insets, banner, score, reason)
+                } else {
+                    RvPageHeader(title, titleBlock, insets)
+                    RvGutter(banner = banner) {}
+                }
+            }
+        }
+    }
+}
+
+/** A read node's header and cards; the floating actions are the page's. */
+@Composable
+private fun Detail(node: RvNode, current: Boolean, testedAtEpochMs: List<Long>, titleBlock: Modifier, insets: WindowInsets, banner: RvNotice?, score: RvScoreMarks?, reason: String?) {
     val format = rememberRvFormat()
     // One time per test, the latest time the latest test's: a node probed fewer rounds than the list holds (one probe
     // after an import) reads its own time, and a test the list has no time for reads as a dash.
@@ -88,33 +132,22 @@ internal fun RvNodeDetail(
     // Only a test the user picked is kept; with none picked, or one the history no longer has, the latest is shown.
     var choice by rememberSaveable(node.id) { mutableIntStateOf(NONE_PICKED) }
     val picked = choice.takeIf { it in node.history.indices } ?: node.history.lastIndex
-    RvScrollPage(
-        node.name,
-        insets,
-        onBack = onBack,
-        overlay = { Actions(current, canUse, onUse, onTest, insets, Modifier.align(Alignment.BottomCenter)) },
-        // The floating actions' room under the last card (S7-17, N05): the gap, the companion, and its 16 dp over the inset.
-        end = RvPageEnd.Inset(RvSpace.gutter + RvSize.roundButton + RvSpace.gutter),
-    ) { titleBlock ->
-        Header(node, current, titleBlock, insets, score?.detailMark(node.id))
-        RvGutter(banner = banner) {
-            HistoryCard(node, times, picked) { choice = it }
-        }
-        RvSectionTitle(stringResource(R.string.rv_nodes_details), Modifier.padding(horizontal = RvSpace.gutter))
-        RvGutter { StatsCard(node, times.lastOrNull() ?: RV_NO_VALUE) }
-        reason?.let { RvFootnote(it) }
+    Header(node, current, titleBlock, insets, score?.detailMark(node.id))
+    RvGutter(banner = banner) {
+        HistoryCard(node, times, picked) { choice = it }
     }
+    RvSectionTitle(stringResource(R.string.rv_nodes_details), Modifier.padding(horizontal = RvSpace.gutter))
+    RvGutter { StatsCard(node, times.lastOrNull() ?: RV_NO_VALUE) }
+    reason?.let { RvFootnote(it) }
 }
 
 /**
- * A node's page before the catalog is read, as after process death (the page knows only the node's id): the head's
- * flag, name and `協定 / 地區` as bars, 延遲紀錄's figure, time and chart, then 詳細資料's labels over their values' bars, each
- * in the bounds of what replaces it (decision 2026-11-24 15:17). The status chips and the floating actions come with the
- * node.
+ * The node's page before the catalog is read: the head's flag, name and `協定 / 地區` as bars, 延遲紀錄's figure, time
+ * and chart, then 詳細資料's labels over their values' bars, each in the bounds of what replaces it (decision 2026-11-24
+ * 15:17). The status chips and the floating actions come with the node.
  */
 @Composable
-internal fun RvNodeDetailSkeleton(onBack: () -> Unit, failure: RvNotice? = null) {
-    val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
+private fun DetailSkeleton(insets: WindowInsets) {
     val labels = listOf(
         stringResource(R.string.rv_nodes_protocol),
         stringResource(R.string.rv_nodes_server),
@@ -126,13 +159,7 @@ internal fun RvNodeDetailSkeleton(onBack: () -> Unit, failure: RvNotice? = null)
         stringResource(R.string.rv_nodes_last_test),
     )
     val time = rememberRvFormat().time(0L)
-    val title = if (failure == null) "" else stringResource(R.string.rv_nodes_details)
-    RvScrollPage(title, insets, onBack = onBack, end = RvPageEnd.Inset(RvSpace.gutter + RvSize.roundButton + RvSpace.gutter)) { titleBlock ->
-        if (failure != null) {
-            RvPageHeader(title, titleBlock, insets)
-            RvGutter(banner = failure) {}
-            return@RvScrollPage
-        }
+    Column(Modifier.fillMaxWidth()) {
         RvSkeletonPageHeader(insets, mark = RvSize.headerDisc, title = RvSkeletonText.Figures, caption = RvSkeletonText.Mixed)
         RvGutter {
             RvSkeletonCard {
@@ -153,23 +180,14 @@ internal fun RvNodeDetailSkeleton(onBack: () -> Unit, failure: RvNotice? = null)
 
 /**
  * The flag over the name, `協定 / 地區`, and the chips that apply: in use, a Score group's choice ([scoreMark], the same
- * chip in the same green), and a latency over the good range.
+ * chip in the same green), and a latency over the good range. The chips' row stands where the header's control row
+ * would, in its gaps, and folds in and out with them as rows do, so the cards under it move rather than jump; a change
+ * of which chips apply fades through in place.
  */
 @Composable
 private fun Header(node: RvNode, current: Boolean, titleBlock: Modifier, insets: WindowInsets, scoreMark: String?) {
     val high = latencyColor(node.latencyMs).let { it == Rv.colors.fair || it == Rv.colors.slow }
-    val chips: (@Composable () -> Unit)? = if (current || high || scoreMark != null) {
-        {
-            // Chips that do not fit one line (two at fs200) wrap, the same gap between lines as between chips.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(RvSpace.tight * 2), verticalArrangement = Arrangement.spacedBy(RvSpace.tight * 2)) {
-                if (current) RvStatusChip(R.drawable.rv_nodes_ic_check_circle, stringResource(R.string.rv_nodes_in_use), Rv.colors.selected)
-                if (scoreMark != null) RvStatusChip(R.drawable.rv_nodes_ic_check_circle, scoreMark, Rv.colors.selected)
-                if (high) RvStatusChip(R.drawable.rv_nodes_ic_warning, stringResource(R.string.rv_nodes_latency_high), latencyColor(node.latencyMs))
-            }
-        }
-    } else {
-        null
-    }
+    val chips = NodeChips(current, scoreMark, high)
     RvPageHeader(
         node.name,
         titleBlock,
@@ -177,8 +195,32 @@ private fun Header(node: RvNode, current: Boolean, titleBlock: Modifier, insets:
         // The flag of the row this page was opened from grows into this one (rule 4).
         mark = { RvFlag(node.place.flag, RvSize.headerDisc, Modifier.rvSharedFlag(node.id)) },
         caption = { RvCaption(rvNodeLine(node.protocol, stringResource(node.place.label))) },
-        control = chips,
     )
+    // The header's gap without a control row is the control row's upper gap, so only the row and its lower gap fold.
+    RvItems(if (chips.any) listOf(chips) else emptyList(), { CHIPS }) { shown ->
+        Column(Modifier.fillMaxWidth()) {
+            Box(Modifier.padding(horizontal = RvSpace.gutter).testTag(RvPart.CONTROL)) {
+                RvFadeThrough(shown, "chips", alignment = Alignment.TopStart) { Chips(it, node.latencyMs) }
+            }
+            Spacer(Modifier.height(RvSpace.controlGap))
+        }
+    }
+}
+
+/** Which status chips a node's head shows. */
+@Immutable
+private data class NodeChips(val current: Boolean, val scoreMark: String?, val high: Boolean) {
+    val any: Boolean get() = current || high || scoreMark != null
+}
+
+/** The chips; those that do not fit one line (two at fs200) wrap, the same gap between lines as between chips. */
+@Composable
+private fun Chips(chips: NodeChips, latencyMs: Int?) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(RvSpace.tight * 2), verticalArrangement = Arrangement.spacedBy(RvSpace.tight * 2)) {
+        if (chips.current) RvStatusChip(R.drawable.rv_nodes_ic_check_circle, stringResource(R.string.rv_nodes_in_use), Rv.colors.selected)
+        if (chips.scoreMark != null) RvStatusChip(R.drawable.rv_nodes_ic_check_circle, chips.scoreMark, Rv.colors.selected)
+        if (chips.high) RvStatusChip(R.drawable.rv_nodes_ic_warning, stringResource(R.string.rv_nodes_latency_high), latencyColor(latencyMs))
+    }
 }
 
 /** 延遲紀錄: the header, the picked test's latency over its time and the median (a dash with no test), and the dot chart. */
@@ -227,8 +269,8 @@ private fun StatsCard(node: RvNode, lastTest: String) {
 
 /** The floating actions, with no scrim: the page reserves their room, so the cards scroll under them (S7-17, N05). */
 @Composable
-private fun Actions(current: Boolean, canUse: Boolean, onUse: () -> Unit, onTest: () -> Unit, insets: WindowInsets, modifier: Modifier) {
-    Column(modifier.fillMaxWidth().padding(horizontal = RvSpace.gutter)) {
+private fun Actions(current: Boolean, canUse: Boolean, onUse: () -> Unit, onTest: () -> Unit, insets: WindowInsets) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = RvSpace.gutter)) {
         RvFloatingActions(
             stringResource(if (current) R.string.rv_nodes_in_use else R.string.rv_nodes_use),
             onUse,
@@ -243,6 +285,9 @@ private fun Actions(current: Boolean, canUse: Boolean, onUse: () -> Unit, onTest
 }
 
 private const val TLS = "TLS"
+
+/** The one key of the chips' row. */
+private const val CHIPS = "chips"
 
 /** No test picked by the user: the chart marks the latest. */
 private const val NONE_PICKED = -1
