@@ -39,6 +39,7 @@ import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvText
+import dev.doona.android.designsystem.rv.RvValueFade
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.designsystem.rv.rvShownName
@@ -126,8 +127,8 @@ private fun StatsCard(connection: RvConnection, nowEpochMs: Long) {
         RvStatRow(stringResource(R.string.rv_nodes_protocol), if (connection.udp) UDP else TCP)
         RvStatRow(stringResource(R.string.rv_conn_started), connection.startedAtEpochMs?.let(format::clock) ?: RV_NO_VALUE)
         RvStatRow(stringResource(R.string.rv_conn_age), connection.startedAtEpochMs?.let { rvAge((nowEpochMs - it) / MS_PER_SECOND) } ?: RV_NO_VALUE)
-        RvStatRow(stringResource(R.string.rv_downloaded), format.bytes(connection.downBytes?.wide()).toString())
-        RvStatRow(stringResource(R.string.rv_uploaded), format.bytes(connection.upBytes?.wide()).toString())
+        RvStatRow(stringResource(R.string.rv_downloaded), format.bytes(connection.downBytes?.wide()).toString(), fades = true)
+        RvStatRow(stringResource(R.string.rv_uploaded), format.bytes(connection.upBytes?.wide()).toString(), fades = true)
     }
 }
 

@@ -1,9 +1,13 @@
 package dev.doona.android.designsystem.rv
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Indication
@@ -31,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -469,16 +474,22 @@ private val SEE_ALL = listOf(Unit)
  * ([RvText]'s `keepWords`: a host, a node's or a subscription's name). [spoken] is what a screen reader says for the
  * whole row, label included, when the row does not show all of it, such as the direction a figure is for
  * (q-a11y-wording); without it the label and the value are read. A row merged with a description of its own would
- * still be read part by part, so a spoken row stands in for its parts.
+ * still be read part by part, so a spoken row stands in for its parts. A total that grows while it is read ([fades], such as
+ * a connection's bytes) cross-fades to each new figure shown ([RvValueFade]); a value that counts time does not.
  */
 @Composable
-internal fun RvStatRow(label: String, value: String, valueKeepWords: Boolean = true, spoken: String? = null) {
+internal fun RvStatRow(label: String, value: String, valueKeepWords: Boolean = true, spoken: String? = null, fades: Boolean = false) {
     // Laid out once more when the value moves under the label, as RvText's cut is: its lines then start on the edge.
     var stacked by remember(label, value) { mutableStateOf(false) }
     Layout(
         {
             RvText(label, Rv.type.statLabel, color = Rv.colors.textSecondary, maxLines = RV_ROW_TITLE_LINES)
-            RvText(value, Rv.type.stat, align = if (stacked) TextAlign.Start else TextAlign.End, maxLines = Int.MAX_VALUE, keepWords = valueKeepWords)
+            val align = if (stacked) TextAlign.Start else TextAlign.End
+            if (fades) {
+                RvValueFade(value, if (stacked) Alignment.TopStart else Alignment.TopEnd) { RvText(it, Rv.type.stat, align = align, maxLines = Int.MAX_VALUE, keepWords = valueKeepWords) }
+            } else {
+                RvText(value, Rv.type.stat, align = align, maxLines = Int.MAX_VALUE, keepWords = valueKeepWords)
+            }
         },
         // One stop either way: the label and the value, or what [spoken] says in their place.
         (if (spoken == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clearAndSetSemantics { contentDescription = spoken })
@@ -506,6 +517,30 @@ internal fun RvStatRow(label: String, value: String, valueKeepWords: Boolean = t
                 labelLine.place(0, top)
                 valueLine.place(0, top + labelLine.height)
             }
+        }
+    }
+}
+
+/**
+ * Cross-fades [value], as shown, in [RvMotion.FADE_MS] when it changes, the old and the new at [alignment] in the room the
+ * wider takes; at animator scale 0 at once. [keyOf] says what counts as a change: by default the value, so the same figure
+ * shown again does not fade; a new value under the same key is drawn in place. A screen reader hears only the new one.
+ * Animations turned off midway, it lands on the new value.
+ */
+@Composable
+internal fun <T> RvValueFade(value: T, alignment: Alignment, modifier: Modifier = Modifier, keyOf: (T) -> Any? = { it }, content: @Composable (T) -> Unit) {
+    val motion = Rv.motion
+    // Keyed on the scale, so a fade under way when animations are turned off lands on the new value at once.
+    key(motion.instant) {
+        AnimatedContent(
+            value,
+            modifier,
+            transitionSpec = { ContentTransform(fadeIn(motion.tween(RvMotion.FADE_MS)), fadeOut(motion.tween(RvMotion.FADE_MS)), sizeTransform = null) },
+            contentAlignment = alignment,
+            label = "value",
+            contentKey = keyOf,
+        ) { shown ->
+            Box(if (keyOf(shown) == keyOf(value)) Modifier else Modifier.clearAndSetSemantics {}) { content(shown) }
         }
     }
 }

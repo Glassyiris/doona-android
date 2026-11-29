@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,6 +44,7 @@ import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.RvUsageChart
 import dev.doona.android.designsystem.rv.RvUsageLegend
 import dev.doona.android.designsystem.rv.RvUsageSize
+import dev.doona.android.designsystem.rv.RvValueFade
 import dev.doona.android.designsystem.rv.RvWorldMap
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.figure
@@ -88,7 +90,11 @@ internal fun RvSpentCard(state: RvStatsState) {
                 }
             }
             val share = Modifier.weight(RvStatsSize.SPENT_CHART_SHARE).testTag(RV_SPENT_CHART).fillMaxHeight().padding(top = RvSpace.rowPadding, end = RvSpace.rowPadding)
-            if (period == null) RvUsageChart(day, state.nowHour, share) else RvUsageChart(day, period.now, share, period.slots, gridEvery(period.slots))
+            // Another range's chart cross-fades over the last one where it stands; new hours of the same range draw in place.
+            val chart = if (period == null) Triple(day, state.nowHour, HOURS) else Triple(day, period.now, period.slots)
+            RvValueFade(chart, Alignment.Center, share, keyOf = { it.third }) { (shown, now, slots) ->
+                RvUsageChart(shown, now, Modifier.fillMaxSize(), slots, gridEvery(slots))
+            }
         }
         Spacer(Modifier.height(RvUsageSize.chartAboveLegend))
         RvUsageLegend(day, cardBody)
@@ -123,12 +129,14 @@ internal fun RvDayTileCard(tile: RvDayTile, modifier: Modifier = Modifier) {
         RvCardHeader(tile.label, tag = tile.tag)
         Column(Modifier.weight(1f).then(cardBody)) {
             RvStatsFigure(tile.figure, Rv.type.tileValue, Rv.type.tileUnit)
-            val hours = tile.hours
             Spacer(Modifier.weight(1f))
-            when {
-                hours == null -> RvEmptyChart(stringResource(R.string.rv_stats_no_data), Modifier.height(RvStatsSize.bars), tile.slots)
-                hours.all { it == 0L } -> RvEmptyChart(tile.quiet, Modifier.height(RvStatsSize.bars), tile.slots)
-                else -> RvBarChart(hours, tile.color, slots = tile.slots)
+            // Another range's bars cross-fade over the last ones; the hours of the same range, or their first read, draw in place.
+            RvValueFade(Triple(tile.hours, tile.slots, tile.quiet), Alignment.BottomCenter, keyOf = { it.second }) { (hours, slots, quiet) ->
+                when {
+                    hours == null -> RvEmptyChart(stringResource(R.string.rv_stats_no_data), Modifier.height(RvStatsSize.bars), slots)
+                    hours.all { it == 0L } -> RvEmptyChart(quiet, Modifier.height(RvStatsSize.bars), slots)
+                    else -> RvBarChart(hours, tile.color, slots = slots)
+                }
             }
         }
     }

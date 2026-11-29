@@ -6,6 +6,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -104,6 +107,14 @@ internal fun rememberRvFormat(): RvFormat {
 internal fun RvTileRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(RvSpace.tileGap), content = content)
 }
+
+/**
+ * How paged tiles ([pager]) settle when let go: the library's gesture spring over [RvMotion.SLIDE_MS], no overshoot, at
+ * once with animations off.
+ */
+@Composable
+internal fun rvTileFling(pager: PagerState): TargetedFlingBehavior =
+    PagerDefaults.flingBehavior(pager, snapAnimationSpec = Rv.motion.settle(RvMotion.SLIDE_MS, RvMotion.REST_PX))
 
 /**
  * One of Revolut's crypto home tiles, square as they are: [caption] at the top start, [icon] in the series' tinted 20 dp
@@ -231,7 +242,8 @@ internal const val RV_CHART = "rv-chart"
  * pill under the bottom. The live point at the end carries a soft halo. A missing sample (NaN) breaks the line. A finger
  * on the chart moves [scrub] to the second under it, shows a line in the series' colour and a dot there and hides the
  * pills; lifting it calls [onScrub] with null, and [onHold] is true while it is down. The scrub ticks as it reaches the peak sample or either end (G5). A new
- * [range] cross-fades from the old series to the new one while the axis moves to the new peak, with no placeholder.
+ * [set] (another range or direction; the samples that follow are the same set) cross-fades from the old series to the new
+ * one while the axis moves to the new peak, with no placeholder.
  * With fewer than two known samples the grid stays alone, with the [empty] line on it when one is given.
  */
 @Composable
@@ -243,7 +255,7 @@ internal fun RvDetailChart(
     onScrub: (Int?) -> Unit,
     onHold: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    range: Int = 0,
+    set: Any = 0,
     empty: String? = null,
 ) {
     val colors = Rv.colors
@@ -256,7 +268,7 @@ internal fun RvDetailChart(
         held = if (down) RvGlide(moving.lead, moving.shift) { true }.also { it.drawnShift() } else null
         onHold(down)
     }
-    val change = rememberRangeChange(values, range)
+    val change = rememberRangeChange(values, set, series)
     val stats = remember(values) { chartStats(values) }
     val previous = remember(change) { change.before?.let(::chartStats) }
     val haptics = LocalHapticFeedback.current
@@ -305,7 +317,9 @@ internal fun RvDetailChart(
             hairlineGrid(colors.grid, RvChartSize.detail.toPx())
             val top = if (change.moving) change.top.value else (stats?.third ?: 0f) * RvChartSize.DETAIL_HEADROOM
             val fade = change.fade.value
-            change.before?.takeIf { scrub == null && values.isNotEmpty() && fade < 1f }?.let { detailSeries(it, previous, ink, top, AT_REST, 1f - fade, null) }
+            // The series fading out keeps its own colours: another direction's are not this one's.
+            val gone = if (change.series == series) ink else DetailInk(change.series, colors, ink.pill, ink.pillStyle, ink.measurer, label)
+            change.before?.takeIf { scrub == null && values.isNotEmpty() && fade < 1f }?.let { detailSeries(it, previous, gone, top, AT_REST, 1f - fade, null) }
             detailSeries(values, stats, ink, top, glide, fade, scrub)
         }
         if (empty != null && stats == null) RvEmptyChartLine(empty, Modifier.fillMaxWidth().height(RvChartSize.detail))
@@ -380,30 +394,32 @@ private fun axisTop(values: List<Float>): Float = (values.maxOfOrNull { if (it.i
 private val AT_REST = RvGlide(null, Animatable(0f))
 
 /**
- * A change of range on the detail chart (G5): the series shown [before] fades out as the new one fades in ([fade], 0 to
+ * A change of range or direction on the detail chart (G5): the series shown [before] fades out as the new one fades in ([fade], 0 to
  * 1 over [RvMotion.FADE_MS]), and the axis's [top] moves from where it was to the new series' over [RvMotion.MOVE_MS],
- * [moving] until it is there. With nothing before (the first range shown, or at animator scale 0) it is at rest at once.
+ * [moving] until it is there, the series before in its own [series] colours. With nothing before (the first range shown,
+ * or at animator scale 0) it is at rest at once.
  */
-private class RangeChange(val before: List<Float>?, from: Float) {
+private class RangeChange(val before: List<Float>?, from: Float, val series: RvSeries) {
     val fade = Animatable(if (before == null) 1f else 0f)
     val top = Animatable(from)
     var moving by mutableStateOf(before != null)
 }
 
-/** The series last shown and the change that showed it, carried from one range to the next. */
-private class RangeHeld(var values: List<Float>? = null, var change: RangeChange? = null)
+/** The series last shown and the change that showed it, carried from one set to the next. */
+private class RangeHeld(var values: List<Float>? = null, var change: RangeChange? = null, var series: RvSeries? = null)
 
 @Composable
-private fun rememberRangeChange(values: List<Float>, range: Int): RangeChange {
+private fun rememberRangeChange(values: List<Float>, set: Any, series: RvSeries): RangeChange {
     val motion = Rv.motion
     val held = remember { RangeHeld() }
-    val change = remember(range) {
+    val change = remember(set) {
         val before = held.values?.takeIf { !motion.instant }
         // A change caught on its way moves the axis on from where it is.
         val from = held.change?.takeIf { it.moving }?.top?.value ?: before?.let(::axisTop) ?: 0f
-        RangeChange(before, from).also { held.change = it }
+        RangeChange(before, from, held.series ?: series).also { held.change = it }
     }
     held.values = values
+    held.series = series
     LaunchedEffect(change) {
         if (change.before == null) return@LaunchedEffect
         launch { change.fade.animateTo(1f, motion.tween(RvMotion.FADE_MS, LinearEasing)) }

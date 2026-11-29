@@ -25,6 +25,7 @@ import dev.doona.android.designsystem.rv.RvChipPick
 import dev.doona.android.designsystem.rv.RvFigure
 import dev.doona.android.designsystem.rv.RvFilterChipRow
 import dev.doona.android.designsystem.rv.RvGutter
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvMenuItem
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageHeader
@@ -35,6 +36,7 @@ import dev.doona.android.designsystem.rv.RvStatsDots
 import dev.doona.android.designsystem.rv.RvStatsSpace
 import dev.doona.android.designsystem.rv.figure
 import dev.doona.android.designsystem.rv.rememberRvFormat
+import dev.doona.android.designsystem.rv.rvTileFling
 import java.text.NumberFormat
 
 /**
@@ -69,8 +71,16 @@ internal fun RvStatsScreen(
         RvGutter {
             RvQuotaCard(state.shownSubscriptions, state.nowEpochMs)
             RvNodeMapCard(state)
-            RvLatencyCard(state)
-            state.score?.let { RvScoreStatsCard(it) }
+            Column {
+                RvLatencyCard(state)
+                // A Score group read later, or gone, grows or shrinks its card with the gap above it, as a list's row does.
+                RvItems(listOfNotNull(state.score), key = { SCORE }) { score ->
+                    Column {
+                        Spacer(Modifier.height(RvSpace.cardGap))
+                        RvScoreStatsCard(score)
+                    }
+                }
+            }
             RvSplitCard(state.split, splitScope(state))
             RvToolsCard(state, onTestAll, onUpdateAll, onExport)
         }
@@ -131,6 +141,7 @@ private fun DayTiles(state: RvStatsState) {
                 pageSize = PageSize.Fixed(width),
                 pageSpacing = RvSpace.tileGap,
                 verticalAlignment = Alignment.Top,
+                flingBehavior = rvTileFling(pager),
             ) { page -> RvDayTileCard(tiles[page]) }
             Spacer(Modifier.height(RvStatsSpace.dotsGap))
             RvStatsDots(tiles.size, pager.currentPage)
@@ -149,3 +160,6 @@ private fun splitScope(state: RvStatsState): List<String> = listOfNotNull(
     stringResource(R.string.rv_stats_today).takeIf { state.daily && state.period != null },
     stringResource(R.string.rv_stats_all_subscriptions).takeIf { state.subscriptionId != null },
 )
+
+/** The key of 綜合評分's card, the one item that comes and goes under 延遲分布. */
+private const val SCORE = "score"

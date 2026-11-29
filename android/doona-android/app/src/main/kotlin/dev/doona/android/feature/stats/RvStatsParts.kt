@@ -21,16 +21,22 @@ import dev.doona.android.designsystem.rv.RvDeltaTriangle
 import dev.doona.android.designsystem.rv.RvFigure
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvSpanText
+import dev.doona.android.designsystem.rv.RvValueFade
 import dev.doona.android.designsystem.rv.scripted
 
-/** A card's figure: the number in [style], its unit in [unitStyle] on the same baseline. */
+/**
+ * A card's figure: the number in [style], its unit in [unitStyle] on the same baseline. A new figure shown (the bytes as
+ * they grow, another range's) cross-fades over the old one ([RvValueFade]).
+ */
 @Composable
 internal fun RvStatsFigure(figure: RvFigure, style: TextStyle = Rv.type.cardValue, unitStyle: TextStyle = Rv.type.cardUnit) {
-    val text = buildAnnotatedString {
-        append(scripted(figure.whole))
-        withStyle(unitStyle.toSpanStyle()) { append(scripted(figure.unit)) }
+    RvValueFade(figure.whole to figure.unit, Alignment.TopStart) { (whole, unit) ->
+        val text = buildAnnotatedString {
+            append(scripted(whole))
+            withStyle(unitStyle.toSpanStyle()) { append(scripted(unit)) }
+        }
+        RvSpanText(text, style.copy(color = Rv.colors.text), maxLines = 1)
     }
-    RvSpanText(text, style.copy(color = Rv.colors.text), maxLines = 1)
 }
 
 /** Revolut's delta: a filled triangle and the change in [color], then what it compares with in secondary ink. */

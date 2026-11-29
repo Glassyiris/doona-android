@@ -50,7 +50,7 @@ import dev.doona.android.honk.wide
  * range's chart full-bleed; the range chips (no chart tools: the owner removed them for v0.1, 2026-11-23 21:35); and the
  * connection's figures in a Key stats card. A finger on the chart shows that point in the hero until it lifts. The
  * direction and the range are kept across a rotation; the page reports the range with [onRange] and draws [state]'s
- * chart, which keeps the last one until the range's read arrives, and a new range cross-fades the chart (G5). With no
+ * chart, which keeps the last one until the range's read arrives, and a new range or direction cross-fades the chart (G5). With no
  * chart read the chart's grid says 尚無資料, as 統計's empty charts do; with no session the card shows a dash for each
  * figure. [initialScrub] starts the page scrubbed to that point, as the scrubbed golden shows it.
  */
@@ -86,7 +86,8 @@ internal fun RvTrafficScreen(state: RvTrafficState, onRange: (Int) -> Unit, onBa
                 Hero(if (at == null) glided else sample?.let { format.liveRate(it) } ?: RvAmount(RV_NO_VALUE, ""), at, upload)
             }
             Spacer(Modifier.height(RvSpace.chartGap))
-            key(upload, state.sessionStart) {
+            // A new session starts the chart afresh; the other direction, as another range, cross-fades on the same chart.
+            key(state.sessionStart) {
                 RvDetailChart(
                     values,
                     if (upload) Rv.colors.up else Rv.colors.down,
@@ -95,7 +96,7 @@ internal fun RvTrafficScreen(state: RvTrafficState, onRange: (Int) -> Unit, onBa
                     onScrub = { selectedTime = it?.let(timeAt) },
                     onHold = { held = if (it) chart else null },
                     modifier = if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken },
-                    range = chart?.range ?: range,
+                    set = (chart?.range ?: range) to upload,
                     empty = stringResource(R.string.rv_stats_no_data),
                 )
             }
@@ -140,8 +141,8 @@ private fun ConnectionCard(session: RvTrafficSession?, range: Int, upload: Boole
         DirectedRow(stringResource(R.string.rv_stat_peak, stringResource(RANGES[range])), peak?.let { format.rate(it.wide().toBigDecimal()).toString() }, upload)
         val average = if (upload) session?.averageUp else session?.averageDown
         DirectedRow(stringResource(R.string.rv_stat_average), average?.let { format.rate(it).toString() }, upload)
-        RvStatRow(stringResource(R.string.rv_downloaded), format.bytes(session?.downTotal?.wide()).toString())
-        RvStatRow(stringResource(R.string.rv_uploaded), format.bytes(session?.upTotal?.wide()).toString())
+        RvStatRow(stringResource(R.string.rv_downloaded), format.bytes(session?.downTotal?.wide()).toString(), fades = true)
+        RvStatRow(stringResource(R.string.rv_uploaded), format.bytes(session?.upTotal?.wide()).toString(), fades = true)
         val duration = session?.let { format.duration(it.seconds) }
         RvStatRow(stringResource(R.string.rv_connected_for), duration?.let { stringResource(R.string.rv_duration, it.hours, it.minutes) } ?: RV_NO_VALUE)
     }

@@ -1,10 +1,6 @@
 package dev.doona.android.feature.connections
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +60,7 @@ import dev.doona.android.designsystem.rv.RvSkeletonRow
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvTabHeader
 import dev.doona.android.designsystem.rv.RvText
+import dev.doona.android.designsystem.rv.RvValueFade
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.designsystem.rv.rvSkeletonRowsToFill
@@ -300,21 +297,6 @@ internal fun RvConnectionRow(connection: RvConnection, nowEpochMs: Long, onClick
             RvText(age, Rv.type.rowSub, color = Rv.colors.textSecondary, align = TextAlign.End)
         }
     }
-}
-
-/**
- * Cross-fades [value], a figure as shown, in [RvMotion.FADE_MS] when it changes (a byte-level change shown alike does not
- * fade), the old and the new at [alignment] in the room the wider takes, as 活動's day usage does; at animator scale 0 at once.
- */
-@Composable
-internal fun <T> RvValueFade(value: T, alignment: Alignment, content: @Composable (T) -> Unit) {
-    val motion = Rv.motion
-    AnimatedContent(
-        value,
-        transitionSpec = { ContentTransform(fadeIn(motion.tween(RvMotion.FADE_MS)), fadeOut(motion.tween(RvMotion.FADE_MS)), sizeTransform = null) },
-        contentAlignment = alignment,
-        label = "value",
-    ) { content(it) }
 }
 
 /** How long a connection has been open: seconds under a minute, minutes under an hour, then hours and minutes. */

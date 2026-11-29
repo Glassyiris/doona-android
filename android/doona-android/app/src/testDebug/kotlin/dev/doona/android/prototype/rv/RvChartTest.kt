@@ -94,7 +94,7 @@ class RvChartTest {
     }
 
     @Test
-    fun switchingDirectionDiscardsAnUnfinishedRangeFade() {
+    fun switchingDirectionDuringARangeFadeFadesOnToTheNewDirectionAlone() {
         traffic()
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText(rvText(R.string.rv_range_1h)).performClick()
@@ -103,7 +103,11 @@ class RvChartTest {
         compose.mainClock.advanceTimeByFrame()
         val switched = chart()
         compose.mainClock.advanceTimeBy(RvMotion.MOVE_MS * 2L)
-        assertTrue("no download curve remains after switching to upload", switched.sameAs(chart()))
+        val ended = chart()
+        // Another direction is a new data set, as another range is (m-38): it fades over the chart as it stood.
+        assertFalse("the switch fades from the download curve", switched.sameAs(ended))
+        compose.mainClock.advanceTimeBy(RvMotion.MOVE_MS * 2L)
+        assertTrue("then only the upload curve stays, at rest", ended.sameAs(chart()))
     }
 
     private fun traffic() = compose.setContent {
