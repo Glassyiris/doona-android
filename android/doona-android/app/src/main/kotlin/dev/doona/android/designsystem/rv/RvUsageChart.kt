@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import dev.doona.android.R
 import dev.doona.android.feature.model.RvDay
@@ -47,7 +48,7 @@ internal fun RvUsageLegend(day: RvDay?, modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun RvLegendItem(color: Color, text: String, modifier: Modifier = Modifier, ink: Color = Rv.colors.textSecondary, end: String? = null) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(RvUsageSize.legendSquare).background(color))
         Spacer(Modifier.width(RvUsageSize.legendGap))
         RvText(text, Rv.type.tileCaption, if (end != null) Modifier.weight(1f) else Modifier, color = ink)

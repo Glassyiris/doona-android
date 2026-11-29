@@ -36,6 +36,7 @@ class RvSheetSemanticsTest {
             RvTheme(seedColorScheme(Seed.Cyan.argb, false), false) { RvSheetLayout({ 1f }, {}, title) {} }
         }
         compose.onAllNodes(clickLabelled("關閉")).assertCountEquals(1)
+        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("關閉"))).assertCountEquals(1)
         compose.onAllNodes(clickLabelled(title)).assertCountEquals(0)
         compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).assertCountEquals(1)
     }

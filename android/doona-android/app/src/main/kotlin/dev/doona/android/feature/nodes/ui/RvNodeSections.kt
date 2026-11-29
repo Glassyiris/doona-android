@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntSize
@@ -203,10 +204,9 @@ internal fun RvNodePickRow(
     pickInMenu: Boolean = true,
 ) {
     val inUse = stringResource(R.string.rv_nodes_in_use)
-    val details = stringResource(R.string.rv_nodes_details)
     // A node no member of the main group carries cannot be picked: its row is faded and a tap picks nothing.
     val canPick = !pickInMenu || LocalRvRowActions.current.canPick(node.id)
-    val fade = if (canPick) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }
+    val fade = if (canPick) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }.semantics { disabled() }
     // Each row is a layer of its own: a row composed after the others records itself, not the whole card again.
     RvMenuAnchor(rvNodeMenu(node, current, onPick.takeIf { pickInMenu }, onDetail), Modifier.graphicsLayer {}) { menu, actions ->
         RvRow(
@@ -217,13 +217,14 @@ internal fun RvNodePickRow(
             onClick = { if (canPick) onPick(node.id) },
             onLongClick = menu ?: { onDetail(node.id) },
             titleKeepWords = false,
-        ) { RvNodeTrailing(node, order, details, onDetail) }
+        ) { RvNodeTrailing(node, order, onDetail) }
     }
 }
 
 /** The row's latency and change, then the info mark that opens the node's page, on the latency's line ([RvRowEnd]). */
 @Composable
-internal fun RvNodeTrailing(node: RvNode, order: Int, details: String, onDetail: (String) -> Unit) {
+internal fun RvNodeTrailing(node: RvNode, order: Int, onDetail: (String) -> Unit) {
+    val details = stringResource(R.string.rv_nodes_details_of, rvNodeTitle(node))
     RvRowEnd({ RvLatencyChange(node.latencyMs, node.changeMs, node.timedOut, order, node.id) }) {
         RvEndMark(R.drawable.rv_sym_info, details) { onDetail(node.id) }
     }

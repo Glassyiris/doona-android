@@ -225,10 +225,11 @@ private fun TopCard(top: List<RvNode>, current: Set<String>, steadiest: Boolean,
 /** One of 'Top movers': the flag (badged when [current]), the short name and the latency in its quality's hue. */
 @Composable
 private fun TopNode(node: RvNode, current: Boolean, onOpen: (String) -> Unit, modifier: Modifier) {
+    val inUse = stringResource(R.string.rv_nodes_in_use)
     Column(
         modifier
             .rvPress(RoundedCornerShape(Rv.highlightRadius), Role.Button, { onOpen(node.id) })
-            .semantics(mergeDescendants = true) {}
+            .semantics(mergeDescendants = true) { if (current) stateDescription = inUse }
             .padding(vertical = RvSpace.tight),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

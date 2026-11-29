@@ -87,6 +87,7 @@
     <string name="rv_nodes_history">Latency history</string>
     <string name="rv_nodes_median">Median %1$s</string>
     <string name="rv_nodes_details">Node details</string>
+    <string name="rv_nodes_details_of">%1$s details</string>
     <string name="rv_nodes_protocol">Protocol</string>
     <string name="rv_nodes_server">Server</string>
     <string name="rv_nodes_port">Port</string>

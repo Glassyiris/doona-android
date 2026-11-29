@@ -83,6 +83,7 @@
     <string name="rv_nodes_history">延迟记录</string>
     <string name="rv_nodes_median">中位数 %1$s</string>
     <string name="rv_nodes_details">节点信息</string>
+    <string name="rv_nodes_details_of">%1$s 的节点信息</string>
     <string name="rv_nodes_protocol">协议</string>
     <string name="rv_nodes_server">服务器</string>
     <string name="rv_nodes_port">端口</string>

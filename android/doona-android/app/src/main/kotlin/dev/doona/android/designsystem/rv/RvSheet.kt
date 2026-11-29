@@ -40,6 +40,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -127,7 +129,8 @@ internal fun RvSheetLayout(progress: () -> Float, onDismiss: () -> Unit, label: 
                 // D-pad never stops here, so Tab starts on the sheet's own controls and back closes it. The
                 // scrim is the one clickable of the library without the focus outline (q-a11y-focus): it takes no focus.
                 .focusProperties { canFocus = false }
-                .clickable(interactionSource = null, indication = null, onClickLabel = dismiss, role = Role.Button, onClick = onDismiss),
+                .clickable(interactionSource = null, indication = null, onClickLabel = dismiss, role = Role.Button, onClick = onDismiss)
+                .semantics { contentDescription = dismiss },
         )
         RvSheetPanel(
             Modifier
@@ -278,7 +281,7 @@ private fun SheetWords(title: String, body: String?, titleKeepWords: Boolean = t
     Spacer(Modifier.height(RvSheetSize.titleTop))
     // The words on the card-content line, as a card's rows set theirs.
     val text = Modifier.padding(horizontal = RvSpace.rowPadding)
-    RvText(title, Rv.type.section, text, maxLines = TITLE_LINES, keepWords = titleKeepWords)
+    RvText(title, Rv.type.section, text.semantics { heading() }, maxLines = TITLE_LINES, keepWords = titleKeepWords)
     body?.let {
         Spacer(Modifier.height(RvSheetSize.titleToBody))
         RvText(it, Rv.type.rowSub, text, color = Rv.colors.textSecondary, maxLines = BODY_LINES, keepWords = bodyKeepWords)

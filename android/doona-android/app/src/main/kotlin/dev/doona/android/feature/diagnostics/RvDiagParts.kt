@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.Rv
@@ -53,10 +55,12 @@ internal fun RvDiagPage(
 @Composable
 internal fun RvDiagSection(title: String) = RvSectionTitle(title, Modifier.padding(horizontal = RvSpace.gutter))
 
-/** A row that opens another page: its glyph, its label, an optional value under it, and the chevron; without [onClick] (doona has no such page yet) a plain row. */
+/** A row that opens another page: its glyph, its label, an optional value under it, and the chevron; without [onClick] (doona has no such page yet) a disabled row. */
 @Composable
 internal fun RvDiagNavRow(@DrawableRes icon: Int, title: String, subtitle: String? = null, modifier: Modifier = Modifier, onClick: (() -> Unit)?) {
-    RvRow({ RvIconDisc(icon) }, title, subtitle, modifier, onClick = onClick, trailing = onClick?.let { { RvChevron() } })
+    // Merged: a bare disabled() on a row that does not merge never reaches TalkBack.
+    val off = if (onClick == null) Modifier.semantics(mergeDescendants = true) { disabled() } else Modifier
+    RvRow({ RvIconDisc(icon) }, title, subtitle, modifier.then(off), onClick = onClick, trailing = onClick?.let { { RvChevron() } })
 }
 
 /** A row's value on its title's line, in the row's value type; [trouble] in the error hue. */
@@ -80,7 +84,7 @@ internal const val RV_UDP = "UDP"
 /** The bar's search capsule of a diagnostic page, faded: doona does not search honk's records yet. */
 @Composable
 internal fun RvDiagSearch(hint: String, glass: RvGlass, modifier: Modifier) {
-    RvSearchPill({}, modifier.graphicsLayer { alpha = RvAlpha.DISABLED }, glass, hint = hint)
+    RvSearchPill({}, modifier.graphicsLayer { alpha = RvAlpha.DISABLED }, glass, hint = hint, enabled = false)
 }
 
 /** A diagnostic page's two filter chips, disabled (the chip fades itself): doona does not filter honk's records yet. */
