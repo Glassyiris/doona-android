@@ -61,7 +61,7 @@ import dev.doona.android.feature.nodes.ui.rvNodeLine
  * the bar beside the back disc on scroll, its protocol and country under it, and the status chips that apply; 延遲紀錄 as the EPS dot chart of its last tests, the picked one's figure over
  * it; its share link's details as a Key stats card; and 設為目前節點 floating at the bottom as 'Get started', with a
  * round 測試延遲 beside it. A [banner] (a test that failed) sits over 延遲紀錄 in [RvGutter]'s slot. Without [canUse] (a
- * profile with no main group) the main action is disabled.
+ * profile with no main group, or a node no member of it carries) the main action is disabled.
  */
 @Composable
 internal fun RvNodeDetail(

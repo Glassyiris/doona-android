@@ -237,14 +237,20 @@ class NodesViewModelTest {
     fun aPickOfANodeThatASubgroupCarriesSelectsTheSubgroup() = runTest {
         val groups = listOf(
             group("g-HK", "HK", members = listOf("n-1" to "node"), tcp = sel("n-1")),
-            group("g-Main", "Main", members = listOf("g-HK" to "group", "n-2" to "node"), tcp = sel("n-2"), udp = sel("n-2")),
+            group("g-HK2", "HK2", members = listOf("n-1" to "node"), tcp = sel("n-1")),
+            group("g-Main", "Main", members = listOf("g-HK" to "group", "g-HK2" to "group", "n-2" to "node"), tcp = sel("n-2"), udp = sel("n-2")),
         )
-        val api = honk(groups = groups, fallback = "Main").apply { on("PUT", "/api/v1/groups/g-Main/selection", 200, HonkFixtures.SELECTED) }
+        val nodes = listOf(node("n-1", "Tokyo 01"), node("n-2", "Tokyo 02"), node("n-3", "Tokyo 03"))
+        val api = honk(nodes, groups, fallback = "Main").apply { on("PUT", "/api/v1/groups/g-Main/selection", 200, HonkFixtures.SELECTED) }
         val vm = collected(api)
+        // Two member groups end on n-1: each is its own row, and n-3, which no member carries, cannot be picked.
+        assertEquals(listOf("g-HK", "g-HK2"), vm.ui.value.state.main?.groups?.map { it.id })
+        assertEquals(setOf("n-1", "n-2"), vm.ui.value.state.carried)
         vm.pick("n-1")
+        vm.pick("g-HK2")
         vm.pick("n-2")
         val members = api.calls.filter { it.method == "PUT" }.map { Json.parseToJsonElement(it.body!!).jsonObject.getValue("member_id").jsonPrimitive.content }
-        assertEquals(listOf("g-HK", "n-2"), members)
+        assertEquals(listOf("g-HK", "g-HK2", "n-2"), members)
     }
 
     @Test

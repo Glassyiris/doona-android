@@ -99,7 +99,8 @@ internal const val RV_PICKER = "rv-picker"
  * Under the caption, 節點's 訂閱 and 排序 chips ([rvNodeChips], decision 2026-11-25 19:25) pick one subscription's
  * section (or 組態內's) and order every section's rows; the nodes of no subscription close the list under 組態內, in
  * every order. While the main group's networks are apart ([apply] not null) 套用到 stands over the list (14:37) and a
- * pick goes to its network; the node of each network is checked ([currentId], [alsoCurrent]).
+ * pick goes to its network; the node of each network is checked ([currentId], [alsoCurrent]). The main group's member
+ * groups ([memberGroups], the group page's card) stand over the sections, as on the group's page.
  */
 @Composable
 internal fun RvNodePicker(
@@ -122,6 +123,7 @@ internal fun RvNodePicker(
     onApply: (RvApplyTo) -> Unit = {},
     onAdd: () -> Unit = {},
     loading: Boolean = false,
+    memberGroups: (@Composable () -> Unit)? = null,
     onAddNode: (() -> Unit)?,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
@@ -169,15 +171,14 @@ internal fun RvNodePicker(
                     RvPageHeader(title, Modifier, insets, caption = caption?.let { line -> { RvCaption(line) } }, control = chips)
                     RvBannerSlot(banner)
                     if (loading && banner != null) return@Column
-                    ListStart(loading, empty, apply, onApply, onAdd, onAddNode, noMatch = query.isNotBlank() && matching.isEmpty())
+                    ListStart(loading, empty, apply, onApply, onAdd, onAddNode, noMatch = query.isNotBlank() && matching.isEmpty(), memberGroups)
                 }
                 var first = 0
                 sections.forEachIndexed { i, sub ->
                     val members = rvSectionOrder(scoped.filter { it.subscriptionId == (sub?.id ?: RV_INLINE) }, order, titles)
-                    val rows = RvRowsComposed(first, composed)
                     // Keyed by section, so each keeps its open state while the 訂閱 chip changes which are listed.
                     key(sub?.id ?: RV_INLINE) {
-                        RvNodeSection(sub, members, matching, labels, currentId, searching = query.isNotBlank(), onPick, onDetail, rows, nowEpochMs, section(2 + i), alsoCurrent = alsoCurrent, score = score)
+                        RvNodeSection(sub, members, matching, labels, currentId, searching = query.isNotBlank(), onPick, onDetail, RvRowsComposed(first, composed), nowEpochMs, section(2 + i), alsoCurrent = alsoCurrent, score = score)
                     }
                     first += 1 + members.size
                 }
@@ -197,11 +198,21 @@ internal fun RvNodePicker(
 
 /**
  * What stands over the picker's sections: before the catalog is read ([loading]) the list's skeleton; with no node
- * ([empty]) the empty state and its 新增訂閱 ([onAdd]); else 套用到 while the main group's networks are apart ([apply]).
- * A search that matches no node ([noMatch]) says so under the chips, where the list would start.
+ * ([empty]) the empty state and its 新增訂閱 ([onAdd]); else 套用到 while the main group's networks are apart ([apply]),
+ * then the main group's member groups ([memberGroups]). A search that matches no node ([noMatch]) says so under the
+ * chips, where the list would start.
  */
 @Composable
-private fun ListStart(loading: Boolean, empty: Boolean, apply: RvApplyTo?, onApply: (RvApplyTo) -> Unit, onAdd: () -> Unit, onAddNode: (() -> Unit)?, noMatch: Boolean) {
+private fun ListStart(
+    loading: Boolean,
+    empty: Boolean,
+    apply: RvApplyTo?,
+    onApply: (RvApplyTo) -> Unit,
+    onAdd: () -> Unit,
+    onAddNode: (() -> Unit)?,
+    noMatch: Boolean,
+    memberGroups: (@Composable () -> Unit)?,
+) {
     when {
         loading -> return RvNodeSectionSkeleton()
 
@@ -211,6 +222,10 @@ private fun ListStart(loading: Boolean, empty: Boolean, apply: RvApplyTo?, onApp
             RvGutter { RvApplyCard(apply, onApply) }
             Spacer(Modifier.height(RvSpace.cardGap))
         }
+    }
+    if (!empty && memberGroups != null) {
+        RvGutter { memberGroups() }
+        Spacer(Modifier.height(RvSpace.cardGap))
     }
     if (noMatch) RvGutter { RvEmptyCaption(stringResource(R.string.rv_nodes_no_match), stringResource(R.string.rv_conn_none_line)) }
 }

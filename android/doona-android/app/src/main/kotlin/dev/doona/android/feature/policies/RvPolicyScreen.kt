@@ -2,12 +2,15 @@ package dev.doona.android.feature.policies
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,10 +81,12 @@ import dev.doona.android.feature.model.RvRuleSource
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.model.rvNodeGroups
 import dev.doona.android.feature.model.text
+import dev.doona.android.feature.nodes.ui.LocalRvRowActions
 import dev.doona.android.feature.nodes.ui.NODE_SEPARATOR
 import dev.doona.android.feature.nodes.ui.RvNodeDisc
 import dev.doona.android.feature.nodes.ui.RvNodeGroups
 import dev.doona.android.feature.nodes.ui.RvNodeListControls
+import dev.doona.android.feature.nodes.ui.RvRowActions
 import dev.doona.android.feature.nodes.ui.rememberRvNodeTitles
 import dev.doona.android.feature.nodes.ui.rvNodeTitle
 
@@ -328,8 +333,9 @@ private fun mainLine(main: RvPolicyGroup): String {
 }
 
 /**
- * 全域's node picker: the node list's order (the search is the tab bar's), then every subscription's nodes (or every
- * country's, under 地區); a tap makes the node the main node.
+ * 全域's node picker: the node list's order (the search is the tab bar's), the main group's member groups (the group
+ * page's card, each selected by its own member id), then every subscription's nodes (or every country's, under 地區); a
+ * tap makes the node the main node, where a member of the main group carries it.
  */
 @Composable
 private fun GlobalPicker(state: RvPolicyState, profile: RvPolicyProfile, onChange: (RvPolicyState) -> Unit) {
@@ -340,7 +346,14 @@ private fun GlobalPicker(state: RvPolicyState, profile: RvPolicyProfile, onChang
     val sort = if (!comparable && state.nodeSort == RvNodeSort.Stability) RvNodeSort.Latency else state.nodeSort
     val groups = remember(sort, profile.nodes, profile.subscriptions, titles) { rvNodeGroups(profile.nodes, profile.subscriptions, sort, titles) }
     RvControlRow({ RvNodeListControls(sort, { onChange(state.copy(nodeSort = it)) }, onSearch = null, comparable = comparable) })
-    RvNodeGroups(groups, main?.selected?.id.orEmpty(), sort, profile.nowEpochMs) { id -> main?.let { onChange(state.choose(it.id, id)) } }
+    if (main != null && main.groups.isNotEmpty()) {
+        RvGutter { MemberGroupsCard(main.groups, RvApplyChoice(main.selectedId, main.selectedId, false), main.kind == RvGroupKind.Score) { onChange(state.choose(main.id, it)) } }
+        Spacer(Modifier.height(RvSpace.cardGap))
+    }
+    val carried = main?.carried.orEmpty()
+    CompositionLocalProvider(LocalRvRowActions provides remember(carried) { RvRowActions(carried = carried) }) {
+        RvNodeGroups(groups, main?.selected?.id.orEmpty(), sort, profile.nowEpochMs) { id -> main?.let { onChange(state.choose(it.id, id)) } }
+    }
 }
 
 /**

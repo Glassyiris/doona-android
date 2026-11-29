@@ -22,10 +22,13 @@ import dev.doona.android.designsystem.rv.RvPullLook
 import dev.doona.android.designsystem.rv.RvPullMotion
 import dev.doona.android.designsystem.rv.RvPullState
 import dev.doona.android.feature.messageRes
+import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.RvNodeSort
 import dev.doona.android.feature.nodes.ui.LocalRvRowActions
 import dev.doona.android.feature.nodes.ui.RvApplyTo
 import dev.doona.android.feature.nodes.ui.RvRowActions
+import dev.doona.android.feature.policies.MemberGroupsCard
+import dev.doona.android.feature.policies.RvApplyChoice
 import dev.doona.android.honk.SelectionNetwork
 
 /*
@@ -75,7 +78,7 @@ internal fun NodeRoute(viewModel: NodesViewModel, nodeId: String, onBack: () -> 
             onTest = { viewModel.testNode(node.id) },
             banner = ui.failure?.let { nodesBanner(it, viewModel::retry) },
             score = ui.score,
-            canUse = ui.state.mainGroupId != null,
+            canUse = node.id in ui.state.carried,
         )
     }
 }
@@ -108,6 +111,7 @@ internal fun NodeSearchRoute(viewModel: NodesViewModel, onClose: () -> Unit, onD
             onAdd = onAdd,
             onAddNode = onAddNode,
             loading = !ui.loaded,
+            memberGroups = memberGroups(ui.state) { viewModel.pick(it, apply.network(), onClose) },
         )
     }
 }
@@ -143,6 +147,7 @@ internal fun MainNodeRoute(viewModel: NodesViewModel, onBack: () -> Unit, onSear
             apply = apply,
             onApply = { applyTo = it },
             loading = !ui.loaded,
+            memberGroups = memberGroups(ui.state) { viewModel.pick(it, apply.network()) },
         )
     }
 }
@@ -187,20 +192,33 @@ internal fun NodesPull(
                 onAdd = onAdd,
                 onAddNode = onAddNode,
                 loading = !ui.loaded,
+                memberGroups = memberGroups(ui.state) { viewModel.pick(it, apply.network(), motion.close) },
             )
         }
     }
 }
 
 /**
+ * The main group's member groups for a picker, as the group's page lists them (null with none): a tap selects that group
+ * by its own member id ([onPick]), so two groups that end on one node are two choices.
+ */
+private fun memberGroups(state: NodesState, onPick: (String) -> Unit): (@Composable () -> Unit)? {
+    val main = state.main?.takeIf { it.groups.isNotEmpty() } ?: return null
+    val choice = RvApplyChoice(main.selectedId, state.udpMemberId, state.split)
+    return { MemberGroupsCard(main.groups, choice, main.kind == RvGroupKind.Score, onPick) }
+}
+
+/**
  * What every 節點 route gives its page: the test running ([LocalRvTesting]), the subscriptions updating
- * ([LocalRvUpdating]) and the rows' menus' actions ([LocalRvRowActions]) on [viewModel]: 設為主節點, 測試延遲, and a
- * subscription's 更新 and 刪除. honk keeps no share link, so every node's 複製分享連結 is disabled. A pull-down picker not [shown]
- * follows no test or update, as [RvPullDown] keeps it (a busy bar would run in each row).
+ * ([LocalRvUpdating]) and the rows' menus' actions ([LocalRvRowActions]) on [viewModel]: 設為主節點 (for a node a member
+ * of the main group carries), 測試延遲, and a subscription's 更新 and 刪除. honk keeps no share link, so every node's
+ * 複製分享連結 is disabled. A pull-down picker not [shown] follows no test or update, as [RvPullDown] keeps it (a busy bar
+ * would run in each row).
  */
 @Composable
 private fun NodesLocals(viewModel: NodesViewModel, ui: NodesUi, shown: Boolean = true, content: @Composable () -> Unit) {
-    val actions = remember(viewModel) {
+    val carried = ui.state.carried
+    val actions = remember(viewModel, carried) {
         RvRowActions(
             useNode = { viewModel.pick(it) },
             testNode = viewModel::testNode,
@@ -208,6 +226,7 @@ private fun NodesLocals(viewModel: NodesViewModel, ui: NodesUi, shown: Boolean =
             deleteSubscription = viewModel::remove,
             // honk-gap:node-share
             noShareLinks = true,
+            carried = carried,
         )
     }
     CompositionLocalProvider(

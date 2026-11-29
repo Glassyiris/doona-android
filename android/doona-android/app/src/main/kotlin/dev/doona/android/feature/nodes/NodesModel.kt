@@ -9,9 +9,11 @@ import dev.doona.android.engine.SubscriptionFormat
 import dev.doona.android.feature.model.NodePlaces
 import dev.doona.android.feature.model.RV_TESTS
 import dev.doona.android.feature.model.RvNode
+import dev.doona.android.feature.model.RvPolicyGroup
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.model.protocolName
 import dev.doona.android.feature.model.rvNode
+import dev.doona.android.feature.policies.rvPolicyGroup
 import dev.doona.android.feature.subscriptions.rvSubscription
 import dev.doona.android.honk.Group
 import dev.doona.android.honk.GroupSelection
@@ -27,7 +29,8 @@ import java.time.OffsetDateTime
  * catalog's order ([nodes]), the subscriptions in theirs, the node the main group uses for TCP ([currentId], empty with
  * none) and for UDP ([udpId], the same node unless the choices differ), when each node's kept tests ran ([testedAt],
  * oldest first, as long as its history), and whether the main group's TCP and UDP choices differ ([split]). A static node
- * has no subscription: its [RvNode.subscriptionId] is empty, and the lists show it under 組態內.
+ * has no subscription: its [RvNode.subscriptionId] is empty, and the lists show it under 組態內. [main] is the main group
+ * as the group page maps it (its member groups, the nodes its members carry), and [udpMemberId] the member UDP selects.
  */
 @Immutable
 internal data class NodesState(
@@ -38,12 +41,17 @@ internal data class NodesState(
     val testedAt: Map<String, List<Long>>,
     val split: Boolean,
     val udpId: String = currentId,
+    val main: RvPolicyGroup? = null,
+    val udpMemberId: String = "",
 ) {
     /** One node by id, or null where the catalog no longer has it. */
     fun node(id: String): RvNode? = nodes.firstOrNull { it.id == id }
 
     /** The nodes the main group uses, one per network; one node while the networks share it, none with no main group. */
     val current: Set<String> get() = setOf(currentId, udpId) - ""
+
+    /** The nodes 設為主節點 can pick: those a member of the main group carries; none with no main group. */
+    val carried: Set<String> get() = main?.carried.orEmpty()
 
     companion object {
         val Empty = NodesState(emptyList(), emptyList(), "", null, emptyMap(), split = false)
@@ -79,8 +87,16 @@ internal enum class NodesAction { Select, Test, Read, Update, Remove }
  * [places]. honk keeps each node's last probe only, so [NodesState.testedAt] holds that probe's time when the history
  * shows it. The current nodes are what the main group's TCP and UDP selections end on, through nested groups as honk
  * resolves them; with no main group no node is the current one. A test just run here gives its results as [tested], by node.
+ * [groups], by id, give the main group's member groups.
  */
-internal fun nodesState(nodes: List<Node>, providers: List<Provider>, main: Group?, places: NodePlaces, tested: Map<String, HealthObservation> = emptyMap()): NodesState {
+internal fun nodesState(
+    nodes: List<Node>,
+    providers: List<Provider>,
+    main: Group?,
+    places: NodePlaces,
+    tested: Map<String, HealthObservation> = emptyMap(),
+    groups: Map<String, Group> = emptyMap(),
+): NodesState {
     val byId = providers.associateBy { it.id }
     val tcp = main?.runtime?.selection?.tcp
     val udp = main?.runtime?.selection?.udp
@@ -96,6 +112,8 @@ internal fun nodesState(nodes: List<Node>, providers: List<Provider>, main: Grou
         testedAt = nodes.zip(rows).associate { (node, row) -> node.id to if (row.history.isEmpty()) emptyList() else listOfNotNull((tested[node.id] ?: node.latestProbe)?.epochMs()) },
         split = tcp?.memberId != udp?.memberId || tcpId != udpId,
         udpId = udpId,
+        main = main?.let { rvPolicyGroup(it, groups, rows.associateBy(RvNode::id)) },
+        udpMemberId = udp?.memberId.orEmpty(),
     )
 }
 

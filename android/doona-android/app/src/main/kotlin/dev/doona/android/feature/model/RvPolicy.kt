@@ -30,6 +30,9 @@ internal class RvPolicyGroup(
     fun nodeOf(memberId: String): RvNode? = members.firstOrNull { it.id == memberId } ?: groups.firstOrNull { it.id == memberId }?.node
 
     fun choosing(memberId: String) = RvPolicyGroup(id, name, kind, members, memberId, groups)
+
+    /** The nodes a member carries, so that selecting that member picks them: the node members and each member group's node. */
+    val carried: Set<String> get() = members.mapTo(HashSet()) { it.id } + groups.mapNotNull { it.node?.id }
 }
 
 /** A group listed as another group's member: its id, its name, how it picks, and the node its own choice ends on (null for none). */

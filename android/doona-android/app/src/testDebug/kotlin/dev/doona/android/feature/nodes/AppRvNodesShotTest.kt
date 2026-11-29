@@ -45,7 +45,8 @@ import kotlin.coroutines.CoroutineContext
  * dark and fs200 and en light, to set beside `proto-rv-nodes-page-*`, `proto-rv-node-detail-*` and `proto-rv-node-picker-*`.
  * The page and the node's page are whole; the picker is its first screen, as its prototype golden. RvData's now is the
  * ViewModel's clock. The `-nomain` goldens are a profile with no main group (no Proxy); `-split` the main group's TCP and
- * UDP on two nodes; `-noread` a failed read of the nodes after a first one; `-inline` a node the profile lists itself.
+ * UDP on two nodes; `-noread` a failed read of the nodes after a first one; `-inline` a node the profile lists itself;
+ * `main-node-groups` a main group that lists groups.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -143,6 +144,10 @@ class AppRvNodesShotTest {
     @Config(qualifiers = WHOLE_PAGE)
     fun mainNodeLight() = shot("main-node", dark = false, whole = true) { MainNodeRoute(it, onBack = {}, onSearch = {}, onAdd = {}, onAddNode = {}) }
 
+    /** The main group with two member groups (HK and JP, url-test) over its nodes: their rows, the group page's card. */
+    @Test
+    fun mainNodeGroupsLight() = shot("main-node-groups", dark = false, honk = ::subgroupsHonk) { MainNodeRoute(it, onBack = {}, onSearch = {}, onAdd = {}, onAddNode = {}) }
+
     /** Before the catalog is first read (`-loading`, a cold start or a restore): each page's skeleton, never the empty state. */
     @Test
     @Config(qualifiers = WHOLE_PAGE)
@@ -228,6 +233,13 @@ class AppRvNodesShotTest {
             """{"id":"$INLINE_ID","name":"Home 01","protocol":null,"subscription_tag":null,"provider_id":"inline","group_ids":["g-Proxy"],"health":[]}""",
         )
         on("GET", "/api/v1/nodes", 200, JsonObject(nodes + ("nodes" to JsonArray(nodes.getValue("nodes").jsonArray + home))).toString())
+    }
+
+    /** The sample with HK and JP, two of its url-test groups, listed first among Proxy's members. */
+    private fun subgroupsHonk(): FakeHonk = HonkFixtures.rvSample().apply {
+        val proxy = Json.parseToJsonElement(HonkFixtures.body("groups/rv-sample-g-Proxy")).jsonObject
+        val groups = Json.parseToJsonElement("""[{"id":"g-HK","name":"HK","kind":"group"},{"id":"g-JP","name":"JP","kind":"group"}]""").jsonArray
+        on("GET", "/api/v1/groups/g-Proxy", 200, JsonObject(proxy + ("members" to JsonArray(groups + proxy.getValue("members").jsonArray))).toString())
     }
 
     /** After the first read, the nodes cannot be read: a pick reads again and fails. */

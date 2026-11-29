@@ -203,6 +203,8 @@ internal fun RvNodePickRow(
 ) {
     val inUse = stringResource(R.string.rv_nodes_in_use)
     val details = stringResource(R.string.rv_nodes_details)
+    // A node no member of the main group carries cannot be picked: a tap opens it.
+    val pick = if (pickInMenu && !LocalRvRowActions.current.canPick(node.id)) onDetail else onPick
     // Each row is a layer of its own: a row composed after the others records itself, not the whole card again.
     RvMenuAnchor(rvNodeMenu(node, current, onPick.takeIf { pickInMenu }, onDetail), Modifier.graphicsLayer {}) { menu, actions ->
         RvRow(
@@ -210,7 +212,7 @@ internal fun RvNodePickRow(
             title,
             rvNodeLine(lead, node.protocol, label),
             (if (current) Modifier.semantics { stateDescription = inUse } else Modifier).then(actions),
-            onClick = { onPick(node.id) },
+            onClick = { pick(node.id) },
             onLongClick = menu ?: { onDetail(node.id) },
             titleKeepWords = false,
         ) { RvNodeTrailing(node, order, details, onDetail) }

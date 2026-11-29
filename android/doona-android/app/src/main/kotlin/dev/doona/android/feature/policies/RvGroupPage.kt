@@ -50,6 +50,7 @@ import dev.doona.android.designsystem.rv.rvShownName
 import dev.doona.android.engine.ScoreGroup
 import dev.doona.android.feature.model.RV_INLINE
 import dev.doona.android.feature.model.RvGroupKind
+import dev.doona.android.feature.model.RvMemberGroup
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvNodeSort
 import dev.doona.android.feature.model.RvPolicyGroup
@@ -162,7 +163,7 @@ internal fun RvGroupPage(
             NetworkCard(choice, content.tcpLeaf, content.udpLeaf, actions.detail, rows = !content.score) { actions.apart(!it.apart) }
             if (content.score) ScoreCards(content, actions.detail)
             if (choice.apart && !content.score && actions.tap != null) RvApplyCard(content.apply, actions.apply)
-            if (group.groups.isNotEmpty()) MemberGroupsCard(group, choice, content.score, actions.tap)
+            if (group.groups.isNotEmpty()) MemberGroupsCard(group.groups, choice, content.score, actions.tap)
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = RvSpace.gutter)) {
             RvSearchSlot { RvSearchField(null, typed, { typed = it }, it) }
@@ -236,13 +237,14 @@ private fun Caption(group: RvPolicyGroup, score: Boolean) {
 /**
  * The groups among the members (honk lets a group list groups), above the search, which filters nodes: each under its
  * kind's glyph, flagged while chosen, its name over the networks that chose it and how it picks, and the node its own
- * choice ends on with that node's latency. A tap chooses the group as a tap on a node chooses the node.
+ * choice ends on with that node's latency. A tap chooses the group as a tap on a node chooses the node. The node pickers
+ * list the main group's member groups the same way, so each is selected by its own member id.
  */
 @Composable
-private fun MemberGroupsCard(group: RvPolicyGroup, choice: RvApplyChoice, score: Boolean, onTap: ((String) -> Unit)?) {
+internal fun MemberGroupsCard(groups: List<RvMemberGroup>, choice: RvApplyChoice, score: Boolean, onTap: ((String) -> Unit)?) {
     RvCard {
         RvCardHeader(stringResource(R.string.rv_policy_groups))
-        group.groups.forEach { member ->
+        groups.forEach { member ->
             val chosen = choice.chosen(member.id)
             RvGroupRow(
                 member.kind.glyph,

@@ -15,7 +15,9 @@ import dev.doona.android.feature.model.RvSubscription
  * clipboard (null: no 複製分享連結, unless [noShareLinks]), [updateSubscription] updates one subscription,
  * [deleteSubscription] removes it, [deleteNode] asks to delete a node added by hand (組態內). The default does nothing
  * and offers no menu, as in the goldens and previews. [noShareLinks]: the core keeps no node's share link yet (honk), so
- * every node's menu shows 複製分享連結 disabled (owner, 2026-11-27, keep-1127).
+ * every node's menu shows 複製分享連結 disabled (owner, 2026-11-27, keep-1127). [carried] are the nodes a pick can make the
+ * main one (those a member of the main group carries); a row of any other node offers no 設為主節點 and a tap on it opens
+ * the node rather than pick it. Null: every node.
  */
 @Immutable
 internal class RvRowActions(
@@ -26,13 +28,17 @@ internal class RvRowActions(
     val copyLink: ((RvNode) -> Unit)? = null,
     val deleteNode: ((String) -> Unit)? = null,
     val noShareLinks: Boolean = false,
-)
+    val carried: Set<String>? = null,
+) {
+    /** Whether a pick can make [nodeId] the main node. */
+    fun canPick(nodeId: String): Boolean = carried?.contains(nodeId) != false
+}
 
 internal val LocalRvRowActions = staticCompositionLocalOf { RvRowActions() }
 
 /**
- * A node row's menu: 設為主節點 (left out for the main node, or where [use] is null), 測試延遲 (where the page tests one
- * node), 詳情 (its page, through [details]) and 複製分享連結 (the core's link through [RvRowActions.copyLink], to the
+ * A node row's menu: 設為主節點 (left out for the main node, a node no member of the main group carries, or where [use] is
+ * null), 測試延遲 (where the page tests one node), 詳情 (its page, through [details]) and 複製分享連結 (the core's link through [RvRowActions.copyLink], to the
  * clipboard; Android shows that it was copied), offered only for a node the core keeps a link for ([RvNode.shareable])
  * and has described ([RvNode.described]), or on every node but disabled where the core keeps none
  * ([RvRowActions.noShareLinks]); then, for a node added by hand (no subscription, 組態內) where the page can delete one,
@@ -51,7 +57,7 @@ internal fun rvNodeMenu(node: RvNode, current: Boolean, use: ((String) -> Unit)?
     val copy = stringResource(R.string.rv_menu_copy_link)
     val deleteLabel = stringResource(R.string.rv_node_delete)
     return buildList {
-        if (use != null && !current) add(RvMenuItem(setMain, R.drawable.rv_nodes_ic_check_circle) { use(node.id) })
+        if (use != null && !current && actions.canPick(node.id)) add(RvMenuItem(setMain, R.drawable.rv_nodes_ic_check_circle) { use(node.id) })
         if (test != null) add(RvMenuItem(testLabel, R.drawable.rv_sym_speed) { test(node.id) })
         add(RvMenuItem(detailsLabel, R.drawable.rv_sym_info) { details(node.id) })
         val copyLink = actions.copyLink

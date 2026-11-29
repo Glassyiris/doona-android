@@ -47,7 +47,8 @@ import dev.doona.android.feature.nodes.ui.rvPicked
  * With no node (no subscription) the order has nothing to order and the list gives way to the empty state, whose 新增訂閱
  * runs [onAdd]. A subscription's end date reads as of [nowEpochMs]. A failed pick or test shows its [banner] under the
  * title. While the main group's networks are apart ([apply] not null) 套用到 stands over the list (decision 2026-11-25
- * 14:37) and the node of each network is checked ([currentId], [alsoCurrent]).
+ * 14:37) and the node of each network is checked ([currentId], [alsoCurrent]). The main group's member groups
+ * ([memberGroups], the group page's card) stand over the list, as on the group's page.
  */
 @Composable
 internal fun RvNodePickerPage(
@@ -69,6 +70,7 @@ internal fun RvNodePickerPage(
     apply: RvApplyTo? = null,
     onApply: (RvApplyTo) -> Unit = {},
     loading: Boolean = false,
+    memberGroups: (@Composable () -> Unit)? = null,
     onAddNode: (() -> Unit)?,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
@@ -99,6 +101,10 @@ internal fun RvNodePickerPage(
         } else {
             if (apply != null) {
                 RvGutter { RvApplyCard(apply, onApply) }
+                Spacer(Modifier.height(RvSpace.cardGap))
+            }
+            if (memberGroups != null) {
+                RvGutter { memberGroups() }
                 Spacer(Modifier.height(RvSpace.cardGap))
             }
             RvNodeGroups(groups, currentId, sort, nowEpochMs, alsoCurrent, score, onPick)

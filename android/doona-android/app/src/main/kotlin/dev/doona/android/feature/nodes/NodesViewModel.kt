@@ -97,7 +97,7 @@ class NodesViewModel internal constructor(
     private fun readAll(tested: Map<String, HealthObservation>): Read {
         val groups = catalog.groups()
         val nodes = catalog.nodes()
-        val state = nodesState(nodes, catalog.providers(), mainGroup(groups, NativeRouting(api).rules()), places, tested)
+        val state = nodesState(nodes, catalog.providers(), mainGroup(groups, NativeRouting(api).rules()), places, tested, groups.associateBy { it.id })
         val scoring = groups.filter { it.policy.kind == PolicyKind.Score }
         val marks = scoring.takeIf { it.isNotEmpty() }?.let {
             RvScoreMarks(
