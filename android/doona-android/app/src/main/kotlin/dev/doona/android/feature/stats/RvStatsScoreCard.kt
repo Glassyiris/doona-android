@@ -27,15 +27,13 @@ import java.text.NumberFormat
  * 綜合評分, in 分流比例's grammar: the connections the Score groups started as the figure ([RvStatsScore.starts]), and a
  * bar each for the trials honk ran to compare their nodes that succeeded and failed, their sum as the header's tag, as
  * the group page's cards carry their coverage (cancelled trials have no result and are left out). Then, per group and network, the node it chose with its state, as the group
- * page's first row draws it, its line beginning with the group's name when there are several. honk's native API reports
- * no Score counters, so the figure, the bars' counts and the tag's count show 「—」 over empty bars (owner, 2026-11-27,
- * keep-1127); the choices are honk's.
+ * page's first row draws it, its line beginning with the group's name when there are several. The counts are honk's,
+ * summed over its Score groups; a count honk does not give shows 「—」 over empty bars (owner, 2026-11-27, keep-1127).
  */
 @Composable
 internal fun RvScoreStatsCard(score: RvStatsScore) {
     val locale = LocalConfiguration.current.locales[0]
     val count = NumberFormat.getIntegerInstance(locale)
-    // honk-gap:score-evidence
     val ok = score.trialsOk
     val failed = score.trialsFailed
     val trials = if (ok != null && failed != null) ok + failed else null

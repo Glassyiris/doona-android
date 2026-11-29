@@ -12,6 +12,7 @@ import dev.doona.android.feature.model.rvUsageDays
 import dev.doona.android.feature.model.rvUsageToday
 import dev.doona.android.feature.subscriptions.rvSubscription
 import dev.doona.android.honk.Group
+import dev.doona.android.honk.GroupScore
 import dev.doona.android.honk.GroupSelection
 import dev.doona.android.honk.HealthState
 import dev.doona.android.honk.HonkUsage
@@ -102,15 +103,20 @@ private fun rvPeriod(input: StatsInput, days: Map<LocalDate, RvDay>?): RvStatsPe
 
 /**
  * The Score card: each of honk's Score groups with what it chose per network, its nodes among [nodes]; null when no
- * group uses Score. honk reports no Score counters (connections started, trials), so those are zero (q-score).
+ * group uses Score. The connections started and the trials that succeeded and failed are honk's counters summed over
+ * those groups (each already sums TCP and UDP); a group without them, or a count that does not fit a Long, leaves that
+ * total null.
  */
 private fun rvStatsScore(groups: List<Group>, nodes: List<RvNode>): RvStatsScore? {
     val score = groups.filter { it.policy.kind == PolicyKind.Score }.takeIf { it.isNotEmpty() } ?: return null
+    fun total(count: (GroupScore) -> String): Long? = score.fold<Group, Long?>(0L) { sum, group ->
+        val value = group.runtime.score?.let(count)?.toLongOrNull()
+        if (sum == null || value == null) null else sum + value
+    }
     return RvStatsScore(
-        // honk-gap:score-evidence
-        starts = null,
-        trialsOk = null,
-        trialsFailed = null,
+        starts = total { it.connectionsStarted },
+        trialsOk = total { it.trialsSucceeded },
+        trialsFailed = total { it.trialsFailed },
         groups = score.map { RvStatsScoreGroup(it.id, it.name, nodes, scorePick(it, Transport.Tcp), scorePick(it, Transport.Udp)) },
     )
 }
@@ -126,7 +132,7 @@ private fun scorePick(group: Group, transport: Transport): RvScorePick {
     return RvScorePick(
         selectedId = selection?.resolvedLeafNodeId,
         selectedName = selection?.let { s -> group.members.firstOrNull { it.id == s.memberId }?.name },
-        settled = null, // honk-gap:score-evidence
+        settled = null, // honk-gap:score-evidence: honk gives group-wide trial totals, no per-network settled state
         wait = null,
         compared = group.members.count { it.id in probed },
         candidates = group.members.size,

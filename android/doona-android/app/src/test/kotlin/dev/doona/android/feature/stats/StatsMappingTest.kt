@@ -7,12 +7,15 @@ import dev.doona.android.feature.model.rvUsageDays
 import dev.doona.android.honk.ActivityHonkFixtures
 import dev.doona.android.honk.ActivityHonkFixtures.scoring
 import dev.doona.android.honk.FakeHonk
+import dev.doona.android.honk.Group
+import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.HonkUsage
 import dev.doona.android.honk.HonkUsageBucket
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeRouting
 import dev.doona.android.honk.OutboundKind
 import dev.doona.android.honk.OutboundTraffic
+import dev.doona.android.honk.nativeJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -118,6 +121,15 @@ class StatsMappingTest {
         assertNull(group.tcp.settled)
         assertEquals(6, group.tcp.candidates)
         assertEquals(48, group.members.size)
+    }
+
+    @Test
+    fun `the Score totals sum over the Score groups, and a count that is no Long leaves its total unknown`() {
+        val body = HonkFixtures.body("groups/score")
+        val big = body.replace("\"trials_failed\": \"7\"", "\"trials_failed\": \"18446744073709551615\"")
+        val groups = listOf(body, big).map { nativeJson.decodeFromString(Group.serializer(), it) }
+        val score = rvStatsState(input(profile = HonkProfile(emptyList(), emptyList(), groups, null, 0))).score!!
+        assertEquals(listOf(2568L, 192L, null), listOf(score.starts, score.trialsOk, score.trialsFailed))
     }
 
     @Test
