@@ -64,18 +64,18 @@ internal fun DiagPageRoute(api: NativeApi, page: RvDiagPageKind, nav: DiagNav, o
 
 /**
  * A flow by honk's [id] (`GET /flows/{id}`): 檢視連線 opens its connection, 新增規則 starts a rule for its target, or an
- * empty one when honk gives no host or address (the target is then the flow's id).
+ * empty one when honk gives no host or address.
  */
 @Composable
 internal fun DiagFlowRoute(api: NativeApi, id: String, nav: DiagNav, onBack: () -> Unit) {
     DiagRead(stringResource(R.string.rv_diag_flows), onBack, { api.flow(id) }) { flow, _ ->
-        RvFlowDetailScreen(flow, onBack, nav.onConnection, onAddRule = { nav.onAddRule(flow.target.takeIf { it != flow.id }) })
+        RvFlowDetailScreen(flow, onBack, nav.onConnection, onAddRule = { nav.onAddRule(flow.target) })
     }
 }
 
 @Composable
 private fun FlowsRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
-    DiagRead(stringResource(R.string.rv_diag_flows), onBack, { api.flows() to api.flowRecording() }) { (f, recording), _ ->
+    DiagRead(stringResource(R.string.rv_diag_flows), onBack, { api.flows() to runCatching { api.flowRecording() }.getOrNull() }) { (f, recording), _ ->
         var map by rememberSaveable { mutableStateOf(false) }
         var byDevice by rememberSaveable { mutableStateOf(false) }
         if (map) {
@@ -142,11 +142,14 @@ private fun DnsCacheRoute(api: NativeApi, onBack: () -> Unit) {
     }
 }
 
-/** DNS 記錄: 載入較舊記錄 appends honk's next page; a record opens on this page and back returns to the list. */
+/**
+ * DNS 記錄: 載入較舊記錄 appends honk's next page; when that fails, 重試 reads the list again from the newest, since
+ * honk's cursor may have expired. A record opens on this page and back returns to the list.
+ */
 @Composable
 private fun DnsLogRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    DiagRead(stringResource(R.string.rv_diag_dns_log), onBack, { api.dnsLog() }) { first, _ ->
+    DiagRead(stringResource(R.string.rv_diag_dns_log), onBack, { api.dnsLog() }) { first, reload ->
         var pages by remember(first) { mutableStateOf(listOf(first)) }
         var failure by remember(first) { mutableStateOf<ErrorCode?>(null) }
         var busy by remember { mutableStateOf(false) }
@@ -171,7 +174,7 @@ private fun DnsLogRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
                 }
             }
         }
-        val banner = failure?.let { code -> older?.let { failureNotice(R.string.rv_diag_read_failed, code, it) } }
+        val banner = failure?.let { failureNotice(R.string.rv_diag_read_failed, it, reload) }
         RvDnsLogScreen(records, pages.last().retained, banner, older, onRecord = { open = it }, onBack)
     }
 }

@@ -103,7 +103,6 @@
     <string name="rv_diag_datapath">数据路径</string>
     <string name="rv_diag_kind">类型</string>
     <string name="rv_diag_userspace">用户空间</string>
-    <string name="rv_diag_ready">就绪</string>
     <string name="rv_diag_visibility">可见度</string>
     <string name="rv_diag_partial_2">部分</string>
     <string name="rv_diag_backend_features">后端能力</string>

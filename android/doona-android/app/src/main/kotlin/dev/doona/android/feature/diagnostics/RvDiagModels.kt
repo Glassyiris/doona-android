@@ -41,7 +41,7 @@ internal class RvFlowStep(val stage: RvLabel, val atEpochMs: Long?, val elapsedU
 @Immutable
 internal class RvFlow(
     val id: String,
-    val target: String,
+    val target: String?,
     val port: Int?,
     val app: String,
     val packageName: String,
@@ -79,7 +79,7 @@ internal class RvCoverage(val scope: RvLabel, val value: RvLabel)
 
 /** One answer record: its owner when it is not the name asked, its type, TTL and data. */
 @Immutable
-internal class RvDnsAnswer(val owner: String?, val type: String, val ttl: Int, val data: String)
+internal class RvDnsAnswer(val owner: String?, val type: String, val ttl: Long, val data: String)
 
 /** One result of `POST /dns/query`: a type's status, the cache, the upstream, the route and the answers. */
 @Immutable

@@ -38,8 +38,9 @@ internal fun NativeApi.expect(
 
 /**
  * The status of honk's error envelope decides the code, unless its details say the write may have [landed]
- * ([ErrorCode.Unconfirmed]). 409 and 412 (a file changed since it was read) are the caller's [conflict]. 410 (an expired
- * cursor) and 503 (honk cannot take the request now) can be retried, so they are [ErrorCode.Busy].
+ * ([ErrorCode.Unconfirmed]). 409 and 412 (a file changed since it was read) are the caller's [conflict]. A flow honk no
+ * longer keeps (410 `flow_expired`) is [ErrorCode.NotFound]; an expired cursor (other 410s) and 503 (honk cannot take the
+ * request now) can be retried, so they are [ErrorCode.Busy].
  */
 private fun nativeErrorCode(response: NativeResponse, conflict: ErrorCode): ErrorCode {
     val error = runCatching { nativeJson.parseToJsonElement(response.body).jsonObject["error"]?.jsonObject }.getOrNull()
@@ -55,7 +56,9 @@ private fun nativeErrorCode(response: NativeResponse, conflict: ErrorCode): Erro
 
         409, 412 -> conflict
 
-        410, 429, 503 -> ErrorCode.Busy
+        410 -> if (error?.get("code")?.jsonPrimitive?.content == "flow_expired") ErrorCode.NotFound else ErrorCode.Busy
+
+        429, 503 -> ErrorCode.Busy
 
         413 -> ErrorCode.RequestTooLarge
 

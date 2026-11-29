@@ -11,10 +11,8 @@ import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.RvAddRow
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
-import dev.doona.android.designsystem.rv.RvChipPick
 import dev.doona.android.designsystem.rv.RvEmptyCaption
 import dev.doona.android.designsystem.rv.RvFieldStack
-import dev.doona.android.designsystem.rv.RvFilterChipRow
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvNotice
@@ -118,8 +116,8 @@ private fun Answers(answers: List<RvDnsAnswer>, asked: String, status: String, a
 
 /**
  * DNS 快取 (doona web's DNS › 快取, `GET /dns/cache`): the bar's capsule matches names (the web's 比對內容, whose
- * matches 刪除符合項目 deletes); the caption counts the runtime cache and says it lives only in memory; the chips pick a
- * type and whether expired entries show. Each entry is its name, its type, when it expires and until when honk may
+ * matches 刪除符合項目 deletes); the caption counts the runtime cache and says it lives only in memory; the faded chips
+ * stand for a type and whether expired entries show. Each entry is its name, its type, when it expires and until when honk may
  * still serve it stale, with its status at the end; a tap offers 新增規則 and 刪除. 清除全部快取 ends the page.
  */
 @Composable
@@ -130,7 +128,7 @@ internal fun RvDnsCacheScreen(entries: List<RvDnsCacheEntry>, total: Long?, bann
         stringResource(R.string.rv_diag_dns_cache),
         onBack,
         caption = stringResource(R.string.rv_diag_cache_caption, count),
-        control = { RvFilterChipRow(RvChipPick(stringResource(R.string.rv_diag_all_types)), RvChipPick(stringResource(R.string.rv_diag_without_expired))) },
+        control = { RvDiagChips(stringResource(R.string.rv_diag_all_types), stringResource(R.string.rv_diag_without_expired)) },
         field = { glass, modifier -> RvDiagSearch(stringResource(R.string.rv_diag_match_names), glass, modifier) },
     ) {
         RvGutter(banner = banner) {
@@ -154,7 +152,7 @@ internal fun RvDnsCacheScreen(entries: List<RvDnsCacheEntry>, total: Long?, bann
 
 /**
  * DNS 記錄 (doona web's DNS › 解析記錄, `GET /dns/log`): the bar's capsule filters names; the caption counts what honk
- * retains and what is loaded; the chips pick a type and a device. Each record is the name asked over its type and its
+ * retains and what is loaded; the faded chips stand for a type and a device. Each record is the name asked over its type and its
  * result (the answers, or the failing status in the error hue), its time over where the answer came from (快取命中, or
  * the upstream and its time); a tap opens the record. 載入較舊記錄 loads the next page, 匯出 CSV writes what is loaded.
  */
@@ -165,7 +163,7 @@ internal fun RvDnsLogScreen(records: List<RvDnsLogRecord>, retained: Int, banner
         stringResource(R.string.rv_diag_dns_log),
         onBack,
         caption = stringResource(R.string.rv_diag_dns_log_caption, retained, records.size),
-        control = { RvFilterChipRow(RvChipPick(stringResource(R.string.rv_diag_all_types)), RvChipPick(stringResource(R.string.rv_diag_all_devices))) },
+        control = { RvDiagChips(stringResource(R.string.rv_diag_all_types), stringResource(R.string.rv_diag_all_devices)) },
         field = { glass, modifier -> RvDiagSearch(stringResource(R.string.rv_diag_domain_contains), glass, modifier) },
     ) {
         RvGutter(banner = banner) {

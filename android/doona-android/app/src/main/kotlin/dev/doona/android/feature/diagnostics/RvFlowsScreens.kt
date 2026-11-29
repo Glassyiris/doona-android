@@ -18,8 +18,6 @@ import dev.doona.android.designsystem.rv.RvAppDisc
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCardHeader
-import dev.doona.android.designsystem.rv.RvChipPick
-import dev.doona.android.designsystem.rv.RvFilterChipRow
 import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
@@ -39,7 +37,7 @@ import dev.doona.android.feature.model.text
 
 /**
  * 流量記錄 (doona web's 分流 › 記錄): what honk recorded of the flows it routed, newest first. The caption counts the
- * retained flows; the two chips filter by transport and by state, as the web toolbar's 網路協定 and 狀態. 流量路徑 opens
+ * retained flows; the two chips, faded until doona filters, stand for the web toolbar's 網路協定 and 狀態. 流量路徑 opens
  * the web's map tab as a page of its own. Each flow is its app (honk's uid), its target, the rule that decided and where
  * it went, its state over its transport and start; a tap opens the flow. Under the list, 觀測涵蓋範圍 says what honk can
  * see (the web's coverage badge spelt out), and 記錄設定 shows the recorder's mode (`recording.flows`); doona has no page
@@ -59,7 +57,7 @@ internal fun RvFlowsScreen(
         stringResource(R.string.rv_diag_flows),
         onBack,
         caption = pluralStringResource(R.plurals.rv_diag_flows_retained, flows.size, flows.size),
-        control = { RvFilterChipRow(RvChipPick(stringResource(R.string.rv_diag_all_protocols)), RvChipPick(stringResource(R.string.rv_diag_all_states))) },
+        control = { RvDiagChips(stringResource(R.string.rv_diag_all_protocols), stringResource(R.string.rv_diag_all_states)) },
     ) {
         RvGutter {
             RvCard {
@@ -89,7 +87,7 @@ private fun FlowLine(flow: RvFlow, onClick: () -> Unit) {
     val recomputed = if (flow.recomputed) stringResource(R.string.rv_diag_re_evaluated) + SEPARATOR else ""
     RvRow(
         { RvAppDisc(flow.packageName) },
-        flow.target + flow.port?.let { PORT + it }.orEmpty(),
+        (flow.target ?: flow.id) + flow.port?.let { PORT + it }.orEmpty(),
         recomputed + (flow.rule ?: "—") + (flow.out?.let { ARROW + outText(it) } ?: ""),
         onClick = onClick,
         titleEnd = { RvEndValue(stringResource(flow.state.label), flow.state.trouble) },
@@ -115,7 +113,7 @@ private fun outText(out: RvFlowOut): String = listOfNotNull(out.group.text(), ou
 internal fun RvFlowDetailScreen(flow: RvFlow, onBack: () -> Unit, onConnection: (String) -> Unit, onAddRule: () -> Unit) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val format = rememberRvFormat()
-    val target = flow.target + flow.port?.let { PORT + it }.orEmpty()
+    val target = (flow.target ?: flow.id) + flow.port?.let { PORT + it }.orEmpty()
     RvScrollPage(target, insets, onBack = onBack) { titleBlock ->
         RvPageHeader(
             target,
@@ -167,7 +165,7 @@ internal fun RvFlowDetailScreen(flow: RvFlow, onBack: () -> Unit, onConnection: 
  * 流量路徑 (doona web's 分流 › 總覽, the topology): the flows honk keeps, grouped by the rule that decided them (or by
  * the device that sent them), the outbound each rule sends to, and the node each group picked, each with its count of
  * flows. A rule's line names its outbound, an outbound's its policy and its node, a node's the groups that reach it and
- * its latency; 直連 and 拒絕 end the path. A row opens 流量記錄 filtered to that path.
+ * its latency; 直連 and 拒絕 end the path.
  */
 @Composable
 internal fun RvFlowMapScreen(map: RvFlowMap, total: Int, byDevice: Boolean, onByDevice: (Boolean) -> Unit, onBack: () -> Unit) {

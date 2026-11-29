@@ -280,7 +280,7 @@ internal object RvDiagData {
             oom = 0,
             oomKill = 0,
             datapathKind = RvLabel.Res(R.string.rv_diag_userspace),
-            datapathState = RvLabel.Res(R.string.rv_diag_ready),
+            datapathState = RvLabel.Text("active"),
             visibility = RvLabel.Res(R.string.rv_diag_partial_2),
             features = listOf(
                 w("DNS 查詢", "DNS query"),

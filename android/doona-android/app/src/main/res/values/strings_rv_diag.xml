@@ -103,7 +103,6 @@
     <string name="rv_diag_datapath">Datapath</string>
     <string name="rv_diag_kind">Kind</string>
     <string name="rv_diag_userspace">Userspace</string>
-    <string name="rv_diag_ready">Ready</string>
     <string name="rv_diag_visibility">Visibility</string>
     <string name="rv_diag_partial_2">Partial</string>
     <string name="rv_diag_backend_features">Backend features</string>

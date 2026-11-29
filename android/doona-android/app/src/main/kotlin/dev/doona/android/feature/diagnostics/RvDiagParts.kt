@@ -15,6 +15,8 @@ import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvChevron
+import dev.doona.android.designsystem.rv.RvChipPick
+import dev.doona.android.designsystem.rv.RvFilterChipRow
 import dev.doona.android.designsystem.rv.RvGlass
 import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvPageHeader
@@ -79,4 +81,10 @@ internal const val RV_UDP = "UDP"
 @Composable
 internal fun RvDiagSearch(hint: String, glass: RvGlass, modifier: Modifier) {
     RvSearchPill({}, modifier.graphicsLayer { alpha = RvAlpha.DISABLED }, glass, hint = hint)
+}
+
+/** A diagnostic page's two filter chips, faded like [RvDiagSearch]: doona does not filter honk's records yet. */
+@Composable
+internal fun RvDiagChips(start: String, end: String) {
+    RvFilterChipRow(RvChipPick(start), RvChipPick(end), Modifier.graphicsLayer { alpha = RvAlpha.DISABLED })
 }

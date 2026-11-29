@@ -20,7 +20,7 @@ import java.net.URLEncoder
 // run them on Dispatchers.IO. A missing field stays null and the page shows 「—」.
 
 /** `GET /flows`: honk's flows, newest first, with the coverage honk reports. */
-internal fun NativeApi.flows(): RvFlows = read("GET", "/api/v1/flows?limit=200", FlowsDto.serializer()).let { dto ->
+internal fun NativeApi.flows(): RvFlows = read("GET", "/api/v1/flows?limit=200&detail=full", FlowsDto.serializer()).let { dto ->
     RvFlows(dto.flows.map(FlowDto::toFlow), flowMap(dto.flows), dto.coverage.map { (scope, value) -> RvCoverage(RvLabel.Text(scope), coverageLabel(value)) })
 }
 
@@ -64,11 +64,17 @@ internal fun NativeApi.dnsLogPages(pages: Int): RvDnsLogPage {
     return RvDnsLogPage(records, page.retained, page.next)
 }
 
-/** `GET /dns/cache`: the unexpired entries and the cache's usage. */
+/** `GET /dns/cache`: the unexpired entries, every page of them, and the cache's usage. */
 internal fun NativeApi.dnsCache(): RvDnsCache {
-    val dto = read("GET", "/api/v1/dns/cache", DnsCacheDto.serializer())
+    var dto = read("GET", "/api/v1/dns/cache?limit=1000", DnsCacheDto.serializer())
+    val entries = dto.entries.toMutableList()
+    while (true) {
+        val next = dto.nextCursor ?: break
+        dto = read("GET", "/api/v1/dns/cache?limit=1000&cursor=" + encode(next), DnsCacheDto.serializer())
+        entries += dto.entries
+    }
     val usage = dto.usage?.let { RvDnsCacheUsage(it.entries.toLong(), it.capacity?.toLongOrNull(), dto.coverage.positive, dto.coverage.negative, dto.coverage.persistent) }
-    return RvDnsCache(dto.entries.map { RvDnsCacheEntry(it.domain, it.type, it.status, epochMs(it.expiresAt), it.staleUntil?.let(::epochMs)) }, usage)
+    return RvDnsCache(entries.map { RvDnsCacheEntry(it.domain, it.type, it.status, epochMs(it.expiresAt), it.staleUntil?.let(::epochMs)) }, usage)
 }
 
 /** `POST /dns/cache/flush`: empties the whole cache. */
@@ -76,14 +82,14 @@ internal fun NativeApi.flushDnsCache() {
     expect("POST", "/api/v1/dns/cache/flush", "{}")
 }
 
-/** 總覽: `GET /runtime`, `/version`, `/runtime/memory` and `/capabilities`. */
+/** 總覽: `GET /runtime`, `/version`, `/runtime/memory` and `/capabilities`; a failed memory read leaves its rows 「—」. */
 internal fun NativeApi.overview(): RvOverview {
     val rt = read("GET", "/api/v1/runtime", RuntimeDto.serializer())
     val version = read("GET", "/api/v1/version", VersionDto.serializer())
-    val memory = read("GET", "/api/v1/runtime/memory", MemoryDto.serializer())
+    val memory = runCatching { read("GET", "/api/v1/runtime/memory", MemoryDto.serializer()) }.getOrNull()
     val caps = read("GET", "/api/v1/capabilities", CapabilitiesDto.serializer())
     val traffic = rt.traffic
-    val cgroup = memory.cgroup
+    val cgroup = memory?.cgroup
     return RvOverview(
         state = token(rt.lifecycle.state, "running" to R.string.rv_diag_running),
         engine = "${version.engine.name} ${version.engine.version}",
@@ -107,7 +113,7 @@ internal fun NativeApi.overview(): RvOverview {
         rateWindow = traffic.rates?.windowSeconds?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() },
         counterSinceMs = traffic.counterSince?.let(::epochMs),
         scope = token(traffic.scope, "visible" to R.string.rv_diag_visible_traffic),
-        rss = memory.process?.rssBytes?.toLongOrNull(),
+        rss = memory?.process?.rssBytes?.toLongOrNull(),
         cgroupUsed = cgroup?.currentBytes?.toLongOrNull(),
         cgroupLimit = cgroup?.limitBytes?.toLongOrNull(),
         cgroupScope = cgroup?.let { token(it.scope, "service" to R.string.rv_diag_this_service) },
@@ -181,7 +187,7 @@ private class FlowDto(
         val dst = input?.dst
         return RvFlow(
             id = id,
-            target = input?.domain ?: dst?.let(::host) ?: id,
+            target = input?.domain ?: dst?.let(::host),
             port = dst?.substringAfterLast(':')?.toIntOrNull(),
             app = pname ?: "",
             packageName = pname ?: "",
@@ -222,7 +228,7 @@ private class DnsQuestionDto(val name: String, val type: String)
 private class DnsRouteDto(val source: String, val rule: String? = null)
 
 @Serializable
-private class DnsAnswerDto(val name: String, val type: String, val ttl: Int, val data: String) {
+private class DnsAnswerDto(val name: String, val type: String, val ttl: Long, val data: String) {
     fun toAnswer(asked: String) = RvDnsAnswer(name.takeUnless { it.equals(asked, ignoreCase = true) }, type, ttl, data)
 }
 
@@ -263,7 +269,12 @@ private class DnsRecordDto(
 }
 
 @Serializable
-private class DnsCacheDto(val coverage: DnsCoverageDto, val entries: List<DnsCacheEntryDto>, val usage: DnsUsageDto? = null)
+private class DnsCacheDto(
+    val coverage: DnsCoverageDto,
+    val entries: List<DnsCacheEntryDto>,
+    val usage: DnsUsageDto? = null,
+    @SerialName("next_cursor") val nextCursor: String? = null,
+)
 
 @Serializable
 private class DnsCoverageDto(val positive: Boolean, val negative: Boolean, val persistent: Boolean)
