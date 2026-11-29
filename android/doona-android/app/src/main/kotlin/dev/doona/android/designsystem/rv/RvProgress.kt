@@ -1,5 +1,6 @@
 package dev.doona.android.designsystem.rv
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,9 +18,15 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.roundToInt
 
-/** A thin pill bar, #13's goal progress: [fraction] of it in the positive colour on the raised track. */
+/**
+ * A thin pill bar, #13's goal progress: [fraction] of it in the positive colour on the raised track. A new fraction fills
+ * or empties to it in [RvMotion.MOVE_MS], as a chart's axis moves; a screen reader hears the fraction itself.
+ */
 @Composable
-internal fun RvProgress(fraction: Float, modifier: Modifier = Modifier) = RvProgress({ fraction }, modifier)
+internal fun RvProgress(fraction: Float, modifier: Modifier = Modifier) {
+    val shown = animateFloatAsState(fraction, Rv.motion.tween(RvMotion.MOVE_MS), label = "progress")
+    RvProgressBar({ shown.value }, modifier, { ProgressBarRangeInfo(fraction.coerceIn(0f, 1f), 0f..1f) })
+}
 
 /**
  * [RvProgress] with its [fraction] read as the fill is measured rather than composed, so a fill that moves every frame
@@ -46,7 +53,7 @@ internal fun RvProgressBar(fraction: () -> Float, modifier: Modifier, info: () -
  * `fillMaxWidth(fraction())` with the fraction read while measuring: the content gets the same width, and the node keeps
  * the whole width, so a new fraction never measures its parent again.
  */
-private fun Modifier.rvFillWidth(fraction: () -> Float): Modifier = layout { measurable, constraints ->
+internal fun Modifier.rvFillWidth(fraction: () -> Float): Modifier = layout { measurable, constraints ->
     val width = (constraints.maxWidth * fraction().coerceIn(0f, 1f)).roundToInt().coerceIn(constraints.minWidth, constraints.maxWidth)
     val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
     layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }

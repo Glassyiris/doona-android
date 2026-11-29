@@ -1,5 +1,6 @@
 package dev.doona.android.designsystem.rv
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -22,13 +23,14 @@ import androidx.compose.ui.unit.Dp
 
 /**
  * A meter's track, Revolut's analyst bar (web `MeterTrack`): an 8 dp pill track with [fraction] of it filled by a
- * gradient of [color], light to full.
+ * gradient of [color], light to full. A new fraction fills or empties to it as [RvProgress]'s does.
  */
 @Composable
 internal fun RvMeterTrack(fraction: Float, color: Color, modifier: Modifier = Modifier) {
+    val shown = animateFloatAsState(fraction.coerceIn(0f, 1f), Rv.motion.tween(RvMotion.MOVE_MS), label = "meter")
     Box(modifier.fillMaxWidth().height(RvStatsSize.ratingBar).clip(CircleShape).background(Rv.colors.track)) {
         val brush = Brush.horizontalGradient(listOf(color.copy(alpha = color.alpha * RvStatsAlpha.RATING_START), color))
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(brush))
+        Box(Modifier.rvFillWidth { shown.value }.fillMaxHeight().clip(CircleShape).background(brush))
     }
 }
 
