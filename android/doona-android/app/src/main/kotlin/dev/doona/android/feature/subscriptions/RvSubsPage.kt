@@ -25,6 +25,7 @@ import dev.doona.android.designsystem.rv.RvBusy
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvConfirmSheet
 import dev.doona.android.designsystem.rv.RvEmptyState
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvGlass
 import dev.doona.android.designsystem.rv.RvGlassButton
 import dev.doona.android.designsystem.rv.RvGutter
@@ -235,7 +236,8 @@ private fun SubscriptionCard(sub: RvSubscription, actions: RvSubsActions, nowEpo
                         SubscriptionEnd(updating)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (updating) RvBusy(Modifier.width(RvSize.busy))
+                            // The bar fades in and out before the remove control, as the chevron's does (RvNavEnd).
+                            RvFadeThrough(updating, "busy", alignment = Alignment.CenterEnd) { if (it) RvBusy(Modifier.width(RvSize.busy)) }
                             removeControl()
                         }
                     }

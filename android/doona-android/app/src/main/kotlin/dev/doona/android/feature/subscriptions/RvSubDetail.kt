@@ -1,7 +1,9 @@
 package dev.doona.android.feature.subscriptions
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
@@ -26,6 +28,7 @@ import dev.doona.android.designsystem.rv.RvRadioRow
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSectionTitle
+import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSkeletonStatRow
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
@@ -80,6 +83,8 @@ internal enum class RvSubSheet { Rename, UserAgent, Interval, Delete }
  * with 立即更新. 訂閱 with the name
  * (重新命名 in a sheet with a field) and the link's host; then 刪除訂閱 alone in its card, its glyph in the error hue,
  * asking in the confirm sheet. 立即更新 floats at the bottom, disabled while [updating]. A saved name goes to [onRename], a confirmed delete to [onDelete].
+ * Before [sub] is read the page is its title over a stat row's skeleton, and the page fades in over it; a failed read
+ * shows [readFailure] alone.
  */
 @Composable
 internal fun RvSubDetail(
@@ -97,42 +102,28 @@ internal fun RvSubDetail(
     cleared: Boolean = false,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-    if (sub == null) {
-        val title = stringResource(R.string.rv_sub_section)
-        return RvScrollPage(title, insets, onBack = onBack) { block ->
-            RvLargeTitle(title, block, insets)
-            RvGutter(banner = readFailure) { if (readFailure == null) RvSkeletonStatRow(title) }
-        }
-    }
+    val waiting = stringResource(R.string.rv_sub_section)
+    val title = sub?.name ?: waiting
     RvScrollPage(
-        sub.name,
+        title,
         insets,
         onBack = onBack,
-        bottomAction = { RvPrimaryButton(stringResource(R.string.rv_sub_update_now), onUpdate, enabled = !updating) },
+        bottomAction = sub?.let { { RvPrimaryButton(stringResource(R.string.rv_sub_update_now), onUpdate, enabled = !updating) } },
     ) { titleBlock ->
-        RvLargeTitle(sub.name, titleBlock, insets)
-        // honk's published nodes stay said when the read after them failed.
-        val degraded = (state.failed as? RvSubDetailFailure.Update)?.takeIf { it.code == ErrorCode.PublicationDegraded }
-        val banner = degraded?.let { rvFailedBanner(sub, it.code, onUpdate) } ?: readFailure ?: state.failed?.let { rvSubDetailBanner(sub, it, onUpdate, onUserAgent, onInterval, onDelete) }
-        RvGutter(banner = banner ?: if (cleared) rvClearedBanner(onUpdate) else null) { KeyStats(sub) }
-        RvSectionTitle(stringResource(R.string.rv_sub_updates), Modifier.padding(horizontal = RvSpace.gutter))
-        RvGutter {
-            UpdatesCard(
-                sub.userAgent,
-                onInterval?.let { { onChange(state.copy(sheet = RvSubSheet.Interval, interval = null)) } },
-            ) { onChange(state.copy(sheet = RvSubSheet.UserAgent, userAgent = "")) }
-        }
-        RvSectionTitle(stringResource(R.string.rv_sub_section), Modifier.padding(horizontal = RvSpace.gutter))
-        RvGutter {
-            RvCard {
-                RvRow({ RvIconDisc(R.drawable.rv_sym_edit) }, stringResource(R.string.rv_sub_name), sub.name, onClick = { onChange(state.copy(sheet = RvSubSheet.Rename, name = sub.name)) }, subtitleKeepWords = false) { RvChevron() }
-                RvRow({ RvIconDisc(R.drawable.rv_sym_link) }, stringResource(R.string.rv_sub_link), sub.host, subtitleKeepWords = false)
-            }
-            RvCard {
-                RvRow({ RvIconDisc(R.drawable.rv_sym_delete, destructive = true) }, stringResource(R.string.rv_sub_delete), null, onClick = { onChange(state.copy(sheet = RvSubSheet.Delete)) })
+        RvLargeTitle(title, titleBlock, insets)
+        // Before the subscription is read its stat row waits under the title, and the page fades in over it under the
+        // same bar and scroll; a failed read leaves its banner alone.
+        RvSkeletonFade(sub == null && readFailure == null, { RvGutter { RvSkeletonStatRow(waiting) } }) {
+            Column(Modifier.fillMaxWidth()) {
+                if (sub == null) {
+                    RvGutter(banner = readFailure) {}
+                } else {
+                    SubDetailBody(sub, state, onChange, readFailure, cleared, onUpdate, onUserAgent, onInterval, onDelete)
+                }
             }
         }
     }
+    if (sub == null) return
     val close = { onChange(state.copy(sheet = null)) }
     RvConfirmSheet(
         visible = state.sheet == RvSubSheet.Rename,
@@ -198,6 +189,32 @@ internal fun RvSubDetail(
         onDismiss = close,
         titleKeepWords = false,
     )
+}
+
+/** A read subscription's page under its title: the key stats under the page's banner, then 更新's card and 訂閱's. */
+@Composable
+private fun SubDetailBody(sub: RvSubscription, state: RvSubDetailState, onChange: (RvSubDetailState) -> Unit, readFailure: RvNotice?, cleared: Boolean, onUpdate: () -> Unit, onUserAgent: (String?) -> Unit, onInterval: ((Int) -> Unit)?, onDelete: () -> Unit) {
+    // honk's published nodes stay said when the read after them failed.
+    val degraded = (state.failed as? RvSubDetailFailure.Update)?.takeIf { it.code == ErrorCode.PublicationDegraded }
+    val banner = degraded?.let { rvFailedBanner(sub, it.code, onUpdate) } ?: readFailure ?: state.failed?.let { rvSubDetailBanner(sub, it, onUpdate, onUserAgent, onInterval, onDelete) }
+    RvGutter(banner = banner ?: if (cleared) rvClearedBanner(onUpdate) else null) { KeyStats(sub) }
+    RvSectionTitle(stringResource(R.string.rv_sub_updates), Modifier.padding(horizontal = RvSpace.gutter))
+    RvGutter {
+        UpdatesCard(
+            sub.userAgent,
+            onInterval?.let { { onChange(state.copy(sheet = RvSubSheet.Interval, interval = null)) } },
+        ) { onChange(state.copy(sheet = RvSubSheet.UserAgent, userAgent = "")) }
+    }
+    RvSectionTitle(stringResource(R.string.rv_sub_section), Modifier.padding(horizontal = RvSpace.gutter))
+    RvGutter {
+        RvCard {
+            RvRow({ RvIconDisc(R.drawable.rv_sym_edit) }, stringResource(R.string.rv_sub_name), sub.name, onClick = { onChange(state.copy(sheet = RvSubSheet.Rename, name = sub.name)) }, subtitleKeepWords = false) { RvChevron() }
+            RvRow({ RvIconDisc(R.drawable.rv_sym_link) }, stringResource(R.string.rv_sub_link), sub.host, subtitleKeepWords = false)
+        }
+        RvCard {
+            RvRow({ RvIconDisc(R.drawable.rv_sym_delete, destructive = true) }, stringResource(R.string.rv_sub_delete), null, onClick = { onChange(state.copy(sheet = RvSubSheet.Delete)) })
+        }
+    }
 }
 
 /** The banner of what the core refused on the page: why, what stayed, and 重試 asking for the same again. */

@@ -55,18 +55,29 @@ internal fun GroupRoute(viewModel: GroupViewModel, groupId: String, onBack: () -
     val choice = ui.choice
     val failure = ui.failure
     val seen = viewModel.seen
+    val read = group != null && choice != null
+    // The group as 策略's list read it, until honk answers: drawn by the same page as the read group, so its rows,
+    // sections and scroll carry over and only what the read changed moves.
+    val shown = when {
+        read -> RvGroupContent(group, ui.subscriptions, choice, ui.apply, ui.isScore, ui.nowEpochMs, ui.score, group.tcpLeaf, group.udpLeaf)
+        failure?.action == GroupAction.Read -> null
+        ui.loading -> seen
+        else -> null
+    }
     when {
-        group != null && choice != null -> CompositionLocalProvider(LocalRvTesting provides ui.testing) {
+        shown != null -> CompositionLocalProvider(LocalRvTesting provides (if (read) ui.testing else LocalRvTesting.current)) {
             RvGroupPage(
-                RvGroupContent(group, ui.subscriptions, choice, ui.apply, ui.isScore, ui.nowEpochMs, ui.score, group.tcpLeaf, group.udpLeaf),
-                RvGroupActions(onBack, viewModel::onTap, onNodeDetail, viewModel::onApart, viewModel::onApply, viewModel::onTest, onEdit),
-                banner = failure?.let { groupBanner(it, viewModel::retry) },
+                shown,
+                if (read) {
+                    RvGroupActions(onBack, viewModel::onTap, onNodeDetail, viewModel::onApart, viewModel::onApply, viewModel::onTest, onEdit)
+                } else {
+                    RvGroupActions(onBack, tap = null, detail = onNodeDetail, apart = null, apply = null, test = null, edit = onEdit)
+                },
+                banner = failure?.takeIf { read }?.let { groupBanner(it, viewModel::retry) },
             )
         }
 
         failure?.action == GroupAction.Read -> GroupUnread(groupId.removePrefix(GROUP_ID_PREFIX), onBack, groupBanner(failure, viewModel::retry))
-
-        ui.loading && seen != null -> RvGroupPage(seen, RvGroupActions(onBack, tap = null, detail = onNodeDetail, apart = null, apply = null, test = null, edit = onEdit))
 
         ui.loading -> RvGroupSkeleton(groupId.removePrefix(GROUP_ID_PREFIX), onBack)
 

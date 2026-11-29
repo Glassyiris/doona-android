@@ -1,7 +1,9 @@
 package dev.doona.android.feature.nodes
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
@@ -23,6 +25,7 @@ import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageHeader
 import dev.doona.android.designsystem.rv.RvScrollPage
+import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvNodeSort
@@ -93,21 +96,24 @@ internal fun RvNodePickerPage(
         }
         RvPageHeader(title, titleBlock, insets, caption = caption?.let { line -> { RvCaption(line) } }, control = controls)
         RvBannerSlot(banner)
-        if (loading && banner != null) return@RvScrollPage
-        if (loading) {
-            RvNodeSectionSkeleton()
-        } else if (empty) {
-            RvGutter { RvNoSubscription(onAdd, onAddNode) }
-        } else {
-            if (apply != null) {
-                RvGutter { RvApplyCard(apply, onApply) }
-                Spacer(Modifier.height(RvSpace.cardGap))
+        // The list's skeleton fades into the list (or the empty state) in its place, under the same controls and scroll;
+        // a failed read leaves the banner alone.
+        RvSkeletonFade(loading && banner == null, { RvNodeSectionSkeleton() }) {
+            Column(Modifier.fillMaxWidth()) {
+                if (empty) {
+                    RvGutter { RvNoSubscription(onAdd, onAddNode) }
+                } else if (!loading) {
+                    if (apply != null) {
+                        RvGutter { RvApplyCard(apply, onApply) }
+                        Spacer(Modifier.height(RvSpace.cardGap))
+                    }
+                    if (memberGroups != null) {
+                        RvGutter { memberGroups() }
+                        Spacer(Modifier.height(RvSpace.cardGap))
+                    }
+                    RvNodeGroups(groups, currentId, sort, nowEpochMs, alsoCurrent, score, onPick)
+                }
             }
-            if (memberGroups != null) {
-                RvGutter { memberGroups() }
-                Spacer(Modifier.height(RvSpace.cardGap))
-            }
-            RvNodeGroups(groups, currentId, sort, nowEpochMs, alsoCurrent, score, onPick)
         }
     }
 }
