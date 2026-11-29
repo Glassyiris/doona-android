@@ -47,7 +47,7 @@ import java.time.ZoneId
 /**
  * 活動's state holder. [ui] maps honk to the RV page: its profile (subscriptions, nodes, groups, rules) and its mode read
  * by [load], the rules' bytes read every [USAGE_MS], today's usage once a minute and the traffic every [tickMs] while someone
- * collects [ui], and not otherwise; the lists are mapped on [work]. The mode is honk's while it publishes one, else the [engine]'s, and switches
+ * collects [ui], and not otherwise; the lists are mapped on [work]. The mode is honk's, none while honk publishes none, and switches
  * only while honk says it is writable ([modeWritable]); the tunnel's status and disconnecting stay with [engine]. It never
  * connects: that needs the activity for the VPN consent, so the page's connect goes to the route. A latency test probes
  * every node through honk and reads the profile again. A failed mode switch or test stays as [RvActivityUi.failure]
@@ -113,13 +113,8 @@ class ActivityViewModel internal constructor(
         }
     }
 
-    /**
-     * honk's mode and 全域's pin while it publishes them; else the engine's mode: the profile's once read, the settings'
-     * until then.
-     */
-    private val mode: Flow<Pair<Mode, HonkModeTarget?>> = combine(native, engine.catalog.map { it?.mode }.distinctUntilChanged(), engine.settings) { native, catalog, settings ->
-        (native?.engineMode ?: catalog ?: settings.mode) to native?.target
-    }
+    /** honk's mode and 全域's pin while it publishes them; none until then, as the engine's own mode may not be what honk runs. */
+    private val mode: Flow<Pair<Mode?, HonkModeTarget?>> = native.map { it?.engineMode to it?.target }
 
     /** Whether the mode action can switch honk's mode now. */
     internal val modeWritable: StateFlow<Boolean> = native.map { it?.writable == true }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
@@ -188,7 +183,7 @@ class ActivityViewModel internal constructor(
     /** Before the first mapping: the live status and mode over empty lists, shown as loading. */
     private fun initial(crashOffered: Boolean): RvActivityUi {
         val now = clock()
-        val data = ActivityData(null, engine.catalog.value?.mode ?: engine.settings.value.mode, null, now, hourOf(now, zone()))
+        val data = ActivityData(null, native.value?.engineMode, null, now, hourOf(now, zone()))
         val empty = activityCatalog(data, ActivityNodes(emptyList(), allFailed = false))
         return activityModel(empty, engine.status.value, ActivityTraffic(), crashOffered, engine.ready.value, null)
     }

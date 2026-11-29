@@ -22,7 +22,8 @@ import kotlin.math.exp
  * in [RvMotion.GLIDE_MS], decelerating, and is written on every frame as one text. Its unit holds near a step
  * ([RvFormat.rateUnit]). With no reading ([rate] null: the tunnel is down, or its first second is not in yet) it
  * shows nothing moving at once, and the next reading starts again from that sample, as does a new [key] (another
- * direction), without gliding across.
+ * direction), without gliding across. With animations off ([RvMotionScale.instant]) it shows each reading as it is,
+ * at once, and does not move until the next.
  */
 @Composable
 internal fun rvGlidingRate(rate: Double?, key: Any? = null): RvAmount {
@@ -46,6 +47,13 @@ private class RvRateGlide(private val format: RvFormat, start: Double) {
 
     suspend fun follow(rate: () -> Double, motion: RvMotionScale) {
         snapshotFlow(rate).collectLatest { target ->
+            if (motion.instant) {
+                average = target
+                at = NONE
+                number.snapTo(target.toFloat())
+                write(target)
+                return@collectLatest
+            }
             do {
                 val now = withFrameMillis { it }
                 // A step's share of the way to the rate; after a quiet spell (nothing to follow) one step, not the spell.
@@ -67,7 +75,7 @@ private class RvRateGlide(private val format: RvFormat, start: Double) {
 
     private companion object {
         const val NONE = Long.MIN_VALUE
-        const val STEP_MS = 1_000L
+        const val STEP_MS = RvMotion.SAMPLE_MS.toLong()
 
         /** Within a thousandth of the rate (under what three significant digits show), or half a byte, it has arrived. */
         const val REACHED_SHARE = 0.001

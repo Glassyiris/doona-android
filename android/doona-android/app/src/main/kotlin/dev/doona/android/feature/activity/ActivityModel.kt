@@ -24,13 +24,13 @@ import dev.doona.android.honk.TrafficHistory
 
 /**
  * What 活動's lists are mapped from, read far less often than the second's traffic: honk's [profile] (null until read),
- * the [mode], the running rules with the bytes each carried since its configuration was applied ([rules], null until
+ * the [mode] (null while honk publishes none), the running rules with the bytes each carried since its configuration was applied ([rules], null until
  * read), now, the group or node honk pins 全域 to ([pin]) and today's bytes by the local hour ([today], null until read
  * or while honk stores none).
  */
 internal class ActivityData(
     val profile: HonkProfile?,
-    val mode: Mode,
+    val mode: Mode?,
     val rules: List<HonkRule>?,
     val nowEpochMs: Long,
     val nowHour: Float,
@@ -55,7 +55,7 @@ internal class HonkProfile(
  * whether every node failed its test ([allFailed]) and whether a subscription exists. [mapped] requires a profile.
  */
 internal class ActivityCatalog(
-    val mode: RvRouteMode,
+    val mode: RvRouteMode?,
     val node: RvMainNode?,
     val nodes: List<RvNode>,
     val subscriptions: List<RvSubscription>,
@@ -90,12 +90,12 @@ internal fun honkActivityNodes(profile: HonkProfile?, places: NodePlaces): Activ
 /**
  * Maps [data] to 活動's lists over [profileNodes], the same profile's nodes. The main node is what the main group's TCP
  * selection ends on (the group the rules fall back to); in Global, the pinned node or the node the pinned group's TCP
- * selection ends on, where honk pins one; none in Direct. 今日用量 is honk's bytes today; it compares with no
+ * selection ends on, where honk pins one; none in Direct, nor with no mode, which decides between them. 今日用量 is honk's bytes today; it compares with no
  * yesterday, because honk's hours do not split at the time of day now.
  */
 internal fun activityCatalog(data: ActivityData, profileNodes: ActivityNodes): ActivityCatalog {
     val profile = data.profile
-    val mode = data.mode.routeMode()
+    val mode = data.mode?.routeMode()
     val groups = profile?.groups.orEmpty().associateBy { it.id }
     val main = profile?.groups?.firstOrNull { it.name == profile.mainGroup }
     val byId = profileNodes.byId
@@ -115,7 +115,7 @@ internal fun activityCatalog(data: ActivityData, profileNodes: ActivityNodes): A
     val probe = mainLeaf?.history?.lastOrNull()
     return ActivityCatalog(
         mode = mode,
-        node = mainLeaf?.takeIf { mode != RvRouteMode.Direct }?.let { RvMainNode(it.id, it.name, probe, failed = it.history.isNotEmpty() && probe == null) },
+        node = mainLeaf?.takeIf { mode != null && mode != RvRouteMode.Direct }?.let { RvMainNode(it.id, it.name, probe, failed = it.history.isNotEmpty() && probe == null) },
         nodes = profileNodes.nodes,
         subscriptions = profile?.providers.orEmpty().mapNotNull { if (it.kind == ProviderKind.Subscription) rvSubscription(it) else null },
         rules = profile?.let { data.rules?.let { rules -> ruleRows(it, rules) } },

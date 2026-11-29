@@ -36,12 +36,13 @@ import dev.doona.android.feature.nodes.ui.rvNodeTitle
 /**
  * The outbound card (item 24), in the 最快節點 card's rows, four at most: the mode, then in
  * 規則 the main node and the two rule groups the rules sent the most traffic to since the configuration was applied (a
- * line under them says so), and 查看全部 for the rest; in 全域 the one node; in 直連 a line that no node is in use.
+ * line under them says so), and 查看全部 for the rest; in 全域 the one node; in 直連 a line that no node is in use. With no
+ * [mode] (honk publishes none) the rows are 規則's, the mode and the node 「—」.
  */
 @Composable
-internal fun OutboundCard(state: RvActivityState, mode: RvRouteMode, routes: RvActivityRoutes, nodes: List<RvNode>, rules: List<RvActivityRule>?, cards: RvActivityCards) {
+internal fun OutboundCard(state: RvActivityState, mode: RvRouteMode?, routes: RvActivityRoutes, nodes: List<RvNode>, rules: List<RvActivityRule>?, cards: RvActivityCards) {
     RvCard {
-        RvRow({ RvIconDisc(R.drawable.rv_sym_directions) }, stringResource(R.string.act_mode), stringResource(mode.label), onClick = routes.mode) {
+        RvRow({ RvIconDisc(R.drawable.rv_sym_directions) }, stringResource(R.string.act_mode), modeText(mode), onClick = routes.mode) {
             if (routes.mode != null) RvChevron()
         }
         if (mode == RvRouteMode.Direct) {
@@ -55,13 +56,13 @@ internal fun OutboundCard(state: RvActivityState, mode: RvRouteMode, routes: RvA
                 // The node in use: its flag carries the current node's check.
                 { RvNameDisc(node?.let { rvShownName(it.name).mark }, listed?.place?.flag, current = node != null) },
                 node?.let { rvNodeTitle(it.name, listed?.place) } ?: RV_NO_VALUE,
-                stringResource(if (mode == RvRouteMode.Rule) R.string.rv_main_node else R.string.nav_nodes),
+                stringResource(if (mode == RvRouteMode.Global) R.string.nav_nodes else R.string.rv_main_node),
                 onClick = node?.let { at -> { routes.node(at.id) } },
                 titleKeepWords = false,
                 // Its latency over the change since the test before, as 節點 and the 最快節點 rows show it (L-12).
             ) { RvLatencyChange(node?.latencyMs?.takeUnless { node.failed }, listed?.changeMs?.takeUnless { node.failed }, node?.failed == true) }
         }
-        if (mode != RvRouteMode.Rule) return@RvCard
+        if (mode == RvRouteMode.Global) return@RvCard
         if (rules == null) {
             RvRow({ RvIconDisc(groupGlyph(null)) }, RV_NO_VALUE, null)
         } else {

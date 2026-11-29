@@ -11,14 +11,14 @@ import dev.doona.android.feature.model.RvRouteMode
 import dev.doona.android.feature.model.RvSubscription
 
 /**
- * What 活動's header, hero and traffic tiles read: the connection [status], the routing [mode], the [node] that carries
- * the traffic no rule picks (null in Direct, or while nothing resolves), and the second's rates with the last minute's
+ * What 活動's header, hero and traffic tiles read: the connection [status], the routing [mode] (null while honk publishes
+ * none), the [node] that carries the traffic no rule picks (null in Direct, with no mode, or while nothing resolves), and the second's rates with the last minute's
  * samples. Only the rates and the samples change on a second's tick ([steady] drops them).
  */
 @Immutable
 internal data class RvActivityState(
     val status: Status = Status.Stopped,
-    val mode: RvRouteMode = RvRouteMode.Rule,
+    val mode: RvRouteMode? = RvRouteMode.Rule,
     val node: RvMainNode? = null,
     val downRate: ULong? = null,
     val upRate: ULong? = null,

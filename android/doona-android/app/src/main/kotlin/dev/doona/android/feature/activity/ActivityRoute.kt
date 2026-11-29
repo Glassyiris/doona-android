@@ -127,7 +127,7 @@ internal fun ActivityPage(viewModel: ActivityViewModel, crash: ActivityCrashOffe
         loading = ui.loading,
         rules = ui.rules,
         cards = ui.cards,
-        cycleMode = if (writable) ({ onAction(ActivityAction.SetMode(ui.state.mode.next())) }) else null,
+        cycleMode = ui.state.mode?.takeIf { writable }?.let { mode -> { onAction(ActivityAction.SetMode(mode.next())) } },
     )
 }
 

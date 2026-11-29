@@ -80,7 +80,7 @@ internal fun RvActivityScreen(
     navFade: Boolean = false,
     rules: List<RvActivityRule>?,
     cards: RvActivityCards,
-    cycleMode: (() -> Unit)? = { onAction(ActivityAction.SetMode(state.mode.next())) },
+    cycleMode: (() -> Unit)? = state.mode?.let { mode -> { onAction(ActivityAction.SetMode(mode.next())) } },
 ) {
     val mode = state.mode
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
@@ -166,6 +166,12 @@ internal class HeroLook(val swipe: RvHeroSwipe, val nodes: List<RvNode>, val loa
 
 /** The 最快節點 card lists the first three of the 節點 page's fastest. */
 private const val FASTEST = 3
+
+/** The mode's word; 「—」 while honk publishes no mode, implying none. */
+@Composable
+internal fun modeText(mode: RvRouteMode?): String =
+    // honk-gap:runtime-mode
+    mode?.let { stringResource(it.label) } ?: RV_NO_VALUE
 
 internal val RvRouteMode.label: Int
     get() = when (this) {

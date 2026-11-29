@@ -112,8 +112,8 @@ internal fun RvTileRow(modifier: Modifier = Modifier, content: @Composable RowSc
  * connection, or no traffic) the tile takes Revolut's empty chart card instead: a larger figure over ghost bars, and
  * [note] says why there is no line. The whole tile is one button.
  *
- * The [figure] is a live rate whose places never move ([RvSteadyTileFigure], slots as wide as [widest]). At a large
- * font size it keeps one line, smaller where it must (fitting [widest]), the note
+ * The [figure] is a live rate, its unit right after the number ([RvSteadyTileFigure]). At a large font size it keeps
+ * one line, smaller where it must (fitting [widest], so its size holds as the rate moves), the note
  * wraps, and the tile grows past square to hold them over the whole sparkline; in a [RvTileRow] its neighbour grows
  * with it.
  */
