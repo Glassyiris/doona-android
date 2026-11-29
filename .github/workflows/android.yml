@@ -97,6 +97,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
       - name: Read Rust toolchain
         id: toolchain
         run: echo "stable=$(grep -oP '^channel\s*=\s*\"\K[^\"]+' crates/honk-android/rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
@@ -215,6 +216,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
       - name: Install the API 37.1 platform
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1"'
       - name: Check the layers and the design tokens
@@ -248,6 +250,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
       - name: Read Rust toolchain
         id: toolchain
         run: echo "stable=$(grep -oP '^channel\s*=\s*\"\K[^\"]+' crates/doona-core/rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
