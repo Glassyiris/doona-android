@@ -28,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -398,22 +399,34 @@ internal fun <T> RvLookFade(target: T, content: @Composable (T) -> Unit) {
  * fades out in the first [RvMotion.AXIS_FADE] of [RvMotion.FADE_MS] (accelerating away), then the new fades in
  * (decelerating), both at [alignment] in the room the larger takes; at animator scale 0 at once. For a state that turns
  * one thing into another in place (a glyph into a busy bar, a word into its opposite), where [androidx.compose.animation.Crossfade]
- * would lay the two over each other half seen.
+ * would lay the two over each other half seen. [keyOf] says what counts as a change, as [RvValueFade]'s does: a new
+ * target under the same key is drawn in place.
  */
 @Composable
-internal fun <T> RvFadeThrough(target: T, label: String, modifier: Modifier = Modifier, alignment: Alignment = Alignment.Center, content: @Composable (T) -> Unit) {
+internal fun <T> RvFadeThrough(
+    target: T,
+    label: String,
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.Center,
+    keyOf: (T) -> Any? = { it },
+    content: @Composable (T) -> Unit,
+) {
     val motion = Rv.motion
     val out = (RvMotion.FADE_MS * RvMotion.AXIS_FADE).roundToInt()
-    AnimatedContent(
-        target,
-        modifier,
-        transitionSpec = {
-            val enter = fadeIn(motion.tween(RvMotion.FADE_MS - out, RvMotion.Decelerate, delay = out))
-            ContentTransform(enter, fadeOut(motion.tween(out, RvMotion.Accelerate)), sizeTransform = null)
-        },
-        contentAlignment = alignment,
-        label = label,
-    ) { content(it) }
+    // Keyed on the scale: animations turned off midway, the fade under way is dropped and the target drawn at once.
+    key(motion.instant) {
+        AnimatedContent(
+            target,
+            modifier,
+            transitionSpec = {
+                val enter = fadeIn(motion.tween(RvMotion.FADE_MS - out, RvMotion.Decelerate, delay = out))
+                ContentTransform(enter, fadeOut(motion.tween(out, RvMotion.Accelerate)), sizeTransform = null)
+            },
+            contentAlignment = alignment,
+            label = label,
+            contentKey = keyOf,
+        ) { content(it) }
+    }
 }
 
 /** Long presses inside [content] open after [RvMotion.LONG_PRESS_MS], or the user's own longer delay. */
