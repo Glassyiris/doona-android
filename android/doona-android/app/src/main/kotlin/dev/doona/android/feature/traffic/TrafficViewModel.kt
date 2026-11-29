@@ -16,16 +16,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 
 /**
- * 流量詳情 reads traffic every [tickMs] while shown and connected. A failed read, or a return to the same tunnel,
- * keeps what the current tunnel showed.
+ * 流量詳情 reads traffic, and honk's samples of the picked range, at once and then every [tickMs] while shown and
+ * connected. A failed read, or a return to the same tunnel, keeps what the current tunnel showed.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrafficViewModel internal constructor(
@@ -39,9 +38,10 @@ class TrafficViewModel internal constructor(
     private var sessionStart: Long? = null
     private var shown = EMPTY
 
-    private val reads: Flow<TrafficRead> = flow {
+    /** Each load with the range it was read for, so a chart is never cut from another range's samples. */
+    private val reads: Flow<Pair<Int, TrafficRead>> = range.transformLatest { index ->
         while (true) {
-            emit(load())
+            emit(index to load(index))
             delay(tickMs)
         }
     }.flowOn(io)
@@ -55,7 +55,7 @@ class TrafficViewModel internal constructor(
             }
             emit(shown)
             if (start != null) {
-                emitAll(combine(reads, range) { read, index -> trafficState(index, read, shown.chart, clock(), start).also { shown = it } })
+                emitAll(reads.map { (index, read) -> trafficState(index, read, shown.chart, clock(), start).also { shown = it } })
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EMPTY)
 
@@ -64,8 +64,8 @@ class TrafficViewModel internal constructor(
         range.value = index
     }
 
-    /** Blocks: honk's traffic now and its samples, each null when its read failed. */
-    private fun load() = TrafficRead(runCatching { runtime.traffic() }.getOrNull(), runCatching { runtime.history() }.getOrNull())
+    /** Blocks: honk's traffic now and its samples of [range]'s window, each null when its read failed. */
+    private fun load(range: Int) = TrafficRead(runCatching { runtime.traffic() }.getOrNull(), runCatching { runtime.history(RV_TRAFFIC_RANGE_SECONDS[range]) }.getOrNull())
 
     companion object {
         private val EMPTY = RvTrafficState(null, null, null, null, null)

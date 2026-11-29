@@ -22,7 +22,6 @@ The owner approved these capabilities. A proposed route or payload below is not 
 
 | ID | Sites | Current behavior and wiring condition |
 | --- | --- | --- |
-| traffic-1h | `feature/traffic/RvTrafficModel.kt` `feature/traffic/RvTrafficScreen.kt` `feature/traffic/TrafficModel.kt` | Longer ranges and peaks use only the available samples. They need history or peak measurements covering the requested interval. |
 | score-evidence | `feature/nodes/ui/RvScoreCard.kt` `feature/policies/RvGroupPage.kt` `feature/stats/StatsMapping.kt` `feature/stats/RvStatsScoreCard.kt` | Show the live TCP and UDP choices. The proposed `runtime.score` trial counters and per-member coverage describe comparisons and outcomes that the winners alone cannot supply. |
 
 ## Proposals and other client gaps

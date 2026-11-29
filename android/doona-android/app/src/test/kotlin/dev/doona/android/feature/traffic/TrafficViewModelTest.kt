@@ -69,14 +69,15 @@ class TrafficViewModelTest {
     }
 
     @Test
-    fun theRangeCutsTheChartFromTheLastLoadWithoutAnotherRead() = runTest {
+    fun aRangeReadsHonksSamplesOfItsWholeWindowAtOnce() = runTest {
         honk.get(HonkExamples.RUNTIME_PATH, HonkExamples.RUNTIME)
         honk.get(HonkExamples.HISTORY_PATH, HonkExamples.HISTORY)
+        honk.get(HonkExamples.HOUR_HISTORY_PATH, HonkExamples.HISTORY)
         val model = shown()
-        val reads = honk.calls.size
-        model.onRange(2)
-        assertEquals(2, model.ui.value.chart?.range)
-        assertEquals(reads, honk.calls.size)
+        model.onRange(3)
+        runCurrent()
+        assertEquals(3, model.ui.value.chart?.range)
+        assertEquals(HonkExamples.HOUR_HISTORY_PATH, honk.calls.last { "/history" in it.path }.path)
     }
 
     @Test
@@ -131,7 +132,7 @@ class TrafficViewModelTest {
         val max = ULong.MAX_VALUE.toString()
         val half = "9223372036854775808"
         honk.get(HonkExamples.RUNTIME_PATH, HonkExamples.RUNTIME.replace("\"32768\"", "\"$max\"").replace("\"4096\"", "null").replace("\"987654321\"", "\"$half\""))
-        honk.get(HonkExamples.HISTORY_PATH, HonkExamples.HISTORY.replace("\"32768\"", "\"$half\"").replace("\"4096\"", "\"$max\""))
+        honk.get(HonkExamples.HISTORY_PATH, HonkExamples.HISTORY.replace("\"32768\"", "\"$half\"").replace("\"4096\"", "\"$max\"").replace("\"8192\"", "\"$max\""))
         val state = shown().ui.value
         assertEquals(ULong.MAX_VALUE, state.downRate)
         assertNull(state.upRate)

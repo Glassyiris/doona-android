@@ -68,7 +68,7 @@ class TrafficRvShotTest {
 
     @Test fun scrubDark() = shot("traffic-scrub", dark = true, scrub = SCRUB)
 
-    /** 1 小時: the sample engine's hour, read as the core answers it (300 points of 12 s), drawn as 60 of a minute. */
+    /** 1 小時: honk's hour window, drawn as 60 points of a minute; the sample honk kept only its last 600 s, so the rest is a gap. */
     @Test
     fun hourLight() = shot("traffic-1h") { compose.onNodeWithText(rvText(R.string.rv_range_1h)).performClick() }
 

@@ -1,6 +1,5 @@
 package dev.doona.android.feature.traffic
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -105,7 +104,7 @@ internal fun RvTrafficScreen(state: RvTrafficState, onRange: (Int) -> Unit, onBa
         }
         Column(Modifier.padding(horizontal = RvSpace.gutter)) {
             RvSectionTitle(stringResource(R.string.rv_this_connection))
-            ConnectionCard(state.session, upload, format)
+            ConnectionCard(state.session, state.chart?.range ?: range, upload, format)
         }
     }
 }
@@ -130,18 +129,18 @@ private fun Ranges(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 /**
- * Revolut's Key stats card for this connection: the shown direction's fastest second and its average over the whole
- * session (its bytes over its seconds), the totals each way and how long it has run; a dash for each without a [session].
+ * Revolut's Key stats card for this connection: the shown direction's peak over the chart's [range], named by it, and its
+ * average over the whole session (its bytes over its seconds), the totals each way and how long it has run; a dash for
+ * each without a [session].
  */
 @Composable
-private fun ConnectionCard(session: RvTrafficSession?, upload: Boolean, format: RvFormat) {
+private fun ConnectionCard(session: RvTrafficSession?, range: Int, upload: Boolean, format: RvFormat) {
     RvCard {
         // The shown direction is picked in the header; a screen reader hears it with each of its figures (q-a11y-wording).
-        // honk-gap:traffic-1h
         val peak = if (upload) session?.peakUp else session?.peakDown
-        DirectedRow(R.string.rv_stat_peak, peak?.let { format.rate(it.wide().toBigDecimal()).toString() }, upload)
+        DirectedRow(stringResource(R.string.rv_stat_peak, stringResource(RANGES[range])), peak?.let { format.rate(it.wide().toBigDecimal()).toString() }, upload)
         val average = if (upload) session?.averageUp else session?.averageDown
-        DirectedRow(R.string.rv_stat_average, average?.let { format.rate(it).toString() }, upload)
+        DirectedRow(stringResource(R.string.rv_stat_average), average?.let { format.rate(it).toString() }, upload)
         RvStatRow(stringResource(R.string.rv_downloaded), format.bytes(session?.downTotal?.wide()).toString())
         RvStatRow(stringResource(R.string.rv_uploaded), format.bytes(session?.upTotal?.wide()).toString())
         val duration = session?.let { format.duration(it.seconds) }
@@ -149,10 +148,9 @@ private fun ConnectionCard(session: RvTrafficSession?, upload: Boolean, format: 
     }
 }
 
-/** A Key stats row for one direction's [value] (a dash without one), read as 峰值，下載 7.84 MB/s. */
+/** A Key stats row named [name] for one direction's [value] (a dash without one), read as 最近 1 分峰值，下載 7.84 MB/s. */
 @Composable
-private fun DirectedRow(@StringRes label: Int, value: String?, upload: Boolean) {
-    val name = stringResource(label)
+private fun DirectedRow(name: String, value: String?, upload: Boolean) {
     val spoken = value?.let { stringResource(R.string.rv_a11y_stat_row, name, stringResource(direction(upload), it)) }
     RvStatRow(name, value ?: RV_NO_VALUE, spoken = spoken)
 }

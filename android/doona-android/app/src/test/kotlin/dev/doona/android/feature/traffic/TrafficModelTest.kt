@@ -35,10 +35,11 @@ class TrafficModelTest {
     }
 
     @Test
-    fun aRangeLongerThanHonkKeepsShowsTheSixHundredSecondsItKeeps() {
+    fun anHourWithTenMinutesOfSamplesLeavesTheMinutesBeforeThemAGap() {
         val chart = trafficChart(3, history(600))!!
         assertEquals(RV_TRAFFIC_POINTS, chart.down.size)
-        assertEquals(4.5f, chart.down.first())
+        assertEquals(50, chart.down.indexOfFirst { it.isFinite() })
+        assertEquals("the first minute with samples is samples 0..59", 29.5f, chart.down[50])
     }
 
     @Test
@@ -66,12 +67,12 @@ class TrafficModelTest {
     }
 
     @Test
-    fun theSessionRunsFromHonksCountersWithItsFastestKeptSample() {
-        val session = trafficSession(traffic, history(600), END)!!
+    fun theSessionRunsFromHonksCountersWithHonksPeaksOfTheWindow() {
+        val session = trafficSession(traffic, history(600).copy(peakUp = 9_990u, peakDown = 999u), END)!!
         assertEquals(100L, session.seconds)
         assertEquals(50.toBigDecimal(), session.averageDown)
-        assertEquals(599uL, session.peakDown)
-        assertEquals(5_990uL, session.peakUp)
+        assertEquals("honk's peak before thinning, not the samples' highest", 999uL, session.peakDown)
+        assertEquals(9_990uL, session.peakUp)
         assertEquals(5_000uL, session.downTotal)
     }
 

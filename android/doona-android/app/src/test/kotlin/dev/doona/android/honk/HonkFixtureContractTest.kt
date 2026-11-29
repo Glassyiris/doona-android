@@ -2,6 +2,7 @@ package dev.doona.android.honk
 
 import dev.doona.android.feature.model.RvGeoInterval
 import dev.doona.android.feature.settings.RvLogLevel
+import dev.doona.android.feature.traffic.RV_TRAFFIC_RANGE_SECONDS
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -13,6 +14,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,6 +62,32 @@ class HonkFixtureContractTest {
             val entries = List(size) { Json.parseToJsonElement("""{"component":"component-$it","since":"2026-08-15T10:00:00Z","code":"degraded","message":"Unavailable"}""") }
             val body = JsonObject(runtime + ("degradations" to JsonArray(entries)))
             assertEquals(size == 64, Validator().apply { check(schema, body, "runtime") }.problems.isEmpty())
+        }
+    }
+
+    /**
+     * Each 流量詳情 range asks for its whole window, with honk's own cap on the points apart from it, within what honk
+     * advertises (`capabilities/available`: 3600 s, 600 points).
+     */
+    @Test
+    fun everyTrafficRangeAsksForAHistoryHonkServes() {
+        val limits = (Json.parseToJsonElement(HonkFixtures.body("capabilities/available")) as JsonObject).let { (it["resources"] as JsonObject)["traffic_history"] as JsonObject }
+        var asked = ""
+        val api = object : NativeApi {
+            override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse {
+                asked = path.substringAfter('?')
+                return NativeResponse(200, HonkFixtures.body("runtime/traffic-history-example"))
+            }
+        }
+        val queries = RV_TRAFFIC_RANGE_SECONDS.map { seconds ->
+            NativeRuntime(api).history(seconds)
+            asked
+        }
+        val expected = listOf("60" to "60", "300" to "300", "900" to "600", "3600" to "600").map { (window, points) -> "window_seconds=$window&max_points=$points" }
+        assertEquals(expected, queries)
+        for (query in queries) {
+            val (window, points) = query.split('&').map { it.substringAfter('=').toLong() }
+            assertTrue(query, window <= (limits["max_window_seconds"] as JsonPrimitive).long && points <= (limits["max_points"] as JsonPrimitive).long)
         }
     }
 

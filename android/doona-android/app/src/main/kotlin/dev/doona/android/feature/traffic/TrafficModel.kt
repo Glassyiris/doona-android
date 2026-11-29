@@ -1,6 +1,5 @@
 package dev.doona.android.feature.traffic
 
-import dev.doona.android.honk.NativeRuntime
 import dev.doona.android.honk.RuntimeTraffic
 import dev.doona.android.honk.TrafficHistory
 import dev.doona.android.honk.wide
@@ -10,13 +9,12 @@ import java.math.MathContext
 internal class TrafficRead(val traffic: RuntimeTraffic?, val history: TrafficHistory?)
 
 /**
- * [range]'s chart of [RV_TRAFFIC_POINTS] points from honk's samples: the samples of the range's last seconds, each chart
- * point averaging as many of them as fit (10 over 10 分), which keeps the window's mean. honk keeps 600 s, so a longer
- * range shows those. Null with no samples; a point without any measured rate leaves a gap.
+ * [range]'s chart of [RV_TRAFFIC_POINTS] points from honk's samples of that range: the samples of its last seconds, each
+ * chart point averaging as many of them as fit (10 of honk's 6 s samples over 1 小時), which keeps the window's mean.
+ * Null with no samples; a point without any measured rate, such as one from before honk started sampling, leaves a gap.
  */
 internal fun trafficChart(range: Int, history: TrafficHistory): RvTrafficChart? {
-    // honk-gap:traffic-1h
-    val window = minOf(RV_TRAFFIC_RANGE_SECONDS[range], NativeRuntime.HISTORY_SECONDS) * MS_PER_SECOND
+    val window = RV_TRAFFIC_RANGE_SECONDS[range] * MS_PER_SECOND
     val start = history.observedAt - window
     val times = history.sampledAt
     var i = times.indexOfFirst { it > start }
@@ -38,18 +36,17 @@ internal fun trafficChart(range: Int, history: TrafficHistory): RvTrafficChart? 
 private fun List<ULong?>.average(first: Int, end: Int): Float = subList(first, end).mapNotNull { it?.toDouble() }.average().toFloat()
 
 /**
- * The session's figures at [nowEpochMs]: each way's fastest sample honk keeps, the bytes since its counters started and
- * their average over the seconds since then (at least one, so a session that has just started has no infinite rate).
- * Null before honk counts.
+ * The session's figures at [nowEpochMs]: each way's peak over the range [history] was read for, as honk measured it
+ * before thinning, the bytes since its counters started and their average over the seconds since then (at least one,
+ * so a session that has just started has no infinite rate). Null before honk counts.
  */
 internal fun trafficSession(traffic: RuntimeTraffic, history: TrafficHistory?, nowEpochMs: Long): RvTrafficSession? {
     val since = traffic.sinceEpochMs ?: return null
     val seconds = ((nowEpochMs - since) / MS_PER_SECOND).coerceAtLeast(0)
     val over = seconds.coerceAtLeast(1).toBigDecimal()
     return RvTrafficSession(
-        // honk-gap:traffic-1h
-        peakDown = history?.down?.asSequence()?.filterNotNull()?.maxOrNull(),
-        peakUp = history?.up?.asSequence()?.filterNotNull()?.maxOrNull(),
+        peakDown = history?.peakDown,
+        peakUp = history?.peakUp,
         averageDown = traffic.downTotal?.wide()?.toBigDecimal()?.divide(over, MathContext.DECIMAL128),
         averageUp = traffic.upTotal?.wide()?.toBigDecimal()?.divide(over, MathContext.DECIMAL128),
         downTotal = traffic.downTotal,

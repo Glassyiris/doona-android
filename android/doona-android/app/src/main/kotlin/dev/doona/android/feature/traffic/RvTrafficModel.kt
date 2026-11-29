@@ -4,7 +4,6 @@ import androidx.compose.runtime.Immutable
 import java.math.BigDecimal
 
 /** The ranges under 流量詳情's chart, 1 分, 5 分, 15 分 and 1 小時, by the seconds each spans back from now. */
-// honk-gap:traffic-1h
 internal val RV_TRAFFIC_RANGE_SECONDS = listOf(60, 300, 900, 3_600)
 
 /** Every range's chart has this many points, a second each over 1 分 and a minute each over 1 小時, so its line keeps one density. */
@@ -23,8 +22,8 @@ internal data class RvTrafficChart(val range: Int, val down: List<Float>, val up
 }
 
 /**
- * The connection's figures for the Key stats card: each way's fastest second and average over the session, the bytes
- * each way and how many [seconds] it has run.
+ * The connection's figures for the Key stats card: each way's peak over the chart's range and average over the session,
+ * the bytes each way and how many [seconds] it has run.
  */
 @Immutable
 internal data class RvTrafficSession(

@@ -13,9 +13,12 @@ import java.time.OffsetDateTime
 internal class NativeRuntime(private val api: NativeApi) {
     fun traffic(): RuntimeTraffic = api.read("GET", "/api/v1/runtime", RuntimeDto.serializer()).traffic.toTraffic()
 
-    /** honk's samples of the last [seconds] (at most [HISTORY_SECONDS], all it keeps), oldest first: one a second. */
-    fun history(seconds: Int = HISTORY_SECONDS): TrafficHistory =
-        api.read("GET", "/api/v1/runtime/traffic/history?window_seconds=$seconds&max_points=$seconds", TrafficHistoryDto.serializer()).toHistory()
+    /**
+     * honk's samples of the last [seconds] (at most [HISTORY_SECONDS], all it keeps), oldest first: one a second, thinned
+     * by honk to at most [MAX_POINTS], with each way's peak over the whole window.
+     */
+    fun history(seconds: Int): TrafficHistory =
+        api.read("GET", "/api/v1/runtime/traffic/history?window_seconds=$seconds&max_points=${minOf(seconds, MAX_POINTS)}", TrafficHistoryDto.serializer()).toHistory()
 
     /** The bytes each outbound carried since honk's counters started, in honk's order. */
     fun outbounds(): List<OutboundTraffic> = api.read("GET", "/api/v1/runtime/outbounds", OutboundsDto.serializer()).outbounds.map(OutboundDto::toOutbound)
@@ -32,7 +35,10 @@ internal class NativeRuntime(private val api: NativeApi) {
 
     companion object {
         /** The longest window honk's traffic history serves (`resources.traffic_history.max_window_seconds`). */
-        const val HISTORY_SECONDS = 600
+        const val HISTORY_SECONDS = 3_600
+
+        /** The most samples one history read returns; a longer window comes thinned to these. */
+        const val MAX_POINTS = 600
 
         private const val MODE = "/api/v1/x-honk/runtime/mode"
     }
@@ -50,8 +56,18 @@ internal data class RuntimeTraffic(
     val downTotal: ULong?,
 )
 
-/** Actual sample times in the window ending at [observedAt], oldest first. Missing rates remain null. */
-internal data class TrafficHistory(val observedAt: Long, val sampledAt: List<Long>, val up: List<ULong?>, val down: List<ULong?>)
+/**
+ * Actual sample times in the window ending at [observedAt], oldest first. Missing rates remain null. [peakUp] and
+ * [peakDown] are the highest rates over the whole window, before honk thinned it; null while it measured none.
+ */
+internal data class TrafficHistory(
+    val observedAt: Long,
+    val sampledAt: List<Long>,
+    val up: List<ULong?>,
+    val down: List<ULong?>,
+    val peakUp: ULong? = null,
+    val peakDown: ULong? = null,
+)
 
 /** An outbound's bytes since honk's counters started: [name] is a group's or node's name, or `direct` or `block`. */
 internal data class OutboundTraffic(val name: String, val kind: OutboundKind, val up: ULong, val down: ULong) {
@@ -133,6 +149,8 @@ internal class TrafficHistoryDto(
         sampledAt = samples.map { epochMs(it.sampledAt) },
         up = samples.map { it.upload?.toULong() },
         down = samples.map { it.download?.toULong() },
+        peakUp = peakUpload?.toULong(),
+        peakDown = peakDownload?.toULong(),
     )
 }
 
