@@ -37,11 +37,11 @@ internal fun RvDnsQuerySample(results: List<RvDnsResult> = RvDiagData.query) =
     RvDnsQueryScreen("www.youtube.com", {}, bypass = false, onBypass = {}, results, banner = null, onQuery = {}, onBack = {}, onViewCache = {}, onAddRule = {})
 
 @Composable
-internal fun RvDnsCacheSample() = RvDnsCacheScreen(RvDiagData.cache, RvDiagData.CACHE_ENTRIES.toLong(), banner = null, onClear = {}, onBack = {})
+internal fun RvDnsCacheSample() = RvDnsCacheScreen(RvDiagData.cache, RvDiagData.CACHE_ENTRIES.toLong(), banner = null, clearing = false, onClear = {}, onBack = {})
 
 @Composable
 internal fun RvDnsLogSample(records: List<RvDnsLogRecord> = RvDiagData.dnsLog) =
-    RvDnsLogScreen(records, RvDiagData.LOG_RETAINED, banner = null, onOlder = {}, onRecord = {}, onBack = {})
+    RvDnsLogScreen(listOf(records), RvDiagData.LOG_RETAINED, banner = null, onOlder = {}, onRecord = {}, onBack = {})
 
 @Composable
 internal fun RvDnsRecordSample(record: RvDnsLogRecord = RvDiagData.dnsLog.first()) = RvDnsRecordScreen(record, onBack = {}, onAddRule = {})

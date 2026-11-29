@@ -1,20 +1,28 @@
 package dev.doona.android.feature.diagnostics
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.RvAddRow
+import dev.doona.android.designsystem.rv.RvBusy
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvEmptyCaption
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvFieldStack
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageHeader
 import dev.doona.android.designsystem.rv.RvPrimaryButton
@@ -25,6 +33,7 @@ import dev.doona.android.designsystem.rv.RvSeeAll
 import dev.doona.android.designsystem.rv.RvSettingsCard
 import dev.doona.android.designsystem.rv.RvSettingsNavRow
 import dev.doona.android.designsystem.rv.RvSettingsRow
+import dev.doona.android.designsystem.rv.RvSize
 import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvSwitchRow
 import dev.doona.android.designsystem.rv.RvTextField
@@ -68,11 +77,16 @@ internal fun RvDnsQueryScreen(
                 RvSwitchRow(R.drawable.rv_sym_sync_alt, stringResource(R.string.rv_diag_bypass_cache), bypass, onChange = onBypass)
             }
         }
-        results.forEach { Result(it) }
-        if (results.isNotEmpty()) {
-            RvGutter {
-                RvCard { RvAddRow(stringResource(R.string.rv_policy_new_rule), onAddRule) }
-                RvCard { RvDiagNavRow(R.drawable.rv_sym_memory, stringResource(R.string.rv_diag_view_cache), onClick = onViewCache) }
+        // The first answer opens under the fields as one block; another answer fades through it in place.
+        RvItems(listOfNotNull(results.takeIf { it.isNotEmpty() }), key = { RESULTS }) { shown ->
+            RvFadeThrough(shown, "dns results", alignment = Alignment.TopCenter) { answer ->
+                Column(Modifier.fillMaxWidth()) {
+                    answer.forEach { Result(it) }
+                    RvGutter {
+                        RvCard { RvAddRow(stringResource(R.string.rv_policy_new_rule), onAddRule) }
+                        RvCard { RvDiagNavRow(R.drawable.rv_sym_memory, stringResource(R.string.rv_diag_view_cache), onClick = onViewCache) }
+                    }
+                }
             }
         }
     }
@@ -118,10 +132,11 @@ private fun Answers(answers: List<RvDnsAnswer>, asked: String, status: String, a
  * DNS 快取 (doona web's DNS › 快取, `GET /dns/cache`): the bar's capsule matches names (the web's 比對內容, whose
  * matches 刪除符合項目 deletes); the caption counts the runtime cache and says it lives only in memory; the faded chips
  * stand for a type and whether expired entries show. Each entry is its name, its type, when it expires and until when honk may
- * still serve it stale, with its status at the end; a tap offers 新增規則 and 刪除. 清除全部快取 ends the page.
+ * still serve it stale, with its status at the end; a tap offers 新增規則 and 刪除. 清除全部快取 ends the page; while
+ * [clearing] its row stays and a busy bar fades in at its end, and the entries read after it fade through the old.
  */
 @Composable
-internal fun RvDnsCacheScreen(entries: List<RvDnsCacheEntry>, total: Long?, banner: RvNotice?, onClear: (() -> Unit)?, onBack: () -> Unit) {
+internal fun RvDnsCacheScreen(entries: List<RvDnsCacheEntry>, total: Long?, banner: RvNotice?, clearing: Boolean, onClear: () -> Unit, onBack: () -> Unit) {
     val format = rememberRvFormat()
     val count = total?.let(::rvCount) ?: RV_NO_VALUE
     RvDiagPage(
@@ -132,20 +147,30 @@ internal fun RvDnsCacheScreen(entries: List<RvDnsCacheEntry>, total: Long?, bann
         field = { glass, modifier -> RvDiagSearch(stringResource(R.string.rv_diag_match_names), glass, modifier) },
     ) {
         RvGutter(banner = banner) {
-            RvCard {
-                entries.forEach { e ->
-                    val expires = stringResource(R.string.rv_diag_expires, format.time(e.expiresAtEpochMs))
-                    val stale = e.staleUntilEpochMs?.let { stringResource(R.string.rv_diag_stale_until, format.time(it)) }
-                    RvRow(
-                        null,
-                        e.domain,
-                        listOfNotNull(e.type, expires, stale).joinToString(SEPARATOR),
-                        titleEnd = { RvEndValue(e.status) },
-                        titleKeepWords = false,
-                    )
+            RvFadeThrough(entries, "dns cache", alignment = Alignment.TopCenter) { shown ->
+                RvCard {
+                    shown.forEach { e ->
+                        val expires = stringResource(R.string.rv_diag_expires, format.time(e.expiresAtEpochMs))
+                        val stale = e.staleUntilEpochMs?.let { stringResource(R.string.rv_diag_stale_until, format.time(it)) }
+                        RvRow(
+                            null,
+                            e.domain,
+                            listOfNotNull(e.type, expires, stale).joinToString(SEPARATOR),
+                            titleEnd = { RvEndValue(e.status) },
+                            titleKeepWords = false,
+                        )
+                    }
                 }
             }
-            RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_delete) }, stringResource(R.string.rv_diag_clear_all_cache), null, onClick = onClear) }
+            RvCard {
+                RvRow(
+                    { RvIconDisc(R.drawable.rv_sym_delete) },
+                    stringResource(R.string.rv_diag_clear_all_cache),
+                    null,
+                    onClick = { if (!clearing) onClear() },
+                    trailing = { RvFadeThrough(clearing, "busy", alignment = Alignment.CenterEnd) { if (it) RvBusy(Modifier.width(RvSize.busy)) } },
+                )
+            }
         }
     }
 }
@@ -154,34 +179,42 @@ internal fun RvDnsCacheScreen(entries: List<RvDnsCacheEntry>, total: Long?, bann
  * DNS 記錄 (doona web's DNS › 解析記錄, `GET /dns/log`): the bar's capsule filters names; the caption counts what honk
  * retains and what is loaded; the faded chips stand for a type and a device. Each record is the name asked over its type and its
  * result (the answers, or the failing status in the error hue), its time over where the answer came from (快取命中, or
- * the upstream and its time); a tap opens the record. 載入較舊記錄 loads the next page, 匯出 CSV writes what is loaded.
+ * the upstream and its time); a tap opens the record, by its place in all [pages]. 載入較舊記錄 loads the next page,
+ * which opens under the ones loaded as one block; 匯出 CSV writes what is loaded.
  */
 @Composable
-internal fun RvDnsLogScreen(records: List<RvDnsLogRecord>, retained: Int, banner: RvNotice?, onOlder: (() -> Unit)?, onRecord: (Int) -> Unit, onBack: () -> Unit) {
+internal fun RvDnsLogScreen(pages: List<List<RvDnsLogRecord>>, retained: Int, banner: RvNotice?, onOlder: (() -> Unit)?, onRecord: (Int) -> Unit, onBack: () -> Unit) {
     val format = rememberRvFormat()
+    val loaded = pages.sumOf { it.size }
     RvDiagPage(
         stringResource(R.string.rv_diag_dns_log),
         onBack,
-        caption = stringResource(R.string.rv_diag_dns_log_caption, retained, records.size),
+        caption = stringResource(R.string.rv_diag_dns_log_caption, retained, loaded),
         control = { RvDiagChips(stringResource(R.string.rv_diag_all_types), stringResource(R.string.rv_diag_all_devices)) },
         field = { glass, modifier -> RvDiagSearch(stringResource(R.string.rv_diag_domain_contains), glass, modifier) },
     ) {
         RvGutter(banner = banner) {
             RvCard {
-                records.forEachIndexed { i, r ->
-                    val failed = r.status != OK
-                    // The row names what the question asked for; a CNAME on the way is on the record's page.
-                    val result = if (failed) r.status else r.answers.filter { it.type == r.type }.joinToString(SEPARATOR) { it.data }
-                    RvRow(
-                        null,
-                        r.name,
-                        r.type + TYPE + result,
-                        onClick = { onRecord(i) },
-                        titleEnd = { RvEndValue(format.clock(r.atEpochMs)) },
-                        subtitleEnd = { RvEndSub(if (r.cached) cacheText(true) else listOfNotNull(r.upstream, ms(r.elapsedMs)).joinToString(SEPARATOR)) },
-                        titleKeepWords = false,
-                        subtitleError = failed,
-                    )
+                // Each page is one block: a page loaded later opens as a whole, not row by row.
+                val starts = pages.runningFold(0) { at, page -> at + page.size }
+                RvItems(pages.indices.toList(), key = { it }) { p ->
+                    Column(Modifier.fillMaxWidth()) {
+                        pages[p].forEachIndexed { i, r ->
+                            val failed = r.status != OK
+                            // The row names what the question asked for; a CNAME on the way is on the record's page.
+                            val result = if (failed) r.status else r.answers.filter { it.type == r.type }.joinToString(SEPARATOR) { it.data }
+                            RvRow(
+                                null,
+                                r.name,
+                                r.type + TYPE + result,
+                                onClick = { onRecord(starts[p] + i) },
+                                titleEnd = { RvEndValue(format.clock(r.atEpochMs)) },
+                                subtitleEnd = { RvEndSub(if (r.cached) cacheText(true) else listOfNotNull(r.upstream, ms(r.elapsedMs)).joinToString(SEPARATOR)) },
+                                titleKeepWords = false,
+                                subtitleError = failed,
+                            )
+                        }
+                    }
                 }
                 RvSeeAll(stringResource(R.string.rv_diag_load_older_records), shown = onOlder != null) { onOlder?.invoke() }
             }
@@ -223,6 +256,9 @@ private fun cacheText(cached: Boolean): String = if (cached) stringResource(R.st
 private fun ms(n: Int): String = rvCount(n.toLong()) + " ms"
 
 private const val OK = "NOERROR"
+
+/** The key of DNS 查詢's answers as one block. */
+private const val RESULTS = "results"
 
 /** The types DNS 查詢 asks honk for. */
 internal val RV_DNS_TYPES = listOf("A", "AAAA")

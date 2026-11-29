@@ -154,7 +154,7 @@ private fun DnsCacheRoute(api: NativeApi, onBack: () -> Unit) {
         val cache = read.getOrNull()
         val banner = failure?.let { failureNotice(R.string.rv_diag_flush_failed, it, clear) }
             ?: read.exceptionOrNull()?.let { failureNotice(R.string.rv_diag_read_failed, it.errorCode(), reload) }
-        RvDnsCacheScreen(cache?.entries.orEmpty(), cache?.usage?.entries, banner, onClear = clear.takeIf { !busy }, onBack)
+        RvDnsCacheScreen(cache?.entries.orEmpty(), cache?.usage?.entries, banner, clearing = busy, onClear = clear, onBack)
     }
 }
 
@@ -192,7 +192,7 @@ private fun DnsLogRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
             }
         }
         val banner = failure?.let { failureNotice(R.string.rv_diag_read_failed, it, if (it == ErrorCode.NotFound) reload else older ?: reload) }
-        RvDnsLogScreen(records, pages.last().retained, banner, older, onRecord = { open = it }, onBack)
+        RvDnsLogScreen(pages.map { it.records }, pages.last().retained, banner, older, onRecord = { open = it }, onBack)
     }
 }
 

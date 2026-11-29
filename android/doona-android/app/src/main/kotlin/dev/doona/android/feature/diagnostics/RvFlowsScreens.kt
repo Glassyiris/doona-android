@@ -1,11 +1,14 @@
 package dev.doona.android.feature.diagnostics
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
@@ -21,6 +24,7 @@ import dev.doona.android.designsystem.rv.RvAppDisc
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCardHeader
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
@@ -182,8 +186,13 @@ internal fun RvFlowMapScreen(map: RvFlowMap, total: Int, byDevice: Boolean, onBy
     RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
         val options = listOf(stringResource(R.string.rv_diag_by_rule), stringResource(R.string.rv_diag_by_device))
         RvPageHeader(title, titleBlock, insets, caption = { RvCaption(pluralStringResource(R.plurals.rv_diag_n_flows, total, total)) }, control = { RvSegmented(options, if (byDevice) 1 else 0, { onByDevice(it == 1) }) })
-        RvDiagSection(if (byDevice) stringResource(R.string.rv_diag_devices) else stringResource(R.string.rv_mode_rule))
-        RvGutter { RvCard { (if (byDevice) map.devices else map.rules).forEach { Tile(it) { RvIconDisc(if (byDevice) R.drawable.rv_sym_apps else R.drawable.rv_sym_rule) } } } }
+        // The control stays; the other grouping fades through this one under it.
+        RvFadeThrough(byDevice, "flow map", alignment = Alignment.TopCenter) { devices ->
+            Column(Modifier.fillMaxWidth()) {
+                RvDiagSection(if (devices) stringResource(R.string.rv_diag_devices) else stringResource(R.string.rv_mode_rule))
+                RvGutter { RvCard { (if (devices) map.devices else map.rules).forEach { Tile(it) { RvIconDisc(if (devices) R.drawable.rv_sym_apps else R.drawable.rv_sym_rule) } } } }
+            }
+        }
         RvDiagSection(stringResource(R.string.rv_diag_outbounds))
         RvGutter { RvCard { map.outbounds.forEach { Tile(it) { RvIconDisc(it.glyph ?: R.drawable.rv_sym_account_tree) } } } }
         RvDiagSection(stringResource(R.string.rv_nodes_title))

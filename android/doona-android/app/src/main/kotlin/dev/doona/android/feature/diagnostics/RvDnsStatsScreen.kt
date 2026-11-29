@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCardHeader
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvFigure
 import dev.doona.android.designsystem.rv.RvFootnote
 import dev.doona.android.designsystem.rv.RvGutter
@@ -175,18 +177,23 @@ private fun outcomeLabel(o: RvDnsOutcome): String = when (o) {
  */
 @Composable
 private fun Ranking(s: RvDnsStats, byDomain: Boolean, onByDomain: (Boolean) -> Unit) {
-    val ranking = if (byDomain) s.domains else s.devices
-    val shown = ranking.sumOf { it.second }
-    val top = ranking.firstOrNull()?.second?.toFloat() ?: 1f
-    val ink = if (byDomain) Rv.colors.up.line else Rv.colors.down.line
+    val shown = (if (byDomain) s.domains else s.devices).sumOf { it.second }
     RvDiagSection(stringResource(R.string.rv_diag_top_queries))
     RvGutter {
         RvCard {
             RvSegmented(listOf(stringResource(R.string.rv_diag_devices), stringResource(R.string.rv_diag_domains)), if (byDomain) 1 else 0, { onByDomain(it == 1) }, Modifier.padding(start = RvSpace.rowPadding, top = RvSpace.rowPadding, end = RvSpace.rowPadding))
-            ranking.forEach { (key, n) ->
-                val name = key ?: stringResource(R.string.rv_diag_the_resolver_itself)
-                RvRow(null, name, null, titleKeepWords = false, trailing = { RvEndValue(count(n)) })
-                RvMeterTrack(n / top, ink, Modifier.padding(start = RvSpace.rowPadding, end = RvSpace.rowPadding, bottom = RvSpace.rowPadding))
+            // The control stays; the other ranking fades through this one under it.
+            RvFadeThrough(byDomain, "ranking", alignment = Alignment.TopCenter) { domains ->
+                val ranking = if (domains) s.domains else s.devices
+                val top = ranking.firstOrNull()?.second?.toFloat() ?: 1f
+                val ink = if (domains) Rv.colors.up.line else Rv.colors.down.line
+                Column(Modifier.fillMaxWidth()) {
+                    ranking.forEach { (key, n) ->
+                        val name = key ?: stringResource(R.string.rv_diag_the_resolver_itself)
+                        RvRow(null, name, null, titleKeepWords = false, trailing = { RvEndValue(count(n)) })
+                        RvMeterTrack(n / top, ink, Modifier.padding(start = RvSpace.rowPadding, end = RvSpace.rowPadding, bottom = RvSpace.rowPadding))
+                    }
+                }
             }
         }
     }

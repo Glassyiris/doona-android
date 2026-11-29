@@ -1,11 +1,14 @@
 package dev.doona.android.feature.policies
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -16,9 +19,11 @@ import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvDiffAt
 import dev.doona.android.designsystem.rv.RvDiffKind
 import dev.doona.android.designsystem.rv.RvDiffLine
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvFieldStack
 import dev.doona.android.designsystem.rv.RvFootnote
 import dev.doona.android.designsystem.rv.RvGutter
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
@@ -104,7 +109,12 @@ internal fun RvRouteTracePage(
                 RvSegmented(RvTraceProto.entries.map { it.label }, query.proto.ordinal, { onQuery(query.copy(proto = RvTraceProto.entries[it])) })
             }
         }
-        result?.let { Answer(it, onOpenSource) }
+        // The first answer opens under the fields as one block; another answer fades through it in place.
+        RvItems(listOfNotNull(result), key = { ANSWER }) { shown ->
+            RvFadeThrough(shown, "trace answer", alignment = Alignment.TopCenter) { answer ->
+                Column(Modifier.fillMaxWidth()) { Answer(answer, onOpenSource) }
+            }
+        }
     }
 }
 
@@ -153,3 +163,6 @@ private fun sendTo(result: RvTraceResult): String = when (result.target) {
 }
 
 private val PORTS = 1..65_535
+
+/** The key of the answer as one block. */
+private const val ANSWER = "answer"
