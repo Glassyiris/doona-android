@@ -184,7 +184,19 @@ internal fun DoonaApp(
                     seen = seen,
                 )
             }
-            entry<GroupEditKey> { key -> GroupEditRoute(key.groupId, onBack = { backStack.pop(key) }, onOpenSource = { backStack.push(ConfigSourceKey(it)) }) }
+            entry<GroupEditKey> { key ->
+                GroupEditRoute(
+                    key.groupId,
+                    onBack = { backStack.pop(key) },
+                    // A rename gives the group a new id: the group page under the editor follows it.
+                    onDone = { id ->
+                        backStack.pop(key)
+                        val page = backStack.lastIndexOf(GroupKey(key.groupId))
+                        if (page >= 0 && id != key.groupId) backStack[page] = GroupKey(id)
+                    },
+                    onOpenSource = { backStack.push(ConfigSourceKey(it)) },
+                )
+            }
             entry<RulesKey> { key ->
                 RulesRoute(
                     onBack = { backStack.pop(key) },

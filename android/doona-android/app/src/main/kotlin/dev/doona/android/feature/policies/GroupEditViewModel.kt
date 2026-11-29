@@ -36,28 +36,28 @@ import kotlinx.coroutines.withContext
 internal data class RvGroupMember(val id: String, val name: String, val group: Boolean, val flag: String? = null)
 
 /**
- * What the group editor shows: the group's [name] and [members] as honk lists them, the file that writes them
- * ([source]), and the policy, `default` and `final` as read ([read]) and as changed ([draft]); null until read. Why a
- * write or the read failed; [done] once honk took the change, or the group is gone.
+ * What the group editor shows: the group's [members] as honk lists them, the nodes and other groups it can
+ * take as members ([available]), the file that writes them ([source]), and the group's config as read ([read]) and as
+ * changed ([draft]); null until read. Why a write or the read failed; [done], the group's id, once honk took the change
+ * (a new id after a rename), or the group is gone.
  */
 @Immutable
 internal data class GroupEditUiState(
-    val name: String = "",
     val members: List<RvGroupMember> = emptyList(),
+    val available: List<RvGroupMember> = emptyList(),
     val outbounds: List<String> = emptyList(),
     val source: String? = null,
     val read: HonkGroupConfig? = null,
     val draft: HonkGroupConfig? = null,
     val writeFailure: ErrorCode? = null,
     val readFailure: ErrorCode? = null,
-    val done: Boolean = false,
+    val done: String? = null,
 )
 
 /**
- * The group editor (the group page's 編輯) on honk's native API: it reads the group and `GET /groups/{id}/config` on
- * [io], and 套用 sends what changed of the policy, `default` and `final` as honk's PATCH. The name and the members are
- * the source's filters, which that API does not write, so the page opens their file instead (owner,
- * q-group-edit-scope 2026-11-26).
+ * The group editor (the group page's 編輯) on honk's native API: it reads the group and `GET /groups/{id}` on [io], and
+ * 套用 sends what changed as honk's PATCH. The name, the members and the exit change only where honk's
+ * `mutable_config` lists them; elsewhere the page opens their file (owner, q-group-edit-scope 2026-11-26).
  */
 internal class GroupEditViewModel(
     private val api: NativeApi,
@@ -98,13 +98,13 @@ internal class GroupEditViewModel(
         state.update { it.copy(writeFailure = null) }
         viewModelScope.launch {
             try {
-                withContext(io) { NativeGroupConfig(api).write(groupId, read, draft) }
-                state.update { it.copy(done = true) }
+                val id = withContext(io) { NativeGroupConfig(api).write(groupId, read, draft) }
+                state.update { it.copy(done = id) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 val code = error.errorCode()
-                state.update { if (code == ErrorCode.NotFound) it.copy(done = true) else it.copy(writeFailure = code) }
+                state.update { if (code == ErrorCode.NotFound) it.copy(done = groupId) else it.copy(writeFailure = code) }
             }
         }
     }
@@ -114,12 +114,13 @@ internal class GroupEditViewModel(
         try {
             val next = withContext(io) {
                 val read = HonkPolicyRead.read(api)
-                val group = read.groups.firstOrNull { it.id == groupId } ?: return@withContext GroupEditUiState(done = true)
+                val group = read.groups.firstOrNull { it.id == groupId } ?: return@withContext GroupEditUiState(done = groupId)
                 val nodes = read.nodes(places)
                 val config = NativeGroupConfig(api).read(groupId)
                 GroupEditUiState(
-                    name = group.name,
                     members = group.members.map { RvGroupMember(it.id, it.name, it.kind == MemberKind.Group, nodes[it.id]?.place?.flag) },
+                    available = nodes.values.map { RvGroupMember(it.id, it.name, false, it.place.flag) } +
+                        read.groups.filter { it.id != groupId }.map { RvGroupMember(it.id, it.name, true) },
                     outbounds = nodes.values.map { it.name } + read.groups.filter { it.id != groupId }.map { it.name },
                     source = groupSource(NativeConfig(api).config(), group.name),
                     read = config,
@@ -144,7 +145,11 @@ internal class GroupEditViewModel(
 /** [fresh] with the fields [draft] changed from [before] laid over it. */
 private fun kept(fresh: HonkGroupConfig, before: HonkGroupConfig, draft: HonkGroupConfig): HonkGroupConfig {
     fun <T> pick(field: (HonkGroupConfig) -> T): T = if (field(draft) != field(before)) field(draft) else field(fresh)
-    return fresh.copy(policy = pick { it.policy }, config = HonkGroupOptions(pick { it.config.defaultMemberId }, pick { it.config.finalOutbound }))
+    return fresh.copy(
+        name = pick { it.name },
+        policy = pick { it.policy },
+        config = HonkGroupOptions(pick { it.config.defaultMemberId }, pick { it.config.finalOutbound }, pick { it.config.memberIds }, pick { it.config.exit }),
+    )
 }
 
 /** The path of the file whose top-level `group { }` block writes the group [name], else the entry file. */

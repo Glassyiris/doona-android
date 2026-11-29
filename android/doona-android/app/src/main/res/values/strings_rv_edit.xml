@@ -21,6 +21,8 @@
     <string name="rv_group_member_remove_title">Remove %1$s?</string>
     <string name="rv_group_member_remove_body">Its traffic goes to the group’s other members.</string>
     <string name="rv_group_member_remove_confirm">Remove</string>
+    <string name="rv_group_members_replace_title">Replace the member list?</string>
+    <string name="rv_group_members_replace_body">The configuration then lists exactly these members, in place of the rules that picked them by name or subscription.</string>
     <string name="rv_group_new">Create group</string>
     <string name="rv_list_delete_title">Delete %1$s?</string>
     <string name="rv_group_delete_body">The group is removed from the configuration.</string>

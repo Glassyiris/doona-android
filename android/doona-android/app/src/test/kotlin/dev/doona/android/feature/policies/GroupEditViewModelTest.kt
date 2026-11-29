@@ -35,7 +35,7 @@ class GroupEditViewModelTest {
 
     @Test
     fun `a restored editor leaves when its group is no longer in the catalog`() = runTest {
-        assertTrue(GroupEditViewModel(honk, "obsolete", io = io).uiState.value.done)
+        assertTrue(GroupEditViewModel(honk, "obsolete", io = io).uiState.value.done != null)
     }
 
     @Test
@@ -44,7 +44,7 @@ class GroupEditViewModelTest {
         honk.on("GET", "/api/v1/nodes", 200, HonkFixtures.body("nodes/list").replaceFirst("[", "[$external,"))
         val vm = GroupEditViewModel(honk, "group-proxy", io = io)
         val ui = vm.uiState.value
-        assertEquals("proxy", ui.name)
+        assertEquals("proxy", ui.draft?.name)
         assertEquals(listOf("node-hk-01" to false, "group-jp" to true), ui.members.map { it.id to it.group })
         assertTrue("backup" in ui.outbounds)
         assertEquals("config.dae", ui.source)
@@ -52,7 +52,7 @@ class GroupEditViewModelTest {
         vm.change(draft.copy(policy = HonkGroupPolicy("selector", "selector"), config = draft.config.copy(defaultMemberId = "node-hk-01", finalOutbound = "backup")))
         vm.apply()
         advanceUntilIdle()
-        assertTrue(vm.uiState.value.done)
+        assertEquals("group-proxy", vm.uiState.value.done)
         val patch = checkNotNull(honk.calls.single { it.method == "PATCH" }.body)
         assertTrue(patch, patch.contains(""""path":"/policy","value":{"kind":"selector","native":"selector"}"""))
         assertTrue(patch, patch.contains(""""path":"/config/default_member_id","value":"node-hk-01""""))
@@ -74,11 +74,11 @@ class GroupEditViewModelTest {
         advanceUntilIdle()
         assertEquals(1, honk.calls.count { it.method == "PATCH" })
         assertEquals(null, vm.uiState.value.writeFailure)
-        assertEquals(HonkGroupOptions("group-jp", "block"), vm.uiState.value.draft?.config)
+        assertEquals(HonkGroupOptions("group-jp", "block", listOf("node-hk-01", "group-jp")), vm.uiState.value.draft?.config)
         honk.on("PATCH", "/api/v1/groups/group-proxy/config", 202, HonkFixtures.body("group-config/patch-queued"))
         vm.apply()
         advanceUntilIdle()
-        assertTrue(vm.uiState.value.done)
+        assertEquals("group-proxy", vm.uiState.value.done)
         val patch = honk.calls.last { it.method == "PATCH" }
         assertEquals("\"18\"", patch.headers["If-Match"])
         assertEquals("""[{"op":"test","path":"/config/final_outbound","value":"direct"},{"op":"replace","path":"/config/final_outbound","value":"block"}]""", patch.body)
@@ -98,6 +98,6 @@ class GroupEditViewModelTest {
         advanceUntilIdle()
         val patches = honk.calls.filter { it.method == "PATCH" }
         assertEquals(listOf(patches[0].body, patches[0].body), patches.map { it.body })
-        assertTrue(vm.uiState.value.done)
+        assertEquals("group-proxy", vm.uiState.value.done)
     }
 }

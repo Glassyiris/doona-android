@@ -21,6 +21,8 @@
     <string name="rv_group_member_remove_title">移除 %1$s？</string>
     <string name="rv_group_member_remove_body">它的流量改由组内其他成员处理。</string>
     <string name="rv_group_member_remove_confirm">移除</string>
+    <string name="rv_group_members_replace_title">替换成员列表？</string>
+    <string name="rv_group_members_replace_body">配置文件改为只列出这些成员，原来按名称或订阅挑选成员的写法会被替换。</string>
     <string name="rv_group_new">新建组</string>
     <string name="rv_list_delete_title">删除 %1$s？</string>
     <string name="rv_group_delete_body">这个组会从配置文件移除。</string>

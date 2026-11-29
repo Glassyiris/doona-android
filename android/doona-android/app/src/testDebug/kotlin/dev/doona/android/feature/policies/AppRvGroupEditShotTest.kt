@@ -50,6 +50,11 @@ class AppRvGroupEditShotTest {
     @Config(qualifiers = TALL)
     fun editDark() = shot("group-edit", dark = true) { Page() }
 
+    /** Where honk takes the name, the members and the exit, they change in place. */
+    @Test
+    @Config(qualifiers = TALL)
+    fun writableLight() = shot("group-edit-writable", dark = false) { Page(writable = true) }
+
     @Test
     fun finalPickerLight() = shot("group-edit-final", dark = false, then = {
         compose.onNode(hasText(text(R.string.rv_group_edit_final)), useUnmergedTree = true).performClick()
@@ -78,11 +83,11 @@ class AppRvGroupEditShotTest {
     }
 
     @Composable
-    private fun Page(onOpenSource: (String) -> Unit = {}) {
+    private fun Page(onOpenSource: (String) -> Unit = {}, writable: Boolean = false) {
         val vm = remember {
-            val honk = PolicyHonkFixtures.rvSample().apply {
-                on("GET", "/api/v1/groups/g-Streaming", 200, HonkFixtures.body("groups/rv-sample-g-Streaming").replace("\"final_outbound\": null", "\"final_outbound\": \"direct\""))
-            }
+            var group = HonkFixtures.body("groups/rv-sample-g-Streaming").replace("\"final_outbound\": null", "\"final_outbound\": \"direct\"")
+            if (writable) group = group.replace("\"mutable_config\": [", "\"mutable_config\": [\"name\", \"member_ids\", \"exit\", ")
+            val honk = PolicyHonkFixtures.rvSample().apply { on("GET", "/api/v1/groups/g-Streaming", 200, group) }
             GroupEditViewModel(honk, "g-Streaming", io = Dispatchers.Unconfined)
         }
         GroupEditRoute(vm, onBack = {}, onOpenSource = onOpenSource)

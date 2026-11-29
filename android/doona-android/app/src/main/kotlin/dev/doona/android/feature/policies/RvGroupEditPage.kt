@@ -20,6 +20,7 @@ import dev.doona.android.designsystem.rv.RvAddRow
 import dev.doona.android.designsystem.rv.RvBannerSlot
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvChevron
+import dev.doona.android.designsystem.rv.RvConfirmSheet
 import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvFootnote
 import dev.doona.android.designsystem.rv.RvGutter
@@ -48,14 +49,16 @@ internal enum class RvGroupPolicyKind(val kind: String, @param:StringRes val lab
     Score("score", R.string.policy_kind_score, R.drawable.rv_sym_speed),
 }
 
-/** Which of the group's options a picker sets: `default` (a member's id) or `final` (an outbound's name). */
-internal enum class RvGroupOption { Default, Final }
+/** Which of the group's options a picker sets: `default` (a member's id), `final` (an outbound's name) or `exit` (a node's). */
+internal enum class RvGroupOption { Default, Final, Exit }
 
 /**
- * The group editor, in the rule editor's grammar: the large title; 名稱 and 成員 as honk lists them, each row opening
- * the file that writes them ([onOpenSource]), since honk's group API does not change them; 策略, honk's five policies
- * as radio rows; 選項 with 預設 and 全部不可用時, each opening its picker ([onPick]); and 套用 at the bottom, on once
- * something changed. A [banner] (a write honk did not take, a failed read) heads the page.
+ * The group editor, in the rule editor's grammar: the large title; 名稱 and 成員, edited in place through [onName] and
+ * [onMembers] where honk takes them, else opened in the file that writes them ([onOpenSource]); 策略, honk's five
+ * policies as radio rows; 選項 with 預設, 全部不可用時 and 出口節點, each opening its picker ([onPick]); and 套用 at the
+ * bottom, on once something changed, asking first when the members change. A [banner] (a write honk did not take, a
+ * failed read) heads the page. A [read] with no revision is a group not yet written: 新增群組, which cannot be created
+ * yet.
  */
 @Composable
 internal fun RvGroupEditPage(
@@ -75,8 +78,10 @@ internal fun RvGroupEditPage(
     onMembers: ((List<String>) -> Unit)? = null,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-    val title = stringResource(if (onName == null) R.string.rv_group_edit_title else R.string.rv_group_new)
+    val creating = read.revision == null
+    val title = stringResource(if (creating) R.string.rv_group_new else R.string.rv_group_edit_title)
     var adding by rememberSaveable { mutableStateOf(false) }
+    var replacing by rememberSaveable { mutableStateOf(false) }
     if (adding) {
         BackHandler { adding = false }
         val add = stringResource(R.string.rv_group_edit_add_member)
@@ -100,15 +105,19 @@ internal fun RvGroupEditPage(
         insets,
         onBack = onBack,
         // honk-gap:group-create — there is no source writer for a new group and its options.
-        bottomAction = { RvPrimaryButton(stringResource(if (onName == null) R.string.rv_policy_apply else R.string.rv_list_create), onApply, enabled = onName == null && draft != read) },
+        bottomAction = {
+            val replaces = draft.config.memberIds != read.config.memberIds
+            val ready = !creating && draft != read && name.isNotBlank() && nameError == null && (members.isNotEmpty() || !replaces)
+            val apply = { if (replaces) replacing = true else onApply() }
+            RvPrimaryButton(stringResource(if (creating) R.string.rv_list_create else R.string.rv_policy_apply), apply, enabled = ready)
+        },
     ) { titleBlock ->
         RvLargeTitle(title, titleBlock, insets)
         RvBannerSlot(banner, RvSpace.none)
         RvSectionTitle(stringResource(R.string.rv_group_edit_name), Modifier.padding(horizontal = RvSpace.gutter), first = banner == null)
-        // honk-gap:group-edit
         RvGutter { RvTextField(name, onName ?: {}, label = null, name = stringResource(R.string.rv_group_edit_name), enabled = onName != null, error = nameError) }
         RvGutter {
-            RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_edit) }, stringResource(if (onName == null) R.string.rv_config_edit_source else R.string.rv_config_title), null, onClick = onOpenSource) { RvChevron() } }
+            RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_edit) }, stringResource(if (creating) R.string.rv_config_title else R.string.rv_config_edit_source), null, onClick = onOpenSource) { RvChevron() } }
         }
         RvSectionTitle(stringResource(R.string.rv_group_edit_policy), Modifier.padding(horizontal = RvSpace.gutter))
         RvGutter { PolicyCard(draft.policy.kind) { onChange(draft.copy(policy = policy(read, it))) } }
@@ -119,23 +128,28 @@ internal fun RvGroupEditPage(
                 RvAddRow(stringResource(R.string.rv_group_edit_add_member), onMembers?.takeIf { members.size < available.size }?.let { { adding = true } })
             }
         }
-        if (onName == null) RvFootnote(stringResource(R.string.rv_group_edit_in_source))
+        if (onName == null || onMembers == null) RvFootnote(stringResource(R.string.rv_group_edit_in_source))
         RvSectionTitle(stringResource(R.string.rv_group_edit_options), Modifier.padding(horizontal = RvSpace.gutter))
-        RvGutter {
-            RvCard {
-                val default = members.firstOrNull { it.id == draft.config.defaultMemberId }?.name
-                RvRow({ RvIconDisc(R.drawable.rv_sym_check) }, stringResource(R.string.rv_group_edit_default), default ?: stringResource(R.string.rv_group_edit_unset), onClick = { onPick(RvGroupOption.Default) }) { RvChevron() }
-                RvRow({ RvIconDisc(R.drawable.rv_sym_directions) }, stringResource(R.string.rv_group_edit_final), outboundName(draft.config.finalOutbound), onClick = { onPick(RvGroupOption.Final) }) { RvChevron() }
-                // honk-gap:hops-exit
-                RvRow({ RvIconDisc(R.drawable.rv_sym_vpn_lock) }, stringResource(R.string.rv_group_edit_exit), RV_NO_VALUE)
-            }
-        }
+        RvGutter { OptionsCard(members, read, draft, onPick) }
     }
+    RvConfirmSheet(
+        visible = replacing,
+        title = stringResource(R.string.rv_group_members_replace_title),
+        body = stringResource(R.string.rv_group_members_replace_body),
+        confirm = stringResource(R.string.rv_policy_apply),
+        dismiss = stringResource(R.string.rv_cancel),
+        onConfirm = {
+            replacing = false
+            onApply()
+        },
+        onDismiss = { replacing = false },
+    )
 }
 
 /**
- * The picker of [option]: 未設定 and the group's members for 預設; 未設定, 直連, 拒絕 and the members for 全部不可用時,
- * as radio rows in one card. A tap sets it in [draft] and goes back ([onBack]).
+ * The picker of [option]: 未設定 and the group's members for 預設; 未設定, 直連, 拒絕 and the [outbounds] for
+ * 全部不可用時; 未設定 and the [outbounds] (the nodes) for 出口節點; as radio rows in one card. A tap sets it in [draft]
+ * and goes back ([onBack]).
  */
 @Composable
 internal fun RvGroupOptionPage(
@@ -147,12 +161,23 @@ internal fun RvGroupOptionPage(
     outbounds: List<String>,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-    val title = stringResource(if (option == RvGroupOption.Default) R.string.rv_group_edit_default else R.string.rv_group_edit_final)
-    val chosen = if (option == RvGroupOption.Default) draft.config.defaultMemberId else draft.config.finalOutbound
-    // 預設 names a member by id, 全部不可用時 an outbound by name.
+    val title = stringResource(
+        when (option) {
+            RvGroupOption.Default -> R.string.rv_group_edit_default
+            RvGroupOption.Final -> R.string.rv_group_edit_final
+            RvGroupOption.Exit -> R.string.rv_group_edit_exit
+        },
+    )
+    val chosen = when (option) {
+        RvGroupOption.Default -> draft.config.defaultMemberId
+        RvGroupOption.Final -> draft.config.finalOutbound
+        RvGroupOption.Exit -> draft.config.exit
+    }
+    // 預設 names a member by id, 全部不可用時 and 出口節點 an outbound by name.
     val choices: List<Pair<String?, String>> = listOf(null to stringResource(R.string.rv_group_edit_unset)) + when (option) {
         RvGroupOption.Default -> members.map { it.id to it.name }
         RvGroupOption.Final -> (listOf(DIRECT to stringResource(R.string.mode_direct), BLOCK to stringResource(R.string.rv_policy_reject)) + outbounds.map { it to it }).distinctBy { it.first }
+        RvGroupOption.Exit -> outbounds.distinct().map { it to it }
     }
     RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
         RvLargeTitle(title, titleBlock, insets)
@@ -164,6 +189,7 @@ internal fun RvGroupOptionPage(
                             when (option) {
                                 RvGroupOption.Default -> draft.copy(config = draft.config.copy(defaultMemberId = value))
                                 RvGroupOption.Final -> draft.copy(config = draft.config.copy(finalOutbound = value))
+                                RvGroupOption.Exit -> draft.copy(config = draft.config.copy(exit = value))
                             },
                         )
                         onBack()
@@ -172,6 +198,20 @@ internal fun RvGroupOptionPage(
                 }
             }
         }
+    }
+}
+
+/** 預設, 全部不可用時 and 出口節點, each opening its picker ([onPick]); 出口節點 only where honk takes it. */
+@Composable
+private fun OptionsCard(members: List<RvGroupMember>, read: HonkGroupConfig, draft: HonkGroupConfig, onPick: (RvGroupOption) -> Unit) {
+    RvCard {
+        val default = members.firstOrNull { it.id == draft.config.defaultMemberId }?.name
+        RvRow({ RvIconDisc(R.drawable.rv_sym_check) }, stringResource(R.string.rv_group_edit_default), default ?: stringResource(R.string.rv_group_edit_unset), onClick = { onPick(RvGroupOption.Default) }) { RvChevron() }
+        RvRow({ RvIconDisc(R.drawable.rv_sym_directions) }, stringResource(R.string.rv_group_edit_final), outboundName(draft.config.finalOutbound), onClick = { onPick(RvGroupOption.Final) }) { RvChevron() }
+        // A group not yet written (no revision) has no exit to show.
+        val exit = if (read.revision == null) RV_NO_VALUE else draft.config.exit ?: stringResource(R.string.rv_group_edit_unset)
+        val pickExit = { onPick(RvGroupOption.Exit) }.takeIf { read.writes("exit") }
+        RvRow({ RvIconDisc(R.drawable.rv_sym_vpn_lock) }, stringResource(R.string.rv_group_edit_exit), exit, onClick = pickExit) { if (pickExit != null) RvChevron() }
     }
 }
 
