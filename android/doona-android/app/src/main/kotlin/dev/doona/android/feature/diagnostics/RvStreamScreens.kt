@@ -40,23 +40,22 @@ internal fun RvLogsScreen(records: List<RvLogRecord>?, onBack: () -> Unit) {
         control = { RvDiagChips(stringResource(R.string.rv_diag_info_and_above), stringResource(R.string.rv_diag_all_targets)) },
     ) {
         val visible = records?.filter { it.gap || it.level <= RvLevel.Info }
-        if (visible != null) {
-            val logged = visible.filterNot { it.gap }
-            val counts = logged.groupingBy { it.level }.eachCount()
-            val peak = logged.groupingBy { it.atEpochMs / MINUTE_MS }.eachCount().entries
-                .maxWithOrNull(compareBy<Map.Entry<Long, Int>> { it.value }.thenByDescending { it.key })?.key
-            RvDiagSection(stringResource(R.string.rv_diag_log_activity))
-            RvGutter {
-                RvCard {
-                    RvLevel.entries.filter { it <= RvLevel.Info }.forEach { level ->
-                        val n = counts[level] ?: 0
-                        RvStatRow(stringResource(level.label), pluralStringResource(R.plurals.rv_diag_n_records, n, n))
-                    }
-                    RvStatRow(stringResource(R.string.rv_diag_busiest), peak?.let { "${format.time(it * MINUTE_MS)}–${format.time((it + 1) * MINUTE_MS)}" } ?: RV_NO_VALUE)
+        val logged = visible?.filterNot { it.gap }
+        val counts = logged?.groupingBy { it.level }?.eachCount()
+        val peak = logged?.groupingBy { it.atEpochMs / MINUTE_MS }?.eachCount()?.entries
+            ?.maxWithOrNull(compareBy<Map.Entry<Long, Int>> { it.value }.thenByDescending { it.key })?.key
+        // The card stays without the stream, its figures 「—」.
+        RvDiagSection(stringResource(R.string.rv_diag_log_activity))
+        RvGutter {
+            RvCard {
+                RvLevel.entries.filter { it <= RvLevel.Info }.forEach { level ->
+                    val n = counts?.let { it[level] ?: 0 }
+                    RvStatRow(stringResource(level.label), n?.let { pluralStringResource(R.plurals.rv_diag_n_records, it, it) } ?: RV_NO_VALUE)
                 }
+                RvStatRow(stringResource(R.string.rv_diag_busiest), peak?.let { "${format.time(it * MINUTE_MS)}–${format.time((it + 1) * MINUTE_MS)}" } ?: RV_NO_VALUE)
             }
-            RvDiagSection(stringResource(R.string.rv_diag_records))
         }
+        if (visible != null) RvDiagSection(stringResource(R.string.rv_diag_records))
         RvGutter {
             if (visible != null) {
                 RvCard {

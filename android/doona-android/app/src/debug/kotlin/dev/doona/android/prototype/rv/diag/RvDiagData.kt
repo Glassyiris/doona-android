@@ -275,6 +275,7 @@ internal object RvDiagData {
             scope = RvLabel.Res(R.string.rv_diag_visible_traffic),
             rss = 86_412_288,
             cgroupUsed = 112_197_632,
+            cgroupLimitRead = true,
             cgroupScope = RvLabel.Res(R.string.rv_diag_this_service),
             high = 0,
             oom = 0,

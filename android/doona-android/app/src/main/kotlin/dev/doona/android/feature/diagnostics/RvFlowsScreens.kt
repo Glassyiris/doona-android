@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -14,6 +16,7 @@ import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvAddRow
+import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvAppDisc
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
@@ -66,7 +69,7 @@ internal fun RvFlowsScreen(
                     stringResource(R.string.rv_diag_traffic_path),
                     listOf(R.plurals.rv_diag_n_rules to map.rules.size, R.plurals.rv_diag_n_outbounds to map.outbounds.size, R.plurals.rv_diag_n_nodes to map.nodes.size)
                         .map { (id, n) -> pluralStringResource(id, n, n) }.joinToString(SEPARATOR),
-                    onMap,
+                    onClick = onMap,
                 )
             }
             RvCard { flows.forEach { FlowLine(it) { onFlow(it) } } }
@@ -105,7 +108,7 @@ private fun outText(out: RvFlowOut): String = listOfNotNull(out.group.text(), ou
 /**
  * A flow (doona web's record drawer): the app's disc over the target, the app and transport, and the trace's chips:
  * 完整 or 不完整, and its revision. Then the facts the drawer lists (出站, 節點, 狀態, 規則 and, for a partial trace,
- * 不完整原因, with 規則來源 when honk re-evaluated the rule), 檢視連線 while the connection is open, 新增規則 from this
+ * 不完整原因, with 規則來源 when honk re-evaluated the rule), 檢視連線 (disabled once the flow has ended), 新增規則 from this
  * flow, and 追蹤: each recorded stage in order, its time since the flow began on its header and its fields under it.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -139,10 +142,15 @@ internal fun RvFlowDetailScreen(flow: RvFlow, onBack: () -> Unit, onConnection: 
                 RvStatRow(stringResource(R.string.rv_diag_state), stringResource(flow.state.label))
                 RvStatRow(stringResource(R.string.mode_rule), flow.rule ?: "—", valueKeepWords = false)
                 if (flow.recomputed) RvStatRow(stringResource(R.string.rv_diag_rule_source), stringResource(R.string.rv_diag_re_evaluated))
-                if (flow.missing.isNotEmpty()) RvStatRow(stringResource(R.string.rv_diag_why_incomplete), flow.missing.map { it.text() }.joinToString(stringResource(R.string.rv_diag_list_separator)))
+                if (flow.missing.isNotEmpty()) RvStatRow(stringResource(R.string.rv_diag_why_incomplete), flow.missing.map { it.text() }.joinToString(SEPARATOR))
                 RvStatRow(stringResource(R.string.rv_diag_started), flow.startedAtEpochMs?.let(format::clock) ?: RV_NO_VALUE)
             }
-            flow.connectionId?.let { id -> RvCard { RvDiagNavRow(R.drawable.rv_sym_sync_alt, stringResource(R.string.rv_diag_view_connection), onClick = { onConnection(id) }) } }
+            flow.connectionId?.let { id ->
+                // honk keeps the id after the flow ends, when 連線 no longer has the connection: the row stays, disabled.
+                val ended = flow.state == RvFlowState.Closed || flow.state == RvFlowState.Blocked || flow.state == RvFlowState.Failed
+                val fade = if (ended) Modifier.graphicsLayer { alpha = RvAlpha.DISABLED } else Modifier
+                RvCard { RvDiagNavRow(R.drawable.rv_sym_sync_alt, stringResource(R.string.rv_diag_view_connection), modifier = fade, onClick = if (ended) null else ({ onConnection(id) })) }
+            }
             RvCard { RvAddRow(stringResource(R.string.rv_policy_new_rule), onAddRule) }
         }
         if (flow.steps.isNotEmpty()) {

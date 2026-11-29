@@ -1,5 +1,6 @@
 package dev.doona.android.feature.diagnostics
 
+import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.honk.FakeHonk
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -20,6 +21,27 @@ class DiagReadsTest {
         assertEquals(5, api.calls.size)
     }
 
+    /** 流量記錄 follows honk's cursor to the last page; a trace step lists the fields of its `data`, and a null time is none. */
+    @Test
+    fun theFlowsReadEveryPageAndListTheirStepsData() {
+        val api = FakeHonk().apply {
+            on("GET", FLOWS, 200, flows("c1", "f1"))
+            on("GET", "$FLOWS&cursor=c1", 200, flows(null, "f2"))
+        }
+        val flows = api.flows().flows
+        assertEquals(listOf("f1", "f2"), flows.map { it.id })
+        val step = flows.first().steps.single()
+        assertEquals(listOf(RvLabel.Text("outbound") to RvLabel.Text("proxy")), step.facts.map { it.label to it.value })
+        assertEquals(null, step.atEpochMs)
+        assertEquals(100L, step.elapsedUs)
+    }
+
+    private fun flows(next: String?, id: String): String {
+        val step = """{"seq":1,"stage":"route","observed_at":null,"elapsed_us":100,"generation_id":"g","evidence":"observed","data":{"outbound":"proxy"}}"""
+        val flow = """{"id":"$id","network":"tcp","state":"active","trace":{"status":"complete","steps":[$step]}}"""
+        return """{"coverage":{},"flows":[$flow],"next_cursor":${next?.let { "\"$it\"" } ?: "null"}}"""
+    }
+
     private fun page(next: String?, name: String): String {
         val record = """{"id":"$name","observed_at":"2026-08-15T09:59:59Z","question":{"name":"$name","type":"A"},"status":"NOERROR",""" +
             """"cached":false,"route":{"source":"dns.routing","rule":null},"elapsed_ms":38,"answers":[]}"""
@@ -28,5 +50,6 @@ class DiagReadsTest {
 
     private companion object {
         const val RETAINED = 600
+        const val FLOWS = "/api/v1/flows?limit=1000&detail=full"
     }
 }

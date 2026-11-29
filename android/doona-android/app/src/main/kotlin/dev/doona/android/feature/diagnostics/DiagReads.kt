@@ -9,10 +9,12 @@ import dev.doona.android.honk.read
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.net.URLEncoder
 
@@ -20,9 +22,18 @@ import java.net.URLEncoder
 // run them on Dispatchers.IO. A missing field stays null and the page shows 「—」.
 
 /** `GET /flows`: honk's flows, newest first, with the coverage honk reports. */
-internal fun NativeApi.flows(): RvFlows = read("GET", "/api/v1/flows?limit=200&detail=full", FlowsDto.serializer()).let { dto ->
-    RvFlows(dto.flows.map(FlowDto::toFlow), flowMap(dto.flows), dto.coverage.map { (scope, value) -> RvCoverage(RvLabel.Text(scope), coverageLabel(value)) })
+internal fun NativeApi.flows(): RvFlows {
+    var dto = read("GET", FLOWS, FlowsDto.serializer())
+    val flows = dto.flows.toMutableList()
+    while (true) {
+        val next = dto.nextCursor ?: break
+        dto = read("GET", "$FLOWS&cursor=" + encode(next), FlowsDto.serializer())
+        flows += dto.flows
+    }
+    return RvFlows(flows.map(FlowDto::toFlow), flowMap(flows), dto.coverage.map { (scope, value) -> RvCoverage(RvLabel.Text(scope), coverageLabel(value)) })
 }
+
+private const val FLOWS = "/api/v1/flows?limit=1000&detail=full"
 
 /** `GET /runtime/settings`: the flow recorder's mode (`recording.flows.mode`), null when honk does not list it. */
 internal fun NativeApi.flowRecording(): RvLabel? = read("GET", "/api/v1/runtime/settings", SettingsDto.serializer()).recording?.flows?.mode?.let {
@@ -73,9 +84,11 @@ internal fun NativeApi.dnsCache(): RvDnsCache {
         dto = read("GET", "/api/v1/dns/cache?limit=1000&cursor=" + encode(next), DnsCacheDto.serializer())
         entries += dto.entries
     }
-    val usage = dto.usage?.let { RvDnsCacheUsage(it.entries.toLong(), it.capacity?.toLongOrNull(), dto.coverage.positive, dto.coverage.negative, dto.coverage.persistent) }
-    return RvDnsCache(entries.map { RvDnsCacheEntry(it.domain, it.type, it.status, epochMs(it.expiresAt), it.staleUntil?.let(::epochMs)) }, usage)
+    return RvDnsCache(entries.map { RvDnsCacheEntry(it.domain, it.type, it.status, epochMs(it.expiresAt), it.staleUntil?.let(::epochMs)) }, dto.usage())
 }
+
+/** The cache's usage alone, from a page of one entry: honk puts the same usage on every page. */
+internal fun NativeApi.dnsCacheUsage(): RvDnsCacheUsage? = read("GET", "/api/v1/dns/cache?limit=1", DnsCacheDto.serializer()).usage()
 
 /** `POST /dns/cache/flush`: empties the whole cache. */
 internal fun NativeApi.flushDnsCache() {
@@ -88,6 +101,7 @@ internal fun NativeApi.overview(): RvOverview {
     val version = read("GET", "/api/v1/version", VersionDto.serializer())
     val memory = runCatching { read("GET", "/api/v1/runtime/memory", MemoryDto.serializer()) }.getOrNull()
     val caps = read("GET", "/api/v1/capabilities", CapabilitiesDto.serializer())
+    val metrics = (caps.resources["runtime_memory"] as? JsonObject)?.get("metrics") as? JsonArray
     val traffic = rt.traffic
     val cgroup = memory?.cgroup
     return RvOverview(
@@ -116,6 +130,7 @@ internal fun NativeApi.overview(): RvOverview {
         rss = memory?.process?.rssBytes?.toLongOrNull(),
         cgroupUsed = cgroup?.currentBytes?.toLongOrNull(),
         cgroupLimit = cgroup?.limitBytes?.toLongOrNull(),
+        cgroupLimitRead = metrics.orEmpty().any { (it as? JsonPrimitive)?.contentOrNull == "cgroup.limit_bytes" },
         cgroupScope = cgroup?.let { token(it.scope, "service" to R.string.rv_diag_this_service) },
         high = cgroup?.events?.high?.toLongOrNull(),
         oom = cgroup?.events?.oom?.toLongOrNull(),
@@ -123,7 +138,10 @@ internal fun NativeApi.overview(): RvOverview {
         datapathKind = token(rt.datapath.kind, "userspace" to R.string.rv_diag_userspace),
         datapathState = RvLabel.Text(rt.datapath.state),
         visibility = coverageLabel(rt.datapath.visibility),
-        features = caps.resources.map { (name, value) -> RvLabel.Text(name) to (value as? JsonObject)?.get("available")?.let { (it as? JsonPrimitive)?.content?.toBooleanStrictOrNull() } },
+        features = caps.resources.flatMap { (name, value) ->
+            // honk's own resources come as one object of them under `x-honk`.
+            if (name == "x-honk") (value as? JsonObject).orEmpty().map { (sub, v) -> "$name/$sub" to v } else listOf(name to value)
+        }.map { (name, value) -> RvLabel.Text(name) to ((value as? JsonObject)?.get("available") as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull() },
     )
 }
 
@@ -161,7 +179,7 @@ private fun flowMap(flows: List<FlowDto>): RvFlowMap {
 private fun host(address: String) = address.substringBeforeLast(':').removeSurrounding("[", "]")
 
 @Serializable
-private class FlowsDto(val flows: List<FlowDto>, val coverage: Map<String, String> = emptyMap())
+private class FlowsDto(val flows: List<FlowDto>, val coverage: Map<String, String> = emptyMap(), @SerialName("next_cursor") val nextCursor: String? = null)
 
 @Serializable
 private class FlowDto(
@@ -206,14 +224,12 @@ private class FlowDto(
     }
 }
 
-/** A trace step: its stage, time and elapsed microseconds, and its other fields as honk names them. */
+/** A trace step: its stage, time and elapsed microseconds, and the fields of its `data` as honk names them. */
 private fun step(o: JsonObject): RvFlowStep {
-    fun text(key: String) = (o[key] as? JsonPrimitive)?.content
-    val facts = o.filterKeys { it !in STEP_KEYS }.map { (k, v) -> RvFact(RvLabel.Text(k), RvLabel.Text((v as? JsonPrimitive)?.content ?: v.toString())) }
+    fun text(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull
+    val facts = (o["data"] as? JsonObject).orEmpty().map { (k, v) -> RvFact(RvLabel.Text(k), RvLabel.Text((v as? JsonPrimitive)?.content ?: v.toString())) }
     return RvFlowStep(RvLabel.Text(text("stage").orEmpty()), text("observed_at")?.let(::epochMs), text("elapsed_us")?.toLongOrNull(), facts)
 }
-
-private val STEP_KEYS = setOf("seq", "stage", "observed_at", "elapsed_us", "generation_id", "evidence")
 
 @Serializable
 private class FlowInputDto(val src: String? = null, val dst: String? = null, val domain: String? = null)
@@ -274,7 +290,9 @@ private class DnsCacheDto(
     val entries: List<DnsCacheEntryDto>,
     val usage: DnsUsageDto? = null,
     @SerialName("next_cursor") val nextCursor: String? = null,
-)
+) {
+    fun usage() = usage?.let { RvDnsCacheUsage(it.entries.toLong(), it.capacity?.toLongOrNull(), coverage.positive, coverage.negative, coverage.persistent) }
+}
 
 @Serializable
 private class DnsCoverageDto(val positive: Boolean, val negative: Boolean, val persistent: Boolean)

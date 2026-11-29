@@ -63,7 +63,6 @@
     <string name="rv_diag_partial">不完整</string>
     <string name="rv_diag_rule_source">规则来源</string>
     <string name="rv_diag_why_incomplete">不完整原因</string>
-    <string name="rv_diag_list_separator">、</string>
     <string name="rv_diag_started">开始</string>
     <string name="rv_diag_view_connection">查看连接</string>
     <string name="rv_diag_by_rule">按规则</string>

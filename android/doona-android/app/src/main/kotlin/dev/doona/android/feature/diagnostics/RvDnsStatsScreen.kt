@@ -102,7 +102,7 @@ internal fun RvDnsStatsScreen(
         }
         Outcomes(s)
         Ranking(s, byDomain, onByDomain)
-        cache?.let { Cache(it, onViewCache) }
+        Cache(cache, onViewCache)
     }
 }
 
@@ -193,18 +193,18 @@ private fun Ranking(s: RvDnsStats, byDomain: Boolean, onByDomain: (Boolean) -> U
     if (shown < s.loaded) RvFootnote(pluralStringResource(R.plurals.rv_diag_more_lookups, s.loaded - shown, s.loaded - shown))
 }
 
-/** 快取狀態: the entries against the capacity, as figures and as the bar, what the cache keeps, and 檢視快取. */
+/** 快取狀態: the entries against the capacity, as figures and as the bar, what the cache keeps, and 檢視快取; 「—」 without [cache]. */
 @Composable
-private fun Cache(cache: RvDnsCacheUsage, onViewCache: () -> Unit) {
+private fun Cache(cache: RvDnsCacheUsage?, onViewCache: () -> Unit) {
     RvDiagSection(stringResource(R.string.rv_diag_cache_2))
     RvGutter {
         RvCard {
-            RvStatRow(stringResource(R.string.rv_diag_entries), rvCount(cache.entries))
-            RvStatRow(stringResource(R.string.rv_diag_capacity), cache.capacity?.let(::rvCount) ?: RV_NO_VALUE)
+            RvStatRow(stringResource(R.string.rv_diag_entries), cache?.entries?.let(::rvCount) ?: RV_NO_VALUE)
+            RvStatRow(stringResource(R.string.rv_diag_capacity), cache?.capacity?.let(::rvCount) ?: RV_NO_VALUE)
             Column(Modifier.padding(start = RvSpace.rowPadding, end = RvSpace.rowPadding, bottom = RvSpace.rowPadding)) {
-                cache.capacity?.let { RvProgress(cache.entries.toFloat() / it) }
+                cache?.let { c -> c.capacity?.let { RvProgress(c.entries.toFloat() / it) } }
                 // The line says what honk reports on a phone; another scope has no line yet.
-                if (cache.positive && cache.negative && !cache.persistent) {
+                if (cache != null && cache.positive && cache.negative && !cache.persistent) {
                     RvText(
                         stringResource(R.string.rv_diag_caches_positive_answers_negative_answers),
                         Rv.type.rowSub,

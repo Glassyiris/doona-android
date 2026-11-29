@@ -52,7 +52,7 @@ internal fun RvOverviewScreen(o: RvOverview, onBack: () -> Unit, onPage: (RvDiag
                 RvCardHeader(stringResource(R.string.rv_diag_memory))
                 RvStatRow(stringResource(R.string.rv_diag_resident_memory), bytes(o.rss))
                 RvStatRow(stringResource(R.string.rv_diag_cgroup_used), bytes(o.cgroupUsed))
-                RvStatRow(stringResource(R.string.rv_diag_cgroup_limit), o.cgroupLimit?.let(::bytes) ?: if (o.cgroupScope != null) stringResource(R.string.rv_diag_no_limit) else RV_NO_VALUE)
+                RvStatRow(stringResource(R.string.rv_diag_cgroup_limit), o.cgroupLimit?.let(::bytes) ?: if (o.cgroupLimitRead) stringResource(R.string.rv_diag_no_limit) else RV_NO_VALUE)
                 RvStatRow(stringResource(R.string.rv_diag_cgroup_scope), o.cgroupScope?.text() ?: RV_NO_VALUE)
                 RvStatRow(stringResource(R.string.rv_diag_over_high_mark), count(o.high))
                 RvStatRow(stringResource(R.string.rv_diag_oom_events), count(o.oom))
@@ -110,7 +110,8 @@ internal class RvApiVersion(val name: String, val major: Int, val status: String
 
 /**
  * 總覽's facts from `GET /runtime`, `/version`, `/runtime/memory` and `/capabilities`; each is null when honk has none,
- * and the page shows 「—」. [features] are 後端能力's rows: a label and whether honk offers it (null when it says nothing).
+ * and the page shows 「—」. [cgroupLimitRead] says honk read the cgroup's limit, so a null [cgroupLimit] is 未設上限.
+ * [features] are 後端能力's rows: a label and whether honk offers it (null when it says nothing).
  */
 @Immutable
 internal class RvOverview(
@@ -139,6 +140,7 @@ internal class RvOverview(
     val rss: Long? = null,
     val cgroupUsed: Long? = null,
     val cgroupLimit: Long? = null,
+    val cgroupLimitRead: Boolean = false,
     val cgroupScope: RvLabel? = null,
     val high: Long? = null,
     val oom: Long? = null,

@@ -171,11 +171,11 @@ internal fun RvDnsLogScreen(records: List<RvDnsLogRecord>, retained: Int, banner
                 records.forEachIndexed { i, r ->
                     val failed = r.status != OK
                     // The row names what the question asked for; a CNAME on the way is on the record's page.
-                    val result = if (failed) r.status else r.answers.filter { it.type == r.type }.joinToString(LIST) { it.data }
+                    val result = if (failed) r.status else r.answers.filter { it.type == r.type }.joinToString(SEPARATOR) { it.data }
                     RvRow(
                         null,
                         r.name,
-                        r.type + SEPARATOR + result,
+                        r.type + TYPE + result,
                         onClick = { onRecord(i) },
                         titleEnd = { RvEndValue(format.clock(r.atEpochMs)) },
                         subtitleEnd = { RvEndSub(if (r.cached) cacheText(true) else listOfNotNull(r.upstream, ms(r.elapsedMs)).joinToString(SEPARATOR)) },
@@ -223,7 +223,9 @@ private fun cacheText(cached: Boolean): String = if (cached) stringResource(R.st
 private fun ms(n: Int): String = rvCount(n.toLong()) + " ms"
 
 private const val OK = "NOERROR"
-private const val LIST = ", "
 
 /** The types DNS 查詢 asks honk for. */
 internal val RV_DNS_TYPES = listOf("A", "AAAA")
+
+/** Between a record's type and its answers, which " / " already separates. */
+private const val TYPE = "，"

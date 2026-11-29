@@ -55,8 +55,8 @@ internal fun RvDiagSection(title: String) = RvSectionTitle(title, Modifier.paddi
 
 /** A row that opens another page: its glyph, its label, an optional value under it, and the chevron; without [onClick] (doona has no such page yet) a plain row. */
 @Composable
-internal fun RvDiagNavRow(@DrawableRes icon: Int, title: String, subtitle: String? = null, onClick: (() -> Unit)?) {
-    RvRow({ RvIconDisc(icon) }, title, subtitle, onClick = onClick, trailing = onClick?.let { { RvChevron() } })
+internal fun RvDiagNavRow(@DrawableRes icon: Int, title: String, subtitle: String? = null, modifier: Modifier = Modifier, onClick: (() -> Unit)?) {
+    RvRow({ RvIconDisc(icon) }, title, subtitle, modifier, onClick = onClick, trailing = onClick?.let { { RvChevron() } })
 }
 
 /** A row's value on its title's line, in the row's value type; [trouble] in the error hue. */
@@ -83,8 +83,8 @@ internal fun RvDiagSearch(hint: String, glass: RvGlass, modifier: Modifier) {
     RvSearchPill({}, modifier.graphicsLayer { alpha = RvAlpha.DISABLED }, glass, hint = hint)
 }
 
-/** A diagnostic page's two filter chips, faded like [RvDiagSearch]: doona does not filter honk's records yet. */
+/** A diagnostic page's two filter chips, disabled (the chip fades itself): doona does not filter honk's records yet. */
 @Composable
 internal fun RvDiagChips(start: String, end: String) {
-    RvFilterChipRow(RvChipPick(start), RvChipPick(end), Modifier.graphicsLayer { alpha = RvAlpha.DISABLED })
+    RvFilterChipRow(RvChipPick(start), RvChipPick(end))
 }

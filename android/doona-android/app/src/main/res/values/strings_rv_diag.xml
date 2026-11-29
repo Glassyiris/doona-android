@@ -63,7 +63,6 @@
     <string name="rv_diag_partial">Partial</string>
     <string name="rv_diag_rule_source">Rule source</string>
     <string name="rv_diag_why_incomplete">Why incomplete</string>
-    <string name="rv_diag_list_separator">, </string>
     <string name="rv_diag_started">Started</string>
     <string name="rv_diag_view_connection">View connection</string>
     <string name="rv_diag_by_rule">By rule</string>

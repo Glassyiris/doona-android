@@ -69,7 +69,17 @@ internal fun DiagPageRoute(api: NativeApi, page: RvDiagPageKind, nav: DiagNav, o
 @Composable
 internal fun DiagFlowRoute(api: NativeApi, id: String, nav: DiagNav, onBack: () -> Unit) {
     DiagRead(stringResource(R.string.rv_diag_flows), onBack, { api.flow(id) }) { flow, _ ->
-        RvFlowDetailScreen(flow, onBack, nav.onConnection, onAddRule = { nav.onAddRule(flow.target) })
+        // A flow with no domain gives its address, which a rule matches as a CIDR (as 連線 does).
+        val target = flow.target?.let {
+            if (':' in it) {
+                "$it/128"
+            } else if (it.all { c -> c.isDigit() || c == '.' }) {
+                "$it/32"
+            } else {
+                it
+            }
+        }
+        RvFlowDetailScreen(flow, onBack, nav.onConnection, onAddRule = { nav.onAddRule(target) })
     }
 }
 
@@ -117,7 +127,7 @@ private fun DnsQueryRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
         onQuery = query.takeIf { !busy && domain.isNotBlank() },
         onBack,
         onViewCache = { nav.onPage(RvDiagPageKind.DnsCache) },
-        onAddRule = { nav.onAddRule(domain.trim()) },
+        onAddRule = { nav.onAddRule(results.firstOrNull()?.domain?.trimEnd('.')) },
     )
 }
 
@@ -183,7 +193,7 @@ private fun DnsLogRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
 @Composable
 private fun DnsStatsRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
     // honk-gap:dns-stats: honk keeps no DNS statistics, so the counts cover the pages read.
-    DiagRead(stringResource(R.string.rv_diag_dns_statistics), onBack, { api.dnsLogPages(STATS_PAGES) to api.dnsCache().usage }) { (log, usage), _ ->
+    DiagRead(stringResource(R.string.rv_diag_dns_statistics), onBack, { api.dnsLogPages(STATS_PAGES) to runCatching { api.dnsCacheUsage() }.getOrNull() }) { (log, usage), _ ->
         var byDomain by rememberSaveable { mutableStateOf(true) }
         RvDnsStatsScreen(log.records, log.retained, usage, byDomain, { byDomain = it }, onBack, nav.onDnsConfig, onViewCache = { nav.onPage(RvDiagPageKind.DnsCache) })
     }
@@ -207,10 +217,15 @@ private fun <T> DiagRead(title: String, onBack: () -> Unit, read: () -> T, conte
     val answer = state ?: return RvDiagPage(title, onBack) {}
     answer.fold(
         onSuccess = { content(it, reload) },
-        onFailure = { e -> RvDiagPage(title, onBack) { RvGutter(banner = failureNotice(R.string.rv_diag_read_failed, e.errorCode(), reload)) {} } },
+        onFailure = { e ->
+            val code = e.errorCode()
+            // What honk no longer keeps (410 flow_expired) cannot come back: the notice leads back instead of 重試.
+            val notice = if (code == ErrorCode.NotFound) failureNotice(R.string.rv_diag_read_failed, code, onBack, R.string.ui_back) else failureNotice(R.string.rv_diag_read_failed, code, reload)
+            RvDiagPage(title, onBack) { RvGutter(banner = notice) {} }
+        },
     )
 }
 
 @Composable
-private fun failureNotice(title: Int, code: ErrorCode, retry: () -> Unit) =
-    RvNotice(RvNoticeKind.Error, stringResource(title), stringResource(code.messageRes()), stringResource(R.string.rv_retry), retry)
+private fun failureNotice(title: Int, code: ErrorCode, retry: () -> Unit, action: Int = R.string.rv_retry) =
+    RvNotice(RvNoticeKind.Error, stringResource(title), stringResource(code.messageRes()), stringResource(action), retry)
