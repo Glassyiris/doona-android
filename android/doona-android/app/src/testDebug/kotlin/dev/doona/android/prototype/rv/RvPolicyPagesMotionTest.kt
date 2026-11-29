@@ -37,6 +37,8 @@ import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.feature.model.RvPolicyState
 import dev.doona.android.feature.model.RvRouteMode
 import dev.doona.android.feature.nodes.ui.RvApplyTo
+import dev.doona.android.feature.policies.GroupEditRoute
+import dev.doona.android.feature.policies.GroupEditViewModel
 import dev.doona.android.feature.policies.GroupRoute
 import dev.doona.android.feature.policies.GroupViewModel
 import dev.doona.android.feature.policies.RvApplyChoice
@@ -44,6 +46,7 @@ import dev.doona.android.feature.policies.RvGroupActions
 import dev.doona.android.feature.policies.RvGroupContent
 import dev.doona.android.feature.policies.RvGroupPage
 import dev.doona.android.honk.HonkFixtures
+import dev.doona.android.honk.PolicyHonkFixtures
 import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.policy.RvPolicyScreenSample
 import dev.doona.android.prototype.rv.samples.RvGroupFullSample
@@ -68,7 +71,8 @@ import org.robolectric.annotation.GraphicsMode
  *   under the mode card, which stays.
  * - Behaviour: a fade-through switched to scale 0 midway draws its target on the next frame; a group known by its id
  *   alone keeps its header and 測試群組 on one page through the read; picking a subscription chip folds the other
- *   sections away instead of dropping them, and opens the picked one.
+ *   sections away instead of dropping them, and opens the picked one; the group editor keeps its title through its
+ *   first read (m-20).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -148,6 +152,27 @@ class RvPolicyPagesMotionTest {
         assertTrue("測試群組 is on once read", taps(test.fetchSemanticsNode()))
     }
 
+    /** m-20: the group editor is one page from its first wait on: the same title, the form fading in under it once read. */
+    @Test
+    fun aGroupEditorKeepsItsTitleThroughTheFirstRead() {
+        val reads = TestCoroutineScheduler()
+        lateinit var vm: GroupEditViewModel
+        compose.rvContent(dark = false) {
+            vm = remember {
+                val honk = PolicyHonkFixtures.rvSample().apply { on("GET", "/api/v1/groups/$STREAMING", 200, HonkFixtures.body("groups/rv-sample-$STREAMING")) }
+                GroupEditViewModel(honk, STREAMING, io = StandardTestDispatcher(reads))
+            }
+            GroupEditRoute(vm, onBack = {})
+        }
+        val title = compose.onNodeWithTag(RvPart.TITLE, useUnmergedTree = true).fetchSemanticsNode().id
+        assertEquals("no form before the read", 0, shown(NAME))
+        compose.runOnIdle { reads.advanceUntilIdle() }
+        compose.waitForIdle()
+        assertNotNull("honk has read the group", vm.uiState.value.draft)
+        assertEquals("the same title", title, compose.onNodeWithTag(RvPart.TITLE, useUnmergedTree = true).fetchSemanticsNode().id)
+        assertTrue("the form is in", shown(NAME) > 0)
+    }
+
     @Test
     fun pickingASubscriptionFoldsTheOthersAndOpensIt() {
         val sample = RvGroupFullSample.five
@@ -205,6 +230,7 @@ class RvPolicyPagesMotionTest {
         const val STREAMING = "g-Streaming"
         val TEST_GROUP = rvText(R.string.rv_policy_test_group)
         const val ALL = "全部訂閱"
+        val NAME = rvText(R.string.rv_group_edit_name)
 
         // As RvGroupPageTest: the five-subscription sample's Meridian (folded, holds no chosen node) and Orchard Link.
         const val MERIDIAN = 3

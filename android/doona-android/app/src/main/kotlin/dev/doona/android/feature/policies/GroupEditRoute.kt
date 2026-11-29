@@ -14,7 +14,6 @@ import dev.doona.android.app.localNetwork
 import dev.doona.android.app.nativeApi
 import dev.doona.android.engine.Engine
 import dev.doona.android.feature.model.text
-import dev.doona.android.feature.settings.RvSettingsLoading
 import dev.doona.android.feature.settings.changeBanner
 import dev.doona.android.feature.settings.readBanner
 import dev.doona.android.honk.HonkGroupConfig
@@ -51,17 +50,14 @@ internal fun GroupEditRoute(
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.done) { ui.done?.let(onDone) }
-    val title = stringResource(R.string.rv_group_edit_title)
     val read = ui.read
     val draft = ui.draft
-    if (read == null || draft == null) {
-        return ui.readFailure?.let { RvRuleFormFailed(title, readBanner(it, viewModel::retry), onBack) } ?: RvSettingsLoading()
-    }
-    val members = ui.members(draft)
-    val name = draft.name.trim()
+    val name = draft?.name?.trim().orEmpty()
+    // One page from the first wait on: the title alone, over a failed first read's banner, until the group is read.
+    val unread = ui.readFailure?.takeIf { read == null || draft == null }
     RvGroupEditPage(
-        draft.name,
-        members,
+        draft?.name.orEmpty(),
+        draft?.let { ui.members(it) }.orEmpty(),
         read,
         draft,
         viewModel::change,
@@ -69,11 +65,11 @@ internal fun GroupEditRoute(
         onApply = viewModel::apply,
         onOpenSource = { ui.source?.let(onOpenSource) },
         onPick = onPick,
-        banner = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retryWrite) },
-        onName = { it: String -> viewModel.change(draft.copy(name = it)) }.takeIf { read.writes("name") },
-        nameError = if (name != read.name && ui.available.any { it.group && it.name == name }) stringResource(R.string.rv_group_name_taken) else null,
+        banner = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retryWrite) } ?: unread?.let { readBanner(it, viewModel::retry) },
+        onName = draft?.let { d -> { it: String -> viewModel.change(d.copy(name = it)) } }?.takeIf { read?.writes("name") == true },
+        nameError = if (read != null && name != read.name && ui.available.any { it.group && it.name == name }) stringResource(R.string.rv_group_name_taken) else null,
         available = ui.available,
-        onMembers = { ids: List<String> -> viewModel.change(draft.withMembers(ids)) }.takeIf { read.writes("member_ids") },
+        onMembers = draft?.let { d -> { ids: List<String> -> viewModel.change(d.withMembers(ids)) } }?.takeIf { read?.writes("member_ids") == true },
         onAddMember = onAddMember,
     )
 }
@@ -89,11 +85,12 @@ internal fun GroupNewRoute(engine: Engine, onBack: () -> Unit, onPick: (RvGroupO
 /** 新增群組 on a given 策略 [policies], for a caller (a test) that makes its own. */
 @Composable
 internal fun GroupNewRoute(policies: PoliciesViewModel, onBack: () -> Unit, onPick: (RvGroupOption) -> Unit, onAddMember: () -> Unit, onConfig: () -> Unit) {
-    val new = newGroup(policies) ?: return RvSettingsLoading()
+    // Until 策略's profile is read, the page is its title alone; the form then fades in under it.
+    val new = newGroup(policies)
     RvGroupEditPage(
-        new.name, new.members, new.draft, new.draft, new.onChange, onBack, {}, onConfig, onPick,
-        onName = new.onName, nameError = if (new.taken) stringResource(R.string.rv_group_name_taken) else null,
-        available = new.available, onMembers = new.onMembers, onAddMember = onAddMember,
+        new?.name.orEmpty(), new?.members.orEmpty(), new?.draft, new?.draft, new?.onChange ?: {}, onBack, {}, onConfig, onPick,
+        onName = new?.onName, nameError = if (new?.taken == true) stringResource(R.string.rv_group_name_taken) else null,
+        available = new?.available.orEmpty(), onMembers = new?.onMembers, onAddMember = onAddMember, creating = true,
     )
 }
 
@@ -105,8 +102,9 @@ internal fun GroupMembersRoute(engine: Engine, groupId: String?, onBack: () -> U
 /** 新增成員 on the given existing group's [editor], or else 新增群組's on [policies], for a caller (a test) that makes its own. */
 @Composable
 internal fun GroupMembersRoute(editor: GroupEditViewModel?, policies: PoliciesViewModel?, onBack: () -> Unit) {
-    val group = groupDraft(editor, policies) ?: return RvSettingsLoading()
-    RvGroupMembersPage(group.available, group.members, group.onMembers, onBack)
+    // Until the draft is read (a restored page), the page is its title alone; the list fades in under it.
+    val group = groupDraft(editor, policies)
+    RvGroupMembersPage(group?.available, group?.members, group?.onMembers ?: {}, onBack)
 }
 
 /** The picker of [option] for the editor of group [groupId], or of 新增群組 when it is null, on that editor's draft. */
@@ -117,9 +115,10 @@ internal fun GroupOptionRoute(engine: Engine, groupId: String?, option: RvGroupO
 /** The picker of [option] on the given existing group's [editor], or else 新增群組's on [policies], for a caller (a test) that makes its own. */
 @Composable
 internal fun GroupOptionRoute(editor: GroupEditViewModel?, policies: PoliciesViewModel?, option: RvGroupOption, onBack: () -> Unit) {
-    val group = groupDraft(editor, policies) ?: return RvSettingsLoading()
-    val exits = group.exits?.takeIf { option == RvGroupOption.Exit }
-    RvGroupOptionPage(option, exits ?: group.members, group.draft, group.onChange, onBack, exits?.map { it.name } ?: group.outbounds)
+    // Until the draft is read (a restored page), the page is its title alone; the choices fade in under it.
+    val group = groupDraft(editor, policies)
+    val exits = group?.exits?.takeIf { option == RvGroupOption.Exit }
+    RvGroupOptionPage(option, exits ?: group?.members.orEmpty(), group?.draft, group?.onChange ?: {}, onBack, exits?.map { it.name } ?: group?.outbounds.orEmpty())
 }
 
 @Composable

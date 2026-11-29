@@ -27,7 +27,6 @@ import dev.doona.android.feature.model.RV_BLOCK
 import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvMatchKind
 import dev.doona.android.feature.model.RvPolicyGroup
-import dev.doona.android.feature.settings.RvSettingsLoading
 import dev.doona.android.feature.settings.changeBanner
 import dev.doona.android.feature.settings.readBanner
 import dev.doona.android.honk.HonkConfig
@@ -260,14 +259,14 @@ internal fun RuleEditRoute(ruleId: String?, onBack: () -> Unit, onOpenSource: (S
     val viewModel: RuleEditViewModel = viewModel(factory = RuleEditViewModel.factory(nativeApi(), ruleId, destination))
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.done) { if (ui.done) onBack() }
-    val title = stringResource(R.string.rv_rule_edit_title)
-    val draft = ui.draft ?: return ui.readFailure?.let { RvRuleFormFailed(title, readBanner(it, viewModel::retry), onBack) } ?: RvSettingsLoading()
+    // One page from the first wait on: the title alone, over a failed first read's banner, until the rule is read.
+    val draft = ui.draft
     val failed = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retryWrite) }
     RvRuleEditPage(
         draft,
         viewModel::change,
         onBack = onBack,
-        onApply = { if (onHold == null) viewModel.apply() else onHold(draft) },
+        onApply = { if (onHold == null) viewModel.apply() else draft?.let(onHold) },
         onDelete = viewModel::delete,
         targets = ui.targets,
         native = ui.at,

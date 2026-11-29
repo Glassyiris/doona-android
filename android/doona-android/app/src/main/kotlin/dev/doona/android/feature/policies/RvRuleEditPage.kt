@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -35,6 +36,7 @@ import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSectionTitle
 import dev.doona.android.designsystem.rv.RvSegmented
+import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSourceExcerpt
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvSwitchRow
@@ -110,11 +112,12 @@ private val DOMAIN = Regex("""[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*""")
  * new place); a match the form cannot represent is shown as its source lines instead of the slider, and a line opens
  * the editor there ([onOpenSource]). A new rule ([adding]) adds 拒絕 and 所有模式都生效 too, and over the kind slider
  * the DNS response page's choice of 網域 or 位址 (owner, q-rule-new-kinds 2026-11-29); with [holds] its button is 暫存.
- * A [banner] (a write honk did not take, a failed read) heads the page.
+ * A [banner] (a write honk did not take, a failed read) heads the page. Before the first read ([draft] null) the page is
+ * its title, a failed read's banner alone under it, and the form fades in under the same title once read.
  */
 @Composable
 internal fun RvRuleEditPage(
-    draft: RvRuleDraft,
+    draft: RvRuleDraft?,
     onChange: (RvRuleDraft) -> Unit,
     onBack: () -> Unit,
     onApply: () -> Unit,
@@ -127,11 +130,13 @@ internal fun RvRuleEditPage(
     adding: Boolean = false,
     holds: Boolean = false,
 ) {
-    val form = RvRuleForm(stringResource(R.string.rv_rule_edit_title), draft, onChange, native, must = adding || native != null, apply = if (holds) R.string.rv_rule_edit_hold else R.string.rv_policy_apply)
-    RvRuleFormPage(form, onBack, onApply, onDelete, onMove, onOpenSource, banner) { toggles ->
+    val title = stringResource(R.string.rv_rule_edit_title)
+    val must = adding || native != null
+    val form = draft?.let { RvRuleForm(title, it, onChange, native, must = must, apply = if (holds) R.string.rv_rule_edit_hold else R.string.rv_policy_apply) }
+    RvRuleFormPage(form, onBack, onApply, onDelete, onMove, onOpenSource, banner, title) { toggles ->
         RvSectionTitle(stringResource(R.string.rv_policy_send_to), Modifier.padding(horizontal = RvSpace.gutter))
         RvGutter {
-            RvTargetCard(targets, draft.targetId, block = form.must) { onChange(draft.copy(targetId = it)) }
+            draft?.let { shown -> RvTargetCard(targets, shown.targetId, block = must) { onChange(shown.copy(targetId = it)) } }
             toggles()
         }
     }
@@ -156,53 +161,61 @@ internal class RvRuleForm(
 /**
  * A rule's page: the large title, 依據 (the match fields, or the statement's source lines), then [action], which places
  * the card of 啟用 and 刪除規則 it is handed (`toggles`); 位置 for a native statement; 套用 floating at the bottom, off
- * while the value is wrong; and the sheet 刪除規則 asks with.
+ * while the value is wrong; and the sheet 刪除規則 asks with. Without a [form] (its first read still waiting, or failed)
+ * the page is [title] alone over the [banner], with no button; the form fades in under the same title once read.
  */
 @Composable
 internal fun RvRuleFormPage(
-    form: RvRuleForm,
+    form: RvRuleForm?,
     onBack: () -> Unit,
     onApply: () -> Unit,
     onDelete: () -> Unit,
     onMove: (Int) -> Unit,
     onOpenSource: (RvDiffAt) -> Unit,
     banner: RvNotice?,
+    title: String = form?.title.orEmpty(),
     action: @Composable (toggles: @Composable () -> Unit) -> Unit,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     var confirming by rememberSaveable { mutableStateOf(false) }
-    val draft = form.draft
-    val statement = form.native?.statement
-    val sourceOnly = form.native?.sourceOnly == true
+    val statement = form?.native?.statement
+    val sourceOnly = form?.native?.sourceOnly == true
     RvScrollPage(
-        form.title,
+        title,
         insets,
         onBack = onBack,
         // A statement the form shows as source keeps its match, so only the form's own value can hold 套用 back.
-        bottomAction = if (sourceOnly) {
+        bottomAction = if (form == null || sourceOnly) {
             null
         } else {
-            { RvPrimaryButton(stringResource(form.apply), onApply, enabled = statement != null || draft.problem == null) }
+            { RvPrimaryButton(stringResource(form.apply), onApply, enabled = statement != null || form.draft.problem == null) }
         },
     ) { titleBlock ->
-        RvLargeTitle(form.title, titleBlock, insets)
+        RvLargeTitle(title, titleBlock, insets)
         RvBannerSlot(banner, RvSpace.none)
-        RvSectionTitle(stringResource(R.string.rv_policy_match_by), Modifier.padding(horizontal = RvSpace.gutter), first = banner == null)
-        if (statement == null) {
-            MatchFields(form)
-        } else {
-            RvGutter { RvSourceExcerpt(statement.source, statement.hunks.first(), onOpenSource) }
-            RvFootnote(stringResource(if (sourceOnly) R.string.rv_rule_edit_multiline else R.string.rv_rule_edit_match_in_source))
-        }
-        if (!sourceOnly) {
-            action { Toggles(form) { confirming = true } }
-            form.native?.let { Position(it, onMove) }
+        RvSkeletonFade(form == null, {}) {
+            if (form != null) {
+                Column(Modifier.fillMaxWidth()) {
+                    RvSectionTitle(stringResource(R.string.rv_policy_match_by), Modifier.padding(horizontal = RvSpace.gutter), first = banner == null)
+                    if (statement == null) {
+                        MatchFields(form)
+                    } else {
+                        RvGutter { RvSourceExcerpt(statement.source, statement.hunks.first(), onOpenSource) }
+                        RvFootnote(stringResource(if (sourceOnly) R.string.rv_rule_edit_multiline else R.string.rv_rule_edit_match_in_source))
+                    }
+                    if (!sourceOnly) {
+                        action { Toggles(form) { confirming = true } }
+                        form.native?.let { Position(it, onMove) }
+                    }
+                }
+            }
         }
     }
+    val draft = form?.draft
     RvConfirmSheet(
-        visible = confirming,
+        visible = confirming && draft != null,
         title = stringResource(R.string.rv_rule_delete_title),
-        body = stringResource(R.string.rv_rule_delete_body, draft.value.ifBlank { stringResource(draft.kind.label) }),
+        body = draft?.let { stringResource(R.string.rv_rule_delete_body, it.value.ifBlank { stringResource(it.kind.label) }) }.orEmpty(),
         confirm = stringResource(R.string.rv_rule_delete_confirm),
         dismiss = stringResource(R.string.rv_rule_delete_cancel),
         onConfirm = {

@@ -2,7 +2,9 @@ package dev.doona.android.feature.policies
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSectionTitle
 import dev.doona.android.designsystem.rv.RvSize
+import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvTextField
 import dev.doona.android.designsystem.rv.rvRowSelect
@@ -59,14 +62,15 @@ internal enum class RvGroupOption { Default, Final, Exit }
  * picker ([onPick]); and 套用 at the
  * bottom, on once something changed, asking first when the members change. A [banner] (a write honk did not take, a
  * failed read) heads the page. A [read] with no revision is a group not yet written: 新增群組, which cannot be created
- * yet.
+ * yet. Before the first read ([read] and [draft] null; [creating] says which title) the page is its title, under it a
+ * failed read's [banner] alone, and the form fades in under the same title once read.
  */
 @Composable
 internal fun RvGroupEditPage(
     name: String,
     members: List<RvGroupMember>,
-    read: HonkGroupConfig,
-    draft: HonkGroupConfig,
+    read: HonkGroupConfig?,
+    draft: HonkGroupConfig?,
     onChange: (HonkGroupConfig) -> Unit,
     onBack: () -> Unit,
     onApply: () -> Unit,
@@ -78,9 +82,9 @@ internal fun RvGroupEditPage(
     available: List<RvGroupMember> = emptyList(),
     onMembers: ((List<String>) -> Unit)? = null,
     onAddMember: () -> Unit = {},
+    creating: Boolean = read != null && read.revision == null,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
-    val creating = read.revision == null
     val title = stringResource(if (creating) R.string.rv_group_new else R.string.rv_group_edit_title)
     var replacing by rememberSaveable { mutableStateOf(false) }
     RvScrollPage(
@@ -88,33 +92,25 @@ internal fun RvGroupEditPage(
         insets,
         onBack = onBack,
         // honk-gap:group-create — there is no source writer for a new group and its options.
-        bottomAction = {
-            val replaces = draft.config.memberIds != read.config.memberIds
-            val ready = !creating && draft != read && name.isNotBlank() && nameError == null && (members.isNotEmpty() || !replaces)
-            val apply = { if (replaces) replacing = true else onApply() }
-            RvPrimaryButton(stringResource(if (creating) R.string.rv_list_create else R.string.rv_policy_apply), apply, enabled = ready)
-        },
+        bottomAction = if (read == null || draft == null) null else ({ ApplyButton(read, draft, name, members, nameError, creating, { replacing = true }, onApply) }),
     ) { titleBlock ->
         RvLargeTitle(title, titleBlock, insets)
         RvBannerSlot(banner, RvSpace.none)
-        RvSectionTitle(stringResource(R.string.rv_group_edit_name), Modifier.padding(horizontal = RvSpace.gutter), first = banner == null)
-        RvGutter { RvTextField(name, onName ?: {}, label = null, name = stringResource(R.string.rv_group_edit_name), enabled = onName != null, error = nameError) }
-        RvGutter {
-            RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_edit) }, stringResource(if (creating) R.string.rv_config_title else R.string.rv_config_edit_source), null, onClick = onOpenSource) { RvChevron() } }
-        }
-        RvSectionTitle(stringResource(R.string.rv_group_edit_policy), Modifier.padding(horizontal = RvSpace.gutter))
-        RvGutter { PolicyCard(draft.policy.kind) { onChange(draft.copy(policy = policy(read, it))) } }
-        RvSectionTitle(stringResource(R.string.rv_group_edit_members), Modifier.padding(horizontal = RvSpace.gutter))
-        RvGutter {
-            RvCard {
-                // A member added or removed grows in or shrinks out where it stands, as a list's row does.
-                RvItems(members, { it.id }) { member -> MemberRow(member, onMembers?.let { change -> { change(members.filterNot { it.id == member.id }.map { it.id }) } }) }
-                RvAddRow(stringResource(R.string.rv_group_edit_add_member), onAddMember.takeIf { onMembers != null && members.size < available.size })
+        // Before the first read the title stands alone, over a failed read's banner; the form fades in under it.
+        RvSkeletonFade(read == null || draft == null, {}) {
+            if (read != null && draft != null) {
+                Column(Modifier.fillMaxWidth()) {
+                    NameSection(name, onName, nameError, first = banner == null, creating, onOpenSource)
+                    RvSectionTitle(stringResource(R.string.rv_group_edit_policy), Modifier.padding(horizontal = RvSpace.gutter))
+                    RvGutter { PolicyCard(draft.policy.kind) { onChange(draft.copy(policy = policy(read, it))) } }
+                    RvSectionTitle(stringResource(R.string.rv_group_edit_members), Modifier.padding(horizontal = RvSpace.gutter))
+                    RvGutter { MembersCard(members, available, onMembers, onAddMember) }
+                    if (onName == null || onMembers == null) RvFootnote(stringResource(R.string.rv_group_edit_in_source))
+                    RvSectionTitle(stringResource(R.string.rv_group_edit_options), Modifier.padding(horizontal = RvSpace.gutter))
+                    RvGutter { OptionsCard(members, read, draft, onPick) }
+                }
             }
         }
-        if (onName == null || onMembers == null) RvFootnote(stringResource(R.string.rv_group_edit_in_source))
-        RvSectionTitle(stringResource(R.string.rv_group_edit_options), Modifier.padding(horizontal = RvSpace.gutter))
-        RvGutter { OptionsCard(members, read, draft, onPick) }
     }
     RvConfirmSheet(
         visible = replacing,
@@ -131,22 +127,66 @@ internal fun RvGroupEditPage(
 }
 
 /**
- * 新增成員, the editor's page of the [available] groups and nodes not yet among [members]: a tap adds it ([onMembers]
- * with the new list) and goes back ([onBack]).
+ * 套用 (建立 for a new group, which cannot be created yet), on once [draft] differs from [read] with a name and no name
+ * error; a change of the members asks first ([onReplace]) and needs a member left.
  */
 @Composable
-internal fun RvGroupMembersPage(available: List<RvGroupMember>, members: List<RvGroupMember>, onMembers: (List<String>) -> Unit, onBack: () -> Unit) {
+private fun ApplyButton(
+    read: HonkGroupConfig,
+    draft: HonkGroupConfig,
+    name: String,
+    members: List<RvGroupMember>,
+    nameError: String?,
+    creating: Boolean,
+    onReplace: () -> Unit,
+    onApply: () -> Unit,
+) {
+    val replaces = draft.config.memberIds != read.config.memberIds
+    val ready = !creating && draft != read && name.isNotBlank() && nameError == null && (members.isNotEmpty() || !replaces)
+    RvPrimaryButton(stringResource(if (creating) R.string.rv_list_create else R.string.rv_policy_apply), if (replaces) onReplace else onApply, enabled = ready)
+}
+
+/** 名稱, edited in place through [onName] where honk takes it, then the row that opens the file that writes the group. */
+@Composable
+private fun NameSection(name: String, onName: ((String) -> Unit)?, nameError: String?, first: Boolean, creating: Boolean, onOpenSource: () -> Unit) {
+    RvSectionTitle(stringResource(R.string.rv_group_edit_name), Modifier.padding(horizontal = RvSpace.gutter), first = first)
+    RvGutter { RvTextField(name, onName ?: {}, label = null, name = stringResource(R.string.rv_group_edit_name), enabled = onName != null, error = nameError) }
+    RvGutter {
+        RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_edit) }, stringResource(if (creating) R.string.rv_config_title else R.string.rv_config_edit_source), null, onClick = onOpenSource) { RvChevron() } }
+    }
+}
+
+/** 成員: each member, removable through [onMembers] where honk takes them, then 新增成員 while any is left to add. */
+@Composable
+private fun MembersCard(members: List<RvGroupMember>, available: List<RvGroupMember>, onMembers: ((List<String>) -> Unit)?, onAddMember: () -> Unit) {
+    RvCard {
+        // A member added or removed grows in or shrinks out where it stands, as a list's row does.
+        RvItems(members, { it.id }) { member -> MemberRow(member, onMembers?.let { change -> { change(members.filterNot { it.id == member.id }.map { it.id }) } }) }
+        RvAddRow(stringResource(R.string.rv_group_edit_add_member), onAddMember.takeIf { onMembers != null && members.size < available.size })
+    }
+}
+
+/**
+ * 新增成員, the editor's page of the [available] groups and nodes not yet among [members]: a tap adds it ([onMembers]
+ * with the new list) and goes back ([onBack]). Until they are read (null) the page is its title, the list fading in under it.
+ */
+@Composable
+internal fun RvGroupMembersPage(available: List<RvGroupMember>?, members: List<RvGroupMember>?, onMembers: (List<String>) -> Unit, onBack: () -> Unit) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val add = stringResource(R.string.rv_group_edit_add_member)
     RvScrollPage(add, insets, onBack = onBack) { block ->
         RvLargeTitle(add, block, insets)
-        RvGutter {
-            RvCard {
-                available.filterNot { it in members }.forEach { member ->
-                    RvRow({ MemberMark(member) }, member.name, null, onClick = {
-                        onMembers(members.map { it.id } + member.id)
-                        onBack()
-                    })
+        RvSkeletonFade(available == null || members == null, {}) {
+            if (available != null && members != null) {
+                RvGutter {
+                    RvCard {
+                        available.filterNot { it in members }.forEach { member ->
+                            RvRow({ MemberMark(member) }, member.name, null, onClick = {
+                                onMembers(members.map { it.id } + member.id)
+                                onBack()
+                            })
+                        }
+                    }
                 }
             }
         }
@@ -156,13 +196,13 @@ internal fun RvGroupMembersPage(available: List<RvGroupMember>, members: List<Rv
 /**
  * The picker of [option]: 未設定 and the group's members for 預設; 未設定, 直連, 拒絕 and the [outbounds] for
  * 全部不可用時; 未設定 and the [outbounds] (the nodes) for 出口節點; as radio rows in one card. A tap sets it in [draft]
- * and goes back ([onBack]).
+ * and goes back ([onBack]). Until the [draft] is read (null) the page is its title, the choices fading in under it.
  */
 @Composable
 internal fun RvGroupOptionPage(
     option: RvGroupOption,
     members: List<RvGroupMember>,
-    draft: HonkGroupConfig,
+    draft: HonkGroupConfig?,
     onChange: (HonkGroupConfig) -> Unit,
     onBack: () -> Unit,
     outbounds: List<String>,
@@ -175,6 +215,15 @@ internal fun RvGroupOptionPage(
             RvGroupOption.Exit -> R.string.rv_group_edit_exit
         },
     )
+    RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
+        RvLargeTitle(title, titleBlock, insets)
+        RvSkeletonFade(draft == null, {}) { if (draft != null) OptionChoices(option, members, draft, onChange, onBack, outbounds) }
+    }
+}
+
+/** [RvGroupOptionPage]'s choices of [option] on the read [draft], in one card. */
+@Composable
+private fun OptionChoices(option: RvGroupOption, members: List<RvGroupMember>, draft: HonkGroupConfig, onChange: (HonkGroupConfig) -> Unit, onBack: () -> Unit, outbounds: List<String>) {
     val chosen = when (option) {
         RvGroupOption.Default -> draft.config.defaultMemberId
         RvGroupOption.Final -> draft.config.finalOutbound
@@ -186,23 +235,20 @@ internal fun RvGroupOptionPage(
         RvGroupOption.Final -> (listOf(DIRECT to stringResource(R.string.mode_direct), BLOCK to stringResource(R.string.rv_policy_reject)) + outbounds.map { it to it }).distinctBy { it.first }
         RvGroupOption.Exit -> outbounds.distinct().map { it to it }
     }
-    RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
-        RvLargeTitle(title, titleBlock, insets)
-        RvGutter {
-            RvCard {
-                choices.forEach { (value, label) ->
-                    val pick = {
-                        onChange(
-                            when (option) {
-                                RvGroupOption.Default -> draft.copy(config = draft.config.copy(defaultMemberId = value))
-                                RvGroupOption.Final -> draft.copy(config = draft.config.copy(finalOutbound = value))
-                                RvGroupOption.Exit -> draft.copy(config = draft.config.copy(exit = value))
-                            },
-                        )
-                        onBack()
-                    }
-                    RvRadioRow({ ChoiceMark(value, members) }, label, value == chosen, titleKeepWords = false, onSelect = pick)
+    RvGutter {
+        RvCard {
+            choices.forEach { (value, label) ->
+                val pick = {
+                    onChange(
+                        when (option) {
+                            RvGroupOption.Default -> draft.copy(config = draft.config.copy(defaultMemberId = value))
+                            RvGroupOption.Final -> draft.copy(config = draft.config.copy(finalOutbound = value))
+                            RvGroupOption.Exit -> draft.copy(config = draft.config.copy(exit = value))
+                        },
+                    )
+                    onBack()
                 }
+                RvRadioRow({ ChoiceMark(value, members) }, label, value == chosen, titleKeepWords = false, onSelect = pick)
             }
         }
     }
