@@ -36,6 +36,7 @@ import dev.doona.android.designsystem.rv.RvDuckMark
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvFootnote
 import dev.doona.android.designsystem.rv.RvInfoSheet
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageEnd
 import dev.doona.android.designsystem.rv.RvScrollPage
@@ -101,10 +102,15 @@ internal fun RvSettingsScreen(
     ) { titleBlock ->
         Hero(titleBlock, insets, routes, update)
         // A banner stands where the first section title would, which then keeps its own gap above it (as 回報問題's): a
-        // failed save first, then the update.
-        listOfNotNull(saveFailure, rvUpdateNotice(update, version, routes.release)).forEach {
-            Spacer(Modifier.height(RvSpace.sectionAbove))
-            RvBannerSlot(it, gapBelow = RvSpace.none)
+        // failed save first, then the update. Each source keeps its slot: its banner comes and goes as a row does, the
+        // gap above it with it, so the sections move instead of jumping.
+        listOf(SAVE_BANNER to saveFailure, UPDATE_BANNER to rvUpdateNotice(update, version, routes.release)).forEach { (slot, notice) ->
+            RvItems(listOfNotNull(notice), { slot }) {
+                Column(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(RvSpace.sectionAbove))
+                    RvBannerSlot(it, gapBelow = RvSpace.none)
+                }
+            }
         }
         RvSettingsColumn {
             ConnectionGroup(state, onChange, routes, perAppLoaded)
@@ -201,7 +207,8 @@ private fun ConnectionGroup(state: RvSettingsState, onChange: (RvSettingsState) 
             routes.alwaysOn,
             subtitle = stringResource(R.string.rv_settings_always_on_sub),
         )
-        if (!state.tileAdded) {
+        // Once the tile is added its entry folds away as a row does, and the rows under it move up.
+        RvItems(listOfNotNull(QUICK_TILE.takeUnless { state.tileAdded }), { it }) {
             RvSettingsNavRow(
                 stringResource(R.string.rv_settings_quick_tile),
                 R.drawable.rv_sym_power,
@@ -278,3 +285,8 @@ private fun perAppValue(perApp: RvPerApp): String = when (perApp.policy) {
     RvAppPolicy.Only -> pluralStringResource(R.plurals.rv_settings_per_app_value, perApp.packages.size, perApp.packages.size)
     RvAppPolicy.Except -> pluralStringResource(R.plurals.rv_settings_per_app_except, perApp.packages.size, perApp.packages.size)
 }
+
+/** The settings page's banner slots, one per source, and the quick tile entry's one row. */
+private const val SAVE_BANNER = "save"
+private const val UPDATE_BANNER = "update"
+private const val QUICK_TILE = "tile"
