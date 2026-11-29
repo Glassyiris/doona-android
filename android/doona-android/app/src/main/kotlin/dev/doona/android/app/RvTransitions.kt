@@ -104,13 +104,14 @@ internal fun Scene<*>.rvTab(): Tab = currentTab((previousEntries + entries).mapN
 /**
  * The app's move from one scene to the next ([forward] for a push, else a pop, predictive or not): when the tab changes,
  * S2's slide in the floating nav's order, the new tab coming in from its side (活動 stays at the bottom of the stack,
- * so a tab switch can look like a push, and the tab of each side tells them apart); the search page's rise; else S1's
- * zoom. At animator scale 0 nothing moves.
+ * so a tab switch can look like a push, and the tab of each side tells them apart); the search page's rise when it is
+ * the page pushed or popped; else S1's zoom, so a detail opened from search and the pop back to search move as any
+ * detail does. At animator scale 0 nothing moves.
  */
 internal fun AnimatedContentTransitionScope<Scene<NavKey>>.rvSceneMove(motion: RvMotionScale, shift: Int, forward: Boolean): ContentTransform = when {
     motion.instant -> EnterTransition.None togetherWith ExitTransition.None
     initialState.rvTab() != targetState.rvTab() -> rvAxisMove(motion, shift, forward = targetState.rvTab() > initialState.rvTab())
-    initialState.rvTop() == NodeSearchKey || targetState.rvTop() == NodeSearchKey -> rvSearchMove(motion, shift, forward)
+    (if (forward) targetState else initialState).rvTop() == NodeSearchKey -> rvSearchMove(motion, shift, forward)
     else -> rvZoomMove(motion, forward)
 }
 

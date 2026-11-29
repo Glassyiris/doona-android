@@ -429,6 +429,20 @@ class RvNavHostTest {
         assertTrue("a push cross-fades for its whole $PUSH_FRAMES frames: $push", push >= PUSH_FRAMES)
     }
 
+    @Test
+    fun aDetailOpenedFromSearchMovesAsAnyDetailNotAsTheSearch() {
+        start(ActivityKey)
+        onUi { stack.push(NodeSearchKey) }
+        compose.mainClock.autoAdvance = false
+        frames(SETTLE_FRAMES)
+        compose.runOnIdle { stack.push(GroupKey("g")) }
+        val push = framesTogether("search", "group g")
+        assertTrue("the push runs S1's $PUSH_FRAMES frames, not the search's $SEARCH_FRAMES: $push", push in PUSH_FRAMES until SEARCH_FRAMES)
+        compose.runOnIdle { back.onBackPressed() }
+        val pop = framesTogether("group g", "search")
+        assertTrue("the pop back to search runs S1's frames too: $pop", pop in PUSH_FRAMES until SEARCH_FRAMES)
+    }
+
     /** The left edge of [name]'s page a few frames into the move bringing it in, which then runs to its end. */
     private fun leftWhileComingIn(name: String): Float {
         frames(PIPELINE_FRAMES + 2)
@@ -549,6 +563,7 @@ private const val PIPELINE_FRAMES = 3
 /** The frames of a push ([RvMotion.PUSH_MS], 130 ms) at 16 ms a frame, less one for rounding. */
 private const val PUSH_FRAMES = (RvMotion.PUSH_MS / 16) - 1
 private const val SECOND_FRAMES = 60
+private const val SEARCH_FRAMES = (RvMotion.SEARCH_MS / 16) - 1
 
 /** Long enough for any pop, or a cancelled one running back, to finish. */
 private const val SETTLE_FRAMES = 30
