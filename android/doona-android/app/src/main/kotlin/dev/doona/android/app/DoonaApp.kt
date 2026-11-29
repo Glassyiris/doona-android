@@ -1,6 +1,7 @@
 package dev.doona.android.app
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -148,10 +149,10 @@ internal fun DoonaApp(
     RvOverDoona {
         RvNavHost(backStack, Modifier.fillMaxSize()) {
             entry<ActivityKey> {
-                // The RV page draws its own floating nav; the gate's welcome page takes the old tab frame.
+                // 活動 draws its own floating nav; the gate's welcome page takes the welcome frame and its nav.
                 val releases = rememberOpenReleases { backStack.selectTab(Tab.Settings) }
                 val routes = remember(backStack, onSystemSettings, releases) { activityRoutes(backStack, onSystemSettings, releases) }
-                FirstRunGate(engine, imports, onAdd = { backStack.push(SubAddKey) }, frame = { OldTabFrame(Tab.Activity, onTab, onReselect, it) }) {
+                FirstRunGate(engine, imports, onAdd = { backStack.push(SubAddKey) }, frame = { scroll, page -> WelcomeFrame(onTab, onReselect, scroll, page) }) {
                     NodesPull(nodes, RvPullMotion.Sheet, rememberRvPullState(), onDetail = { backStack.push(NodeKey(it)) }, onAdd = { backStack.push(SubAddKey) }, onAddNode = addNode) { look ->
                         ActivityRoute(engine, crashOffer, network, refusals, onConnect, routes, look)
                     }
@@ -337,14 +338,13 @@ private fun activityRoutes(backStack: MutableList<NavKey>, onSystemSettings: (Sy
 )
 
 /**
- * A tab root the RV page lanes have not replaced yet (plan §2.5): the old page above RV's floating nav, which RV's own
- * tab pages draw themselves. The page ends where the nav's clearance begins, so nothing it shows lies under the nav;
- * the nav's glass blurs the page's colour. The old page does not give the frame its scroll, so the nav does not fold
- * away. Tapping the selected tab does nothing here: the frame draws the nav on the tab's root only, so [onReselect] has
- * no page above the root to pop and returns false, and with no scroll the bar has nothing to move to the top.
+ * The welcome page on 活動's root, above RV's floating nav, which 活動 itself draws. The page ends where the nav's
+ * clearance begins, so nothing it shows lies under the nav; the nav's glass blurs the page's colour. The nav folds away
+ * with the page's [scroll], and tapping 活動 again glides the page to its top: the frame draws the nav on the tab's root
+ * only, so [onReselect] has no page above the root to pop and returns false.
  */
 @Composable
-private fun OldTabFrame(tab: Tab, onTab: (Int) -> Unit, onReselect: () -> Boolean, content: @Composable () -> Unit) {
+internal fun WelcomeFrame(onTab: (Int) -> Unit, onReselect: () -> Boolean, scroll: ScrollState, content: @Composable () -> Unit) {
     val glass = rememberRvGlass()
     val insets = DoonaTheme.insets
     Box(Modifier.fillMaxSize()) {
@@ -356,7 +356,7 @@ private fun OldTabFrame(tab: Tab, onTab: (Int) -> Unit, onReselect: () -> Boolea
                 .padding(bottom = rvNavClearance(insets))
                 .consumeWindowInsets(insets.only(WindowInsetsSides.Bottom)),
         ) { content() }
-        RvFloatingNav(tab.navId, onTab, glass, null, insets, Modifier.align(Alignment.BottomCenter), onReselect)
+        RvFloatingNav(Tab.Activity.navId, onTab, glass, scroll, insets, Modifier.align(Alignment.BottomCenter), onReselect)
     }
 }
 

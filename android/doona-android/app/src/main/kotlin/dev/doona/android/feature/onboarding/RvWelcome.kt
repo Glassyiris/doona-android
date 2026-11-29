@@ -1,11 +1,13 @@
 package dev.doona.android.feature.onboarding
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,14 +36,16 @@ import dev.doona.android.designsystem.rv.RvText
  * The first run: one page saying what doona does, and 新增訂閱. 活動's header, idle (the grey dot map, no place marked),
  * carries the mark, the large title and one line where 活動 has its hero; then a card of three rows, one strength each
  * (its own core, TCP/UDP each picking a node, 10 Gbps), as 設定's rows without a chevron. The page asks for nothing.
+ * [scroll] is the page's, which the tab frame's nav follows.
  */
 @Composable
-internal fun RvWelcome(onAdd: () -> Unit) {
+internal fun RvWelcome(onAdd: () -> Unit, scroll: ScrollState = rememberScrollState()) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val statusBar = with(LocalDensity.current) { insets.getTop(this).toDp() }
     RvScrollPage(
         stringResource(R.string.rv_welcome_title),
         insets,
+        scroll = scroll,
         bottomAction = { RvPrimaryButton(stringResource(R.string.rv_add_subscription), onAdd) },
     ) { titleBlock ->
         RvHeader(null, statusBar + RvDots.focusTop, statusBar, Rv.colors.dotsIdle, null) {

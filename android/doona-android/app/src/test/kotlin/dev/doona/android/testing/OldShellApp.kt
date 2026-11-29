@@ -46,7 +46,7 @@ internal fun OldShellApp(engine: Engine, installedApps: InstalledApps, start: Li
             entryProvider = entryProvider {
                 entry<ActivityKey> {
                     // 活動 is the RV page now, with goldens of its own: the old shell shows only its first-run gate.
-                    FirstRunGate(engine, rememberSubscriptionImports(nativeApi()), onAdd = {}, frame = { it() }) {}
+                    FirstRunGate(engine, rememberSubscriptionImports(nativeApi()), onAdd = {}, frame = { _, page -> page() }) {}
                 }
                 entry<PoliciesKey> {
                     PoliciesRoute(engine, onOpenGroup = { id, _ -> backStack.add(GroupKey(id)) }, onOpenSubscriptions = { backStack.add(SubscriptionsKey) })

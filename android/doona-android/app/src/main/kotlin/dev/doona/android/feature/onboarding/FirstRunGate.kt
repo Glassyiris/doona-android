@@ -1,7 +1,12 @@
 package dev.doona.android.feature.onboarding
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -9,6 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.app.nativeApi
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.Status
 import dev.doona.android.feature.subscriptions.ImportState
@@ -72,15 +78,15 @@ internal class FirstRunViewModel(
 
 /**
  * The 活動 tab's content: the welcome page ([RvWelcome]) on the first run, whose 新增訂閱 runs [onAdd], and [content],
- * 活動, otherwise (see [showsWelcome]); an add by [imports] hands over to 活動. [frame] holds the welcome page (the app's tab frame with its nav); [content]
- * draws its own.
+ * 活動, otherwise (see [showsWelcome]); an add by [imports] hands over to 活動. [frame] holds the welcome page (the app's
+ * tab frame with its nav, which folds and goes to the top with the page's scroll); [content] draws its own.
  */
 @Composable
 internal fun FirstRunGate(
     engine: Engine,
     imports: SubscriptionImports,
     onAdd: () -> Unit,
-    frame: @Composable (@Composable () -> Unit) -> Unit,
+    frame: @Composable (ScrollState, @Composable () -> Unit) -> Unit,
     content: @Composable () -> Unit,
 ) {
     val api = nativeApi()
@@ -93,9 +99,20 @@ internal fun FirstRunGate(
 internal fun FirstRunGate(
     viewModel: FirstRunViewModel,
     onAdd: () -> Unit,
-    frame: @Composable (@Composable () -> Unit) -> Unit,
+    frame: @Composable (ScrollState, @Composable () -> Unit) -> Unit,
     content: @Composable () -> Unit,
 ) {
     val welcome by viewModel.welcome.collectAsStateWithLifecycle()
-    if (welcome) frame { RvWelcome(onAdd) } else content()
+    // The page changes in place, the old never seen with the new; each draws its own nav, so the one on its way out is
+    // hidden from the screen reader, and the one coming in, drawn over it, takes every touch: one bar answers at a time.
+    RvFadeThrough(welcome, "first run") { shown ->
+        Box(if (shown == welcome) Modifier else Modifier.clearAndSetSemantics {}) {
+            if (shown) {
+                val scroll = rememberScrollState()
+                frame(scroll) { RvWelcome(onAdd, scroll) }
+            } else {
+                content()
+            }
+        }
+    }
 }
