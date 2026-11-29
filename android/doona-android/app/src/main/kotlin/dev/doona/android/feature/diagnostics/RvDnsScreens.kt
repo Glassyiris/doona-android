@@ -49,6 +49,7 @@ import java.util.Locale
  * its name and type: whether the cache answered, the status, the upstream, the route's source and rule, and the time;
  * then 回答記錄, each answer's data over its owner (when it is not the name asked, as down a CNAME chain), type and TTL.
  * An answer opens the quick rule for its address; 新增規則 starts one from the name; 檢視快取 opens DNS 快取 on it.
+ * [onQuery] is null with no name to ask; while a query runs ([querying]) 查詢 shows it is busy and takes no second tap.
  */
 @Composable
 internal fun RvDnsQueryScreen(
@@ -62,11 +63,12 @@ internal fun RvDnsQueryScreen(
     onBack: () -> Unit,
     onViewCache: () -> Unit,
     onAddRule: () -> Unit,
+    querying: Boolean = false,
 ) {
     RvDiagPage(
         stringResource(R.string.rv_diag_dns_query),
         onBack,
-        bottomAction = { RvPrimaryButton(stringResource(R.string.rv_diag_query), { onQuery?.invoke() }, enabled = onQuery != null) },
+        bottomAction = { RvPrimaryButton(stringResource(R.string.rv_diag_query), { onQuery?.invoke() }, enabled = onQuery != null || querying, busy = querying) },
     ) {
         RvGutter(banner = banner) {
             RvFieldStack { RvTextField(domain, onDomain, label = stringResource(R.string.rv_rule_edit_domain)) }

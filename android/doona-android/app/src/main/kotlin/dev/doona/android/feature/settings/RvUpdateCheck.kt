@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.RvBusy
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvNavEnd
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
@@ -100,8 +102,8 @@ internal fun RvUpdateGroup(
 
 /**
  * 檢查更新 as a row, the whole row the target: the app's [version] as its second line, then where the check stands,
- * after the dot: nothing yet, 已是最新 or the newer version, and the row checks again ([onCheck]). While it asks, the busy
- * bar at its end and no tap, as 回報問題's busy row while it writes. A check that got no answer says 無法檢查更新 in the
+ * after the dot: nothing yet, 已是最新 or the newer version, and the row checks again ([onCheck]). While it asks, the row
+ * stays and takes no tap, its chevron fading through to the busy bar. A check that got no answer says 無法檢查更新 in the
  * error hue and puts 重試 at the row's end, as the GeoIP/GeoSite row says its failure, with no banner. A newer release
  * is also 設定's banner.
  */
@@ -110,14 +112,16 @@ internal fun RvUpdateRow(update: RvUpdate, version: String, onCheck: () -> Unit)
     val label = stringResource(R.string.rv_settings_check_update)
     // Each part whole, so a line that wraps at a large font size breaks after the dot, never inside 已是最新.
     val line = rvConfigLine(listOfNotNull(version, updateState(update)))
-    if (update == RvUpdate.Checking) {
-        RvSettingsRow(label, icon = R.drawable.rv_settings_ic_update, subtitle = line) { RvBusy(Modifier.width(RvSize.busy)) }
-    } else if (update == RvUpdate.Failed) {
+    val checking = update == RvUpdate.Checking
+    if (update == RvUpdate.Failed) {
         val retry: @Composable () -> Unit = { RvSecondaryButton(stringResource(R.string.rv_retry), onCheck, Modifier.width(IntrinsicSize.Max)) }
         RvSettingsRow(label, icon = R.drawable.rv_settings_ic_update, subtitle = line, error = true, action = retry)
     } else {
-        val press = Modifier.rvRowPress(Role.Button, onCheck)
-        RvSettingsRow(label, press, R.drawable.rv_settings_ic_update, subtitle = line) { RvNavEnd(null) }
+        // The same row while it asks, with no tap: only its end changes.
+        val press = if (checking) Modifier else Modifier.rvRowPress(Role.Button, onCheck)
+        RvSettingsRow(label, press, R.drawable.rv_settings_ic_update, subtitle = line) {
+            RvFadeThrough(checking, "busy", alignment = Alignment.CenterEnd) { if (it) RvBusy(Modifier.width(RvSize.busy)) else RvNavEnd(null) }
+        }
     }
 }
 

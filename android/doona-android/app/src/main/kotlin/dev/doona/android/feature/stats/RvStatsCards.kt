@@ -26,6 +26,7 @@ import dev.doona.android.designsystem.rv.RvBusy
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCardHeader
 import dev.doona.android.designsystem.rv.RvChevron
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvFigure
 import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvLatencySpread
@@ -270,7 +271,10 @@ internal fun RvSplitCard(split: RvSplit?, scope: List<String> = emptyList()) {
     }
 }
 
-/** 工具, Revolut's Tools card: a row per action with its disc, title, subtitle and chevron. */
+/**
+ * 工具, Revolut's Tools card: a row per action with its disc, title, subtitle and chevron. A tool whose action runs
+ * ([onTestAll] or [onUpdateAll] null) keeps its row and takes no tap, its chevron fading through to the busy bar.
+ */
 @Composable
 internal fun RvToolsCard(state: RvStatsState, onTestAll: (() -> Unit)?, onUpdateAll: (() -> Unit)?, onExport: () -> Unit) {
     val format = rememberRvFormat()
@@ -279,18 +283,19 @@ internal fun RvToolsCard(state: RvStatsState, onTestAll: (() -> Unit)?, onUpdate
     val refreshed = state.subscriptions.mapNotNull { it.updatedAtEpochMs }.maxOrNull()?.let { stringResource(R.string.rv_updated, format.time(it)) }
     RvCard {
         RvCardHeader(stringResource(R.string.rv_stats_tools))
-        RvRow({ RvIconDisc(R.drawable.rv_sym_speed) }, stringResource(R.string.rv_stats_test_all), nodes, onClick = onTestAll) {
-            if (onTestAll == null) RvBusy(Modifier.width(RvSize.busy)) else RvChevron()
-        }
+        RvRow({ RvIconDisc(R.drawable.rv_sym_speed) }, stringResource(R.string.rv_stats_test_all), nodes, onClick = onTestAll) { ToolEnd(onTestAll == null) }
         RvRow({ RvIconDisc(R.drawable.rv_stats_ic_sync) }, stringResource(R.string.rv_stats_update_all), listOfNotNull(subscriptions, refreshed).joinToString(SEPARATOR), onClick = onUpdateAll.takeIf { state.subscriptions.isNotEmpty() }) {
-            if (onUpdateAll == null) {
-                RvBusy(Modifier.width(RvSize.busy))
-            } else if (state.subscriptions.isNotEmpty()) {
-                RvChevron()
-            }
+            // With no subscription there is nothing to update: no chevron, which is not busy.
+            if (onUpdateAll == null || state.subscriptions.isNotEmpty()) ToolEnd(onUpdateAll == null)
         }
         RvRow({ RvIconDisc(R.drawable.rv_sym_ios_share) }, stringResource(R.string.rv_stats_export), stringResource(R.string.rv_stats_export_detail), onClick = onExport) { RvChevron() }
     }
+}
+
+/** A tool row's end: its chevron, or while [busy] the busy bar, the one fading through the other as a round action's glyph. */
+@Composable
+private fun ToolEnd(busy: Boolean) {
+    RvFadeThrough(busy, "busy", alignment = Alignment.CenterEnd) { working -> if (working) RvBusy(Modifier.width(RvSize.busy)) else RvChevron() }
 }
 
 /** A card's body under its header: the card's padding at the sides and the bottom. */

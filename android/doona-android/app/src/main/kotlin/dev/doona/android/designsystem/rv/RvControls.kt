@@ -29,12 +29,14 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -317,7 +319,9 @@ private fun Modifier.exactSize(width: Int, height: Int): Modifier = layout { mea
  * style, the ink's fill (white in dark, Addendum A) with the page's colour as its label, the soft shadow under it in
  * light. Pressed, the label's colour lies over the fill as the state layer, coming up in [RvMotion.PRESS_MS] as a row's does;
  * disabled, the button stays flat at [RvAlpha.DISABLED] and takes no press. At least [RvControlSize.primary] tall, so the
- * whole pill is the target. [interactionSource] lets a caller (or a test) observe or drive the press.
+ * whole pill is the target. [interactionSource] lets a caller (or a test) observe or drive the press. While [busy] (its
+ * action runs) the label gives way to the busy bar a round action shows, fading through as [RvAction]'s glyph does: the
+ * pill keeps its place, size and fill, reads as busy rather than disabled, and ignores a tap, so nothing is sent twice.
  */
 @Composable
 internal fun RvPrimaryButton(
@@ -326,6 +330,7 @@ internal fun RvPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
+    busy: Boolean = false,
 ) {
     val colors = Rv.colors
     val size = RvControlSize
@@ -343,11 +348,22 @@ internal fun RvPrimaryButton(
             .then(lift)
             .clip(CircleShape)
             .background(shown)
-            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button) { if (!busy) onClick() }
             .indication(source, rvFocusIndication(CircleShape))
             .padding(horizontal = RvSpace.gutter, vertical = RvSpace.tight),
         contentAlignment = Alignment.Center,
-    ) { RvText(label, Rv.type.button, color = colors.page, align = TextAlign.Center) }
+    ) {
+        // Keyed on the scale, so a fade under way when animations are turned off lands at once.
+        key(Rv.motion.instant) {
+            RvFadeThrough(busy, "busy") { working ->
+                // The label keeps its room under the bar, so the pill keeps its height at any font size, and is still read.
+                Box(if (working == busy) Modifier else Modifier.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+                    RvText(label, Rv.type.button, if (working) Modifier.alpha(0f) else Modifier, color = colors.page, align = TextAlign.Center)
+                    if (working) RvBusy(Modifier.width(RvSize.busy))
+                }
+            }
+        }
+    }
 }
 
 /**

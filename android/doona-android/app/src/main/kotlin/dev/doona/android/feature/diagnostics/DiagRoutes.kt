@@ -120,7 +120,8 @@ private fun DnsQueryRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
     var results by remember { mutableStateOf(emptyList<RvDnsResult>()) }
     var failure by remember { mutableStateOf<ErrorCode?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val query = {
+    val query = query@{
+        if (busy) return@query
         val name = domain.trim()
         busy = true
         scope.launch {
@@ -138,10 +139,11 @@ private fun DnsQueryRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
         { bypass = it },
         results,
         failure?.let { failureNotice(R.string.rv_diag_query_failed, it, query) },
-        onQuery = query.takeIf { !busy && domain.isNotBlank() },
+        onQuery = query.takeIf { domain.isNotBlank() },
         onBack,
         onViewCache = { nav.onPage(RvDiagPageKind.DnsCache) },
         onAddRule = { nav.onAddRule(results.firstOrNull()?.domain?.trimEnd('.')) },
+        querying = busy,
     )
 }
 
