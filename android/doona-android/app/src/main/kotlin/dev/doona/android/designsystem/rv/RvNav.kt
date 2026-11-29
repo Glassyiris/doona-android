@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -84,7 +85,8 @@ internal val LocalRvNav = staticCompositionLocalOf { RV_NAV }
  * a glyph. [onSelect] gets a tab's id. While [scroll], the page's, moves its content up, it shrinks to icons
  * only, 336 x 52 dp, centred and almost opaque, as Revolut's bar does. Tapping the [selected] tab again first goes to
  * [onReselect], which returns true when it has handled the tap (the app pops back to the tab's root); otherwise the
- * bar glides [scroll] back to its top in [RvMotion.TOP_MS] (G6), and does nothing for a page without one (null).
+ * bar glides [scroll] back to its top in [RvMotion.TOP_MS] (G6), at once with animations off, and does nothing for a
+ * page without one (null).
  */
 @Composable
 internal fun RvFloatingNav(
@@ -108,7 +110,7 @@ internal fun RvFloatingNav(
                 try {
                     when (scroll) {
                         is ScrollState -> scroll.animateScrollTo(0, motion.tween(RvMotion.TOP_MS, RvMotion.Decelerate))
-                        is LazyListState -> scroll.animateScrollToItem(0)
+                        is LazyListState -> scroll.glideToTop(motion)
                     }
                 } finally {
                     RvFrames.end(TO_TOP)
@@ -261,6 +263,20 @@ private fun ScrollableState.position(): Long = when (this) {
     is LazyListState -> (firstVisibleItemIndex.toLong() shl Int.SIZE_BITS) + firstVisibleItemScrollOffset
     is ScrollState -> value.toLong()
     else -> 0
+}
+
+/**
+ * Brings a lazy list back to its first item as a column glides ([RvMotion.TOP_MS], decelerating), at once with animations
+ * off. The rows above are not laid out, so the way back is reckoned from the rows in sight, and the list then lands on
+ * its first item exactly; a finger on the list stops the glide where it is.
+ */
+private suspend fun LazyListState.glideToTop(motion: RvMotionScale) {
+    val seen = layoutInfo.visibleItemsInfo
+    if (!motion.instant && seen.isNotEmpty()) {
+        val row = seen.sumOf { it.size }.toFloat() / seen.size + layoutInfo.mainAxisItemSpacing
+        animateScrollBy(-(firstVisibleItemIndex * row + firstVisibleItemScrollOffset), motion.tween(RvMotion.TOP_MS, RvMotion.Decelerate))
+    }
+    scrollToItem(0)
 }
 
 private const val TO_TOP = "tab-to-top"
