@@ -17,7 +17,6 @@ The owner approved these capabilities. A proposed route or payload below is not 
 | --- | --- | --- |
 | local-network | `feature/subscriptions/SubscriptionImports.kt` `feature/nodes/NodesViewModel.kt` `feature/policies/PoliciesViewModel.kt` `feature/policies/GroupViewModel.kt` | Literal addresses can be checked before import, and before a manual refresh of a subscription fetched by the `direct` route. Native imports and refreshes need a `local_network` denial for hostnames and routes through a group; probes need that cause per member. After a grant, retry only the affected import, refresh or probe. |
 | daily-usage | `designsystem/rv/RvUsageChart.kt` `feature/activity/ActivityModel.kt` `feature/activity/RvHomeCards.kt` `feature/stats/RvStatsCards.kt` `feature/stats/RvStatsScreen.kt` `feature/stats/StatsMapping.kt` | Keep the empty charts and unavailable counts. Persist usage in honk's state database. Proposed `/runtime/usage` hour buckets carry a timestamp, uploaded and downloaded bytes, and a connection count. Sum them by local date on the phone. |
-| conn-rule | `feature/connections/RvConnectionDetailScreen.kt` | Show the matched rule and its list position independently when known. Do not infer position from the connection ID. |
 
 ## Deferred
 

@@ -10,6 +10,7 @@ import dev.doona.android.honk.HonkConnection
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeConnections
+import dev.doona.android.honk.NativeRouting
 import dev.doona.android.honk.Node
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -21,9 +22,10 @@ class ConnectionsModelTest {
     private val catalog = NativeCatalog(honk)
     private val groups = catalog.groups()
     private val nodes = catalog.nodes()
+    private val rules = NativeRouting(honk).rules().rules
     private val apps = FakeInstalledApps()
 
-    private fun map(connections: List<HonkConnection>) = connections.map(connectionMapper(groups, nodes, CoreNodePlaces, apps::owner))
+    private fun map(connections: List<HonkConnection>) = connections.map(connectionMapper(groups, nodes, CoreNodePlaces, rules, apps::owner))
 
     @Test
     fun aProxiedConnectionNamesItsGroupNodeAndRule() {
@@ -94,16 +96,20 @@ class ConnectionsModelTest {
     fun standaloneNodeWithDuplicateNameNeedsTheObservedId() {
         val first = nodes.first { it.name == "Tokyo 02" }
         val duplicate = Node("other", first.name, "vmess", subscriptionTag = null, groupIds = emptyList(), health = emptyList())
-        val show = connectionMapper(groups, nodes + duplicate, CoreNodePlaces, apps::owner)
+        val show = connectionMapper(groups, nodes + duplicate, CoreNodePlaces, rules, apps::owner)
         assertEquals("Trojan", show(connection(first.name).copy(chain = listOf(first.id))).node?.protocol)
         assertEquals("—", show(connection(first.name)).node?.protocol)
     }
 
     @Test
-    fun anOwnerNotKnownKeepsTheProcess() {
+    fun anOwnerOrRuleNotKnownKeepsWhatHonkSaw() {
         val wechat = map(NativeConnections(honk).list().rows).first { it.id == "tcp-sample-03" }
         assertEquals("WeChat" to "", wechat.app to wechat.packageName)
         assertEquals(3, wechat.ruleIndex)
+
+        val stale = map(listOf(connection("direct").copy(ruleId = "traffic:99", ruleExpression = "dip(geoip:CN) -> direct"))).single()
+        assertNull(stale.ruleIndex)
+        assertEquals("CN", (stale.rule as RvRuleMatch.GeoIp).code)
     }
 
     private fun connection(outbound: String?) = HonkConnection(

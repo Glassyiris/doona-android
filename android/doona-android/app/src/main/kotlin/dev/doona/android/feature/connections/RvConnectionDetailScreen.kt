@@ -127,7 +127,7 @@ private fun PathCard(connection: RvConnection) {
     RvCard {
         RvRow({ RvAppDisc(connection.packageName) }, connection.app.ifEmpty { RV_NO_VALUE }, connection.packageName.ifEmpty { RV_NO_VALUE }, titleKeepWords = false, subtitleKeepWords = false)
         val rule = connection.rule
-        val index = connection.ruleIndex?.let { stringResource(R.string.rv_conn_rule_index, it) } ?: RV_NO_VALUE // honk-gap:conn-rule
+        val index = connection.ruleIndex?.let { stringResource(R.string.rv_conn_rule_index, it) } ?: RV_NO_VALUE
         val line = listOfNotNull(index, rule?.kind()).joinToString(SEPARATOR)
         RvRow({ RvIconDisc(R.drawable.rv_sym_rule) }, rule?.title() ?: RV_NO_VALUE, line, titleKeepWords = false)
         val group = connection.group

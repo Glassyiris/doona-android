@@ -15,6 +15,7 @@ import dev.doona.android.feature.policies.rvGroupKind
 import dev.doona.android.feature.policies.rvRuleMatch
 import dev.doona.android.honk.Group
 import dev.doona.android.honk.HonkConnection
+import dev.doona.android.honk.HonkRule
 import dev.doona.android.honk.Node
 import dev.doona.android.honk.wide
 
@@ -22,8 +23,8 @@ import dev.doona.android.honk.wide
  * A connection as 連線 shows it: where it went ([host], the domain, or the address when honk had none: [hasDomain]
  * false), the app that opened it ([app], the process honk saw when the owner is not one known app, empty when neither)
  * and its [packageName] (empty: no one app owns it), TCP or UDP, its bytes each way and when it started. [rule] is what
- * the rule it matched matches, as the rule pages say it, [ruleIndex] that rule's place in the list from 1; both null
- * when honk recorded no rule. It went through
+ * the rule it matched matches, as the rule pages say it, null when honk recorded no rule; [ruleIndex] that rule's place
+ * in the list from 1, null when the rule is not in the current list. It went through
  * [group] to [node], to a standalone [node] with no group, or with neither to [end] (直連 or 拒絕); [end] is null when
  * honk recorded no outbound.
  */
@@ -63,13 +64,14 @@ internal data class RvConnectionsUi(val connections: List<RvConnection> = emptyL
 /**
  * [connections] in 連線's words: each outbound named by its group in [groups], a standalone node in [nodes] by name (its
  * protocol 「—」 when two nodes share the name), 直連 for `direct`, 拒絕 for `block`, or a missing group for a name the
- * profile no longer has; the node at the end of its chain from [nodes] by id, placed by its name ([places]); the app by
- * its owner's uid ([owner]).
+ * profile no longer has; the node at the end of its chain from [nodes] by id, placed by its name ([places]); the rule by
+ * its exact id in [rules]; the app by its owner's uid ([owner]).
  */
-internal fun connectionMapper(groups: List<Group>, nodes: List<Node>, places: NodePlaces, owner: (Long) -> InstalledApp?): (HonkConnection) -> RvConnection {
+internal fun connectionMapper(groups: List<Group>, nodes: List<Node>, places: NodePlaces, rules: List<HonkRule>, owner: (Long) -> InstalledApp?): (HonkConnection) -> RvConnection {
     val byName = groups.associate { it.name to RvConnectionGroup(it.name, rvGroupKind(it.policy.kind)) }
     val byId = nodes.associate { it.id to RvConnectionNode(it.name, it.protocol?.let(::protocolName).orEmpty(), places.placeOf(it.name)) }
     val nodesByName = byId.values.groupBy { it.name }.mapValues { (_, same) -> same.singleOrNull() ?: same.first().copy(protocol = RV_NO_VALUE) }
+    val ruleIndex = rules.associate { it.id to it.index + 1 }
     return { c ->
         val app = c.ownerUid?.let(owner)
         val group = c.outbound?.let(byName::get)
@@ -91,7 +93,7 @@ internal fun connectionMapper(groups: List<Group>, nodes: List<Node>, places: No
             upBytes = c.upBytes,
             startedAtEpochMs = c.startedAtEpochMs,
             rule = c.ruleExpression?.let { if (it == "fallback") RvRuleMatch.Rest else rvRuleMatch(ruleCondition(it)) },
-            ruleIndex = c.ruleId?.substringAfterLast(':')?.toIntOrNull()?.plus(1),
+            ruleIndex = c.ruleId?.let(ruleIndex::get),
             group = group,
             node = node,
             end = when {

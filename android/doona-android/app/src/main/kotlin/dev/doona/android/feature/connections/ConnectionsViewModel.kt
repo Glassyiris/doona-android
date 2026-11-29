@@ -15,6 +15,7 @@ import dev.doona.android.feature.model.NodePlaces
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeConnections
+import dev.doona.android.honk.NativeRouting
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -45,6 +46,7 @@ class ConnectionsViewModel internal constructor(
 ) : ViewModel() {
     private val connections = NativeConnections(api)
     private val catalog = NativeCatalog(api)
+    private val routing = NativeRouting(api)
     private val state = MutableStateFlow(RvConnectionsUi())
     internal val refresh = Channel<Unit>(Channel.CONFLATED)
     internal val closeNotices = mutableStateMapOf<String, CloseResult>()
@@ -60,7 +62,7 @@ class ConnectionsViewModel internal constructor(
         // An app is looked up once a watch: honk repeats a uid on every read.
         val owners = HashMap<Long, InstalledApp?>()
         val owner = { uid: Long -> if (uid in owners) owners[uid] else apps.owner(uid).also { owners[uid] = it } }
-        val map by lazy(LazyThreadSafetyMode.NONE) { connectionMapper(catalog.groups(), catalog.nodes(), places, owner) }
+        val map by lazy(LazyThreadSafetyMode.NONE) { connectionMapper(catalog.groups(), catalog.nodes(), places, routing.rules().rules, owner) }
         while (true) {
             withContext(io) {
                 runCatching {
