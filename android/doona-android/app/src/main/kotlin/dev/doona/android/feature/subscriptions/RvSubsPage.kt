@@ -165,9 +165,16 @@ internal fun RvSubsPage(
 }
 
 /**
- * The banner of a subscription whose last update failed, an error: why ([code]), that it keeps its last nodes, and 重試
- * updates it again. New nodes honk published while it runs degraded are a warning that says so; an update honk did not
- * confirm says only that. Neither claims a node count: the page's own count is read again.
+ * Failures after which the last nodes honk published are still the ones in use: honk refused the new ones, fetched
+ * none, refused the request before it began (busy or unavailable), or was not asked (local network access refused).
+ */
+private val KEEPS_NODES = setOf(ErrorCode.PublicationRejected, ErrorCode.FetchFailed, ErrorCode.ParseFailed, ErrorCode.TooLarge, ErrorCode.Busy, ErrorCode.LocalNetwork)
+
+/**
+ * The banner of a subscription whose last update failed, an error: why ([code]), that it keeps its last nodes when the
+ * failure shows honk did not change them, and 重試 updates it again. New nodes honk published while it runs degraded
+ * are a warning that says so; an update honk did not confirm says only that. Neither claims a node count: the page's
+ * own count is read again.
  */
 @Composable
 internal fun rvFailedBanner(sub: RvSubscription, code: ErrorCode, onRetry: () -> Unit) = RvNotice(
@@ -179,7 +186,9 @@ internal fun rvFailedBanner(sub: RvSubscription, code: ErrorCode, onRetry: () ->
         code == ErrorCode.FetchFailed && sub.lastFetchError != null ->
             stringResource(R.string.rv_sentences, stringResource(R.string.rv_recent_fetch_error, stringResource(sub.lastFetchError.reasonRes())), pluralStringResource(R.plurals.rv_sub_kept_nodes, sub.nodes, sub.nodes))
 
-        else -> rvReasonLine(code, pluralStringResource(R.plurals.rv_sub_kept_nodes, sub.nodes, sub.nodes))
+        code in KEEPS_NODES -> rvReasonLine(code, pluralStringResource(R.plurals.rv_sub_kept_nodes, sub.nodes, sub.nodes))
+
+        else -> stringResource(code.reasonRes())
     },
     stringResource(R.string.rv_retry),
     onRetry,

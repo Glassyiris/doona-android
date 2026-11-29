@@ -201,6 +201,7 @@ enum class ErrorCode {
     ActivationFailed,
     Unconfirmed,
     PublicationDegraded,
+    PublicationRejected,
     InUse,
     SecretInContent,
     ListTooLarge,

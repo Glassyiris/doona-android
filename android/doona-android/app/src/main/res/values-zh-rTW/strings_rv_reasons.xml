@@ -27,6 +27,7 @@
     <string name="rv_reason_activation_failed">設定檔無法啟用。</string>
     <string name="rv_reason_unconfirmed">honk 未確認這項變更，變更可能已經生效。</string>
     <string name="rv_reason_publication_degraded">新節點已套用，但 honk 的運作狀態異常。</string>
+    <string name="rv_reason_publication_rejected">honk 拒絕套用新節點。</string>
     <string name="rv_reason_in_use">仍有群組或鏈式節點使用這個節點，請先從中移除。</string>
     <string name="rv_reason_in_use_by">%1$s 仍在使用這個節點，請先從中移除。</string>
     <string name="rv_reason_secret_in_content">內容含有 honk 的 API 金鑰，honk 不會儲存。</string>

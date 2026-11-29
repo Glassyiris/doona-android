@@ -159,7 +159,8 @@ internal class NativeCatalog(private val api: NativeApi) {
 /**
  * A failed fetch names its stage; one that fetched text honk could not read is [ErrorCode.ParseFailed]. An operation
  * whose change honk could not record in its configuration store (`store_unavailable`) is [ErrorCode.WriteFailed]; a
- * refresh whose new nodes honk published while it runs degraded is [ErrorCode.PublicationDegraded].
+ * refresh whose new nodes honk published while it runs degraded is [ErrorCode.PublicationDegraded], one whose new nodes
+ * honk refused to publish, keeping the active ones, [ErrorCode.PublicationRejected].
  */
 internal fun SafeError.errorCode(): ErrorCode = when {
     code == "fetch_failed" -> when ((details?.get("stage") as? JsonPrimitive)?.content) {
@@ -173,6 +174,8 @@ internal fun SafeError.errorCode(): ErrorCode = when {
     code == "store_unavailable" -> ErrorCode.WriteFailed
 
     code == "publication_degraded" -> ErrorCode.PublicationDegraded
+
+    code == "publication_rejected" -> ErrorCode.PublicationRejected
 
     else -> ErrorCode.Internal
 }

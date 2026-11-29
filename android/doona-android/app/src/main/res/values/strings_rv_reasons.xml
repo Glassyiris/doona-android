@@ -27,6 +27,7 @@
     <string name="rv_reason_activation_failed">The configuration could not be activated.</string>
     <string name="rv_reason_unconfirmed">honk did not confirm the change; it may already be in effect.</string>
     <string name="rv_reason_publication_degraded">The new nodes are in, but honk is running degraded.</string>
+    <string name="rv_reason_publication_rejected">honk refused to apply the new nodes.</string>
     <string name="rv_reason_in_use">A group or proxy chain still uses it. Remove it there first.</string>
     <string name="rv_reason_in_use_by">Still used by %1$s. Remove it there first.</string>
     <string name="rv_reason_secret_in_content">It contains honk\'s API secret, which honk will not save.</string>
