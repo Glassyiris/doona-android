@@ -48,6 +48,21 @@ internal fun Modifier.scrubbing(values: List<Float>, shift: () -> Float, onHold:
 
 private const val SCRUB = "scrub"
 
-/** The measured sample drawn nearest [x] inside the plot, [values] spanning [0, right] drawn [shift] steps right of rest. */
-private fun sampleAt(x: Float, right: Float, values: List<Float>, shift: Float): Int? =
-    values.indices.filter { !values[it].isNaN() && it + shift <= values.lastIndex }.minByOrNull { abs(it - (x / right * values.lastIndex - shift)) }
+/**
+ * The measured sample drawn nearest [x] inside the plot, [values] spanning [0, right] drawn [shift] steps right of rest;
+ * of two as near, the earlier.
+ */
+private fun sampleAt(x: Float, right: Float, values: List<Float>, shift: Float): Int? {
+    val target = x / right * values.lastIndex - shift
+    var nearest: Int? = null
+    var distance = 0f
+    for (i in values.indices) {
+        if (values[i].isNaN() || i + shift > values.lastIndex) continue
+        val d = abs(i - target)
+        if (nearest == null || d < distance) {
+            nearest = i
+            distance = d
+        }
+    }
+    return nearest
+}

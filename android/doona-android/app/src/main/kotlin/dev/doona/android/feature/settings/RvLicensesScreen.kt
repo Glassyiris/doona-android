@@ -91,16 +91,23 @@ internal object RvLicenses {
         "tokio" to "tokio",
     )
 
-    fun all(assets: AssetManager): List<RvLicense> = read(assets) { entries, ranges ->
-        CURATED.map { (name, pattern) -> license(name, entries.filter { covers(pattern, it.getString("name")) }, ranges) }
-    }
+    fun all(assets: AssetManager): List<RvLicense> = rows(assets).first
 
     /** 其他元件: every component no curated row covers, by name, its versions in one row (owner, q-licenses-rest 2026-11-29). */
-    fun rest(assets: AssetManager): List<RvLicense> = read(assets) { entries, ranges ->
-        entries.filter { entry -> CURATED.values.none { covers(it, entry.getString("name")) } }
+    fun rest(assets: AssetManager): List<RvLicense> = rows(assets).second
+
+    /** The curated rows ([all]) and 其他元件's ([rest]) from one read of the index. */
+    fun rows(assets: AssetManager): Pair<List<RvLicense>, List<RvLicense>> {
+        val index = JSONObject(assets.open("licenses/index.json").bufferedReader().use { it.readText() })
+        val components = index.getJSONArray("components")
+        val entries = List(components.length(), components::getJSONObject)
+        val ranges = index.getJSONObject("ranges")
+        val curated = CURATED.map { (name, pattern) -> license(name, entries.filter { covers(pattern, it.getString("name")) }, ranges) }
+        val rest = entries.filter { entry -> CURATED.values.none { covers(it, entry.getString("name")) } }
             .groupBy { it.getString("name") }
             .toSortedMap(String.CASE_INSENSITIVE_ORDER)
             .map { (name, matches) -> license(name, matches, ranges) }
+        return curated to rest
     }
 
     /** How many curated rows there are: the brand marks' place in [rvLicenseEntries]. */
@@ -110,12 +117,6 @@ internal object RvLicenses {
 
     private fun license(name: String, entries: List<JSONObject>, ranges: JSONObject) =
         RvLicense(name, entries.map { it.getString("license") }.distinct().joinToString(" / "), entries, ranges)
-
-    private fun <T> read(assets: AssetManager, rows: (List<JSONObject>, JSONObject) -> T): T {
-        val index = JSONObject(assets.open("licenses/index.json").bufferedReader().use { it.readText() })
-        val components = index.getJSONArray("components")
-        return rows(List(components.length(), components::getJSONObject), index.getJSONObject("ranges"))
-    }
 }
 
 /**
@@ -137,7 +138,8 @@ internal fun rvBrandMarks(): RvLicense = RvLicense(
 @Composable
 internal fun rvLicenseEntries(): List<RvLicense> {
     val assets = LocalContext.current.assets
-    return remember(assets) { RvLicenses.all(assets) } + rvBrandMarks() + remember(assets) { RvLicenses.rest(assets) }
+    val (curated, rest) = remember(assets) { RvLicenses.rows(assets) }
+    return curated + rvBrandMarks() + rest
 }
 
 /**

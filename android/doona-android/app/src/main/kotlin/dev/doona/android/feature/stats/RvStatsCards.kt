@@ -50,6 +50,7 @@ import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.feature.model.RvSplit
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.model.rvMedian
+import java.math.BigInteger
 import kotlin.math.abs
 
 /**
@@ -156,13 +157,14 @@ internal fun RvQuotaCard(subscriptions: List<RvSubscription>, nowEpochMs: Long) 
         Column(cardBody) {
             Row {
                 Column(Modifier.weight(1f)) {
-                    if (segments.isEmpty()) {
-                        RvStatsFigure(RvFigure(RV_NO_VALUE, ""))
-                        if (withQuota.isEmpty()) RvText(stringResource(R.string.rv_stats_no_quota), Rv.type.rowSub, color = Rv.colors.textSecondary)
+                    // Every quota counts toward the total; the used figure needs every quota's usage, as a part is no total.
+                    val used = segments.sumOf { it.used }.takeIf { withQuota.isNotEmpty() && segments.size == withQuota.size }
+                    RvStatsFigure(used?.let { format.bytes(it).figure() } ?: RvFigure(RV_NO_VALUE, ""))
+                    if (withQuota.isEmpty()) {
+                        RvText(stringResource(R.string.rv_stats_no_quota), Rv.type.rowSub, color = Rv.colors.textSecondary)
                     } else {
-                        RvStatsFigure(format.bytes(segments.sumOf { it.used }).figure())
-                        val total = format.bytes(segments.sumOf { it.total })
-                        val count = pluralStringResource(R.plurals.rv_stats_subscriptions, segments.size, segments.size)
+                        val total = format.bytes(withQuota.sumOf { it.totalBytes ?: BigInteger.ZERO })
+                        val count = pluralStringResource(R.plurals.rv_stats_subscriptions, withQuota.size, withQuota.size)
                         RvText(stringResource(R.string.rv_stats_quota_total, total.toString(), count), Rv.type.rowSub, color = Rv.colors.textSecondary, maxLines = 2)
                     }
                 }

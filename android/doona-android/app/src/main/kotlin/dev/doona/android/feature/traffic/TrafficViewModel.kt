@@ -35,7 +35,6 @@ class TrafficViewModel internal constructor(
     io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val range = MutableStateFlow(RV_TRAFFIC_LIVE)
-    private var sessionStart: Long? = null
     private var shown = EMPTY
 
     /** Each load with the range it was read for, so a chart is never cut from another range's samples. */
@@ -49,10 +48,7 @@ class TrafficViewModel internal constructor(
     internal val ui: StateFlow<RvTrafficState> =
         status.transformLatest { status ->
             val start = (status as? Status.Running)?.sinceEpochMs
-            if (start != sessionStart) {
-                shown = EMPTY.copy(sessionStart = start)
-                sessionStart = start
-            }
+            if (start != shown.sessionStart) shown = EMPTY.copy(sessionStart = start)
             emit(shown)
             if (start != null) {
                 emitAll(reads.map { (index, read) -> trafficState(index, read, shown.chart, clock(), start).also { shown = it } })
