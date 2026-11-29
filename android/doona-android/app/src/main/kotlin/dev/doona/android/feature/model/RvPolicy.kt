@@ -8,7 +8,8 @@ import dev.doona.android.R
  * A policy group: its id, its name as the profile gives it, how it picks, its node members, the groups among its members
  * ([groups]) and the member it uses now ([selectedId], a node or a group). honk lets a group list nodes and groups in any
  * mix, or nothing at all, so [selected] is the node its traffic goes through: the chosen node, the node the chosen group
- * ends on, or null when the choice leads to no node.
+ * ends on, or null when the choice leads to no node. [latencyMs] is what the group's row shows for it: honk's measurement
+ * of that node over TCP for this group, null without one; the hand-built samples take the node's last test.
  */
 @Immutable
 internal class RvPolicyGroup(
@@ -20,8 +21,9 @@ internal class RvPolicyGroup(
     val groups: List<RvMemberGroup> = emptyList(),
     val tcpLeaf: RvNode? = null,
     val udpLeaf: RvNode? = null,
+    val latencyMs: Int? = selectedNode(members, groups, selectedId)?.latencyMs,
 ) {
-    val selected: RvNode? = members.firstOrNull { it.id == selectedId } ?: groups.firstOrNull { it.id == selectedId }?.node
+    val selected: RvNode? = selectedNode(members, groups, selectedId)
 
     /** The node members fastest first by their last test; a node whose last test timed out comes last. */
     val byLatency: List<RvNode> = members.sortedWith(compareBy(nullsLast()) { it.latencyMs })
@@ -29,7 +31,8 @@ internal class RvPolicyGroup(
     /** The node [memberId] stands for: a node member itself, or the node a member group ends on. */
     fun nodeOf(memberId: String): RvNode? = members.firstOrNull { it.id == memberId } ?: groups.firstOrNull { it.id == memberId }?.node
 
-    fun choosing(memberId: String) = RvPolicyGroup(id, name, kind, members, memberId, groups)
+    /** The group once [memberId] is chosen here, before honk measured it there. */
+    fun choosing(memberId: String) = RvPolicyGroup(id, name, kind, members, memberId, groups, latencyMs = null)
 
     /** The nodes a member carries, so that selecting that member picks them: the node members and each member group's node. */
     val carried: Set<String> get() = members.mapTo(HashSet()) { it.id } + groups.mapNotNull { it.node?.id }
@@ -38,9 +41,15 @@ internal class RvPolicyGroup(
     val splitPlaces: Boolean get() = tcpLeaf?.place?.mapped == true && udpLeaf?.place?.mapped == true && tcpLeaf.place != udpLeaf.place
 }
 
-/** A group listed as another group's member: its id, its name, how it picks, and the node its own choice ends on (null for none). */
+private fun selectedNode(members: List<RvNode>, groups: List<RvMemberGroup>, selectedId: String): RvNode? =
+    members.firstOrNull { it.id == selectedId } ?: groups.firstOrNull { it.id == selectedId }?.node
+
+/**
+ * A group listed as another group's member: its id, its name, how it picks, the node its own choice ends on (null for
+ * none) and that node's latency as [RvPolicyGroup.latencyMs] has it.
+ */
 @Immutable
-internal data class RvMemberGroup(val id: String, val name: RvLabel, val kind: RvGroupKind, val node: RvNode?)
+internal data class RvMemberGroup(val id: String, val name: RvLabel, val kind: RvGroupKind, val node: RvNode?, val latencyMs: Int? = node?.latencyMs)
 
 /** What a rule matches. */
 internal sealed interface RvRuleMatch {
@@ -97,8 +106,10 @@ internal class RvPolicyRule(
 )
 
 /**
- * The page's own state: the mode, the two switches, each selector's choice where the user changed it, and the order of
- * 全域's node list, kept here so the tab shows its last choice when the user comes back.
+ * The page's own state: the mode, whether honk takes a mode switch now ([modeWritable]), the group or node 全域 is pinned
+ * to ([globalTarget], by id; null leaves 全域's list on the main group's choice), the two switches, each selector's choice
+ * where the user changed it, and the order of 全域's node list, kept here so the tab shows its last choice when the user
+ * comes back.
  */
 @Immutable
 internal data class RvPolicyState(
@@ -107,6 +118,8 @@ internal data class RvPolicyState(
     val blockQuic: Boolean = false,
     val choices: Map<String, String> = emptyMap(),
     val nodeSort: RvNodeSort = RvNodeSort.Latency,
+    val globalTarget: String? = null,
+    val modeWritable: Boolean = true,
 ) {
     fun group(group: RvPolicyGroup): RvPolicyGroup = choices[group.id]?.let(group::choosing) ?: group
 

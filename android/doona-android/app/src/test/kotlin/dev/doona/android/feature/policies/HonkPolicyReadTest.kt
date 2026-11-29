@@ -48,6 +48,20 @@ class HonkPolicyReadTest {
     }
 
     @Test
+    fun aGroupRowShowsOnlyTheLatencyHonkMeasuredForItsTcpLeaf() {
+        fun latency(health: String = HonkFixtures.body("groups/group-proxy")): Int? {
+            honk.on("GET", "/api/v1/groups/group-proxy", 200, health)
+            val read = HonkPolicyRead.read(honk)
+            return read.policyGroups(read.nodes(CoreNodePlaces)).getValue("group-proxy").latencyMs
+        }
+        val body = HonkFixtures.body("groups/group-proxy")
+        val (selection, health) = body.split("\"health\":", limit = 2)
+        assertEquals(45, latency())
+        assertNull("another leaf", latency(selection + "\"health\":" + health.replace("\"node-hk-01\"", "\"node-jp-01\"")))
+        assertNull("another network", latency(selection + "\"health\":" + health.replace("\"tcp\"", "\"udp\"")))
+    }
+
+    @Test
     fun theMainGroupIsTheOneTheFallbackSendsTo() {
         assertNull("the contract's fallback is block", HonkPolicyRead.read(honk).mainGroupId)
 

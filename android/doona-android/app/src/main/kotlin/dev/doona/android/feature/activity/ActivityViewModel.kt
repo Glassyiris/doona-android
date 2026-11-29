@@ -11,12 +11,14 @@ import dev.doona.android.engine.Status
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.honk.HonkModeTarget
+import dev.doona.android.honk.HonkRule
+import dev.doona.android.honk.HonkRuntimeMode
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeProbes
 import dev.doona.android.honk.NativeRouting
 import dev.doona.android.honk.NativeRuntime
-import dev.doona.android.honk.OutboundTraffic
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,9 +42,10 @@ import java.time.Instant
 import java.time.ZoneId
 
 /**
- * 活動's state holder. [ui] maps honk to the RV page: its profile (subscriptions, nodes, groups, rules) read by [load],
- * the bytes per outbound read every [USAGE_MS] and the traffic every [tickMs] while someone collects [ui], and not
- * otherwise; the lists are mapped on [work]. The tunnel's status, the mode and disconnecting stay with [engine]. It never
+ * 活動's state holder. [ui] maps honk to the RV page: its profile (subscriptions, nodes, groups, rules) and its mode read
+ * by [load], the rules' bytes read every [USAGE_MS] and the traffic every [tickMs] while someone collects [ui], and not
+ * otherwise; the lists are mapped on [work]. The mode is honk's while it publishes one, else the [engine]'s, and switches
+ * only while honk says it is writable ([modeWritable]); the tunnel's status and disconnecting stay with [engine]. It never
  * connects: that needs the activity for the VPN consent, so the page's connect goes to the route. A latency test probes
  * every node through honk and reads the profile again. A failed mode switch or test stays as [RvActivityUi.failure]
  * until it is retried or the next attempt succeeds; a failed read keeps what was shown.
@@ -66,16 +69,17 @@ class ActivityViewModel internal constructor(
     private val probes = NativeProbes(api)
     private val failure = MutableStateFlow<RvActivityFailure?>(null)
     private val profile = MutableStateFlow<Result<HonkProfile>?>(null)
+    private val native = MutableStateFlow<HonkRuntimeMode?>(null)
     private var reading: Job? = null
 
     /** Each profile with its nodes, mapped once per read, not on each outbound read. */
     private val profileNodes = profile.map { it to honkActivityNodes(it?.getOrNull(), places) }
 
-    /** The bytes per outbound, read now and every [USAGE_MS] while collected; a failed read keeps the last one. */
-    private val outbounds: Flow<List<OutboundTraffic>?> = flow {
-        var last: List<OutboundTraffic>? = null
+    /** The rules with their bytes, read now and every [USAGE_MS] while collected; a failed read keeps the last one. */
+    private val ruleBytes: Flow<List<HonkRule>?> = flow {
+        var last: List<HonkRule>? = null
         while (true) {
-            last = runCatching { runtime.outbounds() }.getOrNull() ?: last
+            last = runCatching { routing.rules().rules }.getOrNull() ?: last
             emit(last)
             delay(USAGE_MS)
         }
@@ -97,13 +101,21 @@ class ActivityViewModel internal constructor(
         }
     }
 
-    /** The mode stays the engine's: the profile's once read, the settings' until then. */
-    private val mode: Flow<Mode> = combine(engine.catalog.map { it?.mode }.distinctUntilChanged(), engine.settings) { catalog, settings -> catalog ?: settings.mode }
+    /**
+     * honk's mode and 全域's pin while it publishes them; else the engine's mode: the profile's once read, the settings'
+     * until then.
+     */
+    private val mode: Flow<Pair<Mode, HonkModeTarget?>> = combine(native, engine.catalog.map { it?.mode }.distinctUntilChanged(), engine.settings) { native, catalog, settings ->
+        (native?.engineMode ?: catalog ?: settings.mode) to native?.target
+    }
+
+    /** Whether the mode action can switch honk's mode now. */
+    internal val modeWritable: StateFlow<Boolean> = native.map { it?.writable == true }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val lists =
-        combine(profileNodes, mode, outbounds) { (result, nodes), mode, outbounds ->
+        combine(profileNodes, mode, ruleBytes) { (result, nodes), (mode, pin), rules ->
             val now = clock()
-            activityCatalog(ActivityData(result?.getOrNull(), mode, outbounds, now, hourOf(now, zone())), nodes) to result?.exceptionOrNull()?.errorCode()
+            activityCatalog(ActivityData(result?.getOrNull(), mode, rules, now, hourOf(now, zone()), pin), nodes) to result?.exceptionOrNull()?.errorCode()
         }.flowOn(work)
 
     private val signals = combine(online, refusals.vpn, refusals.notifications, ::ActivitySignals)
@@ -116,24 +128,36 @@ class ActivityViewModel internal constructor(
             activityModel(lists, status, traffic, flags.crash, flags.ready, flags.failure, flags.signals, error)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial(crashOffered.value))
 
-    /** Reads honk's profile; a failed read keeps the last one. */
+    /** Reads honk's profile, a failed read keeping the last one, and its mode, which an applied configuration resets. */
     fun load() {
         reading?.cancel()
         if (profile.value?.isFailure == true) profile.value = null
         reading = viewModelScope.launch {
+            readMode()
             val result = withContext(io) { runCatching { readHonkProfile(catalog, routing) } }
             if (result.isSuccess || profile.value?.isSuccess != true) profile.value = result
         }
     }
 
+    private suspend fun readMode() {
+        native.value = withContext(io) { runCatching { runtime.mode() }.getOrNull() }
+    }
+
     fun onAction(action: ActivityAction) {
         when (action) {
             ActivityAction.Disconnect -> engine.disconnect()
-            is ActivityAction.SetMode -> attempt(RvActivityAttempt.SwitchMode, action) { engine.setMode(action.mode) }
+            is ActivityAction.SetMode -> attempt(RvActivityAttempt.SwitchMode, action) { switchMode(action.mode) }
             ActivityAction.TestLatency -> attempt(RvActivityAttempt.TestLatency, action) { testAll() }
             ActivityAction.Retry -> failure.value?.let { onAction(it.retry) }
         }
     }
+
+    /** Publishes [mode] in honk, keeping Global's pin, and shows what honk then runs; after a failure, reads it again. */
+    private suspend fun switchMode(mode: Mode): Result<Unit> =
+        withContext(io) { runCatching { runtime.setMode(mode) } }
+            .onSuccess { native.value = it }
+            .onFailure { readMode() }
+            .map {}
 
     /** Probes every group's direct members, then reads the profile again for their results. */
     private suspend fun testAll(): Result<Unit> = withContext(io) {

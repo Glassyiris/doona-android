@@ -235,10 +235,10 @@ internal fun Modifier.rvRaised(shape: Shape): Modifier {
  * widths first (`TCP/UDP｜TCP｜UDP` at 200%, s1125c: they shrank), and only labels that do not fit even so shrink
  * together. The track is the control's layout box, so what is above and below it measures from its visible edge
  * (spacing audit row 4); each part's target reaches 48 dp through Compose's touch target expansion, which does not move
- * the layout. The press lights only its pill.
+ * the layout. The press lights only its pill. [disabledIndex]'s part, or every part unless [enabled], dims and takes no tap.
  */
 @Composable
-internal fun RvSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, glyphs: List<Int> = emptyList(), disabledIndex: Int = -1) {
+internal fun RvSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, glyphs: List<Int> = emptyList(), disabledIndex: Int = -1, enabled: Boolean = true) {
     val colors = Rv.colors
     val motion = Rv.motion
     // Each segment's pill as the row lays it out; one raised pill rests there and slides to the next selection.
@@ -254,13 +254,13 @@ internal fun RvSegmented(options: List<String>, selected: Int, onSelect: (Int) -
         Row(Modifier.fillMaxSize()) {
             options.forEachIndexed { i, label ->
                 val source = remember { MutableInteractionSource() }
-                val shade = (if (i == selected) colors.text else colors.textSecondary).let { if (i == disabledIndex) it.copy(alpha = RvAlpha.DISABLED) else it }
+                val shade = (if (i == selected) colors.text else colors.textSecondary).let { if (enabled && i != disabledIndex) it else it.copy(alpha = RvAlpha.DISABLED) }
                 val ink by animateColorAsState(shade, motion.tween(RvMotion.SLIDE_MS), label = "ink")
                 Box(
                     Modifier
                         .weight(weights[i])
                         .fillMaxHeight()
-                        .selectable(i == selected, enabled = i != disabledIndex, interactionSource = source, indication = null, role = Role.Tab) { onSelect(i) }
+                        .selectable(i == selected, enabled = enabled && i != disabledIndex, interactionSource = source, indication = null, role = Role.Tab) { onSelect(i) }
                         .padding(RvChartSize.segmentInset)
                         .onPlaced { placed -> placed.boundsInParent().roundToIntRect().let { if (slots[i] != it) slots[i] = it } }
                         .clip(CircleShape)

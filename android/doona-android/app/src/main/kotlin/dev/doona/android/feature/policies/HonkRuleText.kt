@@ -10,22 +10,21 @@ import dev.doona.android.honk.HonkRule
 
 /**
  * A rule of honk's `GET /rules` as the pages list it. [groups] holds the profile's groups by name, which is how a rule
- * names its outbound; one it names that is not there is drawn as missing, not as 直連. honk has no per-rule byte count,
- * so every rule shows none.
+ * names its outbound; one it names that is not there is drawn as missing, not as 直連. Its bytes are the ones honk
+ * counted under it since the configuration was applied.
  */
 internal fun rvPolicyRule(rule: HonkRule, groups: Map<String, RvPolicyGroup>): RvPolicyRule =
-    rvPolicyRule(if (rule.isFallback) RvRuleMatch.Rest else rvRuleMatch(ruleCondition(rule.expression)), rule.outbound, groups)
+    rvPolicyRule(if (rule.isFallback) RvRuleMatch.Rest else rvRuleMatch(ruleCondition(rule.expression)), rule.outbound, groups, rule.bytes)
 
-/** A rule paused in its file ([HonkPausedRule]), drawn as [rvPolicyRule] draws a loaded one but 已停用. */
+/** A rule paused in its file ([HonkPausedRule]), drawn as [rvPolicyRule] draws a loaded one but 已停用, with no bytes. */
 internal fun rvPolicyRule(rule: HonkPausedRule, groups: Map<String, RvPolicyGroup>): RvPolicyRule =
-    rvPolicyRule(rvRuleMatch(ruleCondition(rule.expression)), rule.outbound, groups, RvRuleState.Off)
+    rvPolicyRule(rvRuleMatch(ruleCondition(rule.expression)), rule.outbound, groups, null, RvRuleState.Off)
 
-// honk-gap:rule-bytes
-private fun rvPolicyRule(match: RvRuleMatch, outbound: String, groups: Map<String, RvPolicyGroup>, state: RvRuleState = RvRuleState.On): RvPolicyRule =
+private fun rvPolicyRule(match: RvRuleMatch, outbound: String, groups: Map<String, RvPolicyGroup>, bytes: Long?, state: RvRuleState = RvRuleState.On): RvPolicyRule =
     when (outbound) {
-        DIRECT -> RvPolicyRule(match, null, null, state)
-        BLOCK -> RvPolicyRule(match, null, null, state, RvRuleEnd.Reject)
-        else -> groups[outbound]?.let { RvPolicyRule(match, it, null, state) } ?: RvPolicyRule(match, null, null, state, RvRuleEnd.Missing)
+        DIRECT -> RvPolicyRule(match, null, bytes, state)
+        BLOCK -> RvPolicyRule(match, null, bytes, state, RvRuleEnd.Reject)
+        else -> groups[outbound]?.let { RvPolicyRule(match, it, bytes, state) } ?: RvPolicyRule(match, null, bytes, state, RvRuleEnd.Missing)
     }
 
 /**

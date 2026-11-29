@@ -70,7 +70,26 @@
         "source": "health"
       }
     },
-    "health": []
+    "health": [
+      {
+        "member_id": "n-0001c55300000000",
+        "resolved_leaf_node_id": "n-0001c55300000000",
+        "transport": "tcp",
+        "purpose": "shared",
+        "ip_version": "ipv4",
+        "warmth": "warm",
+        "measurement": "http_round_trip",
+        "sample_source": "probe",
+        "state": "healthy",
+        "latency_ms": 142,
+        "moving_avg_ms": 142,
+        "avg10_ms": 150.6,
+        "observed_at": "2026-11-22T10:00:00Z",
+        "error": null,
+        "sorting_latency_ms": 142,
+        "ranking": null
+      }
+    ]
   },
   "capabilities": {
     "can_select": false,

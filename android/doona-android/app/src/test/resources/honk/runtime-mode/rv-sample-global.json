@@ -1,0 +1,12 @@
+{
+  "mode": "global",
+  "source": "runtime",
+  "revision": 3,
+  "writable": true,
+  "target": {
+    "kind": "group",
+    "id": "g-Proxy",
+    "name": "Proxy",
+    "available": true
+  }
+}

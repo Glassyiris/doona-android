@@ -8,6 +8,8 @@ import dev.doona.android.feature.model.RvPolicyGroup
 import dev.doona.android.honk.Group
 import dev.doona.android.honk.MemberKind
 import dev.doona.android.honk.PolicyKind
+import dev.doona.android.honk.Transport
+import kotlin.math.roundToInt
 
 internal fun rvGroupKind(kind: PolicyKind): RvGroupKind = when (kind) {
     PolicyKind.Selector, PolicyKind.Fixed -> RvGroupKind.Select
@@ -19,18 +21,27 @@ internal fun rvGroupKind(kind: PolicyKind): RvGroupKind = when (kind) {
 
 /**
  * A honk group as the pages draw it: its node members, then its member groups, each with the node honk resolves its TCP
- * selection to. Without a TCP selection it has no current member. [groups] is every group by id and
- * [nodes] every node by id.
+ * selection to and the latency honk's own check measured for that node ([tcpLatencyMs]). Without a TCP selection it has
+ * no current member. [groups] is every group by id and [nodes] every node by id.
  */
 internal fun rvPolicyGroup(group: Group, groups: Map<String, Group>, nodes: Map<String, RvNode>): RvPolicyGroup {
     val members = group.members.filter { it.kind == MemberKind.Node }.mapNotNull { nodes[it.id] }.distinctBy { it.id }
     val nested = group.members.filter { it.kind == MemberKind.Group }.distinctBy { it.id }.mapNotNull { member ->
-        groups[member.id]?.let { RvMemberGroup(it.id, RvLabel.Text(it.name), rvGroupKind(it.policy.kind), it.leafNodeId()?.let(nodes::get)) }
+        groups[member.id]?.let { RvMemberGroup(it.id, RvLabel.Text(it.name), rvGroupKind(it.policy.kind), it.leafNodeId()?.let(nodes::get), it.tcpLatencyMs()) }
     }
     val ids = members.map { it.id } + nested.map { it.id }
     val selected = group.runtime.selection.tcp?.memberId?.takeIf { it in ids }.orEmpty()
     val selection = group.runtime.selection
-    return RvPolicyGroup(group.id, RvLabel.Text(group.name), rvGroupKind(group.policy.kind), members, selected, nested, nodes[selection.tcp?.resolvedLeafNodeId], nodes[selection.udp?.resolvedLeafNodeId])
+    return RvPolicyGroup(group.id, RvLabel.Text(group.name), rvGroupKind(group.policy.kind), members, selected, nested, nodes[selection.tcp?.resolvedLeafNodeId], nodes[selection.udp?.resolvedLeafNodeId], group.tcpLatencyMs())
+}
+
+/**
+ * The latency of this group's health observation over TCP of the node its TCP selection ends on; null without one, as a
+ * node's own probe or another network's says nothing of this group's path.
+ */
+internal fun Group.tcpLatencyMs(): Int? {
+    val leaf = leafNodeId() ?: return null
+    return runtime.health.firstNotNullOfOrNull { seen -> seen.latencyMs?.takeIf { seen.transport == Transport.Tcp && seen.leafNodeId == leaf } }?.roundToInt()
 }
 
 /** The node this group's TCP selection ends on, through any nested groups, as honk resolves it; null before it chose one. */

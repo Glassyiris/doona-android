@@ -20,6 +20,7 @@
     <string name="rv_template_cn_direct_line">Mainland China sites connect directly</string>
     <string name="rv_policy_rules">Routing rules</string>
     <string name="rv_policy_rules_order">Rules are checked from the top; the first match applies</string>
+    <string name="rv_rule_bytes_since">Traffic since the effective config was applied</string>
     <plurals name="rv_policy_see_all_rules">
         <item quantity="one">View all %1$d rule</item>
         <item quantity="other">View all %1$d rules</item>

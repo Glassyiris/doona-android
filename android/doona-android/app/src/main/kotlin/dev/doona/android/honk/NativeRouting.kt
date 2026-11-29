@@ -61,6 +61,9 @@ internal class HonkRule(
     @SerialName("download_bytes") val downloadBytes: String,
 ) {
     val isFallback: Boolean get() = kind == FALLBACK
+
+    /** Both ways' bytes. */
+    val bytes: Long get() = uploadBytes.toLong() + downloadBytes.toLong()
 }
 
 @Serializable

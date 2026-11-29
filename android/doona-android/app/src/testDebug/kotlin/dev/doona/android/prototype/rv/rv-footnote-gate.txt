@@ -8,6 +8,7 @@ feature/connections/RvConnectionsScreen.kt	RvText(age, Rv.type.rowSub, color = R
 feature/nodes/RvLatencyDots.kt	RvText(empty, Rv.type.rowSub, color = colors.textSecondary, align = TextAlign.Center)	the latency card's empty line, centred inside the card
 feature/policies/RvPolicyParts.kt	RvText(end ?: bytes, Rv.type.rowSub, color = Rv.colors.textSecondary, align = TextAlign.End)	a rule row's bytes (「—」 from honk) or end text at the row's end, inside the card
 feature/policies/RvPolicyScreen.kt	RvText(stringResource(R.string.rv_policy_rules_order), Rv.type.rowSub, Modifier.padding(horizontal = RvSpace.rowPadding)	the rules card's line under its header, inside the card
+feature/policies/RvPolicyScreen.kt	RvText(stringResource(R.string.rv_rule_bytes_since), Rv.type.rowSub, Modifier.padding(horizontal = RvSpace.rowPadding), 	the rules card's line on what its bytes cover, inside the card
 feature/stats/RvStatsCards.kt	RvText(stringResource(R.string.rv_stats_median, values.size), Rv.type.rowSub, color = Rv.colors.textSecondary)	a stat card's own line, inside the card
 feature/stats/RvStatsCards.kt	RvText(stringResource(R.string.rv_stats_no_quota), Rv.type.rowSub, color = Rv.colors.textSecondary)	a stat card's own line, inside the card
 feature/stats/RvStatsCards.kt	RvText(stringResource(R.string.rv_stats_quota_total, total.toString(), count), Rv.type.rowSub, color = Rv.colors.textSec	a stat card's own line, inside the card
@@ -31,6 +32,7 @@ feature/nodes/RvNodePickerPage.kt	RvCaption(line)	a page header's caption (RvCap
 feature/nodes/RvNodesPage.kt	RvCaption(line)	a page header's caption (RvCaption under the large title), not under a card
 feature/policies/RvEffectiveConfigPage.kt	RvCaption(stringResource(R.string.rv_effective_truncated), R.drawable.rv_nodes_ic_warning)	a page header's caption (RvCaption under the large title), not under a card
 feature/policies/RvRulesPage.kt	RvCaption(stringResource(R.string.rv_policy_rules_order))	a page header's caption (RvCaption under the large title), not under a card
+feature/policies/RvRulesPage.kt	RvCaption(stringResource(R.string.rv_rule_bytes_since))	a page header's caption (RvCaption under the large title), not under a card
 feature/policies/RvGroupPage.kt	RvCaption(groupLine(group, kind), kind.glyph)	a page header's caption (RvCaption under the large title), not under a card
 feature/policies/RvGroupPage.kt	RvCaption(stringResource(R.string.rv_policy_auto_note))	a page header's caption (RvCaption under the large title), not under a card
 feature/onboarding/RvWelcome.kt	RvCaption(stringResource(R.string.rv_welcome_line), lines = Int.MAX_VALUE)	歡迎's hero line under its centred title (RvCaption with lines), above the cards

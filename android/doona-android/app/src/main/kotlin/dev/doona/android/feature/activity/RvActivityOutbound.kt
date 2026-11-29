@@ -35,8 +35,8 @@ import dev.doona.android.feature.nodes.ui.rvNodeTitle
 
 /**
  * The outbound card (item 24), in the 最快節點 card's rows, four at most: the mode, then in
- * 規則 the main node and the two rule groups that sent the most traffic today, and 查看全部 for the rest; in 全域 the one
- * node; in 直連 a line that no node is in use.
+ * 規則 the main node and the two rule groups the rules sent the most traffic to since the configuration was applied (a
+ * line under them says so), and 查看全部 for the rest; in 全域 the one node; in 直連 a line that no node is in use.
  */
 @Composable
 internal fun OutboundCard(state: RvActivityState, mode: RvRouteMode, routes: RvActivityRoutes, nodes: List<RvNode>, rules: List<RvActivityRule>?, cards: RvActivityCards) {
@@ -66,6 +66,7 @@ internal fun OutboundCard(state: RvActivityState, mode: RvRouteMode, routes: RvA
             RvRow({ RvIconDisc(groupGlyph(null)) }, RV_NO_VALUE, null)
         } else {
             rules.take(RULE_ROWS).forEach { RuleRow(it, cards, routes) }
+            if (rules.isNotEmpty()) RulesScope()
         }
         RvSeeAll(pluralStringResource(R.plurals.rv_see_all_rules, cards.ruleCount, cards.ruleCount), onClick = routes.rules)
     }
@@ -75,9 +76,9 @@ internal fun OutboundCard(state: RvActivityState, mode: RvRouteMode, routes: RvA
 private fun groupGlyph(kind: RvGroupKind?): Int = (kind ?: RvGroupKind.Select).glyph
 
 /**
- * A rule group that sent traffic today: the node's flag, or for 直連 its own straight arrow (the diamond is the mode's), the
- * group (直連 when the rules send there themselves, then with no subtitle: [ruleRowText]), its node, its bytes (「—」 while
- * honk counts none per rule); a tap opens the group, or the rules for 直連. A group whose UDP uses another node (a sample) names both, a line each, each
+ * A rule group that the rules sent traffic to: the node's flag, or for 直連 its own straight arrow (the diamond is the
+ * mode's), the group (直連 when the rules send there themselves, then with no subtitle: [ruleRowText]), its node, its
+ * rules' bytes; a tap opens the group, or the rules for 直連. A group whose UDP uses another node (a sample) names both, a line each, each
  * after its network (`TCP Taipei 04`, `UDP Hong Kong 01`); when the two are in different places no one flag stands for
  * them, and the group's glyph (how it picks, as 策略 draws the group) leads the row ([ruleLead]).
  */
@@ -111,9 +112,12 @@ private fun RuleRow(rule: RvActivityRule, cards: RvActivityCards, routes: RvActi
         onClick = { rule.groupId?.let(routes.rule) ?: routes.rules() },
         titleKeepWords = false,
         subtitleKeepWords = false,
-        // honk-gap:rule-bytes
     ) { RvText(rule.bytes?.let { format.bytes(it).toString() } ?: RV_NO_VALUE, Rv.type.rowValue, align = TextAlign.End) }
 }
+
+/** What the rule rows' bytes cover, under them; the skeleton draws it too, as its words are fixed. */
+@Composable
+internal fun RulesScope() = RvChoiceLine(stringResource(R.string.rv_rule_bytes_since), Modifier.padding(horizontal = RvSpace.rowPadding))
 
 /** The outbound card lists two rule groups after the main node. */
 internal const val RULE_ROWS = 2

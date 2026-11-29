@@ -227,6 +227,8 @@ internal class GroupSelection(
 @Serializable
 internal class GroupHealthObservation(
     @SerialName("member_id") val memberId: String,
+    /** The node the member resolved to when honk measured it. */
+    @SerialName("resolved_leaf_node_id") val leafNodeId: String? = null,
     val transport: Transport,
     val state: HealthState,
     @SerialName("latency_ms") val latencyMs: Double?,

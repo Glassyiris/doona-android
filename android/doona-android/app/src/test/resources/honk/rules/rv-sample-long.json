@@ -14,8 +14,8 @@
         "column": 5
       },
       "kind": "rule",
-      "upload_bytes": "0",
-      "download_bytes": "0"
+      "upload_bytes": "115656745",
+      "download_bytes": "1080763255"
     },
     {
       "rule_id": "traffic:1",
@@ -30,8 +30,8 @@
         "column": 5
       },
       "kind": "rule",
-      "upload_bytes": "0",
-      "download_bytes": "0"
+      "upload_bytes": "15000000",
+      "download_bytes": "140000000"
     },
     {
       "rule_id": "traffic:2",
@@ -46,8 +46,8 @@
         "column": 5
       },
       "kind": "rule",
-      "upload_bytes": "0",
-      "download_bytes": "0"
+      "upload_bytes": "60000000",
+      "download_bytes": "560000000"
     },
     {
       "rule_id": "traffic:3",
@@ -62,8 +62,8 @@
         "column": 5
       },
       "kind": "rule",
-      "upload_bytes": "0",
-      "download_bytes": "0"
+      "upload_bytes": "14364899",
+      "download_bytes": "134908460"
     },
     {
       "rule_id": "traffic:4",
@@ -78,8 +78,8 @@
         "column": 5
       },
       "kind": "rule",
-      "upload_bytes": "0",
-      "download_bytes": "0"
+      "upload_bytes": "2627595",
+      "download_bytes": "24722405"
     },
     {
       "rule_id": "traffic:5",
@@ -94,8 +94,8 @@
         "column": 5
       },
       "kind": "rule",
-      "upload_bytes": "0",
-      "download_bytes": "0"
+      "upload_bytes": "25433618",
+      "download_bytes": "237666382"
     },
     {
       "rule_id": "traffic:6",

@@ -49,9 +49,9 @@ internal fun Mode.routeMode(): RvRouteMode = when (this) {
 }
 
 /**
- * A rule target that sent traffic today: the group's [label] and [groupId] (both null for 直連, which the page names),
- * the node the group's TCP selection ends on and, when the group's UDP ends on another node, that one; the bytes both
- * ways that today's rules sent there.
+ * A rule target: the group's [label] and [groupId] (both null for 直連, which the page names), the node the group's TCP
+ * selection ends on and, when the group's UDP ends on another node, that one; the bytes both ways the rules sent there
+ * since the configuration was applied.
  */
 @Immutable
 internal data class RvActivityRule(val label: String?, val groupId: String?, val nodeId: String?, val bytes: Long?, val udpNodeId: String?)

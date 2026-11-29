@@ -186,16 +186,28 @@ class ActivityPageTest {
     }
 
     @Test
-    fun theActivityModeIsReadOnly() {
-        show(rvSampleEngine())
-        val action = hasText(rvText(R.string.rv_action_mode)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
-        compose.onAllNodes(action).onFirst().assertIsNotEnabled()
+    fun theModeActionSwitchesHonksModeWhileItIsWritable() {
+        val honk = ActivityHonkFixtures.sample().apply { on("PUT", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rv-sample-global")) }
+        val model = model(rvSampleEngine(), honk)
+        compose.rvContent(dark = false) { ActivityPage(model, crash = null, onConnect = {}, routes = activityTestRoutes()) }
+        compose.onAllNodes(MODE_ACTION).onFirst().performClick()
+        compose.waitForIdle()
+        assertEquals("""{"mode":"global","target":null}""", honk.calls.last { it.method == "PUT" }.body)
+    }
+
+    @Test
+    fun theModeIsReadOnlyWhileHonkTakesNoSwitch() {
+        val honk = ActivityHonkFixtures.sample().apply { on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rule").replace("\"writable\": true", "\"writable\": false")) }
+        val model = model(rvSampleEngine(), honk)
+        compose.rvContent(dark = false) { ActivityPage(model, crash = null, onConnect = {}, routes = activityTestRoutes()) }
+        compose.onAllNodes(MODE_ACTION).onFirst().assertIsNotEnabled()
         val mode = hasText(rvText(R.string.act_mode))
         compose.onAllNodes(mode).assertCountEquals(2)
         compose.onAllNodes(mode and hasClickAction() and isEnabled()).assertCountEquals(0)
     }
 
     private companion object {
+        val MODE_ACTION = hasText(rvText(R.string.rv_action_mode)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
         const val TIMEOUT_MS = 3_000L
         const val PROBES_TIMEOUT_MS = 12_000L
     }

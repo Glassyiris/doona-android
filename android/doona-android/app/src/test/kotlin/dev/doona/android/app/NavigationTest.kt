@@ -278,7 +278,7 @@ private val GROUP = listOf<NavKey>(ActivityKey, PoliciesKey, GroupKey("g-Proxy")
 /** The group page's button, there once the group is read. */
 private const val TEST_GROUP = "Test this group"
 
-/** 策略's line under its mode switch, in the fixture's mode (全域), there once the profile is read. */
-private const val POLICIES = "All traffic goes through the main node"
+/** 策略's line under its mode switch, in the mode the test app's honk runs (規則), there once the profile is read. */
+private const val POLICIES = "Rules route traffic; the rest goes through the main node"
 
 private const val READ_MS = 5_000L

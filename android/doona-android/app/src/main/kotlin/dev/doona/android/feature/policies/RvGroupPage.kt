@@ -251,6 +251,7 @@ internal fun MemberGroupsCard(groups: List<RvMemberGroup>, choice: RvApplyChoice
                 member.name.text(),
                 listOfNotNull(lead(choice, member.id, score), stringResource(member.kind.label)).joinToString(NODE_SEPARATOR),
                 member.node,
+                member.latencyMs,
                 if (score || onTap == null) Modifier else Modifier.rvRowSelect(chosen, { onTap(member.id) }),
                 current = chosen,
             )

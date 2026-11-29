@@ -13,9 +13,9 @@ import dev.doona.android.feature.policies.rvGroupKind
 import dev.doona.android.feature.subscriptions.rvSubscription
 import dev.doona.android.honk.Group
 import dev.doona.android.honk.HealthState
+import dev.doona.android.honk.HonkModeTarget
+import dev.doona.android.honk.HonkRule
 import dev.doona.android.honk.Node
-import dev.doona.android.honk.OutboundKind
-import dev.doona.android.honk.OutboundTraffic
 import dev.doona.android.honk.Provider
 import dev.doona.android.honk.ProviderKind
 import dev.doona.android.honk.RuntimeTraffic
@@ -23,14 +23,16 @@ import dev.doona.android.honk.TrafficHistory
 
 /**
  * What 活動's lists are mapped from, read far less often than the second's traffic: honk's [profile] (null until read),
- * the [mode], the bytes each outbound carried since honk started ([outbounds], null until read), and now.
+ * the [mode], the running rules with the bytes each carried since its configuration was applied ([rules], null until
+ * read), now, and the group or node honk pins 全域 to ([pin]).
  */
 internal class ActivityData(
     val profile: HonkProfile?,
     val mode: Mode,
-    val outbounds: List<OutboundTraffic>?,
+    val rules: List<HonkRule>?,
     val nowEpochMs: Long,
     val nowHour: Float,
+    val pin: HonkModeTarget? = null,
 )
 
 /**
@@ -84,7 +86,8 @@ internal fun honkActivityNodes(profile: HonkProfile?, places: NodePlaces): Activ
 
 /**
  * Maps [data] to 活動's lists over [profileNodes], the same profile's nodes. The main node is what the main group's TCP
- * selection ends on (the group the rules fall back to), none in Direct. honk keeps no usage by the day, so 今日用量 has
+ * selection ends on (the group the rules fall back to); in Global, the pinned node or the node the pinned group's TCP
+ * selection ends on, where honk pins one; none in Direct. honk keeps no usage by the day, so 今日用量 has
  * no bytes and yesterday none by now.
  */
 internal fun activityCatalog(data: ActivityData, profileNodes: ActivityNodes): ActivityCatalog {
@@ -93,7 +96,9 @@ internal fun activityCatalog(data: ActivityData, profileNodes: ActivityNodes): A
     val groups = profile?.groups.orEmpty().associateBy { it.id }
     val main = profile?.groups?.firstOrNull { it.name == profile.mainGroup }
     val byId = profileNodes.byId
-    val mainLeaf = main?.runtime?.selection?.tcp?.resolvedLeafNodeId?.let(byId::get)
+    val pin = data.pin?.takeIf { mode == RvRouteMode.Global }
+    val pinned = if (pin?.kind == "node") pin.id else pin?.let { groups[it.id] }?.runtime?.selection?.tcp?.resolvedLeafNodeId
+    val mainLeaf = (pinned ?: main?.runtime?.selection?.tcp?.resolvedLeafNodeId)?.let(byId::get)
     val cards = RvActivityCards(
         today = null, // honk-gap:daily-usage
         nowHour = data.nowHour,
@@ -110,7 +115,7 @@ internal fun activityCatalog(data: ActivityData, profileNodes: ActivityNodes): A
         node = mainLeaf?.takeIf { mode != RvRouteMode.Direct }?.let { RvMainNode(it.id, it.name, probe, failed = it.history.isNotEmpty() && probe == null) },
         nodes = profileNodes.nodes,
         subscriptions = profile?.providers.orEmpty().mapNotNull { if (it.kind == ProviderKind.Subscription) rvSubscription(it, userAgent = null) else null },
-        rules = profile?.let { data.outbounds?.let { usage -> ruleRows(it, usage) } },
+        rules = profile?.let { data.rules?.let { rules -> ruleRows(it, rules) } },
         cards = cards,
         allFailed = profileNodes.allFailed,
         // Until the profile is read nothing says there is none: the page waits rather than showing the empty state.
@@ -209,26 +214,17 @@ private fun failureNotice(status: Status.Failed): RvActivityNotice = when (statu
 }
 
 /**
- * A row per group or 直連 that carried traffic since honk started, the most first by honk's bytes per outbound. The rows
- * carry no bytes (honk counts none per rule, so the row shows [dev.doona.android.designsystem.rv.RV_NO_VALUE]: owner,
- * 2026-11-27, keep-1127). Left out: the main group (the main node's row stands for it), `block` (it reaches no outbound),
- * outbounds that carried nothing, single nodes (their bytes are counted again under their group) and groups the profile
+ * A row per group or 直連 that the running rules sent traffic to, the most first: each with the bytes of every rule that
+ * sends there, as honk counts them since the configuration was applied. Left out: the main group (the main node's row
+ * stands for it), `block` (it reaches no outbound), outbounds that carried nothing, single nodes and groups the profile
  * no longer has.
  */
-private fun ruleRows(profile: HonkProfile, outbounds: List<OutboundTraffic>): List<RvActivityRule> {
+private fun ruleRows(profile: HonkProfile, rules: List<HonkRule>): List<RvActivityRule> {
     val groups = profile.groups.associateBy { it.name }
-    return outbounds.sortedByDescending { it.total }.mapNotNull { outbound ->
-        when {
-            outbound.total.signum() == 0 || outbound.name == profile.mainGroup -> null
-
-            // honk-gap:rule-bytes
-            outbound.kind == OutboundKind.Builtin -> if (outbound.name == DIRECT) RvActivityRule(null, null, null, null, null) else null
-
-            outbound.kind == OutboundKind.Group -> groups[outbound.name]?.let(::groupRule)
-
-            else -> null
-        }
-    }
+    return rules.groupBy { it.outbound }.mapValues { (_, sent) -> sent.sumOf { it.bytes } }
+        .filter { (outbound, bytes) -> bytes > 0 && outbound != profile.mainGroup }
+        .entries.sortedByDescending { it.value }
+        .mapNotNull { (outbound, bytes) -> if (outbound == DIRECT) RvActivityRule(null, null, null, bytes, null) else groups[outbound]?.let { groupRule(it, bytes) } }
 }
 
 /**
@@ -256,12 +252,11 @@ internal fun ruleLead(groupId: String?, node: RvNode?, udp: RvNode?): RuleLead =
     else -> RuleLead.Flag
 }
 
-/** A group's row: its TCP node, and its UDP node when that is another one, as honk resolves each selection. */
-private fun groupRule(group: Group): RvActivityRule {
-    // honk-gap:rule-bytes
+/** A group's row with its [bytes]: its TCP node, and its UDP node when that is another one, as honk resolves each selection. */
+private fun groupRule(group: Group, bytes: Long): RvActivityRule {
     val tcp = group.runtime.selection.tcp?.resolvedLeafNodeId
     val udp = group.runtime.selection.udp?.resolvedLeafNodeId
-    return RvActivityRule(group.name, group.id, tcp, null, udp?.takeIf { it != tcp })
+    return RvActivityRule(group.name, group.id, tcp, bytes, udp?.takeIf { it != tcp })
 }
 
 /** Whether honk found [this] unavailable at its last probe over TCP (or over any network when it has no TCP one). */

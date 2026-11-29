@@ -36,7 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** 策略 on honk serving the RV sample ([PolicyHonkFixtures.rvSample]); the mode alone is the engine's. */
+/** 策略 on honk serving the RV sample ([PolicyHonkFixtures.rvSample]), its mode included. */
 class PoliciesViewModelTest {
     private val honk = PolicyHonkFixtures.rvSample().apply {
         on("PUT", "/api/v1/config/sources/source-main", 202, HonkFixtures.body("config-replace/queued"))
@@ -91,18 +91,34 @@ class PoliciesViewModelTest {
     }
 
     @Test
-    fun `a tap on the selected mode calls nothing, and another sets it on the engine`() = runTest {
+    fun `the mode goes to honk, a Global pick pins it without selecting in a group, and shows what honk answers`() = runTest {
         val engine = Modes()
         val vm = collected(engine)
         val state = vm.uiState.value.state
         assertEquals(RvRouteMode.Rule, state.mode)
+        assertTrue(state.modeWritable)
 
         vm.onChange(state.copy(mode = RvRouteMode.Rule))
-        assertEquals(emptyList<String>(), engine.calls)
+        assertEquals(emptyList<String>(), writes())
 
+        honk.on("PUT", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rv-sample-global"))
         vm.onChange(state.copy(mode = RvRouteMode.Global))
-        assertEquals(listOf("setMode Global"), engine.calls)
+        vm.onChange(vm.uiState.value.state.copy(globalTarget = "g-JP"))
+        val bodies = honk.calls.filter { it.method == "PUT" }.map { Json.parseToJsonElement(it.body!!) }
+        assertEquals(listOf(Json.parseToJsonElement("""{"mode":"global","target":null}"""), Json.parseToJsonElement("""{"mode":"global","target":{"kind":"group","id":"g-JP"}}""")), bodies)
+        assertEquals(listOf("PUT ${HonkFixtures.MODE_PATH}", "PUT ${HonkFixtures.MODE_PATH}"), writes())
+        assertEquals(emptyList<String>(), engine.calls)
+        // honk's answer is shown, not the pick sent.
         assertEquals(RvRouteMode.Global, vm.uiState.value.state.mode)
+        assertEquals("g-Proxy", vm.uiState.value.state.globalTarget)
+    }
+
+    @Test
+    fun `a mode honk does not take sends nothing`() = runTest {
+        honk.on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rule").replace("\"writable\": true", "\"writable\": false"))
+        val vm = collected()
+        assertFalse(vm.uiState.value.state.modeWritable)
+        vm.onChange(vm.uiState.value.state.copy(mode = RvRouteMode.Direct))
         assertEquals(emptyList<String>(), writes())
     }
 

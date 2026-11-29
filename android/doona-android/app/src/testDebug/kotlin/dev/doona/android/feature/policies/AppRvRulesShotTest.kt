@@ -176,7 +176,7 @@ class AppRvRulesShotTest {
 
         /** Windows as tall as each page whole; measured by assertWhole. */
         const val WHOLE = "+h1788dp"
-        const val WHOLE_FS200 = "+h2658dp"
+        const val WHOLE_FS200 = "+h2670dp"
         const val WHOLE_EN = "en-w412dp-h1830dp-notnight-xhdpi"
         const val WHOLE_LONG = "+h1947dp"
         const val WHOLE_REREAD = "+h1913dp"

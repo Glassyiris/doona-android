@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object HonkFixtures {
     val emptyNodes = JsonObject(Json.parseToJsonElement(body("nodes/list")).jsonObject + ("nodes" to JsonArray(emptyList()))).toString()
+    const val MODE_PATH = "/api/v1/x-honk/runtime/mode"
     const val SELECTED = """{"group_id":"group-proxy","member_id":"node-hk-01","network":"both","source":"runtime","selection_revision":"8","connections_interrupted":false}"""
 
     fun body(name: String): String = checkNotNull(HonkFixtures::class.java.getResource("/honk/$name.json")) { "no fixture honk/$name.json" }.readText()
@@ -27,7 +28,7 @@ internal object HonkFixtures {
         on("GET", "/api/v1/rules", 200, body("rules/running"))
         on("GET", "/api/v1/dns/rules", 200, body("dns-rules/running"))
         on("GET", "/api/v1/runtime", 200, body("runtime/runtime-example"))
-        on("GET", "/api/v1/x-honk/runtime/mode", 200, body("runtime-mode/rule"))
+        on("GET", MODE_PATH, 200, body("runtime-mode/rule"))
         on("GET", "/api/v1/x-honk/nodes/node-hk-01/share-link", 200, body("share-link/node-hk-01"))
     }
 
@@ -49,6 +50,7 @@ internal object HonkFixtures {
         on("GET", "/api/v1/operations/op-refresh", 200, body("operations/provider-refresh-s1"))
         on("GET", "/api/v1/rules", 200, body("rules/$variant"))
         on("GET", "/api/v1/runtime", 200, body("runtime/runtime-example"))
+        on("GET", MODE_PATH, 200, body("runtime-mode/rule"))
     }
 
     private fun exists(name: String) = HonkFixtures::class.java.getResource("/honk/$name.json") != null

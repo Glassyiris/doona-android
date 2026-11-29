@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.doona.android.R
 import dev.doona.android.app.nativeApi
+import dev.doona.android.designsystem.rv.RV_NAV_POLICY
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvPullLook
@@ -89,15 +90,17 @@ internal fun ActivityRoute(
  * ([pull]) covers it. Connecting needs the activity for the VPN consent, so it goes straight to [onConnect], as a
  * notice's 重新連線 and 重試 do; every other notice action leads where its cause can be mended
  * ([RvActivityNotice.remedy]). A failed action's banner, with its 重試, comes before the notice. [crash]: the crash offer
- * the crash notice marks shown and 匯出報告 dismisses.
+ * the crash notice marks shown and 匯出報告 dismisses. While honk's mode is writable, the mode action switches it and the
+ * outbound card's mode row opens 策略.
  */
 @Composable
 internal fun ActivityPage(viewModel: ActivityViewModel, crash: ActivityCrashOffer?, onConnect: () -> Unit, routes: ActivityRoutes, pull: RvPullLook = RvPullLook.None) {
     val live by viewModel.ui.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
+    val writable by viewModel.modeWritable.collectAsStateWithLifecycle()
     val ui = rememberHeldWhileCovered(pull) { live }
     val onAction = viewModel::onAction
-    val page = remember(routes, viewModel) { pageRoutes(routes) { viewModel.onAction(ActivityAction.TestLatency) } }
+    val page = remember(routes, viewModel, writable) { pageRoutes(routes, writable) { viewModel.onAction(ActivityAction.TestLatency) } }
     if (ui.failure == null && ui.notice == RvActivityNotice.Crash && crash != null) {
         // The offer reached the screen: it is not made again for this crash, even if the user leaves without exporting.
         // A failed action's banner takes the notice's place, so the offer is not shown while one stands.
@@ -124,19 +127,18 @@ internal fun ActivityPage(viewModel: ActivityViewModel, crash: ActivityCrashOffe
         loading = ui.loading,
         rules = ui.rules,
         cards = ui.cards,
-        cycleMode = null,
+        cycleMode = if (writable) ({ onAction(ActivityAction.SetMode(ui.state.mode.next())) }) else null,
     )
 }
 
-private fun pageRoutes(routes: ActivityRoutes, test: () -> Unit) = RvActivityRoutes(
+private fun pageRoutes(routes: ActivityRoutes, modeWritable: Boolean, test: () -> Unit) = RvActivityRoutes(
     traffic = routes.traffic,
     stats = routes.stats,
     search = routes.search,
     nodes = routes.nodes,
     node = routes.node,
     tab = routes.tab,
-    // honk-gap:native-mode: the native mode setter is gated.
-    mode = null,
+    mode = if (modeWritable) ({ routes.tab(RV_NAV_POLICY) }) else null,
     rule = routes.rule,
     rules = routes.rules,
     test = test,

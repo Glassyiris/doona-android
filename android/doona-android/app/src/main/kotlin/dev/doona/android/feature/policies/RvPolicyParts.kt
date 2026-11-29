@@ -79,8 +79,8 @@ internal fun RvRuleMatch.kind(): String? = when (this) {
 
 /**
  * A rule as the 策略 card and the list of all rules draw it, after 活動's rule rows: where the traffic ends, what it
- * matches over its kind, and the target over [end] (today's bytes by default, 「—」 where honk counts none). A rule that is off or skipped says so
- * after its kind and shows no bytes.
+ * matches over its kind, and the target over [end] (by default the bytes honk counted under it since the configuration was
+ * applied, 「—」 where it counts none). A rule that is off or skipped says so after its kind and shows no bytes.
  */
 @Composable
 internal fun RvRuleRow(rule: RvPolicyRule, modifier: Modifier = Modifier, end: String? = null, remove: RvRowRemove? = null) {
@@ -92,7 +92,6 @@ internal fun RvRuleRow(rule: RvPolicyRule, modifier: Modifier = Modifier, end: S
     }
     val kind = rule.match.kind()
     val subtitle = listOfNotNull(kind, state).joinToString(SEPARATOR)
-    // honk-gap:rule-bytes: honk does not report per-rule counters.
     val bytes = rule.bytes?.takeIf { rule.state == RvRuleState.On }?.let { format.bytes(it).toString() } ?: RV_NO_VALUE
     val title = rule.match.title()
     val removeLabel = stringResource(R.string.rv_list_remove, title)
@@ -130,8 +129,8 @@ internal fun RvPolicyRule.targetName(): String = group?.name?.text() ?: stringRe
 
 /**
  * A group as a row, on 策略's groups card and among a group page's members: its kind's [glyph] (flagged while [current]),
- * its [name] over its [line], and at the end the [node] its choice ends on with that node's latency; nothing there when
- * the choice leads to no node. With [remove] (an editable list) the row ends with the remove control, read as [removeLabel].
+ * its [name] over its [line], and at the end the [node] its choice ends on with [latencyMs], the group's measurement of
+ * that node; 「—」 for either when honk has none. With [remove] (an editable list) the row ends with the remove control, read as [removeLabel].
  */
 @Composable
 internal fun RvGroupRow(
@@ -139,6 +138,7 @@ internal fun RvGroupRow(
     name: String,
     line: String,
     node: RvNode?,
+    latencyMs: Int?,
     modifier: Modifier,
     current: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
@@ -151,8 +151,7 @@ internal fun RvGroupRow(
         line,
         modifier,
         titleEnd = { RvRowEndName(node?.let { rvNodeTitle(it) } ?: RV_NO_VALUE) },
-        // honk-gap:group-current-node
-        subtitleEnd = { RvText(latencyText(node?.latencyMs), Rv.type.rowSub, color = latencyColor(node?.latencyMs), align = TextAlign.End) },
+        subtitleEnd = { RvText(latencyText(latencyMs), Rv.type.rowSub, color = latencyColor(latencyMs), align = TextAlign.End) },
         trailing = rvRemoveTrailing(remove, removeLabel) ?: trailing,
         titleKeepWords = false,
     )

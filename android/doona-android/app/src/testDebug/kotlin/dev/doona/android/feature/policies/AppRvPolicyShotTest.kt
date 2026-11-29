@@ -14,9 +14,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
 import dev.doona.android.engine.Engine
-import dev.doona.android.engine.EngineException
-import dev.doona.android.engine.ErrorCode
-import dev.doona.android.engine.Mode
 import dev.doona.android.engine.fake.rvSampleEngine
 import dev.doona.android.honk.FakeHonk
 import dev.doona.android.honk.HonkFixtures
@@ -92,28 +89,21 @@ class AppRvPolicyShotTest {
     @Test
     fun emptyDark() = shot("policy-empty", dark = true) { Page(::noSubscription) }
 
-    /** A failed mode switch leaves the library's banner at the top: what failed, the engine's reason and 重試 (plan 8). */
+    /** A failed mode switch leaves the library's banner at the top: what failed, honk's reason and 重試 (plan 8). */
     @Test
     fun aFailedModeSwitchShowsItsBannerAndRetries() {
-        var calls = 0
-        var answer: Result<Unit> = Result.failure(EngineException(ErrorCode.Busy))
-        val failing = object : Engine by rvSampleEngine() {
-            override suspend fun setMode(mode: Mode): Result<Unit> {
-                calls++
-                return answer
-            }
-        }
-        compose.rvContent(dark = false) { Page(PolicyHonkFixtures::rvSample, engine = failing) }
+        val honk = PolicyHonkFixtures.rvSample().apply { on("PUT", HonkFixtures.MODE_PATH, 503, HonkFixtures.body("errors/temporarily-unavailable-example")) }
+        compose.rvContent(dark = false) { Page({ honk }) }
         compose.onAllNodes(hasText(text(R.string.rv_failed_switch_mode)), useUnmergedTree = true).fetchSemanticsNodes().let { assertEquals(0, it.size) }
         // The mode switch heads the page; the rules below it can also go 直連.
         compose.onAllNodes(hasText(text(R.string.mode_direct)), useUnmergedTree = true)[0].performClick()
         compose.waitForIdle()
         compose.onNode(hasText(text(R.string.rv_failed_switch_mode)), useUnmergedTree = true).assertExists()
         compose.onNode(hasText(text(R.string.error_busy)), useUnmergedTree = true).assertExists()
-        answer = Result.success(Unit)
+        honk.on("PUT", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rule").replace("\"rule\"", "\"direct\""))
         compose.onNode(hasText(text(R.string.rv_retry)), useUnmergedTree = true).performClick()
         compose.waitForIdle()
-        assertEquals(2, calls)
+        assertEquals(2, honk.calls.count { it.method == "PUT" && it.path == HonkFixtures.MODE_PATH })
         compose.onAllNodes(hasText(text(R.string.rv_failed_switch_mode)), useUnmergedTree = true).fetchSemanticsNodes().let { assertEquals(0, it.size) }
     }
 
@@ -185,7 +175,7 @@ class AppRvPolicyShotTest {
         const val SAMPLE_NOW = 1_795_343_040_000L
 
         /** `proto-rv-policy-{light,dark}`'s window, as tall as the page whole. */
-        const val WHOLE_RULE = "+h2066dp"
+        const val WHOLE_RULE = "+h2091dp"
         const val WHOLE_RULE_EN = "en-w412dp-h2200dp-notnight-xhdpi"
     }
 }

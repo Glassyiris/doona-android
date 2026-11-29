@@ -211,9 +211,9 @@ internal data class RvPolicyProfile private constructor(
  * the mode does.
  */
 @Composable
-private fun ModeCard(mode: RvRouteMode, onMode: (RvRouteMode) -> Unit) {
+private fun ModeCard(mode: RvRouteMode, enabled: Boolean, onMode: (RvRouteMode) -> Unit) {
     RvControlCard(stringResource(mode.line)) {
-        RvSegmented(MODES.map { stringResource(it.label) }, MODES.indexOf(mode), { onMode(MODES[it]) }, glyphs = MODES.map { it.glyph })
+        RvSegmented(MODES.map { stringResource(it.label) }, MODES.indexOf(mode), { onMode(MODES[it]) }, glyphs = MODES.map { it.glyph }, enabled = enabled)
     }
 }
 
@@ -231,7 +231,7 @@ private fun PolicyContent(
     editing: RvListEdit? = null,
 ) {
     RvGutter {
-        ModeCard(state.mode) { onChange(state.copy(mode = it)) }
+        ModeCard(state.mode, state.modeWritable) { onChange(state.copy(mode = it)) }
         if (state.mode == RvRouteMode.Rule) {
             profile.main?.let { MainCard(state.group(it), routes.mainNode) }
             if (profile.groups.isNotEmpty() || editing != null) GroupsCard(state, profile, routes.group, editing)
@@ -335,7 +335,7 @@ private fun mainLine(main: RvPolicyGroup): String {
 /**
  * 全域's node picker: the node list's order (the search is the tab bar's), the main group's member groups (the group
  * page's card, each selected by its own member id), then every subscription's nodes (or every country's, under 地區); a
- * tap makes the node the main node, where a member of the main group carries it.
+ * tap pins 全域 to that group or node ([RvPolicyState.globalTarget]), which stays apart from the main group's choice.
  */
 @Composable
 private fun GlobalPicker(state: RvPolicyState, profile: RvPolicyProfile, onChange: (RvPolicyState) -> Unit) {
@@ -345,14 +345,17 @@ private fun GlobalPicker(state: RvPolicyState, profile: RvPolicyProfile, onChang
     val comparable = profile.nodes.count { it.answered >= 2 } >= 2
     val sort = if (!comparable && state.nodeSort == RvNodeSort.Stability) RvNodeSort.Latency else state.nodeSort
     val groups = remember(sort, profile.nodes, profile.subscriptions, titles) { rvNodeGroups(profile.nodes, profile.subscriptions, sort, titles) }
+    // A pick pins 全域 to that group or node; the main group's choice stays as it is.
+    val pinned = state.globalTarget ?: main?.selectedId.orEmpty()
+    val pin: (String) -> Unit = { onChange(state.copy(globalTarget = it)) }
     RvControlRow({ RvNodeListControls(sort, { onChange(state.copy(nodeSort = it)) }, onSearch = null, comparable = comparable) })
     if (main != null && main.groups.isNotEmpty()) {
-        RvGutter { MemberGroupsCard(main.groups, RvApplyChoice(main.selectedId, main.selectedId, false), main.kind == RvGroupKind.Score) { onChange(state.choose(main.id, it)) } }
+        RvGutter { MemberGroupsCard(main.groups, RvApplyChoice(pinned, pinned, false), main.kind == RvGroupKind.Score, pin) }
         Spacer(Modifier.height(RvSpace.cardGap))
     }
     val carried = main?.carried.orEmpty()
     CompositionLocalProvider(LocalRvRowActions provides remember(carried) { RvRowActions(carried = carried) }) {
-        RvNodeGroups(groups, main?.selected?.id.orEmpty(), sort, profile.nowEpochMs) { id -> main?.let { onChange(state.choose(it.id, id)) } }
+        RvNodeGroups(groups, state.globalTarget ?: main?.selected?.id.orEmpty(), sort, profile.nowEpochMs, onPick = pin)
     }
 }
 
@@ -397,7 +400,8 @@ private fun GroupRow(group: RvPolicyGroup, onOpen: (String) -> Unit, remove: RvR
         group.kind.glyph,
         name,
         groupLine(group),
-        group.selected,
+        group.tcpLeaf ?: group.selected,
+        group.latencyMs,
         Modifier.rvRowPress(Role.Button, { onOpen(group.id) }),
         trailing = { RvChevron() },
         remove = remove,
@@ -429,6 +433,7 @@ private fun RulesCard(profile: RvPolicyProfile, onAll: () -> Unit) {
     RvCard {
         RvCardHeader(stringResource(R.string.rv_policy_rules))
         RvText(stringResource(R.string.rv_policy_rules_order), Rv.type.rowSub, Modifier.padding(horizontal = RvSpace.rowPadding), color = Rv.colors.textSecondary)
+        RvText(stringResource(R.string.rv_rule_bytes_since), Rv.type.rowSub, Modifier.padding(horizontal = RvSpace.rowPadding), color = Rv.colors.textSecondary)
         profile.rules.forEach { RvRuleRow(it) }
         RvSeeAll(pluralStringResource(R.plurals.rv_policy_see_all_rules, profile.ruleCount, profile.ruleCount), onClick = onAll)
     }

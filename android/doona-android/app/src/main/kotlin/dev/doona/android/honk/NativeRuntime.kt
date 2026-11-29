@@ -1,5 +1,6 @@
 package dev.doona.android.honk
 
+import dev.doona.android.engine.Mode
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
@@ -19,9 +20,21 @@ internal class NativeRuntime(private val api: NativeApi) {
     /** The bytes each outbound carried since honk's counters started, in honk's order. */
     fun outbounds(): List<OutboundTraffic> = api.read("GET", "/api/v1/runtime/outbounds", OutboundsDto.serializer()).outbounds.map(OutboundDto::toOutbound)
 
+    /** The mode honk runs and the target Global is pinned to; a 404 while honk has no runtime that publishes it. */
+    fun mode(): HonkRuntimeMode = api.read("GET", MODE, HonkRuntimeMode.serializer())
+
+    /**
+     * Publishes [mode]; a [target] also pins Global to that group or node in the same write, and null keeps the pin.
+     * Returns what honk now runs. A 409 means honk's lifecycle refused it: read the mode again.
+     */
+    fun setMode(mode: Mode, target: HonkModePin? = null): HonkRuntimeMode =
+        api.read("PUT", MODE, HonkRuntimeMode.serializer(), nativeJson.encodeToString(SetModeDto.serializer(), SetModeDto(mode.name.lowercase(), target)))
+
     companion object {
         /** The longest window honk's traffic history serves (`resources.traffic_history.max_window_seconds`). */
         const val HISTORY_SECONDS = 600
+
+        private const val MODE = "/api/v1/x-honk/runtime/mode"
     }
 }
 
@@ -54,11 +67,20 @@ internal class RuntimeDto(val traffic: TrafficSummaryDto, val mode: String? = nu
 
 /** `GET /x-honk/runtime/mode`: [mode] is `rule`, `direct` or `global`; [target] the group or node Global is pinned to. */
 @Serializable
-internal class HonkRuntimeMode(val mode: String, val writable: Boolean, val target: HonkModeTarget?)
+internal class HonkRuntimeMode(val mode: String, val writable: Boolean, val target: HonkModeTarget?) {
+    val engineMode: Mode get() = Mode.entries.first { it.name.equals(mode, ignoreCase = true) }
+}
 
 /** [kind] is `group` or `node`; [available] is false when the active configuration no longer has it. */
 @Serializable
 internal class HonkModeTarget(val kind: String, val id: String, val name: String, val available: Boolean)
+
+/** The group or node a Global pick pins: [kind] is `group` or `node`. */
+@Serializable
+internal data class HonkModePin(val kind: String, val id: String)
+
+@Serializable
+private class SetModeDto(val mode: String, val target: HonkModePin?)
 
 /** `GET /x-honk/runtime/usage`: bytes per UTC hour or per local day, oldest first. */
 @Serializable

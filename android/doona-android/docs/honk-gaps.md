@@ -8,7 +8,6 @@ Keep the control or field in place until the client can populate it. Each row li
 
 | ID | Sites | Current behavior and wiring condition |
 | --- | --- | --- |
-| native-mode | `feature/activity/ActivityRoute.kt` `feature/activity/RvActivityHeader.kt` `feature/policies/PoliciesViewModel.kt` | Activity displays the mode without a setter; Policies uses the engine setter. Switch both to native reads and writes when honk enables `/x-honk/runtime/mode`, currently gated with 404. |
 
 ## Approved scope
 
@@ -26,7 +25,6 @@ The owner approved these capabilities. A proposed route or payload below is not 
 
 | ID | Sites | Current behavior and wiring condition |
 | --- | --- | --- |
-| rule-bytes | `feature/activity/ActivityModel.kt` `feature/activity/RvActivityOutbound.kt` `feature/policies/HonkRuleText.kt` `feature/policies/RvPolicyParts.kt` | Activity and Policies have no per-rule byte totals. Populate them from rule counters, not the session totals. |
 | traffic-1h | `feature/traffic/RvTrafficModel.kt` `feature/traffic/RvTrafficScreen.kt` `feature/traffic/TrafficModel.kt` | Longer ranges and peaks use only the available samples. They need history or peak measurements covering the requested interval. |
 | score-evidence | `feature/nodes/ui/RvScoreCard.kt` `feature/policies/RvGroupPage.kt` `feature/stats/StatsMapping.kt` `feature/stats/RvStatsScoreCard.kt` | Show the live TCP and UDP choices. The proposed `runtime.score` trial counters and per-member coverage describe comparisons and outcomes that the winners alone cannot supply. |
 
@@ -38,7 +36,6 @@ These rows record client behavior and wiring conditions, not approved API change
 | --- | --- | --- |
 | node-history | `designsystem/rv/RvLatency.kt` `feature/model/HonkNodes.kt` `feature/nodes/RvNodeDetail.kt` `feature/nodes/RvNodesPage.kt` `feature/nodes/ui/RvNodeChips.kt` `feature/policies/RvPolicyScreen.kt` | Latest latency and its moving average can give a delta, not a sequence of samples. Stability ranking and history need per-node measurements over time. |
 | node-order | `feature/policies/PoliciesViewModel.kt` | Policies keeps its own display order. Use a native order if honk supplies one. |
-| group-current-node | `feature/policies/RvPolicyParts.kt` | Show the selected leaf node and latency when available. Missing selection or health is not zero latency. |
 | group-create | `feature/policies/RvGroupEditPage.kt` | The new-group form cannot commit its policy, members and outbounds. Enable Create when the client can write and validate the new group. |
 | group-edit | `feature/policies/RvGroupEditPage.kt` | Existing group names and membership are edited in source. Enable inline edits with a supported writer; warn before replacing dynamic membership with fixed IDs. |
 | sub-format-ua | `feature/subscriptions/RvSubDetail.kt` `feature/subscriptions/SubscriptionMapping.kt` | The format is unknown; the client reads the User-Agent from source. Proposed provider fields: `format` and nullable `user_agent`. Do not guess the format from the URL. |

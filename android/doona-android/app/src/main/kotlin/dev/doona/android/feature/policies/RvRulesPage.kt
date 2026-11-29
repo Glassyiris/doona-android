@@ -116,8 +116,11 @@ internal fun RvRulesPage(
         },
         bottomAction = { BottomAction(pending.size, editing, routes, applying) },
     ) { titleBlock ->
-        val order: (@Composable ColumnScope.() -> Unit)? = if (!editing && banner == null) ({ RvCaption(stringResource(R.string.rv_policy_rules_order)) }) else null
-        RvPageHeader(title, titleBlock, insets, caption = order)
+        val captions: @Composable ColumnScope.() -> Unit = {
+            RvCaption(stringResource(R.string.rv_policy_rules_order))
+            RvCaption(stringResource(R.string.rv_rule_bytes_since))
+        }
+        RvPageHeader(title, titleBlock, insets, caption = captions.takeIf { !editing && banner == null })
         RvGutter(banner = banner) {
             if (banner != null && rules.isEmpty()) return@RvGutter
             RvSkeletonCards(loading, { RulesSkeleton() }) {

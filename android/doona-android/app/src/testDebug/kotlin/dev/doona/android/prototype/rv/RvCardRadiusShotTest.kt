@@ -88,6 +88,6 @@ class RvCardRadiusShotTest {
         val RADIUS_24 = 24.dp
 
         /** The window `RvPolicyShotTest` holds 策略 in 規則 in, so the radius 20 shot is its golden. */
-        const val WHOLE_RULE = "+h1990dp"
+        const val WHOLE_RULE = "+h2014dp"
     }
 }

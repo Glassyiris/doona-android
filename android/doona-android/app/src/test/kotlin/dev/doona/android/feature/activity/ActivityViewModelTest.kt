@@ -1,7 +1,6 @@
 package dev.doona.android.feature.activity
 
 import dev.doona.android.engine.Engine
-import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.Mode
 import dev.doona.android.engine.Status
@@ -44,16 +43,22 @@ class ActivityViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    /** Counts what 活動 must not do on its own (connect); [failMode] fails every later mode switch. */
+    /** Counts what 活動 must not do on its own (connect). */
     private class Recording(private val fake: Engine = FakeEngine(status = Status.Running(sinceEpochMs = 0), mode = Mode.Rule)) : Engine by fake {
         var connects = 0
-        var failMode: ErrorCode? = null
 
         override fun connect() {
             connects++
         }
+    }
 
-        override suspend fun setMode(mode: Mode): Result<Unit> = failMode?.let { Result.failure(EngineException(it)) } ?: fake.setMode(mode)
+    /** honk answering a mode write with [mode], or refusing it with 503 when [mode] is null. */
+    private fun FakeHonk.modeWrites(mode: String?) = apply {
+        if (mode == null) {
+            on("PUT", HonkFixtures.MODE_PATH, 503, HonkExamples.UNAVAILABLE)
+        } else {
+            on("PUT", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rule").replace("\"rule\"", "\"$mode\""))
+        }
     }
 
     /** The ViewModel with its profile read, followed while collected as the page does (`WhileSubscribed`). */
@@ -108,9 +113,10 @@ class ActivityViewModelTest {
     @Test
     fun `活動 never connects, whatever it is asked`() = runTest {
         val engine = Recording()
-        val vm = shown(engine = engine)
+        val honk = ActivityHonkFixtures.sample().modeWrites("direct")
+        val vm = shown(honk, engine = engine)
         listOf(ActivityAction.SetMode(Mode.Direct), ActivityAction.TestLatency, ActivityAction.Retry, ActivityAction.Disconnect).forEach(vm::onAction)
-        engine.failMode = ErrorCode.Busy
+        honk.modeWrites(null)
         vm.onAction(ActivityAction.SetMode(Mode.Global))
         vm.onAction(ActivityAction.Retry)
         assertEquals(0, engine.connects)
@@ -125,21 +131,21 @@ class ActivityViewModelTest {
 
     @Test
     fun `direct mode shows no active node`() = runTest {
-        val vm = shown()
+        val vm = shown(ActivityHonkFixtures.sample().modeWrites("direct"))
         vm.onAction(ActivityAction.SetMode(Mode.Direct))
         assertEquals(RvRouteMode.Direct, vm.ui.value.state.mode)
         assertNull(vm.ui.value.state.node)
     }
 
     @Test
-    fun `the bytes per outbound are read every five seconds and the traffic every second, only while the page is shown`() = runTest {
+    fun `the rules' bytes are read every five seconds and the traffic every second, only while the page is shown`() = runTest {
         val honk = ActivityHonkFixtures.sample()
         val work = UnconfinedTestDispatcher(testScheduler)
         val engine = FakeEngine(status = Status.Running(0), mode = Mode.Rule)
         val vm = ActivityViewModel(engine, honk, MutableStateFlow(false), work, { NOW }, { ZoneOffset.UTC }, io = StandardTestDispatcher(testScheduler))
         val shown = backgroundScope.launch(work) { vm.ui.collect {} }
         advanceTimeBy(ActivityViewModel.USAGE_MS * 3 + 1)
-        assertEquals(4, honk.reads(HonkExamples.OUTBOUNDS_PATH))
+        assertEquals(4, honk.reads(RULES))
         assertEquals(16, honk.reads(HonkExamples.RUNTIME_PATH))
         shown.cancel()
         // WhileSubscribed keeps the upstream five seconds after the last collector leaves.
@@ -150,12 +156,12 @@ class ActivityViewModelTest {
     }
 
     @Test
-    fun `the profile is read once per load, not on each outbound read`() = runTest {
+    fun `the profile is read once per load, not on each read of the rules' bytes`() = runTest {
         val honk = ActivityHonkFixtures.sample()
         shown(honk)
         advanceTimeBy(ActivityViewModel.USAGE_MS * 3 + 1)
-        assertEquals(1, honk.reads("/api/v1/rules"))
         assertEquals(1, honk.reads("/api/v1/nodes"))
+        assertEquals(1, honk.reads(HonkFixtures.MODE_PATH))
     }
 
     @Test
@@ -164,7 +170,7 @@ class ActivityViewModelTest {
         val vm = shown(honk)
         val nodes = vm.ui.value.nodes
         honk.on("GET", "/api/v1/nodes", 503, HonkExamples.UNAVAILABLE)
-        honk.on("GET", HonkExamples.OUTBOUNDS_PATH, 503, HonkExamples.UNAVAILABLE)
+        honk.on("GET", RULES, 503, HonkExamples.UNAVAILABLE)
         vm.load()
         advanceTimeBy(ActivityViewModel.USAGE_MS + 1)
         assertEquals(nodes, vm.ui.value.nodes)
@@ -188,12 +194,12 @@ class ActivityViewModelTest {
 
     @Test
     fun `a failed mode switch shows its banner until a retry succeeds`() = runTest {
-        val engine = Recording()
-        val vm = shown(engine = engine)
-        engine.failMode = ErrorCode.Busy
+        val honk = ActivityHonkFixtures.sample().modeWrites(null)
+        val vm = shown(honk)
         vm.onAction(ActivityAction.SetMode(Mode.Direct))
         assertEquals(RvActivityFailure(RvActivityAttempt.SwitchMode, ErrorCode.Busy, ActivityAction.SetMode(Mode.Direct)), vm.ui.value.failure)
-        engine.failMode = null
+        assertEquals(RvRouteMode.Rule, vm.ui.value.state.mode)
+        honk.modeWrites("direct")
         vm.onAction(ActivityAction.Retry)
         assertNull(vm.ui.value.failure)
         assertEquals(RvRouteMode.Direct, vm.ui.value.state.mode)
@@ -213,7 +219,7 @@ class ActivityViewModelTest {
         advanceTimeBy(8 * 1_000L + 1)
         assertNull(vm.ui.value.failure)
         assertEquals(8, honk.calls.count { it.method == "POST" } - probes)
-        assertEquals(3, honk.reads("/api/v1/rules"))
+        assertEquals(3, honk.reads("/api/v1/nodes"))
     }
 
     @Test
@@ -239,3 +245,5 @@ class ActivityViewModelTest {
         const val NOW = 12L * 3_600_000
     }
 }
+
+private const val RULES = "/api/v1/rules"

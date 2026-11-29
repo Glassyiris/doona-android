@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.FailureReason
-import dev.doona.android.engine.Mode
 import dev.doona.android.engine.Status
 import dev.doona.android.engine.fake.FakeEngine
 import dev.doona.android.engine.fake.rvSampleEngine
@@ -17,6 +16,7 @@ import dev.doona.android.honk.ActivityHonkFixtures.empty
 import dev.doona.android.honk.ActivityHonkFixtures.idle
 import dev.doona.android.honk.ActivityHonkFixtures.refusingProbes
 import dev.doona.android.honk.FakeHonk
+import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.prototype.rv.RV_EN
 import dev.doona.android.prototype.rv.RV_FS200
 import dev.doona.android.prototype.rv.RvActivityScreenSample
@@ -32,7 +32,6 @@ import dev.doona.android.testing.drawFully
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -100,9 +99,9 @@ class ActivityRvShotTest {
 
     @Test fun idleDark() = shot("activity-idle", dark = true) { stop(Status.Stopped) }
 
-    @Test fun globalLight() = shot("activity-global") { runBlocking { setMode(Mode.Global) } }
+    @Test fun globalLight() = shot("activity-global", honk = { on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rv-sample-global")) })
 
-    @Test fun globalDark() = shot("activity-global", dark = true) { runBlocking { setMode(Mode.Global) } }
+    @Test fun globalDark() = shot("activity-global", dark = true, honk = { on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rv-sample-global")) })
 
     /** Before the engine is ready the page waits under its skeleton, disconnected as `proto-rv-activity-loading-*` is. */
     @Test fun loadingLight() = shot("activity-loading") { loading() }
@@ -194,11 +193,11 @@ class ActivityRvShotTest {
         const val PERCENT = 100
 
         /** Screens as tall as the whole 活動 page, as the prototype's `activity-full` captures use. */
-        const val FULL_PAGE = "+h1951dp"
+        const val FULL_PAGE = "+h1952dp"
         const val FULL_PAGE_FS200 = "+h3118dp"
 
         /** [RV_EN] as tall as the English page, whose longer words wrap to more lines than the Chinese ones. */
-        const val FULL_PAGE_EN = "en-w412dp-h2049dp-notnight-xhdpi"
+        const val FULL_PAGE_EN = "en-w412dp-h2093dp-notnight-xhdpi"
         val SHOTS: String = System.getProperty("doona.shots") ?: "src/test/screenshots"
     }
 }

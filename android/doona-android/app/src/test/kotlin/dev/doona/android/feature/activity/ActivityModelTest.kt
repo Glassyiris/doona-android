@@ -16,10 +16,8 @@ import dev.doona.android.honk.Group
 import dev.doona.android.honk.GroupRuntime
 import dev.doona.android.honk.GroupSelection
 import dev.doona.android.honk.GroupSelections
-import dev.doona.android.honk.HonkExamples
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeRouting
-import dev.doona.android.honk.NativeRuntime
 import dev.doona.android.honk.Provider
 import dev.doona.android.honk.ProviderKind
 import dev.doona.android.honk.ProviderStatus
@@ -36,11 +34,11 @@ import org.junit.Test
 class ActivityModelTest {
     private val honk = ActivityHonkFixtures.sample()
     private val profile = profile(honk)
-    private val outbounds = NativeRuntime(honk).outbounds()
+    private val rules = NativeRouting(honk).rules().rules
 
     private fun profile(honk: FakeHonk) = readHonkProfile(NativeCatalog(honk), NativeRouting(honk))
 
-    private fun data(profile: HonkProfile? = this.profile, mode: Mode = Mode.Rule) = ActivityData(profile, mode, outbounds, nowEpochMs = 1_000, nowHour = 13.5f)
+    private fun data(profile: HonkProfile? = this.profile, mode: Mode = Mode.Rule) = ActivityData(profile, mode, rules, nowEpochMs = 1_000, nowHour = 13.5f)
 
     private fun map(data: ActivityData) = activityCatalog(data, honkActivityNodes(data.profile, CoreNodePlaces))
 
@@ -94,17 +92,6 @@ class ActivityModelTest {
     }
 
     @Test
-    fun outboundOrderDistinguishesOneByteAboveTheUnsignedRange() {
-        val max = ULong.MAX_VALUE.toString()
-        val body = HonkExamples.fixture("runtime/outbounds-sample.json")
-            .replace("17627595", max).replace("164722405", "9223372036854775808")
-            .replace("115656745", max).replace("1080763255", "9223372036854775809")
-        honk.on("GET", HonkExamples.OUTBOUNDS_PATH, 200, body)
-        val mapped = map(ActivityData(profile, Mode.Rule, NativeRuntime(honk).outbounds(), 0, 0f))
-        assertEquals(listOf("Streaming", "AI"), mapped.rules!!.take(2).map { it.label })
-    }
-
-    @Test
     fun `direct uses no node, while the cards still know the main group's choice`() {
         val mapped = map(data(mode = Mode.Direct))
         assertNull(mapped.node)
@@ -123,12 +110,12 @@ class ActivityModelTest {
     }
 
     @Test
-    fun `rule rows follow honk's bytes per group and direct, the most first, without the main group and block, and carry no bytes`() {
+    fun `rule rows sum the bytes of the rules sending to each group and direct, the most first, without the main group and block`() {
         assertEquals(
             listOf(
-                RvActivityRule("Streaming", "g-Streaming", "n-0001c21100000000", null, null),
-                RvActivityRule(null, null, null, null, null),
-                RvActivityRule("AI", "g-AI", "n-00019bac00000000", null, null),
+                RvActivityRule("Streaming", "g-Streaming", "n-0001c21100000000", 1_196_420_000, null),
+                RvActivityRule(null, null, null, 769_273_359, null),
+                RvActivityRule("AI", "g-AI", "n-00019bac00000000", 182_350_000, null),
             ),
             map(data()).rules,
         )

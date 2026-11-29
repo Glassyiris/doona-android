@@ -18,6 +18,7 @@
     <string name="rv_template_cn_direct_line">中國大陸網站直接連線</string>
     <string name="rv_policy_rules">分流規則</string>
     <string name="rv_policy_rules_order">由上而下比對，第一條符合的規則生效</string>
+    <string name="rv_rule_bytes_since">流量自生效組態套用時起算</string>
     <plurals name="rv_policy_see_all_rules">
         <item quantity="other">檢視全部 %1$d 條</item>
     </plurals>
