@@ -115,7 +115,7 @@ internal fun RvSubscriptionsCard(subscriptions: List<RvSubscription>, nowEpochMs
     RvCard {
         RvCardHeader(stringResource(R.string.rv_subscriptions), onOpen)
         Row(Modifier.padding(horizontal = RvSpace.rowPadding), verticalAlignment = Alignment.Bottom) {
-            val left = format.bytes(if (subscriptions.all { it.leftBytes != null }) subscriptions.sumOf { checkNotNull(it.leftBytes) } else null).figure()
+            val left = format.bytes(subscriptions.mapNotNull { it.leftBytes }.takeIf { it.size == subscriptions.size }?.sumOf { it }).figure()
             RvFigureText(left, Rv.type.cardValue, Rv.type.cardUnit, Modifier.alignByBaseline())
             Spacer(Modifier.width(RvSpace.tight * 2))
             RvText(stringResource(R.string.rv_remaining), Rv.type.cardUnit, Modifier.alignByBaseline(), color = Rv.colors.textSecondary)

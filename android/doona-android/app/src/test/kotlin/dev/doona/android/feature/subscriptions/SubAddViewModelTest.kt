@@ -162,7 +162,7 @@ class SubAddViewModelTest {
     }
 
     @Test
-    fun `retry recreates only after a missing provider or a changed request`() = runTest {
+    fun `retry recreates only after a missing provider or a changed request, which removes the kept one`() = runTest {
         val imports = imports()
         val request = ImportRequest(LINK, null, null)
         honk.on("POST", "/api/v1/providers/s9/refresh", 503, HonkFixtures.body("errors/temporarily-unavailable"))
@@ -177,9 +177,11 @@ class SubAddViewModelTest {
         honk.on("GET", "/api/v1/providers/s9", 404, """{"error":{"code":"resource_not_found","message":"Provider was not found."},"request_id":"r1"}""")
         submit(request.copy())
         assertEquals(2, adds().size)
+        honk.on("DELETE", "/api/v1/providers/s9", 200, HonkFixtures.body("providers/deleted"))
         submit(request.copy(name = "Other"))
         assertEquals(3, adds().size)
         assertEquals("Other", sent("name"))
+        assertEquals("the provider kept for the old request is removed before the add", listOf("DELETE", "POST"), honk.calls.takeLast(3).take(2).map { it.method })
     }
 
     @Test

@@ -52,7 +52,8 @@ internal data class ImportState(
  * that is left during a slow import must neither lose it nor let the page it returns to start a second one that also
  * commits. The import adds a provider to honk on [io] and runs in [scope], which outlives every page. honk requires a
  * name, so a request with none is named by its link's host; a name already in use fails with
- * [ErrorCode.DuplicateProviderName]. Creating the provider commits it; a failed first fetch retries that provider.
+ * [ErrorCode.DuplicateProviderName]. Creating the provider commits it; a failed first fetch retries that provider, and an
+ * import with a changed request removes it before adding the new one.
  */
 internal class SubscriptionImports(
     private val api: NativeApi,
@@ -65,10 +66,10 @@ internal class SubscriptionImports(
 
     /** Starts importing [request] and returns its id, or does nothing and returns null while an import is running. */
     fun start(request: ImportRequest): Long? {
-        val id = claim(request) ?: return null
+        val (id, stale) = claim(request) ?: return null
         scope.launch {
             val result = try {
-                Result.success(add(request))
+                Result.success(add(request, stale))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -81,11 +82,18 @@ internal class SubscriptionImports(
         return id
     }
 
-    private suspend fun add(request: ImportRequest): Provider {
+    private suspend fun add(request: ImportRequest, stale: String?): Provider {
         if (onLocalNetwork(request.url) && !localNetwork.allowed()) throw EngineException(ErrorCode.LocalNetwork)
         // honk-gap:local-network
         return withContext(io) {
             val catalog = NativeCatalog(api)
+            if (stale != null) {
+                try {
+                    catalog.removeProvider(stale)
+                } catch (error: EngineException) {
+                    if (error.code != ErrorCode.NotFound) throw error
+                }
+            }
             // A provider kept from a failed first fetch is fetched again, unless honk no longer has it.
             val kept = current.value.providerId?.let { id ->
                 try {
@@ -100,13 +108,15 @@ internal class SubscriptionImports(
         }
     }
 
-    private fun claim(request: ImportRequest): Long? {
+    /** The new import's id and the provider a failed import with another request left in honk, or null while one runs. */
+    private fun claim(request: ImportRequest): Pair<Long, String?>? {
         while (true) {
             val seen = current.value
             if (seen.busy) return null
             val id = seen.lastId + 1
-            val retryId = seen.providerId.takeIf { seen.error != null && seen.request == request }
-            if (current.compareAndSet(seen, ImportState(busy = true, lastId = id, request = request, providerId = retryId))) return id
+            val kept = seen.providerId.takeIf { seen.error != null }
+            val retryId = kept.takeIf { seen.request == request }
+            if (current.compareAndSet(seen, ImportState(busy = true, lastId = id, request = request, providerId = retryId))) return id to kept.takeIf { retryId == null }
         }
     }
 }

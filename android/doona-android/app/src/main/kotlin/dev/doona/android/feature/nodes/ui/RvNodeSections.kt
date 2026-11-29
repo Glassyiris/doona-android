@@ -28,6 +28,7 @@ import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalRvUpdating
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
+import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvConfirmSheet
 import dev.doona.android.designsystem.rv.RvEndMark
@@ -203,16 +204,17 @@ internal fun RvNodePickRow(
 ) {
     val inUse = stringResource(R.string.rv_nodes_in_use)
     val details = stringResource(R.string.rv_nodes_details)
-    // A node no member of the main group carries cannot be picked: a tap opens it.
-    val pick = if (pickInMenu && !LocalRvRowActions.current.canPick(node.id)) onDetail else onPick
+    // A node no member of the main group carries cannot be picked: its row is faded and a tap picks nothing.
+    val canPick = !pickInMenu || LocalRvRowActions.current.canPick(node.id)
+    val fade = if (canPick) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }
     // Each row is a layer of its own: a row composed after the others records itself, not the whole card again.
     RvMenuAnchor(rvNodeMenu(node, current, onPick.takeIf { pickInMenu }, onDetail), Modifier.graphicsLayer {}) { menu, actions ->
         RvRow(
             { if (mark != null) mark(current) else RvNodeDisc(node, RvNodesSize.rowFlag, Modifier.rvSharedFlag(node.id), current = current) },
             title,
             rvNodeLine(lead, node.protocol, label),
-            (if (current) Modifier.semantics { stateDescription = inUse } else Modifier).then(actions),
-            onClick = { pick(node.id) },
+            fade.then(if (current) Modifier.semantics { stateDescription = inUse } else Modifier).then(actions),
+            onClick = { if (canPick) onPick(node.id) },
             onLongClick = menu ?: { onDetail(node.id) },
             titleKeepWords = false,
         ) { RvNodeTrailing(node, order, details, onDetail) }
