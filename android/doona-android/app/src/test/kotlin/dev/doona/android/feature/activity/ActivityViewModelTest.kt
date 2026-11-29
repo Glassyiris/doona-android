@@ -130,6 +130,19 @@ class ActivityViewModelTest {
     }
 
     @Test
+    fun `with no mode from honk the page shows none, not the engine's, and offers no switch`() = runTest {
+        val honk = ActivityHonkFixtures.sample().apply { on("GET", HonkFixtures.MODE_PATH, 503, HonkExamples.UNAVAILABLE) }
+        val vm = shown(honk, Recording(FakeEngine(status = Status.Running(sinceEpochMs = 0), mode = Mode.Global)))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.modeWritable.collect {} }
+        val ui = vm.ui.value
+        assertNull(ui.state.mode)
+        assertNull(ui.state.node)
+        assertFalse(vm.modeWritable.value)
+        assertTrue(checkNotNull(ui.state.downRate) > 0u)
+        assertEquals(listOf("Streaming", null, "AI"), ui.rules!!.map { it.label })
+    }
+
+    @Test
     fun `direct mode shows no active node`() = runTest {
         val vm = shown(ActivityHonkFixtures.sample().modeWrites("direct"))
         vm.onAction(ActivityAction.SetMode(Mode.Direct))

@@ -16,6 +16,7 @@ import dev.doona.android.honk.ActivityHonkFixtures.empty
 import dev.doona.android.honk.ActivityHonkFixtures.idle
 import dev.doona.android.honk.ActivityHonkFixtures.refusingProbes
 import dev.doona.android.honk.FakeHonk
+import dev.doona.android.honk.HonkExamples
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.prototype.rv.RV_EN
 import dev.doona.android.prototype.rv.RV_FS200
@@ -102,6 +103,9 @@ class ActivityRvShotTest {
     @Test fun globalLight() = shot("activity-global", honk = { on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rv-sample-global")) })
 
     @Test fun globalDark() = shot("activity-global", dark = true, honk = { on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rv-sample-global")) })
+
+    /** honk publishes no mode: 「—」 for the mode and the main node, the page laid out as in 規則 (w-mode). */
+    @Test fun noModeLight() = shot("activity-no-mode", honk = { on("GET", HonkFixtures.MODE_PATH, 503, HonkExamples.UNAVAILABLE) })
 
     /** Before the engine is ready the page waits under its skeleton, disconnected as `proto-rv-activity-loading-*` is. */
     @Test fun loadingLight() = shot("activity-loading") { loading() }

@@ -71,7 +71,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 /** [state] without the second's rates, which only the hero's figures read, from [ticking]. */
 @Composable
-internal fun Header(state: RvActivityState, ticking: State<RvActivityState>, mode: RvRouteMode, motion: HeaderMotion, insets: WindowInsets, hero: HeroLook, node: (String) -> RvNode?, actions: @Composable () -> Unit) {
+internal fun Header(state: RvActivityState, ticking: State<RvActivityState>, mode: RvRouteMode?, motion: HeaderMotion, insets: WindowInsets, hero: HeroLook, node: (String) -> RvNode?, actions: @Composable () -> Unit) {
     val running = state.status is Status.Running || state.status is Status.Starting
     // Direct traffic uses no node, so the map marks no place; a node marks its city, or its country's centroid.
     val spot = state.node?.takeIf { mode != RvRouteMode.Direct }?.let { node(it.id)?.spot }
@@ -102,7 +102,7 @@ internal fun Header(state: RvActivityState, ticking: State<RvActivityState>, mod
  * views on [RvHeroPages]). The dots take [RvSize.touch] of the gap, so the actions stay where they are.
  */
 @Composable
-private fun HeroBlock(state: RvActivityState, ticking: State<RvActivityState>, mode: RvRouteMode, hero: HeroLook, placed: Modifier, pushed: Modifier?) {
+private fun HeroBlock(state: RvActivityState, ticking: State<RvActivityState>, mode: RvRouteMode?, hero: HeroLook, placed: Modifier, pushed: Modifier?) {
     val moved = pushed ?: Modifier
     if (hero.swipe == RvHeroSwipe.Off) {
         HeroFigure(ticking, mode, placed.then(moved), hero.loading)
@@ -124,16 +124,16 @@ private fun HeroBlock(state: RvActivityState, ticking: State<RvActivityState>, m
  * skeleton.
  */
 @Composable
-private fun HeroFigure(ticking: State<RvActivityState>, mode: RvRouteMode, modifier: Modifier, loading: Boolean) {
+private fun HeroFigure(ticking: State<RvActivityState>, mode: RvRouteMode?, modifier: Modifier, loading: Boolean) {
     RvSkeletonFade(loading, { RvSkeletonHero() }, modifier) { HeroLines(ticking, mode) }
 }
 
 @Composable
-private fun HeroLines(ticking: State<RvActivityState>, mode: RvRouteMode) {
+private fun HeroLines(ticking: State<RvActivityState>, mode: RvRouteMode?) {
     val state = ticking.value
     // As wide as the page, so a rate line's centred place in it changes with the line's width and the line glides there.
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        RvFadeThrough(stringResource(state.status.label) + SEPARATOR + stringResource(mode.label), "caption", alignment = Alignment.TopCenter) { RvText(it, Rv.type.caption) }
+        RvFadeThrough(stringResource(state.status.label) + SEPARATOR + modeText(mode), "caption", alignment = Alignment.TopCenter) { RvText(it, Rv.type.caption) }
         Spacer(Modifier.height(RvSpace.tight))
         val down = rvGlidingRate(state.liveRate(state.downRate), state.status)
         val spoken = stringResource(R.string.rv_a11y_download, down.toString())
@@ -151,7 +151,7 @@ private fun HeroLines(ticking: State<RvActivityState>, mode: RvRouteMode) {
  * so it shows dashes. A node switch cross-fades, as the outbound card's row does.
  */
 @Composable
-private fun MainNodeFigure(state: RvActivityState, mode: RvRouteMode, nodes: List<RvNode>) {
+private fun MainNodeFigure(state: RvActivityState, mode: RvRouteMode?, nodes: List<RvNode>) {
     Crossfade(state.node?.takeIf { mode != RvRouteMode.Direct }, animationSpec = Rv.motion.tween(RvMotion.FADE_MS), label = "hero node") { node ->
         val listed = node?.let { at -> nodes.firstOrNull { it.id == at.id } }
         val latency = node?.latencyMs?.takeUnless { node.failed }
