@@ -385,7 +385,8 @@ internal fun ConfigRevisionRoute(viewModel: ConfigRevisionViewModel, onBack: () 
                 rename = tried
             }
         }
-    val restore = if (view.revision.rev == view.headRev) null else viewModel::restore
+    // Nothing to restore once its content is known to match the head; an unknown diff ([files] null) keeps 還原.
+    val restore = if (view.files?.isEmpty() == true) null else viewModel::restore
     RvConfigRevisionPage(
         view.revision,
         view.files,
