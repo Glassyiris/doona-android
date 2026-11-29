@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.doona.android.R
+import dev.doona.android.app.localNetwork
 import dev.doona.android.app.nativeApi
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.designsystem.rv.RvNotice
@@ -34,7 +35,7 @@ import dev.doona.android.honk.HonkGroupPolicy
  */
 @Composable
 internal fun PoliciesRoute(engine: Engine, onOpenGroup: (String, RvGroupContent?) -> Unit, onOpenSubscriptions: () -> Unit, routes: RvPolicyRoutes = RvPolicyRoutes()) {
-    val viewModel: PoliciesViewModel = viewModel(factory = PoliciesViewModel.factory(engine, nativeApi()))
+    val viewModel: PoliciesViewModel = viewModel(factory = PoliciesViewModel.factory(engine, nativeApi(), localNetwork()))
     PoliciesRoute(viewModel, onOpenGroup, onOpenSubscriptions, routes)
 }
 

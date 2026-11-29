@@ -6,10 +6,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.feature.errorCode
+import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
 import dev.doona.android.feature.model.byLeaf
 import dev.doona.android.feature.policies.memberFor
+import dev.doona.android.feature.subscriptions.refreshAsking
 import dev.doona.android.honk.Group
 import dev.doona.android.honk.HealthObservation
 import dev.doona.android.honk.NativeApi
@@ -45,6 +47,7 @@ class NodesViewModel internal constructor(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val places: NodePlaces = CoreNodePlaces,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val localNetwork: LocalNetworkAccess = LocalNetworkAccess { true },
 ) : ViewModel() {
     private val catalog = NativeCatalog(api)
     private val probes = NativeProbes(api)
@@ -160,7 +163,7 @@ class NodesViewModel internal constructor(
         updating.update { it + id }
         viewModelScope.launch {
             try {
-                if (attempt(NodesAction.Update, subscriptionName(id), providerId = id) { withContext(io) { catalog.refreshProvider(id) } }) load()
+                if (attempt(NodesAction.Update, subscriptionName(id), providerId = id) { withContext(io) { catalog.refreshAsking(id, localNetwork) } }) load()
             } finally {
                 updating.update { it - id }
             }
@@ -216,8 +219,8 @@ class NodesViewModel internal constructor(
     companion object {
         private const val STOP_MS = 5_000L
 
-        internal fun factory(api: NativeApi): ViewModelProvider.Factory = viewModelFactory {
-            initializer { NodesViewModel(api) }
+        internal fun factory(api: NativeApi, localNetwork: LocalNetworkAccess): ViewModelProvider.Factory = viewModelFactory {
+            initializer { NodesViewModel(api, localNetwork = localNetwork) }
         }
     }
 }

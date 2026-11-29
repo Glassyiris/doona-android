@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.doona.android.app.localNetwork
 import dev.doona.android.app.nativeApi
 
 /**
@@ -14,7 +15,7 @@ import dev.doona.android.app.nativeApi
  */
 @Composable
 fun StatsRoute(onBack: () -> Unit, onOpenReport: () -> Unit) {
-    val viewModel = viewModel<StatsViewModel>(factory = StatsViewModel.factory(nativeApi()))
+    val viewModel = viewModel<StatsViewModel>(factory = StatsViewModel.factory(nativeApi(), localNetwork()))
     LifecycleStartEffect(viewModel) {
         viewModel.load()
         onStopOrDispose {}

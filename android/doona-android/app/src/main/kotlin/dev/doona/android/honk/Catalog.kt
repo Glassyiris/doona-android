@@ -24,7 +24,12 @@ internal class Provider(
     val traffic: ProviderTraffic?,
     val status: ProviderStatus,
     @SerialName("last_error") val lastError: SafeError?,
+    val download: ProviderDownload? = null,
 )
+
+/** The route a subscription's fetches take: `routing`, `group` or `direct`; null for file and inline providers. */
+@Serializable
+internal class ProviderDownload(val route: String)
 
 @Serializable
 internal enum class ProviderKind {

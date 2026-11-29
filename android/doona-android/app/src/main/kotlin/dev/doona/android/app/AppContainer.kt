@@ -173,3 +173,7 @@ class AppContainer(
 /** [AppContainer.nativeApi] for a page: the one instance, from the application. */
 @Composable
 internal fun nativeApi(): NativeApi = (LocalContext.current.applicationContext as DoonaApplication).container.nativeApi
+
+/** [AppContainer.localNetwork] for a page. */
+@Composable
+internal fun localNetwork(): LocalNetworkAccess = (LocalContext.current.applicationContext as DoonaApplication).container.localNetwork

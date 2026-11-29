@@ -122,6 +122,20 @@ internal fun rememberSubscriptionImports(api: NativeApi): SubscriptionImports {
 }
 
 /**
+ * Refreshes provider [id]. Unless access is allowed, the provider is read again first for the route honk fetches it by
+ * now: fetched straight from an address on the local network, it waits for access, and a refusal fails with
+ * [ErrorCode.LocalNetwork] before honk is asked. Blocking: run it on `Dispatchers.IO`.
+ */
+internal suspend fun NativeCatalog.refreshAsking(id: String, localNetwork: LocalNetworkAccess): Provider {
+    if (!localNetwork.isAllowed()) {
+        val provider = provider(id)
+        // honk-gap:local-network: a name, or a route through a group, is honk's to dial, and honk reports no refusal.
+        if (provider.download?.route == "direct" && onLocalNetwork(provider.urlRedacted.orEmpty()) && !localNetwork.allowed()) throw EngineException(ErrorCode.LocalNetwork)
+    }
+    return refreshProvider(id)
+}
+
+/**
  * Whether [url]'s host is an address Android counts as on the local network, as the core judged the addresses it
  * dialled: private, link-local, shared (100.64.0.0/10), multicast or broadcast IPv4; unique local, link-local or
  * multicast IPv6. Only an address literal is judged; a name is honk's to look up.

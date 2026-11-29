@@ -10,10 +10,12 @@ import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.Mode
 import dev.doona.android.feature.errorCode
+import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
 import dev.doona.android.feature.model.RvPolicyState
 import dev.doona.android.feature.model.RvRuleMatch
+import dev.doona.android.feature.subscriptions.refreshAsking
 import dev.doona.android.honk.HonkConfig
 import dev.doona.android.honk.HonkDnsRules
 import dev.doona.android.honk.NativeApi
@@ -49,6 +51,7 @@ internal class PoliciesViewModel(
     private val clock: () -> Long = System::currentTimeMillis,
     private val places: NodePlaces = CoreNodePlaces,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val localNetwork: LocalNetworkAccess = LocalNetworkAccess { true },
 ) : ViewModel() {
     /** The node order, which honk does not have. */
     private val local = MutableStateFlow(RvPolicyState())
@@ -123,7 +126,7 @@ internal class PoliciesViewModel(
             for (id in ids) {
                 currentCoroutineContext().ensureActive()
                 try {
-                    catalog.refreshProvider(id)
+                    catalog.refreshAsking(id, localNetwork)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -183,8 +186,8 @@ internal class PoliciesViewModel(
     private fun current() = policiesUiState(engine.catalog.value?.mode, read.value, local.value, failure.value)
 
     companion object {
-        fun factory(engine: Engine, api: NativeApi): ViewModelProvider.Factory = viewModelFactory {
-            initializer { PoliciesViewModel(engine, api) }
+        fun factory(engine: Engine, api: NativeApi, localNetwork: LocalNetworkAccess): ViewModelProvider.Factory = viewModelFactory {
+            initializer { PoliciesViewModel(engine, api, localNetwork = localNetwork) }
         }
     }
 }

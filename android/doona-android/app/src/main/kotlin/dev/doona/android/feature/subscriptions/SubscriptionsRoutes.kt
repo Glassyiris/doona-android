@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.R
+import dev.doona.android.app.localNetwork
 import dev.doona.android.app.nativeApi
 import dev.doona.android.designsystem.rv.LocalRvUpdating
 import dev.doona.android.feature.nodes.ui.LocalRvRowActions
@@ -36,7 +37,7 @@ internal fun SubscriptionsRoute(
     onOpenNode: (String) -> Unit = {},
     onViewGroups: () -> Unit = {},
     clock: () -> Long = System::currentTimeMillis,
-    viewModel: SubscriptionsViewModel = nativeApi().let { api -> viewModel(factory = viewModelFactory { initializer { SubscriptionsViewModel(api, clock) } }) },
+    viewModel: SubscriptionsViewModel = localNetwork().let { net -> nativeApi().let { api -> viewModel(factory = viewModelFactory { initializer { SubscriptionsViewModel(api, clock, localNetwork = net) } }) } },
     nodes: AddNodeViewModel = nativeApi().let { api ->
         val clipboard = LocalContext.current.applicationContext.getSystemService(ClipboardManager::class.java)
         viewModel(factory = viewModelFactory { initializer { AddNodeViewModel(api, AndroidClipboardLinks(clipboard)) } })
@@ -124,10 +125,10 @@ internal fun SubAddRoute(
 internal fun SubDetailRoute(
     id: String,
     onBack: () -> Unit,
-    viewModel: SubDetailViewModel = nativeApi().let { api -> viewModel(factory = viewModelFactory { initializer { SubDetailViewModel(api, id) } }) },
+    viewModel: SubDetailViewModel = localNetwork().let { net -> nativeApi().let { api -> viewModel(factory = viewModelFactory { initializer { SubDetailViewModel(api, id, localNetwork = net) } }) } },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     if (state.gone) LaunchedEffect(Unit) { onBack() }
     val failure = state.readError?.let { changeBanner(stringResource(R.string.rv_sub_section), it, viewModel::retryRead) }
-    RvSubDetail(state.sub, state.sheet, viewModel::change, onBack, viewModel::update, viewModel::setUserAgent, viewModel::rename, viewModel::delete, failure)
+    RvSubDetail(state.sub, state.sheet, viewModel::change, onBack, viewModel::update, viewModel::setUserAgent, viewModel::rename, viewModel::delete, failure, state.updating)
 }

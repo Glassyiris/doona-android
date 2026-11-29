@@ -138,6 +138,9 @@ class LocalNetworkAccess(private val granted: () -> Boolean) {
      */
     suspend fun allowed(): Boolean = granted() || ask() || allowedInSettings()
 
+    /** Whether access is allowed now, or Android has no such permission: nothing to ask. */
+    fun isAllowed(): Boolean = granted()
+
     /** The user closed the refusal: the actions waiting on it keep their failure. */
     fun dismissed() = closeRefusal(toSettings = false)
 

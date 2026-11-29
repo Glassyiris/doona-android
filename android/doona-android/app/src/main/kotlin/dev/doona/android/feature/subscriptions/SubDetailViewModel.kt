@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
+import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.honk.DaeSubscription
 import dev.doona.android.honk.NativeApi
@@ -29,7 +30,8 @@ import kotlinx.coroutines.withContext
  * A subscription's page as it is drawn: the subscription and the sheet open on it. Once a
  * read finds no such provider (removed here or elsewhere, or before a back stack restored after process death) [gone]
  * is set and the page leaves; [sub] then stays the last one read, so the page is still drawn while it leaves. Before
- * the first read the page draws nothing and stays.
+ * the first read the page draws nothing and stays. While the page's own update runs, [updating] is set and 立即更新 waits;
+ * one another page started is honk's to refuse ([ErrorCode.Busy]).
  */
 @Immutable
 internal data class SubDetailUiState(
@@ -37,6 +39,7 @@ internal data class SubDetailUiState(
     val sheet: RvSubDetailState = RvSubDetailState(),
     val gone: Boolean = false,
     val readError: ErrorCode? = null,
+    val updating: Boolean = false,
 )
 
 /** honk's provider as last read, with the User-Agent its configuration entry sets; [gone] once a read finds none. */
@@ -55,15 +58,17 @@ internal class SubDetailViewModel(
     api: NativeApi,
     private var id: String,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val localNetwork: LocalNetworkAccess = LocalNetworkAccess { true },
 ) : ViewModel() {
     private val catalog = NativeCatalog(api)
     private val config = NativeConfig(api)
     private val read = MutableStateFlow(SubRead())
     private val sheet = MutableStateFlow(RvSubDetailState())
+    private val updating = MutableStateFlow(false)
     private var reading: Job? = null
 
     val uiState: StateFlow<SubDetailUiState> =
-        combine(read, sheet) { read, sheet -> SubDetailUiState(read.sub, sheet, read.gone, read.error) }
+        combine(read, sheet, updating) { read, sheet, updating -> SubDetailUiState(read.sub, sheet, read.gone, read.error, updating) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), SubDetailUiState(null))
 
     init {
@@ -93,10 +98,20 @@ internal class SubDetailViewModel(
     fun change(state: RvSubDetailState) = sheet.update { state }
 
     /** Updates through honk (重試 on the banner, again); a refusal shows the banner, saying why. */
-    fun update() = call({ code ->
-        if (code == ErrorCode.FetchFailed || code == ErrorCode.ParseFailed || code == ErrorCode.TooLarge || code == ErrorCode.PublicationDegraded) load()
-        RvSubDetailFailure.Update(code)
-    }, then = { load() }) { catalog.refreshProvider(id) }
+    fun update() {
+        // honk-gap:sub-refresh-state
+        if (!updating.compareAndSet(expect = false, update = true)) return
+        call({ code ->
+            if (code == ErrorCode.FetchFailed || code == ErrorCode.ParseFailed || code == ErrorCode.TooLarge || code == ErrorCode.PublicationDegraded) load()
+            RvSubDetailFailure.Update(code)
+        }, then = { load() }) {
+            try {
+                catalog.refreshAsking(id, localNetwork)
+            } finally {
+                updating.value = false
+            }
+        }
+    }
 
     /**
      * Renames the provider's entry; a refusal (a name already in use, which honk's reload rejects, among them) opens

@@ -69,7 +69,7 @@ internal enum class RvSubSheet { Rename, UserAgent, Delete }
  * has one; a sheet with a field, as 重新命名, opens on it and saves it to this subscription through [onUserAgent], and
  * an empty field goes back to the default, null); 訂閱 with the name
  * (重新命名 in a sheet with a field) and the link's host; then 刪除訂閱 alone in its card, its glyph in the error hue,
- * asking in the confirm sheet. 立即更新 floats at the bottom. A saved name goes to [onRename], a confirmed delete to [onDelete].
+ * asking in the confirm sheet. 立即更新 floats at the bottom, disabled while [updating]. A saved name goes to [onRename], a confirmed delete to [onDelete].
  */
 @Composable
 internal fun RvSubDetail(
@@ -82,6 +82,7 @@ internal fun RvSubDetail(
     onRename: (String) -> Unit = {},
     onDelete: () -> Unit = {},
     readFailure: RvNotice? = null,
+    updating: Boolean = false,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     if (sub == null) {
@@ -95,7 +96,7 @@ internal fun RvSubDetail(
         sub.name,
         insets,
         onBack = onBack,
-        bottomAction = { RvPrimaryButton(stringResource(R.string.rv_sub_update_now), onUpdate) },
+        bottomAction = { RvPrimaryButton(stringResource(R.string.rv_sub_update_now), onUpdate, enabled = !updating) },
     ) { titleBlock ->
         RvLargeTitle(sub.name, titleBlock, insets)
         // honk's published nodes stay said when the read after them failed.

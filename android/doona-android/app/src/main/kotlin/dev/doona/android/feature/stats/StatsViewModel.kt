@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.feature.activity.HonkProfile
 import dev.doona.android.feature.activity.readHonkProfile
 import dev.doona.android.feature.errorCode
+import dev.doona.android.feature.localnetwork.LocalNetworkAccess
+import dev.doona.android.feature.subscriptions.refreshAsking
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeProbes
@@ -19,8 +21,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,6 +51,7 @@ internal class StatsViewModel(
     private val firstDay: () -> DayOfWeek = { WeekFields.of(Locale.getDefault()).firstDayOfWeek },
     work: CoroutineDispatcher = Dispatchers.Default,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val localNetwork: LocalNetworkAccess = LocalNetworkAccess { true },
 ) : ViewModel() {
     private val catalog = NativeCatalog(api)
     private val routing = NativeRouting(api)
@@ -102,12 +103,12 @@ internal class StatsViewModel(
     }
 
     /**
-     * 更新所有訂閱: each provider refreshed on its own, so one that fails does not hold the others back; the first that
-     * failed names the banner.
+     * 更新所有訂閱: each provider refreshed in turn (honk queues at most 16), and one that fails does not hold the others
+     * back; the first that failed names the banner.
      */
     fun updateAll() = attempt(StatsTool.UpdateAll) {
         val providers = (profile.value?.providers ?: catalog.providers()).filter { it.kind == ProviderKind.Subscription }
-        val results = providers.map { provider -> async { provider to runCatching { catalog.refreshProvider(provider.id) }.exceptionOrNull() } }.awaitAll()
+        val results = providers.map { provider -> provider to runCatching { catalog.refreshAsking(provider.id, localNetwork) }.exceptionOrNull() }
         results.firstNotNullOfOrNull { (provider, error) -> error?.let { StatsFailure(StatsTool.UpdateAll, it.errorCode(), provider.name) } }
     }
 
@@ -135,8 +136,8 @@ internal class StatsViewModel(
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L
 
-        fun factory(api: NativeApi): ViewModelProvider.Factory = viewModelFactory {
-            initializer { StatsViewModel(api) }
+        fun factory(api: NativeApi, localNetwork: LocalNetworkAccess): ViewModelProvider.Factory = viewModelFactory {
+            initializer { StatsViewModel(api, localNetwork = localNetwork) }
         }
     }
 }

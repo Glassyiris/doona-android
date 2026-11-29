@@ -132,7 +132,7 @@ internal fun DoonaApp(
     val onTab: (Int) -> Unit = { backStack.selectTab(it) }
     val onReselect: () -> Boolean = { backStack.reselectTab() }
     // Held beside the root 活動 rather than in an entry: the pull-down and every 節點 page read one catalog, mapped once.
-    val nodes: NodesViewModel = viewModel(factory = NodesViewModel.factory(nativeApi()))
+    val nodes: NodesViewModel = viewModel(factory = NodesViewModel.factory(nativeApi(), localNetwork()))
     if (destination == ActivityKey || destination == NodesKey || destination is NodeKey || destination == MainNodeChoiceKey || destination == NodeSearchKey) {
         LaunchedEffect(nodes) { nodes.load() }
     }

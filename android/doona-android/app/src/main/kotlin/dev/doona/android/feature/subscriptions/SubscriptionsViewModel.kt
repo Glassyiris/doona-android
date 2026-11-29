@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
+import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.Provider
@@ -71,6 +72,7 @@ internal class SubscriptionsViewModel(
     api: NativeApi,
     private val clock: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val localNetwork: LocalNetworkAccess = LocalNetworkAccess { true },
 ) : ViewModel() {
     private val catalog = NativeCatalog(api)
     private val providers = MutableStateFlow<List<Provider>?>(null)
@@ -100,7 +102,7 @@ internal class SubscriptionsViewModel(
         }
         if (!started) return
         viewModelScope.launch {
-            val failure = attempt { refreshProvider(id) }.exceptionOrNull()
+            val failure = attempt { refreshAsking(id, localNetwork) }.exceptionOrNull()
             local.update { it.failed(id, failure) }
             load()
         }
@@ -113,7 +115,7 @@ internal class SubscriptionsViewModel(
         local.update { it.copy(updating = it.updating + ids, failed = null) }
         viewModelScope.launch {
             ids.forEach { id ->
-                val failure = attempt { refreshProvider(id) }.exceptionOrNull()
+                val failure = attempt { refreshAsking(id, localNetwork) }.exceptionOrNull()
                 local.update { it.failed(id, failure) }
             }
             load()
