@@ -51,7 +51,7 @@ internal fun RvLegendItem(color: Color, text: String, modifier: Modifier = Modif
     Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(RvUsageSize.legendSquare).background(color))
         Spacer(Modifier.width(RvUsageSize.legendGap))
-        RvText(text, Rv.type.tileCaption, if (end != null) Modifier.weight(1f) else Modifier, color = ink)
+        RvText(text, Rv.type.tileCaption, if (end != null) Modifier.weight(1f) else Modifier, color = ink, maxLines = 2)
         end?.let { RvText(it, Rv.type.tileCaption, color = Rv.colors.textSecondary, align = TextAlign.End) }
     }
 }

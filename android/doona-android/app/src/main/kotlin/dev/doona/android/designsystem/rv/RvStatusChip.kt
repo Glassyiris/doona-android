@@ -22,6 +22,6 @@ internal fun RvStatusChip(@DrawableRes icon: Int, label: String, color: Color) {
         horizontalArrangement = Arrangement.spacedBy(RvSpace.tight + RvSpace.tight / 2),
     ) {
         RvGlyph(icon, RvControlSize.tagGlyph, color)
-        RvText(label, Rv.type.action, color = color)
+        RvText(label, Rv.type.action, color = Rv.colors.readableHue(color))
     }
 }

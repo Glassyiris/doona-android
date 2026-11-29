@@ -251,7 +251,7 @@ private fun MapCard(state: RvNodesPageState) {
         val countries = state.places.size
         val nodes = state.nodes.size
         val text = rvNodeLine(pluralStringResource(R.plurals.rv_nodes_countries, countries, countries), pluralStringResource(R.plurals.rv_nodes_nodes, nodes, nodes))
-        RvText(text, Rv.type.rowTitle, Modifier.padding(horizontal = RvSpace.rowPadding))
+        RvText(text, Rv.type.rowTitle, Modifier.padding(horizontal = RvSpace.rowPadding), maxLines = 2)
         Spacer(Modifier.height(RvSpace.rowPadding))
     }
 }

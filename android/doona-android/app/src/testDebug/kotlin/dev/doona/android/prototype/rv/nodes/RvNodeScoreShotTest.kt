@@ -201,13 +201,13 @@ class RvNodeScoreShotTest {
         /** Windows as tall as each page whole, rounded up to a whole dp. */
         const val PAGE_A = "+h2881dp"
         const val PAGE_A_FS115 = "+h2953dp"
-        const val PAGE_A_FS200 = "+h4945dp"
+        const val PAGE_A_FS200 = "+h4989dp"
         const val DETAIL_A = "+h1266dp"
         const val DETAIL_A_FS115 = "+h1274dp"
         const val DETAIL_A_FS200 = "+h1396dp"
         const val DETAIL_BOTH_FS200 = "+h1447dp"
         const val PAGE_BOTH = "+h2881dp"
         const val PAGE_BOTH_FS115 = "+h2899dp"
-        const val PAGE_BOTH_FS200 = "+h4863dp"
+        const val PAGE_BOTH_FS200 = "+h4907dp"
     }
 }

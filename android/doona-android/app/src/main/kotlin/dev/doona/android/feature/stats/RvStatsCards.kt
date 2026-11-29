@@ -164,7 +164,7 @@ internal fun RvQuotaCard(subscriptions: List<RvSubscription>, nowEpochMs: Long) 
                         RvStatsFigure(format.bytes(segments.sumOf { it.used }).figure())
                         val total = format.bytes(segments.sumOf { it.total })
                         val count = pluralStringResource(R.plurals.rv_stats_subscriptions, segments.size, segments.size)
-                        RvText(stringResource(R.string.rv_stats_quota_total, total.toString(), count), Rv.type.rowSub, color = Rv.colors.textSecondary)
+                        RvText(stringResource(R.string.rv_stats_quota_total, total.toString(), count), Rv.type.rowSub, color = Rv.colors.textSecondary, maxLines = 2)
                     }
                 }
                 RvRing(segments)
@@ -204,7 +204,7 @@ internal fun RvNodeMapCard(state: RvStatsState) {
             Spacer(Modifier.height(RvStatsSpace.chartGap))
             val countryCount = pluralStringResource(R.plurals.rv_stats_countries, countries.size, countries.size)
             val nodeCount = pluralStringResource(R.plurals.rv_stats_node_count, nodes.size, nodes.size)
-            RvText(countryCount + SEPARATOR + nodeCount, Rv.type.rowTitle)
+            RvText(countryCount + SEPARATOR + nodeCount, Rv.type.rowTitle, maxLines = 2)
         }
     }
 }

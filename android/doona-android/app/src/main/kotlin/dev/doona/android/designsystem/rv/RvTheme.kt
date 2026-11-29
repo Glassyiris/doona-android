@@ -194,7 +194,7 @@ internal class RvColors(s: ColorScheme, val dark: Boolean) {
      * [hue], or the first step from it toward black (light) or white (dark) that reads at 4.5:1 on page, card and its
      * chip on either (node detail's status chip sits on the page, N02).
      */
-    private fun readableHue(hue: Color): Color {
+    internal fun readableHue(hue: Color): Color {
         val toward = if (dark) Color.White else Color.Black
         return (0..RvContrast.STEPS).map { lerp(hue, toward, it.toFloat() / RvContrast.STEPS) }.first { c ->
             val chip = c.copy(alpha = RvAlpha.STATUS_CHIP)
