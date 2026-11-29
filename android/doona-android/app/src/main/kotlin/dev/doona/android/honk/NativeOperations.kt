@@ -19,14 +19,16 @@ internal suspend fun NativeApi.finished(href: String): Operation<JsonElement> {
 }
 
 /**
- * Waits for the configuration change honk accepted at [href]. A poll lost after honk took the change, or a failure that
- * [landed], is [ErrorCode.Unconfirmed]; any other failure is [ErrorCode.InvalidArgument], the change refused.
+ * Waits for the configuration change honk accepted at [href], and returns its operation. A poll lost after honk took the
+ * change, or a failure that [landed], is [ErrorCode.Unconfirmed]; any other failure is [ErrorCode.InvalidArgument], the
+ * change refused.
  */
-internal suspend fun NativeApi.changed(href: String) {
+internal suspend fun NativeApi.changed(href: String): Operation<JsonElement> {
     val operation = unconfirmed { finished(href) }
     if (operation.status == OperationStatus.Failed) {
         throw EngineException(if (landed(operation.error?.details)) ErrorCode.Unconfirmed else ErrorCode.InvalidArgument)
     }
+    return operation
 }
 
 /** [poll] of an operation honk took; a poll that fails is [ErrorCode.Unconfirmed], as the operation goes on without it. */

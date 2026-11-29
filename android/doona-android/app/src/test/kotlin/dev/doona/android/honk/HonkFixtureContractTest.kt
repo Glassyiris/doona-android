@@ -75,7 +75,7 @@ class HonkFixtureContractTest {
         }
         val group = nativeJson.decodeFromString(Group.serializer(), HonkFixtures.body("groups/group-proxy"))
         val config = nativeJson.decodeFromString(HonkGroupConfig.serializer(), HonkFixtures.body("groups/group-proxy"))
-        val edited = config.copy(policy = HonkGroupPolicy("urltest", "min_moving_avg"), config = HonkGroupOptions(null, "direct"))
+        val edited = config.copy(policy = HonkGroupPolicy("urltest", "min_moving_avg"), name = "proxy-2", config = config.config.copy(memberIds = listOf("group-jp"), exit = "hk-01"))
         val writes: List<suspend () -> Unit> = listOf(
             { NativeCatalog(api).addProvider("訂閱", "https://example.com/sub", null) },
             { NativeCatalog(api).addProvider("訂閱", "https://example.com/sub", "clash-verge/v2") },
