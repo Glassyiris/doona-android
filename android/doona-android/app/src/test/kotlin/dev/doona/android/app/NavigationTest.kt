@@ -97,6 +97,8 @@ class NavigationTest {
     @Test
     fun `the per-app row opens its page and back returns to the settings`() {
         compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, SettingsKey)) } }
+        // 設定 is blank until its preferences are read, off the main thread: wait for the row.
+        appears("Per-app")
         compose.onNodeWithText("Per-app").performScrollTo().performClick()
         compose.onNodeWithText("Save").assertExists()
 
@@ -108,6 +110,7 @@ class NavigationTest {
     @Test
     fun `生效設定 on 設定 opens the effective config`() {
         compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, SettingsKey)) } }
+        appears(string(R.string.rv_effective_open))
         compose.onNodeWithText(string(R.string.rv_effective_open)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         appears(string(R.string.rv_effective_title))
     }
