@@ -58,12 +58,18 @@ import kotlin.math.abs
  * [RvMotion.REVEAL_MS], with no overshoot. Back (or the system's predictive back, which the picker follows), the back
  * disc, or [closing], a pull down at the picker's top, run it back in about [RvMotion.RETURN_MS]. A touch while it is on
  * its way in or out catches it; the finger then moves it, and letting go settles it by the fling or by where it is.
- * Whether it is open survives a pushed page and the activity's recreation.
+ * Whether it is open survives a pushed page, the activity's recreation and a change of the animation scale ([motion]).
  */
 @Stable
-internal class RvPullState(open: Boolean, private val scope: CoroutineScope, private val motion: RvMotionScale, private val px: RvPullPx) {
-    /** How far the picker has come in: 0 on 活動, 1 open. */
-    val shown = Animatable(if (open) 1f else 0f)
+internal class RvPullState(open: Boolean, private val scope: CoroutineScope, motion: RvMotionScale, private val px: RvPullPx) {
+    /**
+     * The animation scale its settling follows: kept up to date by [rememberRvPullState], so that turning animations
+     * off or on leaves an open picker open.
+     */
+    var motion = motion
+
+    /** How far the picker has come in: 0 on 活動, 1 open; a fast fling settles at an end, never past it. */
+    val shown = Animatable(if (open) 1f else 0f).apply { updateBounds(0f, 1f) }
 
     /** Committed and not on its way back: the picker takes back, and 活動 no pull. */
     var open by mutableStateOf(open)
@@ -76,10 +82,10 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, pri
     var variant by mutableStateOf(RvPullMotion.Sheet)
 
     /** 活動's pull: the hero stretches with it; let go past the threshold, the picker opens. */
-    val opening = RvStretch(scope, motion, px, enabled = { !this.open && !moving }, onCommit = ::reveal, gesture = "pull")
+    val opening = RvStretch(scope, { this.motion }, px, enabled = { !this.open && !moving }, onCommit = ::reveal, gesture = "pull")
 
     /** The picker's pull down at its top: let go past the threshold, the picker closes. */
-    val closing = RvStretch(scope, motion, px, enabled = { this.open && !moving }, onCommit = { close(-it) }, gesture = "pull-close")
+    val closing = RvStretch(scope, { this.motion }, px, enabled = { this.open && !moving }, onCommit = { close(-it) }, gesture = "pull-close")
 
     /** A finger (or a back gesture) holds the picker part way; [moved] once it has dragged it. */
     private var held by mutableStateOf(false)
@@ -209,7 +215,8 @@ internal fun rememberRvPullState(open: Boolean = false): RvPullState {
     val scope = rememberCoroutineScope()
     val px = with(LocalDensity.current) { RvPullPx(RvMotion.pullCommit.toPx(), RvMotion.pullDead.toPx(), RvMotion.pullGive.toPx(), RvMotion.pullFling.toPx()) }
     val saver = Saver<RvPullState, Boolean>({ it.open }, { RvPullState(it, scope, motion, px) })
-    return rememberSaveable(motion, saver = saver) { RvPullState(open, scope, motion, px) }
+    // Not keyed on the scale: a new state would close an open picker. A plain field, read only when a settle starts.
+    return rememberSaveable(saver = saver) { RvPullState(open, scope, motion, px) }.also { it.motion = motion }
 }
 
 /**

@@ -35,7 +35,7 @@ internal class RvPullPx(val commit: Float, val dead: Float, val give: Float, val
 @Stable
 internal class RvStretch(
     private val scope: CoroutineScope,
-    private val motion: RvMotionScale,
+    private val motion: () -> RvMotionScale,
     private val px: RvPullPx,
     private val enabled: () -> Boolean,
     private val onCommit: (velocity: Float) -> Unit,
@@ -106,13 +106,16 @@ internal class RvStretch(
         pulled = band(travel)
     }
 
-    /** Springs [pulled] back to 0, starting at the finger's [velocity] (through the band, so it carries on smoothly). */
+    /**
+     * Springs [pulled] back to 0, starting at the finger's [velocity] (through the band, so it carries on smoothly); a
+     * flick up lands it at 0, never past.
+     */
     private fun springBack(ms: Int, velocity: Float) {
         back?.cancel()
         val slope = bandSlope(travel)
         travel = 0f
         if (pulled <= 0f) return
-        back = scope.launch { animate(pulled, 0f, velocity * slope, motion.settle(ms, RvMotion.REST_PX)) { v, _ -> pulled = v } }
+        back = scope.launch { animate(pulled, 0f, velocity * slope, motion().settle(ms, RvMotion.REST_PX)) { v, _ -> pulled = v.coerceAtLeast(0f) } }
     }
 
     /**
