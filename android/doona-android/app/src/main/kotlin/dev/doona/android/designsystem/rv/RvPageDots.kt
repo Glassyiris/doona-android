@@ -13,24 +13,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
  * The pager's dots under the tiles: the current one larger and darker, the others in the control grey (3:1 on the page, S06).
- * Given [onPick], each dot is also a tab named by its [labels] entry, [RvSize.touch] high: a tap shows its page.
+ * They only mark the page: a swipe turns it, and the pager itself offers the other pages to TalkBack and the keyboard.
+ * Given [band], each dot is centred in that height.
  */
 @Composable
-internal fun RvStatsDots(count: Int, current: Int, modifier: Modifier = Modifier, labels: List<String> = emptyList(), onPick: ((Int) -> Unit)? = null) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+internal fun RvStatsDots(count: Int, current: Int, modifier: Modifier = Modifier, band: Dp? = null) {
+    Row(modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.Center) {
         repeat(count) { i ->
-            val tab = if (onPick == null) {
-                Modifier
-            } else {
-                Modifier.height(RvSize.touch).rvTabSelect(i == current) { onPick(i) }.semantics { contentDescription = labels[i] }
-            }
-            Box(tab.width(RvPageDotsSize.dotPitch), contentAlignment = Alignment.Center) {
+            val tall = band?.let { Modifier.height(it) } ?: Modifier
+            Box(tall.width(RvPageDotsSize.dotPitch), contentAlignment = Alignment.Center) {
                 val size = if (i == current) RvPageDotsSize.dot else RvPageDotsSize.dotIdle
                 Box(Modifier.size(size).clip(CircleShape).background(if (i == current) Rv.colors.textSecondary else Rv.colors.control))
             }

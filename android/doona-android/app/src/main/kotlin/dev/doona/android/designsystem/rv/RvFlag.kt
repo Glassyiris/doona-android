@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import dev.doona.android.R
 import dev.doona.android.flags.flagResource
@@ -44,7 +45,8 @@ internal fun RvFlag(code: String?, size: Dp, modifier: Modifier = Modifier, curr
         if (art != null) {
             Image(painterResource(art), contentDescription = null, disc.border(RvChrome.ring, colors.flagRing, CircleShape), contentScale = ContentScale.Crop)
         } else {
-            Box(disc.background(colors.flagFallback), contentAlignment = Alignment.Center) {
+            // Decoration as the artwork is: the row names the region, so TalkBack does not read the code or dash.
+            Box(disc.background(colors.flagFallback).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
                 RvText(code?.uppercase() ?: RV_NO_VALUE, Rv.type.flagCode, color = colors.textSecondary)
             }
         }

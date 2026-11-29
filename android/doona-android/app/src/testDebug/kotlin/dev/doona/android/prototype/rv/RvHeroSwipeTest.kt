@@ -3,6 +3,7 @@ package dev.doona.android.prototype.rv
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,8 +20,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.doona.android.R
@@ -43,7 +46,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * 活動's hero swipe (brief rv-gestures H1), on a clock the test drives: with the option on, a slow drag past half the
  * width turns the hero to 主節點 and a short one springs back; a fast short fling turns it; a vertical drag still scrolls
- * 活動 and pulls the picker down; the dots and TalkBack show the other view; at animator scale 0 it settles at once.
+ * 活動 and pulls the picker down; the arrow keys and TalkBack show the other view; at animator scale 0 it settles at once.
  * With the option off a horizontal drag changes nothing.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -133,13 +136,13 @@ class RvHeroSwipeTest {
     }
 
     @Test
-    fun theDotsAndTalkBackShowTheOtherView() {
+    fun theArrowKeysAndTalkBackShowTheOtherView() {
         app()
-        compose.onNode(hasContentDescription(rvText(R.string.rv_main_node)) and isSelectable()).performClick()
+        press(traffic, Key.DirectionRight)
         compose.mainClock.advanceTimeBy(RvMotion.SLIDE_MS * 3L)
-        assertEquals("a tap on the second dot", middle().value, centreX(mainNode).value, NEAR)
-        val hero = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions) and hasAnyDescendant(hasText(mainNode)))
-        val actions = hero.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals("the right arrow shows the second view", middle().value, centreX(mainNode).value, NEAR)
+        compose.onAllNodes(isSelectable() and hasContentDescription(rvText(R.string.rv_main_node))).assertCountIs(0, "the dots only mark the view")
+        val actions = hero(mainNode).fetchSemanticsNode().config[SemanticsActions.CustomActions]
         val back = rvText(R.string.rv_hero_all_traffic)
         assertEquals("TalkBack names the other view", listOf(RuntimeEnvironment.getApplication().getString(R.string.rv_hero_show, back)), actions.map { it.label })
         compose.runOnIdle { actions.first().action() }
@@ -154,9 +157,9 @@ class RvHeroSwipeTest {
         swipe(-FAR, STEPS)
         compose.mainClock.advanceTimeByFrame()
         assertEquals("a long drag lands at once", middle().value, centreX(mainNode).value, NEAR)
-        compose.onNode(hasContentDescription(rvText(R.string.rv_hero_all_traffic)) and isSelectable()).performClick()
+        press(mainNode, Key.DirectionLeft)
         compose.mainClock.advanceTimeByFrame()
-        assertEquals("a dot's tap too", middle().value, centreX(traffic).value, NEAR)
+        assertEquals("an arrow key too", middle().value, centreX(traffic).value, NEAR)
     }
 
     @Test
@@ -167,7 +170,14 @@ class RvHeroSwipeTest {
         compose.mainClock.advanceTimeBy(RvMotion.SLIDE_MS * 3L)
         assertEquals(rest, compose.onNodeWithText(traffic).getUnclippedBoundsInRoot())
         compose.onAllNodesWithText(mainNode).assertCountIs(0, "no second view")
-        compose.onAllNodes(isSelectable() and hasContentDescription(rvText(R.string.rv_main_node))).assertCountIs(0, "no dots")
+    }
+
+    /** The hero while it shows [view]: the node that offers the other view to TalkBack. */
+    private fun hero(view: String) = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions) and hasAnyDescendant(hasText(view)))
+
+    /** Focuses the hero showing [view] and presses [key] on it. */
+    private fun press(view: String, key: Key) {
+        hero(view).requestFocus().performKeyInput { pressKey(key) }
     }
 
     private fun app(hero: RvHeroSwipe = RvHeroSwipe.On) {

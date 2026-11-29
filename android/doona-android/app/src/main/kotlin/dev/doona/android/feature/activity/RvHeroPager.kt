@@ -1,16 +1,21 @@
 package dev.doona.android.feature.activity
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,6 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -30,6 +40,7 @@ import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvFrames
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvMotionScale
+import dev.doona.android.designsystem.rv.rvFocusIndication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -169,7 +180,8 @@ internal fun rememberRvHeroPager(count: Int): RvHeroPager {
 /**
  * The hero's views side by side, each centred across the hero's width, moved by [pager] under a horizontal drag. A
  * vertical drag is left to the page (its scroll, 活動's pull-down): whichever way the finger first passes the touch slop
- * decides. TalkBack reads the view shown only, and offers to show each other one, by its name in [names].
+ * decides. TalkBack reads the view shown only, and offers to show each other one, by its name in [names]; with the
+ * hero focused, the left and right arrow keys turn it.
  */
 @Composable
 internal fun RvHeroPages(pager: RvHeroPager, names: List<String>, modifier: Modifier = Modifier, view: @Composable (Int) -> Unit) {
@@ -181,12 +193,25 @@ internal fun RvHeroPages(pager: RvHeroPager, names: List<String>, modifier: Modi
             true
         }
     }.filterIndexed { i, _ -> i != shown }
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier
             .fillMaxWidth()
             .onSizeChanged { pager.width = it.width.toFloat() }
             .draggable(drag, Orientation.Horizontal, startDragImmediately = pager.settling, onDragStarted = { pager.grab() }, onDragStopped = { pager.release(it) })
-            .semantics { customActions = actions },
+            .semantics { customActions = actions }
+            .onKeyEvent { event ->
+                val to = shown + if (event.key == Key.DirectionRight) {
+                    1
+                } else if (event.key == Key.DirectionLeft) {
+                    -1
+                } else {
+                    0
+                }
+                (event.type == KeyEventType.KeyDown && to != shown && to in names.indices).also { if (it) pager.show(to) }
+            }
+            .indication(source, rvFocusIndication(RoundedCornerShape(Rv.cardRadius)))
+            .focusable(interactionSource = source),
     ) {
         names.indices.forEach { i ->
             val hidden = if (i == shown) Modifier else Modifier.clearAndSetSemantics {}

@@ -99,8 +99,8 @@ internal fun Header(state: RvActivityState, ticking: State<RvActivityState>, mod
 /**
  * The hero ([placed] where the map keeps its dots faint) and the gap under it, both [pushed] by the pull. H0 shows the
  * traffic. H1 shows it and the main node as two views a horizontal swipe turns between ([RvHeroPages]); 統計's pager dots
- * at the gap's top mark which one, and a tap on a dot shows its view. The dots take [RvSize.touch] of the gap, so the
- * actions stay where they are.
+ * at the gap's top mark which one (owner item a11y-page-dots: they mark it only; TalkBack and the keyboard turn the
+ * views on [RvHeroPages]). The dots take [RvSize.touch] of the gap, so the actions stay where they are.
  */
 @Composable
 private fun HeroBlock(state: RvActivityState, ticking: State<RvActivityState>, mode: RvRouteMode, hero: HeroLook, placed: Modifier, pushed: Modifier?) {
@@ -113,7 +113,7 @@ private fun HeroBlock(state: RvActivityState, ticking: State<RvActivityState>, m
     val pager = rememberRvHeroPager(HERO_VIEWS)
     val names = listOf(stringResource(R.string.rv_hero_all_traffic), stringResource(R.string.rv_main_node))
     RvHeroPages(pager, names, placed.then(moved)) { if (it == 0) HeroFigure(ticking, mode, Modifier, hero.loading) else MainNodeFigure(state, mode, hero.nodes) }
-    RvStatsDots(names.size, pager.view, moved, names, pager::show)
+    RvStatsDots(names.size, pager.view, moved, band = RvSize.touch)
     Spacer(Modifier.height(RvSpace.heroToActions - RvSize.touch))
 }
 

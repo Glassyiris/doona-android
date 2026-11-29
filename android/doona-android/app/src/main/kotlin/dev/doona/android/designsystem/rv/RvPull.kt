@@ -335,7 +335,11 @@ private fun GrabLayer(state: RvPullState) {
     Box(Modifier.fillMaxSize().draggable(drag, Orientation.Vertical, startDragImmediately = true, onDragStarted = { state.grab() }, onDragStopped = { state.letGo(it) }))
 }
 
-/** Back while the picker is open, or on its way in, takes it back; the system's predictive back moves it with the gesture. */
+/**
+ * Back while the picker is open, or on its way in, takes it back; the system's predictive back moves it with the gesture,
+ * with animations off too, as a drag does: the finger places it, and the close or the return that follows is
+ * instant then (owner item a11y-pull).
+ */
 @Composable
 private fun PullBack(state: RvPullState) {
     PredictiveBackHandler(enabled = state.open) { events ->
