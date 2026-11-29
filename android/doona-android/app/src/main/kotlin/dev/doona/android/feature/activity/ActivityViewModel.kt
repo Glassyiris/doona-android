@@ -46,7 +46,7 @@ import java.time.ZoneId
 
 /**
  * 活動's state holder. [ui] maps honk to the RV page: its profile (subscriptions, nodes, groups, rules) and its mode read
- * by [load], the rules' bytes and today's usage read every [USAGE_MS] and the traffic every [tickMs] while someone
+ * by [load], the rules' bytes read every [USAGE_MS], today's usage once a minute and the traffic every [tickMs] while someone
  * collects [ui], and not otherwise; the lists are mapped on [work]. The mode is honk's while it publishes one, else the [engine]'s, and switches
  * only while honk says it is writable ([modeWritable]); the tunnel's status and disconnecting stay with [engine]. It never
  * connects: that needs the activity for the VPN consent, so the page's connect goes to the route. A latency test probes
@@ -79,15 +79,19 @@ class ActivityViewModel internal constructor(
     private val profileNodes = profile.map { it to honkActivityNodes(it?.getOrNull(), places) }
 
     /**
-     * The rules with their bytes and today's bytes by the local hour, read now and every [USAGE_MS] while collected; a
-     * failed read keeps the last one.
+     * The rules with their bytes, read now and every [USAGE_MS], and today's bytes by the local hour, read now and every
+     * [USAGE_EVERY]th time, while collected; a failed read keeps the last one.
      */
     private val usage: Flow<Pair<List<HonkRule>?, RvDay?>> = flow {
         var rules: List<HonkRule>? = null
         var today: RvDay? = null
+        var reads = 0
         while (true) {
             rules = runCatching { routing.rules().rules }.getOrNull() ?: rules
-            today = runCatching { rvUsageToday(rvUsageDays(runtime.usage(), zone()), Instant.ofEpochMilli(clock()).atZone(zone())) }.getOrNull() ?: today
+            // honk adds to its hourly usage once a minute: reading it each round would only repeat it.
+            if (reads++ % USAGE_EVERY == 0) {
+                today = runCatching { rvUsageToday(rvUsageDays(runtime.usage(), zone()), Instant.ofEpochMilli(clock()).atZone(zone())) }.getOrNull() ?: today
+            }
             emit(rules to today)
             delay(USAGE_MS)
         }
@@ -192,8 +196,11 @@ class ActivityViewModel internal constructor(
     private class Flags(val ready: Boolean, val crash: Boolean, val failure: RvActivityFailure?, val signals: ActivitySignals)
 
     companion object {
-        /** How often 活動 reads the rules' bytes and today's usage while it is shown. */
+        /** How often 活動 reads the rules' bytes while it is shown. */
         const val USAGE_MS = 5_000L
+
+        /** Today's usage is read on one round of [USAGE_MS] in this many: once a minute, as often as honk adds to it. */
+        const val USAGE_EVERY = 12
 
         /** honk samples its traffic once a second. */
         const val TICK_MS = 1_000L
