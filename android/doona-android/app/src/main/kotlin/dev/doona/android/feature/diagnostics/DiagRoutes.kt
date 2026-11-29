@@ -132,11 +132,14 @@ private fun DnsQueryRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
     )
 }
 
-/** DNS 快取: 清除全部快取 flushes honk's cache and reads it again. */
+/**
+ * DNS 快取: 清除全部快取 flushes honk's cache and reads it again. A cache honk cannot read (one past its snapshot's
+ * size) can still be cleared: the page then shows no entries, the read's failure and its 重試.
+ */
 @Composable
 private fun DnsCacheRoute(api: NativeApi, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    DiagRead(stringResource(R.string.rv_diag_dns_cache), onBack, { api.dnsCache() }) { cache, reload ->
+    DiagRead(stringResource(R.string.rv_diag_dns_cache), onBack, { runCatching { api.dnsCache() } }) { read, reload ->
         var failure by remember { mutableStateOf<ErrorCode?>(null) }
         var busy by remember { mutableStateOf(false) }
         val clear = {
@@ -148,14 +151,17 @@ private fun DnsCacheRoute(api: NativeApi, onBack: () -> Unit) {
             }
             Unit
         }
+        val cache = read.getOrNull()
         val banner = failure?.let { failureNotice(R.string.rv_diag_flush_failed, it, clear) }
-        RvDnsCacheScreen(cache.entries, cache.usage?.entries, banner, onClear = clear.takeIf { !busy }, onBack)
+            ?: read.exceptionOrNull()?.let { failureNotice(R.string.rv_diag_read_failed, it.errorCode(), reload) }
+        RvDnsCacheScreen(cache?.entries.orEmpty(), cache?.usage?.entries, banner, onClear = clear.takeIf { !busy }, onBack)
     }
 }
 
 /**
- * DNS 記錄: 載入較舊記錄 appends honk's next page; when that fails, 重試 reads the list again from the newest, since
- * honk's cursor may have expired. A record opens on this page and back returns to the list.
+ * DNS 記錄: 載入較舊記錄 appends honk's next page; when that fails, 重試 asks for the same page again, the pages read
+ * kept, or reads the list again from the newest when honk's cursor expired. A record opens on this page and back
+ * returns to the list.
  */
 @Composable
 private fun DnsLogRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
@@ -185,7 +191,7 @@ private fun DnsLogRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
                 }
             }
         }
-        val banner = failure?.let { failureNotice(R.string.rv_diag_read_failed, it, reload) }
+        val banner = failure?.let { failureNotice(R.string.rv_diag_read_failed, it, if (it == ErrorCode.NotFound) reload else older ?: reload) }
         RvDnsLogScreen(records, pages.last().retained, banner, older, onRecord = { open = it }, onBack)
     }
 }

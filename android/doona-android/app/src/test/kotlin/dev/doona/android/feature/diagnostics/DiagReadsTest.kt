@@ -1,6 +1,8 @@
 package dev.doona.android.feature.diagnostics
 
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.fake.FakeInstalledApps
+import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.honk.FakeHonk
 import dev.doona.android.honk.HonkFixtures
@@ -61,6 +63,18 @@ class DiagReadsTest {
         }
         val overview = api.overview()
         assertEquals(listOf(RvLabel.Text("ebpf"), RvLabel.Text("active")), listOf(overview.datapathKind, overview.datapathState))
+    }
+
+    /** An older page honk cannot give now can be asked for again; only a cursor honk dropped (410) means starting over. */
+    @Test
+    fun anExpiredCursorIsNotFoundAndAnyOtherFailureIsBusy() {
+        val expired = """{"error":{"code":"snapshot_expired","message":"m"}}"""
+        val api = FakeHonk().apply {
+            on("GET", "/api/v1/dns/log?limit=200&cursor=c1", 410, expired)
+            on("GET", "/api/v1/dns/log?limit=200&cursor=c2", 503, """{"error":{"code":"unavailable","message":"m"}}""")
+        }
+        assertEquals(ErrorCode.NotFound, runCatching { api.dnsLog("c1") }.exceptionOrNull()?.errorCode())
+        assertEquals(ErrorCode.Busy, runCatching { api.dnsLog("c2") }.exceptionOrNull()?.errorCode())
     }
 
     private fun flows(next: String?, id: String): String {

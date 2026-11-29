@@ -1,12 +1,16 @@
 package dev.doona.android.feature.diagnostics
 
 import dev.doona.android.R
+import dev.doona.android.engine.EngineException
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.InstalledApp
 import dev.doona.android.engine.InstalledApps
 import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.epochMs
 import dev.doona.android.honk.expect
+import dev.doona.android.honk.expectOk
+import dev.doona.android.honk.nativeJson
 import dev.doona.android.honk.read
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -60,9 +64,15 @@ internal fun NativeApi.dnsQuery(domain: String, bypass: Boolean): List<RvDnsResu
     }
 }
 
-/** `GET /dns/log`: a page of completed queries after [cursor], with how many honk keeps and the next page's cursor. */
+/**
+ * `GET /dns/log`: a page of completed queries after [cursor], with how many honk keeps and the next page's cursor. A
+ * [cursor] whose record has left honk's ring (410) is [ErrorCode.NotFound]: only a read from the newest page helps.
+ */
 internal fun NativeApi.dnsLog(cursor: String? = null): RvDnsLogPage {
-    val dto = read("GET", "/api/v1/dns/log?limit=200" + cursor?.let { "&cursor=" + encode(it) }.orEmpty(), DnsLogDto.serializer())
+    val path = "/api/v1/dns/log?limit=200" + cursor?.let { "&cursor=" + encode(it) }.orEmpty()
+    val reply = call("GET", path, null)
+    if (cursor != null && reply.status == 410) throw EngineException(ErrorCode.NotFound)
+    val dto = nativeJson.decodeFromString(DnsLogDto.serializer(), reply.expectOk("GET", path))
     return RvDnsLogPage(dto.records.map(DnsRecordDto::toRecord), dto.total, dto.nextCursor)
 }
 
