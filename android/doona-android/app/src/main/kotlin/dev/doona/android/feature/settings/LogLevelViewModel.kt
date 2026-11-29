@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.errorCode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,8 +25,11 @@ internal interface LogLevels {
     suspend fun set(level: RvLogLevel): Result<Unit>
 }
 
-/** What 日誌等級 shows: the core's level, and the choice it [refused] last, until a later choice goes through. */
-internal data class LogLevelUiState(val level: RvLogLevel, val refused: RvLogLevel? = null)
+/**
+ * What 日誌等級 shows: the core's level, and the choice it [refused] last, until a later choice goes through;
+ * [unconfirmed] when the core did not confirm that choice, which may then be in effect.
+ */
+internal data class LogLevelUiState(val level: RvLogLevel, val refused: RvLogLevel? = null, val unconfirmed: Boolean = false)
 
 /**
  * 日誌等級: the level the core logs at, as the page's [RvLogLevel]. A choice goes to the core; the page shows what the
@@ -32,18 +37,19 @@ internal data class LogLevelUiState(val level: RvLogLevel, val refused: RvLogLev
  * again), and 除錯's return to 資訊 shows as it happens.
  */
 internal class LogLevelViewModel(private val levels: LogLevels) : ViewModel() {
-    private val refused = MutableStateFlow<RvLogLevel?>(null)
+    private val refused = MutableStateFlow<Pair<RvLogLevel, ErrorCode>?>(null)
 
-    val uiState: StateFlow<LogLevelUiState> = combine(levels.level, refused) { level, refused -> LogLevelUiState(level, refused) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LogLevelUiState(levels.level.value))
+    val uiState: StateFlow<LogLevelUiState> =
+        combine(levels.level, refused) { level, refused -> LogLevelUiState(level, refused?.first, refused?.second == ErrorCode.Unconfirmed) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LogLevelUiState(levels.level.value))
 
     fun select(level: RvLogLevel) {
-        viewModelScope.launch { refused.value = if (levels.set(level).isFailure) level else null }
+        viewModelScope.launch { refused.value = levels.set(level).exceptionOrNull()?.let { level to it.errorCode() } }
     }
 
     /** Asks the core again for the level it refused. */
     fun retry() {
-        refused.value?.let(::select)
+        refused.value?.first?.let(::select)
     }
 
     companion object {

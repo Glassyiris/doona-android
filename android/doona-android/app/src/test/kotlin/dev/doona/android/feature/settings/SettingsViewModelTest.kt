@@ -3,6 +3,7 @@ package dev.doona.android.feature.settings
 import dev.doona.android.designsystem.rv.RvFormat
 import dev.doona.android.engine.AppPolicy
 import dev.doona.android.engine.Engine
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.PerApp
 import dev.doona.android.engine.fake.FakeEngine
 import dev.doona.android.feature.model.RvAppPolicy
@@ -334,6 +335,34 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `a schedule honk did not confirm shows what honk reads then, or no choice, with the failure`() = runTest {
+        val honk = SettingsHonk.running().now("PATCH", "/api/v1/runtime/settings", 503, UNCONFIRMED)
+        val vm = GeoIntervalViewModel(NativeSettings(honk), UnconfinedTestDispatcher(testScheduler))
+        honk.now("GET", "/api/v1/runtime/settings", 200, SettingsHonk.runtimeSettings(hours = 168))
+        vm.select(RvGeoInterval.Weekly)
+        assertEquals(GeoIntervalState(RvGeoInterval.Weekly, RvGeoInterval.Weekly to ErrorCode.Unconfirmed), vm.state.value)
+
+        honk.now("GET", "/api/v1/runtime/settings", 503, "{}")
+        vm.select(RvGeoInterval.Daily)
+        assertEquals(GeoIntervalState(null, RvGeoInterval.Daily to ErrorCode.Unconfirmed), vm.state.value)
+    }
+
+    @Test
+    fun `an auto update switch honk did not confirm shows what honk reads then, or a dash`() = runTest {
+        fun auto(on: Boolean) = """{"subscriptions":{"auto_update":$on}}"""
+        val honk = SettingsHonk.running().now("GET", "/api/v1/runtime/settings", 200, auto(true)).now("PATCH", "/api/v1/runtime/settings", 503, UNCONFIRMED)
+        val vm = vm(honk = honk)
+        val drawn = vm.settings
+        honk.now("GET", "/api/v1/runtime/settings", 200, auto(false))
+        vm.onChange(drawn, drawn.copy(subscriptionAutoUpdate = false))
+        assertEquals(false, vm.settings.subscriptionAutoUpdate)
+
+        honk.now("GET", "/api/v1/runtime/settings", 503, "{}")
+        vm.onChange(drawn, drawn.copy(subscriptionAutoUpdate = false))
+        assertNull(vm.settings.subscriptionAutoUpdate)
+    }
+
+    @Test
     fun `自動更新 shows no choice and 未連線 while honk does not answer`() = runTest {
         val vm = GeoIntervalViewModel(NativeSettings(SettingsHonk()), UnconfinedTestDispatcher(testScheduler))
         assertEquals(GeoIntervalState(null), vm.state.value)
@@ -409,3 +438,6 @@ class SettingsViewModelTest {
         assertEquals(RvLanguage.English, vm.settings.language)
     }
 }
+
+/** honk's answer to a change it may have made anyway: it could not confirm it. */
+private const val UNCONFIRMED = """{"error":{"code":"unavailable","details":{"committed":true}}}"""

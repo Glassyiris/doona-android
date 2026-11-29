@@ -18,14 +18,14 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LogLevelViewModelTest {
-    /** The core's level; with [fails] set the core refuses each set. */
-    private class FakeLevels(var fails: Boolean = false) : LogLevels {
+    /** The core's level; with [fails] set the core refuses each set with [code]. */
+    private class FakeLevels(var fails: Boolean = false, val code: ErrorCode = ErrorCode.Internal) : LogLevels {
         override val level = MutableStateFlow(RvLogLevel.Info)
         val sets = mutableListOf<RvLogLevel>()
 
         override suspend fun set(level: RvLogLevel): Result<Unit> {
             sets += level
-            if (fails) return Result.failure(EngineException(ErrorCode.Internal))
+            if (fails) return Result.failure(EngineException(code))
             this.level.value = level
             return Result.success(Unit)
         }
@@ -68,6 +68,14 @@ class LogLevelViewModelTest {
         vm.retry()
         assertEquals(LogLevelUiState(RvLogLevel.Debug), vm.uiState.value)
         assertEquals(listOf(RvLogLevel.Debug, RvLogLevel.Debug), levels.sets)
+    }
+
+    @Test
+    fun `a set the core did not confirm says it may be in effect`() = runTest {
+        val vm = LogLevelViewModel(FakeLevels(fails = true, code = ErrorCode.Unconfirmed))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        vm.select(RvLogLevel.Debug)
+        assertEquals(LogLevelUiState(RvLogLevel.Info, refused = RvLogLevel.Debug, unconfirmed = true), vm.uiState.value)
     }
 
     @Test

@@ -18,20 +18,23 @@ import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.designsystem.rv.RvSettingsColumn
 import dev.doona.android.designsystem.rv.RvSettingsRadioCard
 import dev.doona.android.designsystem.rv.RvSettingsSpace
+import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.reasonRes
 
 /**
  * 日誌等級, a page of 設定, in DNS's language: the large title, then one card of the four levels as radio rows, 資訊
  * over 預設, and one footer line: 除錯 returns to 資訊 by itself after [RV_DEBUG_HOURS]. No row counts the time down
  * (the owner asked whether that state is needed; the footer says it once). After a choice the core refused, [retry] is
- * set: the library's banner says so under the title, and its 重試 runs [retry].
+ * set: the library's banner says so under the title, or that the core did not confirm it when [unconfirmed], and its
+ * 重試 runs [retry].
  */
 @Composable
-internal fun RvLogLevelScreen(level: RvLogLevel, onSelect: (RvLogLevel) -> Unit, onBack: () -> Unit, retry: (() -> Unit)? = null) {
+internal fun RvLogLevelScreen(level: RvLogLevel, onSelect: (RvLogLevel) -> Unit, onBack: () -> Unit, retry: (() -> Unit)? = null, unconfirmed: Boolean = false) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_settings_log_level)
     RvScrollPage(title, insets, onBack = onBack, end = RvPageEnd.Inset(RvSettingsSpace.bottom)) { titleBlock ->
         RvLargeTitle(title, titleBlock, insets)
-        RvBannerSlot(retry?.let { refused(it) })
+        RvBannerSlot(retry?.let { refused(unconfirmed, it) })
         RvSettingsColumn {
             RvSettingsRadioCard {
                 RvLogLevel.entries.forEach {
@@ -43,7 +46,12 @@ internal fun RvLogLevelScreen(level: RvLogLevel, onSelect: (RvLogLevel) -> Unit,
     }
 }
 
-/** The banner of a level the core refused, with 重試. */
+/** The banner of a level the core refused, or did not confirm ([unconfirmed]: it may be in effect), with 重試. */
 @Composable
-private fun refused(onRetry: () -> Unit) =
-    RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_log_failed), stringResource(R.string.rv_log_failed_reason), stringResource(R.string.rv_retry), onRetry)
+private fun refused(unconfirmed: Boolean, onRetry: () -> Unit) = RvNotice(
+    RvNoticeKind.Error,
+    stringResource(R.string.rv_log_failed),
+    stringResource(if (unconfirmed) ErrorCode.Unconfirmed.reasonRes() else R.string.rv_log_failed_reason),
+    stringResource(R.string.rv_retry),
+    onRetry,
+)

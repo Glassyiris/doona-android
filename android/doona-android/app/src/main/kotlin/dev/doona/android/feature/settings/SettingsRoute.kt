@@ -22,6 +22,7 @@ import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.model.RvLanguage
+import dev.doona.android.feature.rereads
 import dev.doona.android.honk.NativeSettings
 
 /**
@@ -132,7 +133,7 @@ internal fun GeoIntervalRoute(honk: NativeSettings, onBack: () -> Unit) =
 @Composable
 internal fun GeoIntervalPage(viewModel: GeoIntervalViewModel, onBack: () -> Unit) {
     val state = viewModel.state.collectAsStateWithLifecycle().value ?: return RvSettingsLoading()
-    val banner = state.failure?.let { (choice, code) -> changeBanner(stringResource(R.string.rv_perapp_save_failed), code) { viewModel.select(choice) } }
+    val banner = state.failure?.let { (choice, code) -> changeBanner(stringResource(R.string.rv_perapp_save_failed), code) { if (code.rereads) viewModel.load() else viewModel.select(choice) } }
     RvGeoIntervalScreen(state.selected, viewModel::select, onBack, banner)
 }
 
@@ -141,7 +142,7 @@ internal fun GeoIntervalPage(viewModel: GeoIntervalViewModel, onBack: () -> Unit
 internal fun LogLevelRoute(levels: LogLevels, onBack: () -> Unit) {
     val viewModel: LogLevelViewModel = viewModel(factory = LogLevelViewModel.factory(levels))
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    RvLogLevelScreen(state.level, viewModel::select, onBack, retry = if (state.refused != null) viewModel::retry else null)
+    RvLogLevelScreen(state.level, viewModel::select, onBack, retry = if (state.refused != null) viewModel::retry else null, unconfirmed = state.unconfirmed)
 }
 
 /**

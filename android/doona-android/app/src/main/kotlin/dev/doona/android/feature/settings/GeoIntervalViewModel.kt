@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.RvGeoInterval
+import dev.doona.android.feature.rereads
 import dev.doona.android.honk.NativeSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -39,12 +40,15 @@ internal class GeoIntervalViewModel(private val honk: NativeSettings, private va
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // A change honk did not confirm may have landed: the page shows what honk reads now, with the failure.
+                if (e.errorCode().rereads) read()
                 read.value = read.value?.copy(failure = choice to e.errorCode())
             }
         }
     }
 
-    private fun load() {
+    /** Reads honk's schedule again, the last failure dismissed. */
+    fun load() {
         viewModelScope.launch { read() }
     }
 

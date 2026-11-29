@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.engine.Engine
+import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.RvAppearance
 import dev.doona.android.feature.model.RvGeoData
 import dev.doona.android.feature.model.RvGeoInterval
@@ -14,6 +15,7 @@ import dev.doona.android.feature.model.RvLanguage
 import dev.doona.android.feature.model.RvSettingsState
 import dev.doona.android.feature.policies.dnsShown
 import dev.doona.android.feature.policies.readDns
+import dev.doona.android.feature.rereads
 import dev.doona.android.honk.NativeConfig
 import dev.doona.android.honk.NativeSettings
 import kotlinx.coroutines.CoroutineDispatcher
@@ -110,11 +112,16 @@ internal class SettingsViewModel(
         changed.subscriptionAutoUpdate?.takeIf { it != drawn.subscriptionAutoUpdate }?.let(::setSubscriptionAutoUpdate)
     }
 
-    /** Turns honk's scheduled subscription fetches [on] or off; a refusal turns the switch back. */
+    /**
+     * Turns honk's scheduled subscription fetches [on] or off; a refusal turns the switch back. A change honk did not
+     * confirm may have landed, so the switch shows what honk reads afterwards, or a dash when that read fails too.
+     */
     private fun setSubscriptionAutoUpdate(on: Boolean) {
         local.update { it.copy(subscriptionAutoUpdate = on) }
         viewModelScope.launch {
-            if (runCatching { withContext(io) { honk.setSubscriptionAutoUpdate(on) } }.isFailure) local.update { it.copy(subscriptionAutoUpdate = !on) }
+            val failure = runCatching { withContext(io) { honk.setSubscriptionAutoUpdate(on) } }.exceptionOrNull() ?: return@launch
+            val shown = if (failure.errorCode().rereads) runCatching { withContext(io) { honk.subscriptionAutoUpdate() } }.getOrNull() else !on
+            local.update { it.copy(subscriptionAutoUpdate = shown) }
         }
     }
 
