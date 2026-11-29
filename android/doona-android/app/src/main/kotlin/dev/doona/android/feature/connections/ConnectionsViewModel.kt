@@ -62,7 +62,8 @@ class ConnectionsViewModel internal constructor(
         // An app is looked up once a watch: honk repeats a uid on every read.
         val owners = HashMap<Long, InstalledApp?>()
         val owner = { uid: Long -> if (uid in owners) owners[uid] else apps.owner(uid).also { owners[uid] = it } }
-        val map by lazy(LazyThreadSafetyMode.NONE) { connectionMapper(catalog.groups(), catalog.nodes(), places, routing.rules().rules, owner) }
+        // A rule list honk cannot read now only leaves each rule's place unknown; the connections still show.
+        val map by lazy(LazyThreadSafetyMode.NONE) { connectionMapper(catalog.groups(), catalog.nodes(), places, runCatching { routing.rules().rules }.getOrDefault(emptyList()), owner) }
         while (true) {
             withContext(io) {
                 runCatching {
