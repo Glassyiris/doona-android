@@ -67,8 +67,9 @@ internal data class RvTraceResult(
  * 路由測試 (config plan row 17 and line 122; no prototype, sample only): the destination to trace, as fields; 測試 at
  * the bottom asks the core without dialing. The answer names the statement that decided, as the source line it is
  * (a tap opens the file there), under 符合的規則, or under 其餘流量 when no rule matched, so a fallback never reads as
- * a rule; then where the traffic goes (拒絕 for `block`), the mode, and whether it passes through the VPN. A skipped
- * statement before the winner heads the answer as a warning that opens its line. [banner] tells why a trace failed.
+ * a rule; then where the traffic goes (拒絕 for `block`) and whether it passes through the VPN, under a line saying that
+ * honk simulated the configured rules: the live mode (直連, or 全域's pin) is not part of the answer. A skipped statement
+ * before the winner heads the answer as a warning that opens its line. [banner] tells why a trace failed.
  */
 @Composable
 internal fun RvRouteTracePage(
@@ -136,10 +137,10 @@ private fun Answer(result: RvTraceResult, onOpenSource: (String, Int) -> Unit) {
     RvGutter {
         RvCard {
             RvStatRow(stringResource(R.string.rv_policy_send_to), sendTo(result), valueKeepWords = false)
-            RvStatRow(stringResource(R.string.rv_effective_mode), stringResource(R.string.rv_mode_rule))
             RvStatRow(stringResource(R.string.rv_trace_captured), result.captured?.let { stringResource(if (it) R.string.rv_trace_yes else R.string.rv_trace_no) } ?: RV_NO_VALUE)
         }
     }
+    RvFootnote(stringResource(R.string.rv_trace_simulated), whole = true)
 }
 
 /** 拒絕 for `block`, 直連 for `direct`, else the group and the node it picks. */

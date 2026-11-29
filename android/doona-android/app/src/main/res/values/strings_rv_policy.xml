@@ -223,6 +223,7 @@
     <string name="rv_trace_indeterminate">Matching rule undetermined</string>
     <string name="rv_trace_result">Result</string>
     <string name="rv_trace_captured">Through the VPN</string>
+    <string name="rv_trace_simulated">Simulated with the effective config’s rules; the outbound mode is not applied</string>
     <string name="rv_trace_yes">Yes</string>
     <string name="rv_trace_no">No</string>
     <string name="rv_trace_skipped_title">An earlier rule may match</string>

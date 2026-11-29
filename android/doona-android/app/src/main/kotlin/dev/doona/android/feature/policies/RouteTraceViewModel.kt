@@ -37,7 +37,8 @@ internal data class RouteTraceUiState(
 /**
  * 路由測試 on honk's native API: 測試 asks `POST /routing/trace` how the running generation routes the destination, then
  * names the deciding rule by its file and line from `GET /rules` and `GET /config` of that same generation, and the node
- * the target group uses from the catalog. [carries] tells whether the tun carries a host, null when it is no address.
+ * the target group uses from the catalog. The trace simulates the configured rules: it does not apply honk's live mode.
+ * [carries] tells whether the tun carries a host, null when it is no address.
  */
 internal class RouteTraceViewModel(
     private val api: NativeApi,

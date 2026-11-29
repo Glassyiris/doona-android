@@ -203,6 +203,7 @@
     <string name="rv_trace_indeterminate">无法判定匹配的规则</string>
     <string name="rv_trace_result">结果</string>
     <string name="rv_trace_captured">经由 VPN</string>
+    <string name="rv_trace_simulated">按生效配置的规则模拟，未应用出站模式</string>
     <string name="rv_trace_yes">是</string>
     <string name="rv_trace_no">否</string>
     <string name="rv_trace_skipped_title">前面的规则可能匹配</string>
