@@ -1,8 +1,10 @@
 package dev.doona.android.feature.policies
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -10,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -22,9 +25,11 @@ import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCardHeader
 import dev.doona.android.designsystem.rv.RvChevron
 import dev.doona.android.designsystem.rv.RvConfirmSheet
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvGlassButton
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLongPressMenu
 import dev.doona.android.designsystem.rv.RvMenu
 import dev.doona.android.designsystem.rv.RvMenuItem
@@ -39,6 +44,7 @@ import dev.doona.android.designsystem.rv.RvSkeletonCards
 import dev.doona.android.designsystem.rv.RvSkeletonEnd
 import dev.doona.android.designsystem.rv.RvSkeletonRow
 import dev.doona.android.designsystem.rv.RvSkeletonText
+import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.rvRowPress
 import dev.doona.android.designsystem.rv.rvSkeletonRowsToFill
@@ -126,8 +132,13 @@ internal fun RvRulesPage(
             val failed = banner != null && rules.isEmpty()
             RvSkeletonCards(loading && !failed, { RulesSkeleton() }) {
                 if (!failed) {
-                    if (pending.isNotEmpty() && !editing) PendingCard(pending, routes.discard.takeUnless { applying })
-                    RulesCard(rules, editing, routes, removable)
+                    Column {
+                        // Rules held for 套用 grow their card in over the rules with the gap under it, and shrink it out once applied.
+                        RvItems(listOfNotNull(pending.takeIf { it.isNotEmpty() && !editing }), { PENDING }) { held ->
+                            Column(Modifier.padding(bottom = RvSpace.cardGap)) { PendingCard(held, routes.discard.takeUnless { applying }) }
+                        }
+                        RulesCard(rules, editing, routes, removable)
+                    }
                     if (!editing) {
                         CountsCard(rules)
                         RvCard { RvRow({ RvIconDisc(R.drawable.rv_sym_rule) }, stringResource(R.string.rv_effective_open), null, onClick = routes.effective) { RvChevron() } }
@@ -172,7 +183,8 @@ private fun PendingCard(pending: List<RvPolicyRule>, onDiscard: (() -> Unit)?) {
     val held = stringResource(R.string.rv_rules_held)
     RvCard {
         RvCardHeader(stringResource(R.string.rv_rules_pending))
-        pending.forEach { RvRuleRow(it, end = held) }
+        // Rules have no identity of their own (two can read the same), so a rule more or less swaps the rows as a block.
+        RvFadeThrough(pending, "pending", alignment = Alignment.TopCenter, keyOf = { it.size }) { shown -> Column { shown.forEach { RvRuleRow(it, end = held) } } }
         RvRow({ RvIconDisc(R.drawable.rv_sym_delete, destructive = true) }, stringResource(R.string.rv_rules_discard), null, onClick = onDiscard)
     }
 }
@@ -186,21 +198,10 @@ private fun PendingCard(pending: List<RvPolicyRule>, onDiscard: (() -> Unit)?) {
 @Composable
 private fun RulesCard(rules: List<RvPolicyRule>, editing: Boolean, routes: RvRulesRoutes, removable: Boolean) {
     var deleting by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Rules have no identity of their own (two can read the same, and a row's place moves), so a rule added or removed swaps
+    // the rows as a block; a rule changed in place, or its bytes, draws in place.
     RvCard {
-        rules.forEachIndexed { i, rule ->
-            val last = i == rules.lastIndex
-            val remove = if (removable) RvRowRemove(if (last) null else ({ deleting = i })) else null
-            val open = routes.open(i)
-            when {
-                editing -> RvRuleRow(rule, remove = remove)
-
-                last -> RvRuleRow(rule, if (open == null) Modifier else Modifier.rvRowPress(Role.Button, open), remove = remove)
-
-                else -> {
-                    RvLongPressMenu(ruleMenu(rule, open, { routes.toggle(i) }, { deleting = i }), open) { RvRuleRow(rule, it, remove = remove) }
-                }
-            }
-        }
+        RvFadeThrough(rules, "rules", alignment = Alignment.TopCenter, keyOf = { it.size }) { shown -> RuleRows(shown, editing, routes, removable) { deleting = it } }
     }
     val target = deleting?.let(rules::getOrNull)
     RvConfirmSheet(
@@ -216,6 +217,27 @@ private fun RulesCard(rules: List<RvPolicyRule>, editing: Boolean, routes: RvRul
         onDismiss = { deleting = null },
         bodyKeepWords = false,
     )
+}
+
+/** [RulesCard]'s rows, in order; [onDelete] asks for the rule at that index. */
+@Composable
+private fun RuleRows(rules: List<RvPolicyRule>, editing: Boolean, routes: RvRulesRoutes, removable: Boolean, onDelete: (Int) -> Unit) {
+    Column {
+        rules.forEachIndexed { i, rule ->
+            val last = i == rules.lastIndex
+            val remove = if (removable) RvRowRemove(if (last) null else ({ onDelete(i) })) else null
+            val open = routes.open(i)
+            when {
+                editing -> RvRuleRow(rule, remove = remove)
+
+                last -> RvRuleRow(rule, if (open == null) Modifier else Modifier.rvRowPress(Role.Button, open), remove = remove)
+
+                else -> {
+                    RvLongPressMenu(ruleMenu(rule, open, { routes.toggle(i) }, { onDelete(i) }), open) { RvRuleRow(rule, it, remove = remove) }
+                }
+            }
+        }
+    }
 }
 
 /** A rule's long-press menu: 編輯, 停用 or 啟用, then 刪除 set apart and marked destructive. */
@@ -244,3 +266,6 @@ private fun count(rules: List<RvPolicyRule>, state: RvRuleState): String {
     val n = rules.count { it.state == state }
     return pluralStringResource(R.plurals.rv_rules_count, n, n)
 }
+
+/** The held rules' card, the one row of its slot. */
+private val PENDING = Any()

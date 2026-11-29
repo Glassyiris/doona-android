@@ -2,6 +2,7 @@ package dev.doona.android.feature.activity
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,6 +18,7 @@ import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvChevron
 import dev.doona.android.designsystem.rv.RvChoiceLine
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLatencyChange
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvNameDisc
@@ -45,32 +47,52 @@ internal fun OutboundCard(state: RvActivityState, mode: RvRouteMode?, routes: Rv
         RvRow({ RvIconDisc(R.drawable.rv_sym_directions) }, stringResource(R.string.act_mode), modeText(mode), onClick = routes.mode) {
             if (routes.mode != null) RvChevron()
         }
-        if (mode == RvRouteMode.Direct) {
-            RvChoiceLine(stringResource(R.string.rv_direct_note), Modifier.padding(start = RvSpace.rowPadding, end = RvSpace.rowPadding, bottom = RvSpace.rowPadding))
-            return@RvCard
+        // What a mode adds under its row comes and goes as rows do when the mode changes: 直連's line, the node, 規則's rules.
+        val parts = when (mode) {
+            RvRouteMode.Direct -> listOf(OutboundPart.DirectNote)
+            RvRouteMode.Global -> listOf(OutboundPart.Node)
+            else -> listOf(OutboundPart.Node, OutboundPart.Rules)
         }
-        // A node switch cross-fades the row to the new flag and name.
-        Crossfade(state.node, animationSpec = Rv.motion.tween(RvMotion.FADE_MS), label = "main node") { node ->
-            val listed = node?.let { at -> nodes.firstOrNull { it.id == at.id } }
-            RvRow(
-                // The node in use: its flag carries the current node's check.
-                { RvNameDisc(node?.let { rvShownName(it.name).mark }, listed?.place?.flag, current = node != null) },
-                node?.let { rvNodeTitle(it.name, listed?.place) } ?: RV_NO_VALUE,
-                stringResource(if (mode == RvRouteMode.Global) R.string.nav_nodes else R.string.rv_main_node),
-                onClick = node?.let { at -> { routes.node(at.id) } },
-                titleKeepWords = false,
-                // Its latency over the change since the test before, as 節點 and the 最快節點 rows show it (L-12).
-            ) { RvLatencyChange(node?.latencyMs?.takeUnless { node.failed }, listed?.changeMs?.takeUnless { node.failed }, node?.failed == true) }
+        RvItems(parts, { it }) { part ->
+            when (part) {
+                OutboundPart.DirectNote -> RvChoiceLine(stringResource(R.string.rv_direct_note), Modifier.padding(start = RvSpace.rowPadding, end = RvSpace.rowPadding, bottom = RvSpace.rowPadding))
+                OutboundPart.Node -> NodeRow(state.node, mode, nodes, routes)
+                OutboundPart.Rules -> Column { Rules(rules, cards, routes) }
+            }
         }
-        if (mode == RvRouteMode.Global) return@RvCard
-        if (rules == null) {
-            RvRow({ RvIconDisc(groupGlyph(null)) }, RV_NO_VALUE, null)
-        } else {
-            rules.take(RULE_ROWS).forEach { RuleRow(it, cards, routes) }
-            if (rules.isNotEmpty()) RulesScope()
-        }
-        RvSeeAll(pluralStringResource(R.plurals.rv_see_all_rules, cards.ruleCount, cards.ruleCount), onClick = routes.rules)
     }
+}
+
+/** The outbound card's parts under the mode's row. */
+private enum class OutboundPart { DirectNote, Node, Rules }
+
+/** The node in use, 全域's node or 規則's main node; a node switch cross-fades the row to the new flag and name. */
+@Composable
+private fun NodeRow(shown: RvMainNode?, mode: RvRouteMode?, nodes: List<RvNode>, routes: RvActivityRoutes) {
+    Crossfade(shown, animationSpec = Rv.motion.tween(RvMotion.FADE_MS), label = "main node") { node ->
+        val listed = node?.let { at -> nodes.firstOrNull { it.id == at.id } }
+        RvRow(
+            // The node in use: its flag carries the current node's check.
+            { RvNameDisc(node?.let { rvShownName(it.name).mark }, listed?.place?.flag, current = node != null) },
+            node?.let { rvNodeTitle(it.name, listed?.place) } ?: RV_NO_VALUE,
+            stringResource(if (mode == RvRouteMode.Global) R.string.nav_nodes else R.string.rv_main_node),
+            onClick = node?.let { at -> { routes.node(at.id) } },
+            titleKeepWords = false,
+            // Its latency over the change since the test before, as 節點 and the 最快節點 rows show it (L-12).
+        ) { RvLatencyChange(node?.latencyMs?.takeUnless { node.failed }, listed?.changeMs?.takeUnless { node.failed }, node?.failed == true) }
+    }
+}
+
+/** 規則's rule groups, the line on what their bytes cover, and 查看全部. */
+@Composable
+private fun Rules(rules: List<RvActivityRule>?, cards: RvActivityCards, routes: RvActivityRoutes) {
+    if (rules == null) {
+        RvRow({ RvIconDisc(groupGlyph(null)) }, RV_NO_VALUE, null)
+    } else {
+        rules.take(RULE_ROWS).forEach { RuleRow(it, cards, routes) }
+        if (rules.isNotEmpty()) RulesScope()
+    }
+    RvSeeAll(pluralStringResource(R.plurals.rv_see_all_rules, cards.ruleCount, cards.ruleCount), onClick = routes.rules)
 }
 
 /** The glyph of how a group picks ([kind]), as 策略 draws it; a selector's for a group 策略 does not list. */

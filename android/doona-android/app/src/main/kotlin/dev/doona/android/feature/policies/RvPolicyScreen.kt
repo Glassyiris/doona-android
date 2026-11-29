@@ -38,10 +38,12 @@ import dev.doona.android.designsystem.rv.RvConfirmSheet
 import dev.doona.android.designsystem.rv.RvControlCard
 import dev.doona.android.designsystem.rv.RvControlRow
 import dev.doona.android.designsystem.rv.RvEmptyState
+import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvGlassButton
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLatencyChange
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.designsystem.rv.RvNavEnd
@@ -234,16 +236,22 @@ private fun PolicyContent(
     profile: RvPolicyProfile,
     editing: RvListEdit? = null,
 ) {
-    RvGutter {
-        ModeCard(state.mode, state.modeWritable) { onChange(state.copy(mode = it)) }
-        if (state.mode == RvRouteMode.Rule) {
-            profile.main?.let { MainCard(state.group(it), routes.mainNode) }
-            if (profile.groups.isNotEmpty() || editing != null) GroupsCard(state, profile, routes.group, editing)
-            RulesCard(profile, routes.rules)
-            OptionsCard(state, onChange, routes, configRev, profile.source)
+    RvGutter { ModeCard(state.mode, state.modeWritable) { onChange(state.copy(mode = it)) } }
+    // Each mode's part stands under the mode card in the same place: a switch fades one through to the other.
+    RvFadeThrough(state.mode, "mode", alignment = Alignment.TopCenter) { mode ->
+        when (mode) {
+            RvRouteMode.Rule -> RvGutter(Modifier.padding(top = RvSpace.cardGap)) {
+                profile.main?.let { MainCard(state.group(it), routes.mainNode) }
+                if (profile.groups.isNotEmpty() || editing != null) GroupsCard(state, profile, routes.group, editing)
+                RulesCard(profile, routes.rules)
+                OptionsCard(state, onChange, routes, configRev, profile.source)
+            }
+
+            RvRouteMode.Global -> Column { GlobalPicker(state, profile, onChange) }
+
+            RvRouteMode.Direct -> Unit
         }
     }
-    if (state.mode == RvRouteMode.Global) GlobalPicker(state, profile, onChange)
 }
 
 /**
@@ -375,7 +383,8 @@ private fun GroupsCard(state: RvPolicyState, profile: RvPolicyProfile, onOpen: (
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     RvCard {
         RvCardHeader(stringResource(R.string.rv_policy_groups))
-        profile.groups.forEach { group -> GroupRow(state.group(group), onOpen, editing?.let { RvRowRemove { deleting = group.id } }) }
+        // A group added or removed grows in or shrinks out where it stands; the rest keep their rows.
+        RvItems(profile.groups, { it.id }) { group -> GroupRow(state.group(group), onOpen, editing?.let { RvRowRemove { deleting = group.id } }) }
         if (editing != null) RvAddRow(stringResource(R.string.rv_group_new), editing.onAdd)
     }
     val target = deleting?.let { id -> profile.groups.firstOrNull { it.id == id } }

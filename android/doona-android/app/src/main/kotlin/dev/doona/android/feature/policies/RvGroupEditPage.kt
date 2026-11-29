@@ -24,6 +24,7 @@ import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvFootnote
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPrimaryButton
@@ -106,7 +107,8 @@ internal fun RvGroupEditPage(
         RvSectionTitle(stringResource(R.string.rv_group_edit_members), Modifier.padding(horizontal = RvSpace.gutter))
         RvGutter {
             RvCard {
-                members.forEach { member -> MemberRow(member, onMembers?.let { change -> { change(members.filterNot { it.id == member.id }.map { it.id }) } }) }
+                // A member added or removed grows in or shrinks out where it stands, as a list's row does.
+                RvItems(members, { it.id }) { member -> MemberRow(member, onMembers?.let { change -> { change(members.filterNot { it.id == member.id }.map { it.id }) } }) }
                 RvAddRow(stringResource(R.string.rv_group_edit_add_member), onAddMember.takeIf { onMembers != null && members.size < available.size })
             }
         }

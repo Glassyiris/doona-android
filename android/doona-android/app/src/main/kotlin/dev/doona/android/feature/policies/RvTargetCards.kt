@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvRadioRow
 import dev.doona.android.designsystem.rv.RvSeeAll
 import dev.doona.android.feature.model.RV_BLOCK
@@ -30,14 +31,13 @@ import dev.doona.android.feature.nodes.ui.rvNodeTitle
 internal fun RvTargetCard(groups: List<RvPolicyGroup>, targetId: String, block: Boolean = false, onTarget: (String) -> Unit) {
     var all by rememberSaveable { mutableStateOf(false) }
     val shown = if (all) groups else groups.take(TARGETS)
+    val more = groups.size - shown.size
+    // 其他 N 個策略組 opens the rest in place, each row growing in as the row gives way, as 節點's region cards do.
     RvCard {
-        shown.forEach { Target(it, targetId == it.id) { onTarget(it.id) } }
+        RvItems(shown, { it.id }) { Target(it, targetId == it.id) { onTarget(it.id) } }
         Target(null, targetId == RV_DIRECT) { onTarget(RV_DIRECT) }
         if (block) Block(targetId == RV_BLOCK) { onTarget(RV_BLOCK) }
-        if (!all) {
-            val more = groups.size - shown.size
-            RvSeeAll(pluralStringResource(R.plurals.rv_policy_other_groups, more, more)) { all = true }
-        }
+        RvSeeAll(pluralStringResource(R.plurals.rv_policy_other_groups, more, more), shown = !all && more > 0) { all = true }
     }
 }
 

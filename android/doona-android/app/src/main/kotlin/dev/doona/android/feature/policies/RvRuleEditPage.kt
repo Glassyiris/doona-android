@@ -27,6 +27,7 @@ import dev.doona.android.designsystem.rv.RvDiffFile
 import dev.doona.android.designsystem.rv.RvFootnote
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPrimaryButton
@@ -277,28 +278,39 @@ private fun MatchFields(form: RvRuleForm) {
         RvSegmented(kinds.map { stringResource(it.label) }, kinds.indexOf(draft.kind), { onChange(draft.copy(kind = kinds[it])) })
         Spacer(Modifier.height(RvSpace.controlStack))
         val problem = draft.problem?.let { stringResource(it) }
-        if (draft.needsValue) {
-            // The kind slider right above names what the field holds, so it has no label of its own (Addendum 3).
-            RvTextField(
-                draft.value,
-                { onChange(draft.copy(value = it.trim())) },
-                label = null,
-                name = stringResource(
-                    when (draft.kind) {
-                        RvMatchKind.Cidr -> R.string.rv_policy_match_cidr
-                        RvMatchKind.Keyword -> R.string.rv_policy_match_keyword
-                        else -> R.string.rv_rule_edit_domain
-                    },
-                ),
-                placeholder = stringResource(if (draft.kind == RvMatchKind.Cidr) R.string.rv_rule_edit_cidr_hint else R.string.rv_rule_edit_domain_hint),
-                supporting = if (problem == null) draft.covers(form) else null,
-                error = problem,
-            )
-        } else {
-            val line = draft.covers(form)
-            RvChoiceLine(line, Modifier.rvInkStart(line, Rv.type.rowSub))
+        // A kind that takes a value has the field, one that does not the line: a switch between the two folds one out as
+        // the other grows in, and the field stays the same field (its focus and text) across the kinds that take a value.
+        RvItems(listOf(if (draft.needsValue) VALUE_FIELD else COVERS_LINE), { it }) { part ->
+            if (part === VALUE_FIELD) {
+                ValueField(form, problem)
+            } else {
+                val line = draft.covers(form)
+                RvChoiceLine(line, Modifier.rvInkStart(line, Rv.type.rowSub))
+            }
         }
     }
+}
+
+/** The value field of a kind that takes one; the kind slider right above names what it holds, so it has no label of its own (Addendum 3). */
+@Composable
+private fun ValueField(form: RvRuleForm, problem: String?) {
+    val draft = form.draft
+    val onChange = form.onChange
+    RvTextField(
+        draft.value,
+        { onChange(draft.copy(value = it.trim())) },
+        label = null,
+        name = stringResource(
+            when (draft.kind) {
+                RvMatchKind.Cidr -> R.string.rv_policy_match_cidr
+                RvMatchKind.Keyword -> R.string.rv_policy_match_keyword
+                else -> R.string.rv_rule_edit_domain
+            },
+        ),
+        placeholder = stringResource(if (draft.kind == RvMatchKind.Cidr) R.string.rv_rule_edit_cidr_hint else R.string.rv_rule_edit_domain_hint),
+        supporting = if (problem == null) draft.covers(form) else null,
+        error = problem,
+    )
 }
 
 /** What the rule covers, as the quick rule says it under its choice. */
@@ -311,3 +323,7 @@ private fun RvRuleDraft.covers(form: RvRuleForm): String = when (kind) {
     RvMatchKind.GeoIpCn -> stringResource(R.string.rv_rule_edit_geoip_line)
     RvMatchKind.Private -> stringResource(form.privateLine)
 }
+
+/** [MatchFields]' two parts under the kind slider, one at a time. */
+private val VALUE_FIELD = Any()
+private val COVERS_LINE = Any()
