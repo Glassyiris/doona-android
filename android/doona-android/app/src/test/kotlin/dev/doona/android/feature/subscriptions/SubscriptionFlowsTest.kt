@@ -45,6 +45,7 @@ import dev.doona.android.engine.fake.FakeEngine
 import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.onboarding.FirstRunGate
 import dev.doona.android.feature.onboarding.FirstRunViewModel
+import dev.doona.android.honk.ActivityHonkFixtures.empty
 import dev.doona.android.honk.FakeHonk
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.NativeApi
@@ -239,8 +240,8 @@ class SubscriptionFlowsTest {
     private companion object {
         const val ACTIVITY = "活動"
 
-        /** honk with no node, so a profile of no subscription has none: the first run's welcome page shows. */
-        val NO_NODES = FakeHonk().apply { on("GET", "/api/v1/nodes", 200, HonkFixtures.emptyNodes) }
+        /** honk with no subscription and no node: the first run's welcome page shows. */
+        val NO_NODES = FakeHonk().empty()
 
         /** How long an add on another thread may take to show. */
         const val READ_MS = 5_000L

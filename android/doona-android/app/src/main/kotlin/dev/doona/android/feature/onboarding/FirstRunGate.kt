@@ -22,6 +22,7 @@ import dev.doona.android.feature.subscriptions.STOP_MS
 import dev.doona.android.feature.subscriptions.SubscriptionImports
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
+import dev.doona.android.honk.ProviderKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Whether the 活動 tab shows the welcome page: only once the engine has loaded ([ready]), so the saved subscriptions are
- * not mistaken for none, while there is no subscription and no node at all ([anyNode] false: nodes written into the
+ * not mistaken for none, while honk has no subscription and no node at all ([anyNode] false: nodes written into the
  * configuration keep 活動; null while not known yet), and no tunnel runs, so removing the last subscription never hides
  * a running tunnel's status or its switch. Before [ready] the tab shows 活動, which draws its own loading state.
  */
@@ -44,8 +45,8 @@ internal fun showsWelcome(ready: Boolean, subscriptions: Int, anyNode: Boolean?,
     ready && subscriptions == 0 && anyNode == false && (status is Status.Stopped || status is Status.Failed)
 
 /**
- * The first run's state holder (plan §2.2). honk pushes nothing, so it is asked again once one of [imports] adds a
- * subscription: the engine's catalog does not show what an import added to honk.
+ * The first run's state holder (plan §2.2): honk's subscriptions and nodes, as the subscription and node pages read them.
+ * honk pushes nothing, so it is asked once the engine is ready and again once one of [imports] adds a subscription.
  */
 internal class FirstRunViewModel(
     engine: Engine,
@@ -53,26 +54,28 @@ internal class FirstRunViewModel(
     imports: StateFlow<ImportState>,
     io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    /** Whether the catalog holds a node; honk is asked, on [io], only while no subscription is there. */
-    private val anyNode: Flow<Boolean?> = combine(engine.catalog, imports.map { it.added }.distinctUntilChanged()) { catalog, _ -> catalog }.map { catalog ->
-        when {
-            catalog == null -> null
-
-            catalog.subscriptions.isNotEmpty() -> true
-
-            else -> try {
-                withContext(io) { NativeCatalog(api).nodes().any { it.providerId != null } }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
+    /**
+     * honk's subscription count and whether it holds a node, read on [io]; its nodes are asked only while no subscription
+     * is there. Null before the engine is ready and after a failed read.
+     */
+    private val honk: Flow<Pair<Int, Boolean>?> = combine(engine.ready, imports.map { it.added }.distinctUntilChanged()) { ready, _ -> ready }.map { ready ->
+        if (!ready) return@map null
+        try {
+            withContext(io) {
+                val catalog = NativeCatalog(api)
+                val subscriptions = catalog.providers().count { it.kind == ProviderKind.Subscription }
+                subscriptions to (subscriptions > 0 || catalog.nodes().any { it.providerId != null })
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
         }
     }
 
     val welcome: StateFlow<Boolean> =
-        combine(engine.ready, engine.subscriptions, anyNode, engine.status) { ready, subscriptions, anyNode, status ->
-            showsWelcome(ready, subscriptions.size, anyNode, status)
+        combine(engine.ready, honk, engine.status) { ready, honk, status ->
+            showsWelcome(ready, honk?.first ?: 0, honk?.second, status)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), false)
 }
 

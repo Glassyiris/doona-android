@@ -2,11 +2,15 @@ package dev.doona.android.feature.policies
 
 import dev.doona.android.R
 import dev.doona.android.engine.AppPolicy
+import dev.doona.android.engine.Engine
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.engine.Mode
 import dev.doona.android.engine.PerApp
+import dev.doona.android.engine.fake.FakeEngine
 import dev.doona.android.engine.fake.rvSampleEngine
 import dev.doona.android.feature.model.RvAppPolicy
 import dev.doona.android.feature.model.RvLabel
+import dev.doona.android.feature.model.RvRouteMode
 import dev.doona.android.feature.model.RvRuleSource
 import dev.doona.android.feature.model.rvTemplate
 import dev.doona.android.honk.HonkFixtures
@@ -25,7 +29,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
-/** 生效設定 on honk serving the RV sample ([PolicyHonkFixtures.rvSample]); the mode and 依 App are the engine's. */
+/** 生效設定 on honk serving the RV sample ([PolicyHonkFixtures.rvSample]), its mode included; 依 App is the engine's. */
 class EffectiveConfigViewModelTest {
     private val honk = PolicyHonkFixtures.rvSample()
     private val engine = rvSampleEngine()
@@ -36,7 +40,7 @@ class EffectiveConfigViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.collected() = EffectiveConfigViewModel(engine, honk, io = UnconfinedTestDispatcher(testScheduler)).also { vm ->
+    private fun TestScope.collected(engine: Engine = this@EffectiveConfigViewModelTest.engine) = EffectiveConfigViewModel(engine, honk, io = UnconfinedTestDispatcher(testScheduler)).also { vm ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     }
 
@@ -58,6 +62,15 @@ class EffectiveConfigViewModelTest {
         engine.setPerApp(PerApp(policy = AppPolicy.ExceptListed, packages = setOf("a", "b")))
         assertEquals(RvAppPolicy.Except, vm.uiState.value.perApp?.policy)
         assertEquals(setOf("a", "b"), vm.uiState.value.perApp?.packages)
+    }
+
+    @Test
+    fun `the mode is honk's, not the engine's, and none while honk publishes none`() = runTest {
+        honk.on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rv-sample-global"))
+        assertEquals(RvRouteMode.Global, collected(FakeEngine(mode = Mode.Direct)).uiState.value.mode)
+
+        honk.on("GET", HonkFixtures.MODE_PATH, 503, HonkFixtures.body("errors/snapshot-unavailable"))
+        assertNull(collected(FakeEngine(mode = Mode.Direct)).uiState.value.mode)
     }
 
     @Test

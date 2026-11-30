@@ -39,7 +39,6 @@ internal const val PAUSED = "# doona:paused "
  * Every paused rule in [config]'s files, file by file in line order: a [PAUSED] line directly inside a top-level
  * `routing { }`.
  */
-// honk-gap:rule-paused
 internal fun pausedRules(config: HonkConfig): List<HonkPausedRule> = config.files.flatMap { source ->
     val found = mutableListOf<HonkPausedRule>()
     var depth = 0

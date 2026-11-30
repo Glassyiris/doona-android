@@ -24,6 +24,7 @@ import dev.doona.android.honk.HonkDnsRules
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeConfig
 import dev.doona.android.honk.NativeRouting
+import dev.doona.android.honk.NativeRuntime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +42,7 @@ import kotlinx.coroutines.withContext
  */
 @Immutable
 internal data class EffectiveConfigUiState(
-    val mode: RvRouteMode = RvRouteMode.Rule,
+    val mode: RvRouteMode? = null,
     val config: RvEffectiveConfig? = null,
     val perApp: RvPerApp? = null,
     val failure: ErrorCode? = null,
@@ -49,7 +50,8 @@ internal data class EffectiveConfigUiState(
 
 /**
  * 生效設定 on honk's native API: its groups, nodes, providers, rules, config files and DNS rules,
- * read on [io] at start and on 重試; the mode is the [engine]'s, and how many apps 依 App lists comes from its settings.
+ * read on [io] at start and on 重試, with honk's mode (none while honk publishes none); how many apps 依 App lists comes
+ * from the [engine]'s settings.
  * A read that fails shows its failure with 重試 over the configuration last read, if there is one.
  */
 internal class EffectiveConfigViewModel(
@@ -60,10 +62,10 @@ internal class EffectiveConfigViewModel(
 ) : ViewModel() {
     private val read = MutableStateFlow<RvEffectiveConfig?>(null)
     private val failure = MutableStateFlow<ErrorCode?>(null)
+    private val mode = MutableStateFlow<RvRouteMode?>(null)
     private var reading: Job? = null
 
-    val uiState: StateFlow<EffectiveConfigUiState> = combine(read, failure, engine.catalog, engine.settings, engine.perAppLoaded) { config, failure, catalog, settings, loaded ->
-        val mode = catalog?.mode?.let(::rvRouteMode) ?: RvRouteMode.Rule
+    val uiState: StateFlow<EffectiveConfigUiState> = combine(read, failure, mode, engine.settings, engine.perAppLoaded) { config, failure, mode, settings, loaded ->
         val apps = if (loaded) rvPerApp(settings.perApp) else null
         EffectiveConfigUiState(
             mode = mode,
@@ -83,6 +85,7 @@ internal class EffectiveConfigViewModel(
     private fun load() {
         reading?.cancel()
         reading = viewModelScope.launch {
+            mode.value = withContext(io) { runCatching { NativeRuntime(api).mode().engineMode.let(::rvRouteMode) }.getOrNull() }
             try {
                 read.value = withContext(io) {
                     rvEffectiveConfig(HonkPolicyRead.read(api), NativeConfig(api).config(), NativeRouting(api).dnsRules(), places)

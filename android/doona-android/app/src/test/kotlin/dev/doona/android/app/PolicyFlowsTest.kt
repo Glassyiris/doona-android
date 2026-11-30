@@ -60,8 +60,11 @@ class PolicyFlowsTest {
     /** honk as the app reads it. */
     private val honk get() = ApplicationProvider.getApplicationContext<DoonaApplication>().container.nativeApi as FakeHonk
 
-    /** honk with no node: with no subscription either, the first run's welcome page shows. */
-    private fun noNodes() = honk.on("GET", "/api/v1/nodes", 200, HonkFixtures.emptyNodes)
+    /** honk with no subscription and no node: the first run's welcome page shows. */
+    private fun noNodes() = honk.apply {
+        on("GET", "/api/v1/providers", 200, HonkFixtures.body("providers/empty"))
+        on("GET", "/api/v1/nodes", 200, HonkFixtures.emptyNodes)
+    }
 
     private val url = "https://example.invalid/x"
 
