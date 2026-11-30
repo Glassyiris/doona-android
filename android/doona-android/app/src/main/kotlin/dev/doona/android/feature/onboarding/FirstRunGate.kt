@@ -18,7 +18,6 @@ import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.Status
 import dev.doona.android.feature.subscriptions.ImportState
-import dev.doona.android.feature.subscriptions.STOP_MS
 import dev.doona.android.feature.subscriptions.SubscriptionImports
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
@@ -46,7 +45,8 @@ internal fun showsWelcome(ready: Boolean, subscriptions: Int, anyNode: Boolean?,
 
 /**
  * The first run's state holder (plan §2.2): honk's subscriptions and nodes, as the subscription and node pages read them.
- * honk pushes nothing, so it is asked once the engine is ready and again once one of [imports] adds a subscription.
+ * honk pushes nothing, so it is asked once the engine is ready, again once one of [imports] adds a subscription, and on
+ * each new collection: a subscription is deleted only on another page, so coming back to 活動 reads honk again.
  */
 internal class FirstRunViewModel(
     engine: Engine,
@@ -76,7 +76,7 @@ internal class FirstRunViewModel(
     val welcome: StateFlow<Boolean> =
         combine(engine.ready, honk, engine.status) { ready, honk, status ->
             showsWelcome(ready, honk?.first ?: 0, honk?.second, status)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), false)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
 }
 
 /**

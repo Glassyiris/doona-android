@@ -80,6 +80,18 @@ class FirstRunGateTest {
     }
 
     @Test
+    fun `coming back after the last subscription was removed brings the welcome page`() = runTest {
+        val honk = honk("providers/list")
+        val vm = FirstRunViewModel(FakeEngine(subscriptions = emptyList()), honk, imports, UnconfinedTestDispatcher(testScheduler))
+        val activity = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.welcome.collect {} }
+        assertEquals(false, vm.welcome.value)
+        activity.cancel()
+        honk.on("GET", "/api/v1/providers", 200, HonkFixtures.body("providers/empty"))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.welcome.collect {} }
+        assertEquals("活動 collects again and reads honk", true, vm.welcome.value)
+    }
+
+    @Test
     fun `a failed honk read shows no welcome page`() = runTest {
         val vm = FirstRunViewModel(FakeEngine(subscriptions = emptyList()), FakeHonk(), imports, UnconfinedTestDispatcher(testScheduler))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.welcome.collect {} }
