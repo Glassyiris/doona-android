@@ -11,7 +11,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,6 +34,8 @@ import dev.doona.android.designsystem.rv.RvSheet
 import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.RvActionHaptic
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvRuleSource
 import dev.doona.android.feature.model.rvTemplate
@@ -66,11 +70,17 @@ internal fun ConfigTemplateRoute(api: NativeApi, onBack: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var ads by rememberSaveable { mutableStateOf(false) }
     var quic by rememberSaveable { mutableStateOf(true) }
+    // A template is a choice among rows: it ticks as a segment does when the choice moves.
+    val haptic = LocalHapticFeedback.current
     val rows: @Composable (List<String>) -> Unit = { ids ->
         RvCard {
             ids.forEach { id ->
                 val available = state.templates?.find { it.id == id }
-                RvTemplateRow(available ?: rvTemplate(id), id == (selected ?: current), id == current, kept = true, onSelect = available?.let { { selected = id } })
+                val pick = {
+                    if (id != (selected ?: current)) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    selected = id
+                }
+                RvTemplateRow(available ?: rvTemplate(id), id == (selected ?: current), id == current, kept = true, onSelect = pick.takeIf { available != null })
             }
         }
     }
@@ -113,6 +123,9 @@ internal fun ConfigOverviewRoute(viewModel: ConfigOverviewViewModel, onBack: () 
     LaunchedEffect(viewModel) { viewModel.retry() }
     val imported by viewModel.imported.collectAsStateWithLifecycle()
     val writeFailure by viewModel.writeFailure.collectAsStateWithLifecycle()
+    // 匯入 is felt when honk answers; a file's add and delete confirmed on their sheets' yes, and reject when refused.
+    RvActionHaptic(imported) { _, now -> now?.let { if (it == RvConfigImport.Done) HapticFeedbackType.Confirm else HapticFeedbackType.Reject } }
+    RvRejectHaptic(writeFailure)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var newPath by rememberSaveable { mutableStateOf<String?>(null) }
@@ -265,6 +278,8 @@ internal fun ConfigSourceRoute(viewModel: ConfigSourceViewModel, onBack: () -> U
 internal fun ConfigDiffRoute(viewModel: ConfigSourceViewModel, onBack: () -> Unit, onApplied: () -> Unit) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.applied) { if (ui.applied) onApplied() }
+    RvActionHaptic(ui.applied) { _, now -> HapticFeedbackType.Confirm.takeIf { now } }
+    RvRejectHaptic(ui.failure)
     val diff = ui.diff
     if (diff == null) {
         LaunchedEffect(Unit) { onBack() }
@@ -325,6 +340,9 @@ internal fun ConfigHistoryRoute(viewModel: ConfigHistoryViewModel, onBack: () ->
     val renameFailure by viewModel.renameFailure.collectAsStateWithLifecycle()
     var rename by remember { mutableStateOf<RvRevisionRename?>(null) }
     var tried by remember { mutableStateOf<RvRevisionRename?>(null) }
+    // 匯出 and 重新命名 confirmed on their sheets' yes; each is felt again only when it is refused or fails.
+    RvRejectHaptic(notice.failure ?: notice.value?.takeIf { it.refused })
+    RvRejectHaptic(renameFailure)
     // One page from the first wait on; a failed read shows its banner alone, as before, under the same title.
     val history = ui.value?.takeIf { ui.failure == null }
     val banner = if (history == null) {
@@ -392,6 +410,10 @@ internal fun ConfigRevisionRoute(viewModel: ConfigRevisionViewModel, onBack: () 
     var rename by remember { mutableStateOf<RvRevisionRename?>(null) }
     var tried by remember { mutableStateOf<RvRevisionRename?>(null) }
     LaunchedEffect(restored) { if (restored) onRestored() }
+    // 還原 is felt when honk made the new head or refused it; 重新命名 confirmed on its sheet's yes.
+    RvActionHaptic(restored) { _, now -> HapticFeedbackType.Confirm.takeIf { now } }
+    RvRejectHaptic(ui.failure?.takeIf { ui.value != null })
+    RvRejectHaptic(renameFailure)
     // One page from the first wait on: before the read it is the title over the read's failure.
     val view = ui.value
     val banner = if (view == null) {

@@ -12,6 +12,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.InstalledApps
+import dev.doona.android.feature.RvActionHaptic
+import dev.doona.android.feature.rvAnswered
 
 /**
  * The 依 App entry: builds the ViewModel and shows the page on its state. [onConnect] starts the tunnel through the
@@ -48,6 +50,8 @@ internal fun PerAppPage(viewModel: PerAppViewModel, onConnect: () -> Unit, syste
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // The first resume reads the device's apps; each later one reads them again, since an app may have come or gone.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAction(PerAppAction.Resume) }
+    // 儲存 is felt when the engine answers: a reject when the write failed or the tunnel could not be rebuilt on it.
+    RvActionHaptic(state.save) { before, now -> rvAnswered(before == RvSave.Saving && now != RvSave.Saving, now == RvSave.Failed || state.rebuildFailed) }
     val actions = remember(viewModel, onConnect, system) {
         RvPerAppActions(
             policy = { viewModel.onAction(PerAppAction.SetPolicy(it)) },
