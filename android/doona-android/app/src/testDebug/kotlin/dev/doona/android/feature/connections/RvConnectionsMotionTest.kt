@@ -255,8 +255,11 @@ class RvConnectionsMotionTest {
         const val HALF = 0.5f
         const val CROP_DP = 640
 
-        /** The capsule's frames after the finger lifts: the first, the header's fade half done, done, and at rest. */
-        val CAPSULE_AT = listOf(FRAME_MS, RvMotion.FADE_MS / 2L, RvMotion.FADE_MS.toLong(), RvMotion.FADE_MS * 2L)
+        /**
+         * The capsule's frames after the finger lifts: the first, the header's fade half done and done, then the card on
+         * its way up to the shorter head until it lands.
+         */
+        val CAPSULE_AT = listOf(FRAME_MS, RvMotion.FADE_MS / 2L, RvMotion.FADE_MS.toLong(), 200L, 250L, RvMotion.FADE_MS * 2L, 400L, 600L)
         const val FRAME_MS = 16L
         const val CAPSULE_CROP_DP = 240
 

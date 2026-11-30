@@ -75,10 +75,10 @@ internal class RvConnectionsRoutes(
 )
 
 /**
- * 連線, the third of the four tabs, in the language of 節點: the tabs' bar, its capsule 搜尋連線; a caption counting the
- * open connections and their bytes, and the app and order chips as its control row (the app chip keeps one app's
- * connections, while one is open, and lists the apps known by their owner); then one card of the connections
- * open now ([connections], newest first), each its app's icon, where it went over the app and the rule's group, and its
+ * 連線, the third of the four tabs, in the language of 節點: the tabs' bar, its capsule 搜尋連線; the app and order chips
+ * as its control row (the app chip keeps one app's connections, while one is open, and lists the apps known by their
+ * owner), then a caption counting the open connections and their bytes as the list's header over one card of the
+ * connections open now ([connections], newest first), each its app's icon, where it went over the app and the rule's group, and its
  * bytes over how long it has been open. A connection opens its page. The capsule starts a search ([query] set): it
  * becomes the field, the count of matches replaces the caption and the chips, and the card keeps the connections whose
  * host or app holds the query; back ends it. With the tunnel off ([connected] false), or nothing matching, the card says
@@ -227,9 +227,9 @@ private fun Disconnected(modifier: Modifier) {
     RvGutter(modifier) { RvEmptyCaption(stringResource(R.string.rv_conn_off_title), stringResource(R.string.rv_conn_off_line)) }
 }
 
-/** How many connections are open and what they moved each way: the header's caption, as 節點's. */
+/** How many connections are open and what they moved each way: the list's header, under the chips. */
 @Composable
-internal fun Summary(connections: List<RvConnection>, truncatedTotal: Long?) {
+private fun Summary(connections: List<RvConnection>, truncatedTotal: Long?) {
     val format = rememberRvFormat()
     fun total(bytes: (RvConnection) -> ULong?): BigInteger? {
         if (truncatedTotal != null) return null
@@ -242,7 +242,7 @@ internal fun Summary(connections: List<RvConnection>, truncatedTotal: Long?) {
 
 /** The app and order chips, the header's control row: one at each end of the gutter. With no app known, the app chip has no menu. */
 @Composable
-internal fun Filters(connections: List<RvConnection>, picked: String?, onApp: (String?) -> Unit, order: Int, onOrder: (Int) -> Unit) {
+private fun Filters(connections: List<RvConnection>, picked: String?, onApp: (String?) -> Unit, order: Int, onOrder: (Int) -> Unit) {
     val choices = listOf(R.string.rv_conn_newest, R.string.rv_conn_oldest).map { label ->
         RvMenuItem(stringResource(label), R.drawable.rv_sym_schedule) { onOrder(label) }
     }
