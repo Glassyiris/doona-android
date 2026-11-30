@@ -109,7 +109,8 @@ internal fun RvSheet(visible: Boolean, onDismiss: () -> Unit, label: String, onG
         ) { if (it) 1f else 0f }
         // A cancelled gesture lands the card back in place as a let-go drag does.
         val back = rvOverlayBack(visible, onDismiss, motion.spatial(RvSpring.Default))
-        RvSheetLayout({ progress * (1f - back()) }, onDismiss, label, content)
+        // Falling, it still shows its last words but takes no touch: its question has gone.
+        Box(Modifier.rvNoTouch(!visible)) { RvSheetLayout({ progress * (1f - back()) }, onDismiss, label, content) }
     }
 }
 

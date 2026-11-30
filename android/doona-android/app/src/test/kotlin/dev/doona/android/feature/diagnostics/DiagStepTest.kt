@@ -140,6 +140,25 @@ class DiagStepTest {
         assertEquals(0, shown(context.getString(R.string.rv_diag_read_failed)))
     }
 
+    /** c-01: a 重試 that reads the list again with fewer pages than it showed folds the later pages away. */
+    @Test
+    fun aRetryThatReadsFewerPagesFoldsTheLaterOnesAway() {
+        honk.on("GET", "$FIRST&cursor=c1", 200, page("c2", "b.example"))
+        honk.on("GET", "$FIRST&cursor=c2", 410, """{"error":{"code":"snapshot_expired","message":"m"}}""")
+        start(ActivityKey, LOG)
+        await("a.example")
+        compose.onNodeWithText(context.getString(R.string.rv_diag_load_older_records)).performScrollTo().performClick()
+        await("b.example")
+        // The next cursor expired: 重試 reads the list again from the newest, one page where two stood.
+        compose.onNodeWithText(context.getString(R.string.rv_diag_load_older_records)).performScrollTo().performClick()
+        await(context.getString(R.string.rv_retry))
+        honk.on("GET", FIRST, 200, page("c1", "c.example"))
+        compose.onNodeWithText(context.getString(R.string.rv_retry)).performClick()
+        await("c.example")
+        compose.waitUntil(TIMEOUT_MS) { shown("b.example") == 0 }
+        assertEquals(listOf(ActivityKey, LOG), stack.toList())
+    }
+
     private fun page(next: String?, name: String): String {
         val record = """{"id":"$name","observed_at":"2026-08-15T09:59:59Z","question":{"name":"$name","type":"A"},"status":"NOERROR",""" +
             """"cached":false,"route":{"source":"dns.routing","rule":null},"elapsed_ms":38,"answers":[]}"""

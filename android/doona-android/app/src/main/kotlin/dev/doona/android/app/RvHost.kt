@@ -3,6 +3,7 @@ package dev.doona.android.app
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -32,6 +33,7 @@ import dev.doona.android.designsystem.rv.LocalRvTabEntry
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvShared
+import dev.doona.android.designsystem.rv.rvNoTouch
 
 /**
  * The app's pages: [backStack] (活動 first, the page on top last) shown by Navigation 3's [NavDisplay] with RV's
@@ -125,7 +127,7 @@ private fun rvKeyed(key: NavKey, entry: NavEntry<NavKey>): NavEntry<NavKey> = Na
 
 /**
  * Gives each page the shared-element scopes of [layout] and its own coming and going, and [LocalRvTabEntry] to the
- * page a tab switch brings in.
+ * page a tab switch brings in. A page leaving takes no touch.
  */
 private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) = NavEntryDecorator<NavKey> { entry ->
     val shared = RvShared(layout, LocalNavAnimatedContentScope.current, RvMotion.PUSH_MS)
@@ -137,7 +139,8 @@ private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) =
     }
     if (key != null) DisposableEffect(key) { onDispose { moves.left(key) } }
     CompositionLocalProvider(LocalRvShared provides shared, LocalRvTabEntry provides from) {
-        entry.Content()
+        // A page on its way out, popped or covered, takes no touch while it is still drawn.
+        Box(Modifier.rvNoTouch(move.targetState == EnterExitState.PostExit), propagateMinConstraints = true) { entry.Content() }
     }
 }
 

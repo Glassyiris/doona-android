@@ -30,7 +30,8 @@ import kotlin.math.roundToInt
  * stood, its content riding the edge up, and leaves the list when it has. A leaving row's content fades out in
  * [RvMotion.ITEM_OUT_MS] and an arriving one's only after that, so text never sits over text. When the rows that stay
  * change order, each moves to its new place ([rvMoves]). The gap next to a row grows and shrinks with it, so a row coming
- * or going never leaves a gap behind or doubles one: put the rows' gap here, not in the parent's arrangement. [empty], if
+ * or going never leaves a gap behind or doubles one: put the rows' gap here, not in the parent's arrangement. A row
+ * leaving takes no touch ([rvNoTouch]), and is drawn with the item it last had. [empty], if
  * given, stands in for the rows while there are none, and comes and goes as a row does. The rows shown first stand at
  * rest, so a page opens and renders as it always did; at animator scale 0 every change is immediate.
  */
@@ -60,7 +61,7 @@ internal fun <T> RvItems(items: List<T>, key: (T) -> Any, gap: Dp = RvSpace.none
                         fade.join()
                         if (!row.shown) list.drop(row)
                     }
-                    Box(Modifier.rvMoves(reordered).rvReveal({ row.progress.value }, { row.alpha.value })) {
+                    Box(Modifier.rvMoves(reordered).rvReveal({ row.progress.value }, { row.alpha.value }).rvNoTouch(!row.shown)) {
                         if (row.key === RvItemList.EMPTY) {
                             empty?.invoke()
                         } else {

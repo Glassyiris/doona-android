@@ -1,6 +1,9 @@
 package dev.doona.android.app
 
 import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -16,6 +19,7 @@ import dev.doona.android.feature.localnetwork.LocalNetworkHost
 import dev.doona.android.feature.localnetwork.LocalNetworkPrompt
 import dev.doona.android.feature.permissions.Permission
 import dev.doona.android.feature.permissions.PermissionAsks
+import dev.doona.android.feature.permissions.PermissionStep
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -51,8 +55,8 @@ class AppSheetsTest {
 
     private fun dialogs() = compose.onAllNodes(isDialog()).fetchSemanticsNodes().size
 
-    private fun show() = compose.setContent {
-        RvTheme(rvSystemScheme(false), dark = false) { AppSheets(asks, onStep = {}, LocalNetworkHost(access, request = {}, openSettings = {})) }
+    private fun show(onStep: (PermissionStep) -> Unit = {}) = compose.setContent {
+        RvTheme(rvSystemScheme(false), dark = false) { AppSheets(asks, onStep, LocalNetworkHost(access, request = {}, openSettings = {})) }
     }
 
     private fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id)
@@ -125,6 +129,34 @@ class AppSheetsTest {
         repeat(HANDOVER_FRAMES) { compose.mainClock.advanceTimeByFrame() }
         compose.onNodeWithText(text(R.string.rv_perm_vpn_body)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.rv_lan_ask_body)).assertExists()
+    }
+
+    /** c-05: a sheet on its way out still shows its words, but its actions take no tap. */
+    @Test
+    fun aFallingSheetTakesNoTaps() {
+        val steps = mutableListOf<PermissionStep>()
+        asks.connect(consentNeeded = true)
+        show { steps += it }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText(text(R.string.rv_cancel)).performClick()
+        repeat(HANDOVER_FRAMES) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithText(text(R.string.rv_lan_ask_continue)).performClick()
+        assertEquals("繼續 on the falling sheet ran nothing", emptyList<PermissionStep>(), steps)
+    }
+
+    /** A prompt whose host goes away while it holds the screen gives it up, so the next explanation still shows. */
+    @Test
+    fun aPromptWhoseHostGoesAwayLetsTheNextSheetShow() {
+        var host by mutableStateOf<LocalNetworkHost?>(LocalNetworkHost(access, request = {}, openSettings = {}))
+        askLocalNetwork()
+        compose.setContent { RvTheme(rvSystemScheme(false), dark = false) { AppSheets(asks, onStep = {}, host) } }
+        compose.onNodeWithText(text(R.string.rv_lan_ask_body)).assertExists()
+        host = null
+        compose.waitForIdle()
+        asks.connect(consentNeeded = true)
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.rv_perm_vpn_body)).assertExists()
     }
 
     private companion object {

@@ -133,8 +133,9 @@ private fun AddServerSheet(servers: List<RvDnsServer>, adding: RvDnsServer?, onA
         body = null,
         confirm = stringResource(R.string.rv_list_create),
         dismiss = stringResource(R.string.rv_cancel),
+        // From the open form only: the one kept for the fall never acts.
         onConfirm = {
-            onCreate(RvDnsServer(name, address))
+            adding?.let { onCreate(RvDnsServer(it.name.trim(), it.address.trim())) }
             onAdding(null)
         },
         onDismiss = { onAdding(null) },

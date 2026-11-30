@@ -198,10 +198,11 @@ internal fun RvDnsLogScreen(pages: List<List<RvDnsLogRecord>>, retained: Int, ba
         RvGutter(banner = banner) {
             RvCard {
                 // Each page is one block: a page loaded later opens as a whole, not row by row.
+                // A page leaving (the list read again) is drawn from its own records, not from the pages now held.
                 val starts = pages.runningFold(0) { at, page -> at + page.size }
-                RvItems(pages.indices.toList(), key = { it }) { p ->
+                RvItems(pages.mapIndexed { p, page -> DnsLogBlock(p, starts[p], page) }, key = { it.index }) { block ->
                     Column(Modifier.fillMaxWidth()) {
-                        pages[p].forEachIndexed { i, r ->
+                        block.records.forEachIndexed { i, r ->
                             val failed = r.status != OK
                             // The row names what the question asked for; a CNAME on the way is on the record's page.
                             val result = if (failed) r.status else r.answers.filter { it.type == r.type }.joinToString(SEPARATOR) { it.data }
@@ -209,7 +210,7 @@ internal fun RvDnsLogScreen(pages: List<List<RvDnsLogRecord>>, retained: Int, ba
                                 null,
                                 r.name,
                                 r.type + TYPE + result,
-                                onClick = { onRecord(starts[p] + i) },
+                                onClick = { onRecord(block.start + i) },
                                 titleEnd = { RvEndValue(format.clock(r.atEpochMs)) },
                                 subtitleEnd = { RvEndSub(if (r.cached) cacheText(true) else listOfNotNull(r.upstream, ms(r.elapsedMs)).joinToString(SEPARATOR)) },
                                 titleKeepWords = false,
@@ -224,6 +225,9 @@ internal fun RvDnsLogScreen(pages: List<List<RvDnsLogRecord>>, retained: Int, ba
         }
     }
 }
+
+/** DNS 記錄's page [index] of those loaded: its [records], the first of them at [start] in all of them. */
+private data class DnsLogBlock(val index: Int, val start: Int, val records: List<RvDnsLogRecord>)
 
 /**
  * A DNS record (doona web's 解析記錄 drawer): the name, its type and time; the facts (類型, 裝置, 狀態, 快取, 上游,

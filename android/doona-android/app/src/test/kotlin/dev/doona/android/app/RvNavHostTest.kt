@@ -4,6 +4,7 @@ import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +75,7 @@ class RvNavHostTest {
     private val tabEntries = mutableListOf<Pair<String, Int?>>()
     private var serial = 0
     private var routesRules = true
+    private val taps = mutableListOf<String>()
 
     @Composable
     private fun Host(start: List<NavKey>) {
@@ -105,7 +107,7 @@ class RvNavHostTest {
         viewModel { Probe(name, cleared) }
         val entering = LocalRvTabEntry.current
         LaunchedEffect(Unit) { tabEntries += name to entering }
-        BasicText("$name #$id")
+        BasicText("$name #$id", Modifier.clickable { taps += name })
     }
 
     /** A page with RV's pull-down open over it, as 活動 has it (D30). */
@@ -241,6 +243,19 @@ class RvNavHostTest {
 
         assertEquals(listOf(ActivityKey), stack.toList())
         assertEquals(1, shown("activity"))
+    }
+
+    /** c-07: a popped page is drawn on top while it leaves, but a tap on it reaches nothing. */
+    @Test
+    fun aPageOnItsWayOutTakesNoTouches() {
+        compose.setContent { Host(listOf(ActivityKey, PoliciesKey, GroupKey("g"))) }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { stack.pop(GroupKey("g")) }
+        frames(PUSH_FRAMES / 2)
+        assertEquals("the leaving page still shows", 1, shown("group g"))
+        compose.onNodeWithText("group g", substring = true).performClick()
+        assertFalse("and takes no tap", "group g" in taps)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dev.doona.android.prototype.rv
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -101,6 +103,22 @@ class RvItemsTest {
         assertEquals(ROW * 3 + GAP * 2, height())
     }
 
+    /** A row on its way out is still drawn, but a tap on it does nothing: its action may already be gone (c-03). */
+    @Test
+    fun aLeavingRowTakesNoTaps() {
+        val taps = mutableListOf<String>()
+        compose.setContent {
+            RvTheme(seedColorScheme(Seed.Cyan.argb, false), false) {
+                RvItems(items, { it }, GAP) { Text(it, Modifier.height(TALL).clickable { taps += it }) }
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        change(listOf("甲", "丙"))
+        compose.onNodeWithText("乙").performClick()
+        compose.onNodeWithText("甲").performClick()
+        assertEquals("only 甲, which stays, took a tap", listOf("甲"), taps)
+    }
+
     private fun top(text: String): Dp = compose.onNodeWithText(text).getUnclippedBoundsInRoot().top
 
     private fun height(): Dp = compose.onNodeWithTag(LIST).getUnclippedBoundsInRoot().height
@@ -116,6 +134,7 @@ class RvItemsTest {
         const val FRAME_MS = 32L
         const val LIST = "list"
         val ROW = 8.dp
+        val TALL = 64.dp
         val GAP = 40.dp
     }
 }

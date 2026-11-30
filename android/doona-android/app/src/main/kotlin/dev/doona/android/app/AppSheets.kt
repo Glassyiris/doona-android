@@ -28,6 +28,8 @@ fun AppSheets(asks: PermissionAsks, onStep: (PermissionStep) -> Unit, localNetwo
     val lan = localNetwork?.let { it.access.prompt.collectAsStateWithLifecycle().value }
     // The sheet holding the screen: shown, or still on its way out after its question went.
     var up by remember { mutableStateOf<AppSheet?>(null) }
+    // A sheet that can no longer be drawn (its host gone) never reports its close, so it gives the screen up now.
+    if (up == AppSheet.LocalNetwork && localNetwork == null) up = null
     if (up == null) {
         up = when {
             permission != null -> AppSheet.Permission

@@ -1,5 +1,8 @@
 package dev.doona.android.feature.policies
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -182,6 +185,20 @@ class RvGroupPageTest {
         val other = base.group.members.first { it.subscriptionId == base.subscriptions[0].id && rvShownName(it.name).mark == null }
         assertEquals(1, shown(own.name))
         assertEquals("the other subscription of that name is not picked", 0, shown(other.name))
+    }
+
+    /** c-02: a built-in node taken out of the group (the page read again on its return) leaves as a row does. */
+    @Test
+    fun `a built-in node taken out of the group leaves its card`() {
+        val base = RvGroupFullSample.two
+        val builtin = base.group.members.last().copy(id = "builtin-1", name = "Built In", subscription = "", subscriptionId = null)
+        var group by mutableStateOf(RvPolicyGroup(base.group.id, base.group.name, base.group.kind, base.group.members + builtin, base.group.selectedId))
+        val choice = RvApplyChoice(base.tcpId, base.tcpId, false)
+        compose.rvContent(dark = false) { RvGroupPage(RvGroupContent(group, base.subscriptions, choice, RvApplyTo.Tcp, false, RvData.nowEpochMs), RvGroupActions()) }
+        assertEquals(1, shown("Built In"))
+        group = RvPolicyGroup(base.group.id, base.group.name, base.group.kind, base.group.members, base.group.selectedId)
+        compose.waitForIdle()
+        assertEquals("it has left", 0, shown("Built In"))
     }
 
     private fun page(

@@ -276,7 +276,8 @@ private fun GroupNodes(content: RvGroupContent, actions: RvGroupActions, sources
         RvGutter {
             RvCard {
                 RvItems(rvSectionOrder(shown, sorted, titles).withIndex().toList(), { it.value.id }) { (order, node) ->
-                    SectionRow(node, labels.getValue(node.id), order, choice, lead(choice, node.id, content.score), pickNode, actions.detail)
+                    // From the node itself: one leaving may no longer be a member.
+                    SectionRow(node, stringResource(node.place.label), order, choice, lead(choice, node.id, content.score), pickNode, actions.detail)
                 }
             }
         }
