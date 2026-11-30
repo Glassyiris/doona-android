@@ -32,6 +32,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /**
  * The policies and group pages as a user moves through them, in the shell, and when the first run's welcome page takes
@@ -137,7 +138,9 @@ class PolicyFlowsTest {
         roundAction(DISCONNECT).assertDoesNotExist()
     }
 
+    // A phone's height: on the default screen 活動's round actions sit under the floating nav, which takes the tap.
     @Test
+    @Config(qualifiers = "w412dp-h915dp")
     fun `with no subscription a tunnel that is stopping offers no way to start`() {
         val fake = FakeEngine(status = Status.Running(sinceEpochMs = 0))
         val engine = object : Engine by fake {
