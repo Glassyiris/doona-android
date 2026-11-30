@@ -58,8 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.max
 import dev.doona.android.R
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** A destination of the floating bottom bar: its id (one of the `RV_NAV_*` values), glyph and label. */
 internal class RvNavItem(val id: Int, @DrawableRes val icon: Int, @StringRes val label: Int)

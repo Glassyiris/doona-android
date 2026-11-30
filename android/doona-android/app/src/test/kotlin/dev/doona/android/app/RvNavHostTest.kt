@@ -44,8 +44,6 @@ import dev.doona.android.designsystem.rv.rememberRvGlass
 import dev.doona.android.designsystem.rv.rememberRvPullState
 import dev.doona.android.designsystem.rv.rvGlassSource
 import dev.doona.android.designsystem.rv.rvSystemScheme
-import kotlin.math.abs
-import kotlin.math.sign
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,6 +52,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
+import kotlin.math.sign
 
 /**
  * The app's page host (plan §2.3, the P1a acceptance): tabs and pops, the stack and each page's state across process
