@@ -44,6 +44,7 @@ internal class RvGlass(val layer: GraphicsLayer, private val blur: GraphicsLayer
     var size by mutableStateOf(IntSize.Zero)
 
     private var radius = Float.NaN
+    private var recorded = IntSize.Zero
 
     /** [size] made smaller by [GLASS_SHRINK], in whole pixels: the size of [blurred]. */
     val shrunk get() = IntSize(ceil(size.width * GLASS_SHRINK).toInt(), ceil(size.height * GLASS_SHRINK).toInt())
@@ -52,12 +53,16 @@ internal class RvGlass(val layer: GraphicsLayer, private val blur: GraphicsLayer
      * Records [blurred]: [layer] drawn into [shrunk], then blurred by [RvChrome.blur] at that scale. The blur reads the
      * whole content, so a surface's edges blur what lies past them, and clamps only at the content's own edges, the
      * screen's, where clamping is right; blurring a surface's own rectangle alone smeared whatever crossed its edges
-     * across the fill as a dark or pale streak (item 23). The blur is made again only when the radius changes.
+     * across the fill as a dark or pale streak (item 23). The blur is made again only when the radius changes. The two
+     * copies refer to [layer], which the content records again each time it draws, so they are recorded again only at
+     * a new size: a figure that changes under the glass draws the content again, not the copies.
      */
     fun DrawScope.recordBlur() {
         val small = shrunk
         if (small.width == 0 || small.height == 0) return
         blurBy(1f)
+        if (this@RvGlass.size == recorded) return
+        recorded = this@RvGlass.size
         val scaleX = small.width / this@RvGlass.size.width.toFloat()
         val scaleY = small.height / this@RvGlass.size.height.toFloat()
         blur.record(small) { scale(scaleX, scaleY, Offset.Zero) { drawLayer(layer) } }
