@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,7 +30,6 @@ import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCardHeader
-import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvFigure
 import dev.doona.android.designsystem.rv.RvFigureText
 import dev.doona.android.designsystem.rv.RvFlag
@@ -60,6 +61,7 @@ import dev.doona.android.designsystem.rv.latencyColor
 import dev.doona.android.designsystem.rv.latencyText
 import dev.doona.android.designsystem.rv.latencyTone
 import dev.doona.android.designsystem.rv.rememberRvFormat
+import dev.doona.android.designsystem.rv.rvMoves
 import dev.doona.android.designsystem.rv.rvSharedFlag
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.nodes.ui.NODE_SEPARATOR
@@ -181,8 +183,8 @@ private fun DetailSkeleton(insets: WindowInsets) {
 /**
  * The flag over the name, `協定 / 地區`, and the chips that apply: in use, a Score group's choice ([scoreMark], the same
  * chip in the same green), and a latency over the good range. The chips' row stands where the header's control row
- * would, in its gaps, and folds in and out with them as rows do, so the cards under it move rather than jump; a change
- * of which chips apply fades through in place.
+ * would, in its gaps, and folds in and out with them as rows do, so the cards under it move rather than jump; while it
+ * stands, a chip that comes fades in where it lands and the others move aside ([Chips]).
  */
 @Composable
 private fun Header(node: RvNode, current: Boolean, titleBlock: Modifier, insets: WindowInsets, scoreMark: String?) {
@@ -200,7 +202,7 @@ private fun Header(node: RvNode, current: Boolean, titleBlock: Modifier, insets:
     RvItems(if (chips.any) listOf(chips) else emptyList(), { CHIPS }) { shown ->
         Column(Modifier.fillMaxWidth()) {
             Box(Modifier.padding(horizontal = RvSpace.gutter).testTag(RvPart.CONTROL)) {
-                RvFadeThrough(shown, "chips", alignment = Alignment.TopStart) { Chips(it, node.latencyMs) }
+                Chips(shown, node.latencyMs)
             }
             Spacer(Modifier.height(RvSpace.controlGap))
         }
@@ -213,14 +215,26 @@ private data class NodeChips(val current: Boolean, val scoreMark: String?, val h
     val any: Boolean get() = current || high || scoreMark != null
 }
 
-/** The chips; those that do not fit one line (two at fs200) wrap, the same gap between lines as between chips. */
+/**
+ * The chips; those that do not fit one line (two at fs200) wrap, the same gap between lines as between chips. Each
+ * keeps its own place in the composition: one that comes (使用中 after 設為目前節點, 延遲偏高 after a test) fades in where it lands, and
+ * the others move to their new places ([rvMoves]), to the next line too; those shown with the row stand at rest.
+ */
 @Composable
 private fun Chips(chips: NodeChips, latencyMs: Int?) {
+    val composed = remember { booleanArrayOf(false) }
+    SideEffect { composed[0] = true }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(RvSpace.tight * 2), verticalArrangement = Arrangement.spacedBy(RvSpace.tight * 2)) {
-        if (chips.current) RvStatusChip(R.drawable.rv_nodes_ic_check_circle, stringResource(R.string.rv_nodes_in_use), Rv.colors.selected)
-        if (chips.scoreMark != null) RvStatusChip(R.drawable.rv_nodes_ic_check_circle, chips.scoreMark, Rv.colors.selected)
-        if (chips.high) RvStatusChip(R.drawable.rv_nodes_ic_warning, stringResource(R.string.rv_nodes_latency_high), latencyColor(latencyMs))
+        if (chips.current) Chip(composed[0]) { RvStatusChip(R.drawable.rv_nodes_ic_check_circle, stringResource(R.string.rv_nodes_in_use), Rv.colors.selected) }
+        if (chips.scoreMark != null) Chip(composed[0]) { RvStatusChip(R.drawable.rv_nodes_ic_check_circle, chips.scoreMark, Rv.colors.selected) }
+        if (chips.high) Chip(composed[0]) { RvStatusChip(R.drawable.rv_nodes_ic_warning, stringResource(R.string.rv_nodes_latency_high), latencyColor(latencyMs)) }
     }
+}
+
+/** One of [Chips]: it moves when the others come or go, and fades in when it comes [later]. */
+@Composable
+private fun Chip(later: Boolean, content: @Composable () -> Unit) {
+    Box(Modifier.rvMoves().rvArrives(later)) { content() }
 }
 
 /** 延遲紀錄: the header, the picked test's latency over its time and the median (a dash with no test), and the dot chart. */

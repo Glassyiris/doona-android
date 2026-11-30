@@ -6,12 +6,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import dev.doona.android.feature.model.RvAppPolicy
+import dev.doona.android.feature.model.RvPerApp
 import dev.doona.android.prototype.rv.Utc
 import dev.doona.android.prototype.rv.rvChange
 import dev.doona.android.prototype.rv.rvContent
 import dev.doona.android.prototype.rv.settings.RvPerAppData
 import dev.doona.android.prototype.rv.settings.rvPerAppActions
 import dev.doona.android.prototype.rv.settings.rvPerAppStateSample
+import dev.doona.android.prototype.rv.settings.withApp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -21,9 +23,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * 依 App's transitions on a clock the test drives (motion lane mo-misc-b, m-44 and m-31): a search that still matches
- * keeps the app rows it had; one that matches none fades through to the caption, the apps still drawn as they go; 全部
- * folds the search and the apps away instead of cutting them.
+ * 依 App's transitions on a clock the test drives (motion lane mo-misc-b, m-44 and m-31; mo-nodes): a search that still
+ * matches keeps the app rows it had, and those it leaves out fold away; one that matches none fades through to the
+ * caption, the apps still drawn as they go; 全部 folds the search and the apps away instead of cutting them; 請至少勾選一個
+ * App folds away when an app is checked.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -46,6 +49,27 @@ class PerAppMotionTest {
         compose.rvChange { state = state.copy(query = "Br") }
         compose.waitForIdle()
         assertEquals("the row of an app still matched is the one it was", row, id(APP))
+    }
+
+    @Test
+    fun aNarrowerSearchFoldsTheOthersAway() {
+        show()
+        pause { state = state.copy(query = "Br") }
+        assertEquals("an app the search leaves out folds away rather than vanish", 1, count(OTHER))
+        resume()
+        assertEquals("until it has gone", 0, count(OTHER))
+        assertEquals("the app it matches stays", 1, count(APP))
+    }
+
+    @Test
+    fun theNeedForAnAppFoldsAwayWhenOneIsChecked() {
+        state = state.copy(draft = RvPerApp(RvAppPolicy.Only, emptySet()))
+        show()
+        assertEquals(1, count(NEEDS_APP))
+        pause { state = state.withApp(state.shown.first().packageName, true) }
+        assertEquals("the message folds away rather than vanish", 1, count(NEEDS_APP))
+        resume()
+        assertEquals("until it has gone", 0, count(NEEDS_APP))
     }
 
     @Test
@@ -88,6 +112,8 @@ class PerAppMotionTest {
 
     private companion object {
         const val APP = "Browser"
+        const val OTHER = "Calendar"
+        const val NEEDS_APP = "請至少勾選一個 App"
         const val NO_MATCH = "找不到符合的 App"
     }
 }

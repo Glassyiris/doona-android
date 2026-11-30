@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.designsystem.rv.Tone
@@ -28,7 +29,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * A node's page on a clock the test drives (m-44, from mo-state): opened before the catalog is read, the page keeps
- * its bar and back disc while the header, cards and actions fade in from the skeleton; 使用中 folds in under the head.
+ * its bar and back disc while the header, cards and actions fade in from the skeleton; 使用中 folds in under the head,
+ * and moves a chip already there aside rather than fading the row through.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -80,13 +82,35 @@ class NodeDetailMotionTest {
         assertEquals("until it has gone", 0, chips())
     }
 
+    @Test
+    fun aChipThatComesMovesTheOthersAside() {
+        var current by mutableStateOf(false)
+        val slow = node.copy(history = node.history + SLOW_MS)
+        compose.rvContent(dark = false) { RvNodeDetail(slow, current = current, rvTestTimes(), onBack = {}, onUse = {}, onTest = {}) }
+        val before = high()
+        compose.mainClock.autoAdvance = false
+        compose.rvChange { current = true }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(RvMotion.MOVE_MS / 2L)
+        val halfWay = high()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        val after = high()
+        assertTrue("使用中 comes before 延遲偏高, which moves aside", after > before)
+        assertTrue("half way it is on its way", halfWay > before && halfWay < after)
+    }
+
     // 使用中 is also the main action's word for the node in use, so the chips' row is found by its part.
     private fun chips() = compose.onAllNodesWithTag(RvPart.CONTROL, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    private fun high() = compose.onAllNodesWithText(HIGH, useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot.left
 
     private fun backId() = compose.onAllNodesWithContentDescription(BACK)[0].fetchSemanticsNode().id
 
     private companion object {
         const val USE = "設為主節點"
         const val BACK = "返回"
+        const val HIGH = "延遲偏高"
+        const val SLOW_MS = 250
     }
 }
