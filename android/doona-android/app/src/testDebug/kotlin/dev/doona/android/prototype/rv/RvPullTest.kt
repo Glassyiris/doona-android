@@ -100,9 +100,12 @@ class RvPullTest {
             assertTrue("placed while the finger pulls", pull.placed)
             assertEquals("the sheet's foot is under the finger", px(SHORT_OF_IT - slop), pull.reach * height(), px(NEAR.dp))
         }
-        activity().performTouchInput { up() }
+        activity().performTouchInput {
+            advanceEventTime(REST_MS)
+            up()
+        }
         compose.mainClock.advanceTimeBy(RvMotion.SNAP_MS * 2L)
-        compose.runOnIdle { assertTrue("short of the threshold it goes back up and away", !pull.placed && !pull.open) }
+        compose.runOnIdle { assertTrue("let go at rest short of the threshold, it goes back up and away", !pull.placed && !pull.open) }
     }
 
     @Test
