@@ -60,8 +60,8 @@ import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.figure
 import dev.doona.android.designsystem.rv.rvActionRowFit
+import dev.doona.android.designsystem.rv.rvAwake
 import dev.doona.android.designsystem.rv.rvGlidingRate
-import dev.doona.android.designsystem.rv.rvHeroArt
 import dev.doona.android.designsystem.rv.rvMapPan
 import dev.doona.android.designsystem.rv.rvPullAnchor
 import dev.doona.android.engine.FailureReason
@@ -81,7 +81,7 @@ internal fun Header(state: RvActivityState, ticking: State<RvActivityState>, mod
     val statusBar = with(LocalDensity.current) { insets.getTop(this).toDp() }
     var heroBounds by remember { mutableStateOf<Rect?>(null) }
     val pan = rvMapPan(spot)
-    val live = RvDotMotion(rvHeroArt(), rvPulse(state.status is Status.Running && spot != null, resting), pan.first, pan.second)
+    val live = RvDotMotion(rvPulse(state.status is Status.Running && spot != null, resting), pan.first, pan.second)
     // The dots run up behind the status bar, as Revolut's texture does, in the accent only while connected and in the fair
     // tone while it connects or disconnects (PV-c v3, the hero tinted by the connection state).
     val dots = when {
@@ -233,11 +233,12 @@ private fun ConnectionTicks(status: Status) {
 
 /**
  * The marker's pulse while [on] (connected, with a place to mark): 0 to 1 each [RvMotion.PULSE_MS]; 0 off, without
- * motion, or while [resting] (read where it is drawn, so resting redraws nothing but the ring, once).
+ * motion, on 活動 kept under another tab ([rvAwake]), or while [resting] (read where it is drawn, so resting redraws
+ * nothing but the ring, once).
  */
 @Composable
 internal fun rvPulse(on: Boolean, resting: () -> Boolean): () -> Float {
-    if (!on || Rv.motion.instant) return { 0f }
+    if (!on || Rv.motion.instant || !rvAwake()) return { 0f }
     var phase by remember { mutableFloatStateOf(0f) }
     // The loop runs only while the ring is not resting: a resting pulse asks for no frame (it used to keep an infinite
     // transition going and only stop reading it). It starts again from the ring's first frame. Each frame is an infinite

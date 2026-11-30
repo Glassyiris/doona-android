@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 
 /**
@@ -19,29 +18,6 @@ import androidx.compose.ui.Modifier
 internal class RvShared(val layout: SharedTransitionScope, val page: AnimatedVisibilityScope, val pushMs: Int)
 
 internal val LocalRvShared = compositionLocalOf<RvShared?> { null }
-
-/**
- * On a page a tab switch is showing, the id of the tab it came from (an `RV_NAV_*` value), else null: its hero art
- * fades in and its nav's pill slides over from that tab. The page host provides it.
- */
-internal val LocalRvTabEntry = staticCompositionLocalOf<Int?> { null }
-
-/**
- * Makes each tab's floating nav one element, so the bar holds still while a tab switch moves the pages under it. Only
- * the tab roots draw the bar, so only a change of tab matches it. Bars of one size do not move; from a folded bar to an
- * open one the bounds take [RvMotion.AXIS_MS], the pill's time, while the capsule folds by its own animation. Outside
- * the host it does nothing.
- */
-@Composable
-internal fun Modifier.rvSharedNav(): Modifier {
-    val shared = LocalRvShared.current ?: return this
-    val motion = Rv.motion
-    return with(shared.layout) {
-        this@rvSharedNav.sharedElement(rememberSharedContentState(NAV_KEY), shared.page, boundsTransform = { _, _ -> motion.tween(RvMotion.AXIS_MS) })
-    }
-}
-
-private const val NAV_KEY = "nav"
 
 /**
  * Makes the search pill and the search page's field one element (brief rv-gestures G7): with the push it moves and

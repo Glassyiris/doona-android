@@ -1,5 +1,6 @@
 package dev.doona.android.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
@@ -7,14 +8,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.rememberLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
@@ -23,13 +34,16 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
+import androidx.navigation3.scene.SceneStrategy
+import androidx.navigation3.scene.SceneStrategyScope
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.compose.LocalSavedStateRegistryOwner
 import dev.doona.android.designsystem.rv.LocalRvNav
 import dev.doona.android.designsystem.rv.LocalRvShared
-import dev.doona.android.designsystem.rv.LocalRvTabEntry
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvShared
@@ -42,21 +56,29 @@ import dev.doona.android.designsystem.rv.rvNoTouch
  * (`rememberNavBackStack`), so it survives process death. If a restored key has no entry, the host resets the stack
  * to 活動 before showing any page.
  *
+ * NavDisplay holds every tab root the app routes, whichever tab is current, so no root is ever popped: each keeps its
+ * saved state and ViewModels. The roots share one scene ([RvScenes]), which keeps each root it has shown composed
+ * ([RvKept]), and after the app's first frames the others too: a tab switch between roots then changes only which root
+ * is drawn, on the next frame, and builds nothing. A page pushed on a root has a scene of its own; the roots leave
+ * composition with their scene, and back to a root composes that root alone.
+ *
  * Back pops the top page; while a predictive back gesture runs the page shrinks and moves with the finger
  * ([rvSceneBack]), and a cancelled gesture runs the
  * page back and pops nothing, a committed one pops once: a second back while the popped page still leaves pops
  * nothing, whether that page had been shown or was still coming in, as it is the one back would pop
- * ([RvTabMoves.shown]); a page pushed while it leaves is popped. On a tab root back pops to 活動, which is always
- * underneath, and on 活動 back is left to the system, which leaves the app. A page that handles back itself (the
- * pull-down's picker on 活動) registers after the host, so it closes first.
+ * ([RvTabMoves.shown]); a page pushed while it leaves is popped. On a tab root back goes to 活動, which is always
+ * underneath, as a tab switch does: at once, with no preview under the finger. On 活動 back is left to the system,
+ * which leaves the app. A page that handles back itself (the pull-down's picker on 活動) registers after the host, so
+ * it closes first; a root kept out of sight hears no back (its lifecycle stops at CREATED).
  *
  * Every entry shares one [SharedTransitionLayout] ([LocalRvShared]); the floating nav shows the app's three tabs
- * ([LocalRvNav]); a tab root a tab switch is showing gets the tab it came from ([LocalRvTabEntry]).
+ * ([LocalRvNav]).
  */
 @Composable
 internal fun RvNavHost(backStack: MutableList<NavKey>, modifier: Modifier = Modifier, entries: EntryProviderScope<NavKey>.() -> Unit) {
     val motion = Rv.motion
-    val shift = with(LocalDensity.current) { RvMotion.axisShift.roundToPx() }
+    val rise = with(LocalDensity.current) { RvMotion.axisShift.roundToPx() }
+    val push = with(LocalDensity.current) { RvMotion.pushShift.roundToPx() }
     val margin = with(LocalDensity.current) { RvMotion.backMargin.roundToPx() }
     val provider = entryProvider(fallback = ::rvUnrouted, builder = entries)
     val routed: (NavKey) -> Boolean = { key -> RV_UNROUTED !in provider(key).metadata }
@@ -72,20 +94,112 @@ internal fun RvNavHost(backStack: MutableList<NavKey>, modifier: Modifier = Modi
     }
     val moves = remember(backStack) { RvTabMoves(backStack.toList()) }
     moves.see(backStack.toList())
+    val tab = currentTab(backStack)
+    BackHandler(enabled = backStack.size == 2 && tab != Tab.Activity) { backStack.selectTab(Tab.Activity) }
+    // NavDisplay's stack: the tab roots in the nav's order, then the pages over the current tab's root, each knowing its
+    // tab. A page with another tab's root key stands with the pages. A switch between roots leaves it as it is.
+    val pages = backStack.drop(if (tab == Tab.Activity) 1 else 2)
+    val roots = Tab.entries.map { it.key }.filter { it !in pages && routed(it) }
+    val shown = { currentTab(backStack) }
+    val warm = remember { mutableStateOf(true) }
     CompositionLocalProvider(LocalRvNav provides APP_NAV) {
         SharedTransitionLayout(modifier) {
+            val saved = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
+            val models = rememberRvViewModels { provider(it).contentKey }
             val rv = remember(this) { rvEntryDecorator(this, moves) }
+            val decorators = remember(saved, models, rv) { listOf(saved, models, rv) }
             NavDisplay(
-                backStack = backStack,
-                onBack = { backStack.popShown(moves) },
-                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberRvViewModels { provider(it).contentKey }, rv),
+                entries = rememberDecoratedNavEntries(roots + pages, decorators) { key -> rvKeyed(key, provider(key), tab) },
+                sceneStrategies = listOf(RvScenes(roots.size, shown, warm)),
                 sharedTransitionScope = this,
-                transitionSpec = { rvSceneMove(motion, shift, forward = true) },
-                popTransitionSpec = { rvSceneMove(motion, shift, forward = false) },
-                predictivePopTransitionSpec = { edge -> rvSceneBack(motion, shift, margin, edge) },
-                entryProvider = { key -> rvKeyed(key, provider(key)) },
+                onBack = { backStack.popShown(moves) },
+                transitionSpec = { rvSceneMove(motion, rise, push, forward = true) },
+                popTransitionSpec = { rvSceneMove(motion, rise, push, forward = false) },
+                predictivePopTransitionSpec = { edge -> rvSceneBack(motion, rise, push, margin, edge) },
             )
         }
+    }
+}
+
+/**
+ * NavDisplay's scenes for [RvNavHost]'s entries, the first [roots] of them the tab roots. With no page over them, one
+ * scene for all the roots, drawing the [shown] tab's root and keeping the others composed ([RvKept]; warming them once
+ * while [warm]); it is the same scene whichever root shows, so a switch moves nothing, and it leaves back to the host.
+ * Each page has a scene of its own, as in Navigation 3's single pane.
+ */
+private data class RvScenes(val roots: Int, val shown: () -> Tab, val warm: MutableState<Boolean>) : SceneStrategy<NavKey> {
+    override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>): Scene<NavKey> {
+        if (entries.size > roots) {
+            val top = entries.last()
+            val key = rvKeyOf(top)
+            val tab = top.metadata[RV_NAV_TAB] as? Tab
+            return RvScene(top.contentKey, { tab }, { key }, listOf(top), entries.dropLast(1)) { top.Content() }
+        }
+        val keys = entries.map { it.contentKey }
+        // A scene still leaving after a root became a page may not hold the tab shown now: it draws its first root.
+        val root = { entries.firstOrNull { rvKeyOf(it) == shown().key } ?: entries.first() }
+        return RvScene(RV_ROOTS, shown, { rvKeyOf(root()) }, entries, emptyList()) {
+            RvKept(keys, root().contentKey, warm.value, { warm.value = false }) { key -> entries.first { it.contentKey == key }.Content() }
+        }
+    }
+}
+
+/**
+ * A scene of [RvScenes]: it draws [top]'s page, on [tab]. Two are equal when they hold the same entries under the same
+ * [key], as Navigation 3's single pane scenes are, so a scene worked out again for the same stack is the same scene.
+ */
+internal class RvScene(
+    override val key: Any,
+    val tab: () -> Tab?,
+    val top: () -> NavKey?,
+    override val entries: List<NavEntry<NavKey>>,
+    override val previousEntries: List<NavEntry<NavKey>>,
+    override val content: @Composable () -> Unit,
+) : Scene<NavKey> {
+    override fun equals(other: Any?): Boolean = other is RvScene && key == other.key && entries == other.entries && previousEntries == other.previousEntries
+
+    override fun hashCode(): Int = (key.hashCode() * HASH + entries.hashCode()) * HASH + previousEntries.hashCode()
+}
+
+private const val RV_ROOTS = "dev.doona.android.app.roots"
+private const val HASH = 31
+
+/**
+ * Keeps each of [pages] it has shown composed, [page] drawing it, while it draws only [shown]: a switch to a page kept
+ * changes only which one is placed. While [warm], it composes the others too, one a frame from its second frame, then
+ * calls [onWarm]. A page out of sight is measured, so its lists stay composed, but not placed: it draws nothing, takes
+ * no touch and has no semantics. Its lifecycle stops at CREATED, which stops what it collects while STARTED (its data,
+ * its back handlers) and its ambient motion ([dev.doona.android.designsystem.rv.rvAwake]).
+ */
+@Composable
+internal fun <K : Any> RvKept(pages: List<K>, shown: K, warm: Boolean, onWarm: () -> Unit, page: @Composable (K) -> Unit) {
+    val kept = remember { mutableStateListOf(shown) }
+    if (shown !in kept) SideEffect { kept += shown }
+    val drawn = pages.filter { it == shown || it in kept }
+    LaunchedEffect(warm) {
+        if (!warm) return@LaunchedEffect
+        pages.forEach {
+            if (it !in kept) {
+                withFrameNanos {}
+                kept += it
+            }
+        }
+        onWarm()
+    }
+    Layout({
+        drawn.forEach {
+            key(it) {
+                val seen = it == shown
+                val owner = rememberLifecycleOwner(if (seen) Lifecycle.State.RESUMED else Lifecycle.State.CREATED)
+                Box(if (seen) Modifier else Modifier.clearAndSetSemantics {}, propagateMinConstraints = true) {
+                    CompositionLocalProvider(LocalLifecycleOwner provides owner) { page(it) }
+                }
+            }
+        }
+    }) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints) }
+        val front = placeables[drawn.indexOf(shown)]
+        layout(front.width, front.height) { front.place(0, 0) }
     }
 }
 
@@ -122,36 +236,36 @@ private fun rvUnrouted(key: NavKey): NavEntry<NavKey> = NavEntry(key, metadata =
 
 private const val RV_UNROUTED = "dev.doona.android.app.unrouted"
 
-/** [entry] with its [key] in its metadata, so a transition can tell which page and which tab each scene shows. */
-private fun rvKeyed(key: NavKey, entry: NavEntry<NavKey>): NavEntry<NavKey> = NavEntry(key, entry.contentKey, entry.metadata + (RV_NAV_KEY to key)) { entry.Content() }
+/** [entry] with its [key] and the [tab] it is on in its metadata, so a transition can tell which page and which tab each scene shows. */
+private fun rvKeyed(key: NavKey, entry: NavEntry<NavKey>, tab: Tab): NavEntry<NavKey> =
+    NavEntry(key, entry.contentKey, entry.metadata + (RV_NAV_KEY to key) + (RV_NAV_TAB to tab)) { entry.Content() }
+
+private const val RV_NAV_TAB = "dev.doona.android.app.tab"
 
 /**
- * Gives each page the shared-element scopes of [layout] and its own coming and going, and [LocalRvTabEntry] to the
- * page a tab switch brings in. A page leaving takes no touch.
+ * Gives each page the shared-element scopes of [layout] and its own coming and going. A page leaving takes no touch.
+ * Only the page on top is taken as shown: the roots kept out of sight under it are not.
  */
 private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) = NavEntryDecorator<NavKey> { entry ->
-    val shared = RvShared(layout, LocalNavAnimatedContentScope.current, RvMotion.PUSH_MS)
+    val scope = LocalNavAnimatedContentScope.current
+    val shared = remember(scope) { RvShared(layout, scope, RvMotion.PUSH_MS) }
     val key = rvKeyOf(entry)
-    val from = moves.from?.takeIf { key == moves.top }?.navId
-    val move = LocalNavAnimatedContentScope.current.transition
-    if (key != null && move.currentState == EnterExitState.Visible && move.targetState == EnterExitState.Visible) {
+    val move = scope.transition
+    if (key != null && key == moves.top && move.currentState == EnterExitState.Visible && move.targetState == EnterExitState.Visible) {
         SideEffect { moves.show(key) }
     }
     if (key != null) DisposableEffect(key) { onDispose { moves.left(key) } }
-    CompositionLocalProvider(LocalRvShared provides shared, LocalRvTabEntry provides from) {
+    CompositionLocalProvider(LocalRvShared provides shared) {
         // A page on its way out, popped or covered, takes no touch while it is still drawn.
         Box(Modifier.rvNoTouch(move.targetState == EnterExitState.PostExit), propagateMinConstraints = true) { entry.Content() }
     }
 }
 
 /**
- * The tab the last change of the back stack switched from ([from], null if it stayed on its tab), and the key it left on [top]. The host updates it as it
- * composes, before the page the change brings in composes; seeing the same stack again changes nothing, so a
- * composition run twice gives the same answer. A page read again later (a pop back to a tab root) is no tab switch.
+ * The back stack as the host last saw it, the key on [top] last. The host updates it as it composes, before the page
+ * the change brings in composes.
  */
 private class RvTabMoves(private var stack: List<NavKey>) {
-    var from: Tab? = null
-        private set
     val top: NavKey get() = stack.last()
 
     /**
@@ -186,8 +300,6 @@ private class RvTabMoves(private var stack: List<NavKey>) {
     }
 
     fun see(now: List<NavKey>) {
-        if (now == stack) return
-        from = currentTab(stack).takeIf { it != currentTab(now) }
         stack = now
     }
 }

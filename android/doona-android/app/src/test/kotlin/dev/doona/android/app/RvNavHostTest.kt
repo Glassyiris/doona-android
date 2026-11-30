@@ -35,9 +35,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.doona.android.designsystem.rv.LocalRvTabEntry
-import dev.doona.android.designsystem.rv.RV_NAV_ACTIVITY
-import dev.doona.android.designsystem.rv.RV_NAV_POLICY
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvPullDown
@@ -59,7 +56,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The app's page host (plan §2.3, the P1a acceptance): tabs and pops, the stack and each page's state across process
  * death, state and ViewModels cleared only after a page's exit, predictive back cancelled and committed, the pull-down's
- * picker closing before any pop, tab switches not played as pushes, and back on a tab root going to 活動.
+ * picker closing before any pop, tab switches shown on the next frame with the roots kept composed, the push's fade and
+ * shift, and back on a tab root going to 活動.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -71,7 +69,7 @@ class RvNavHostTest {
     private lateinit var back: OnBackPressedDispatcher
     private var pull: RvPullState? = null
     private val cleared = mutableListOf<String>()
-    private val tabEntries = mutableListOf<Pair<String, Int?>>()
+    private val composed = mutableListOf<String>()
     private var serial = 0
     private var routesRules = true
     private val taps = mutableListOf<String>()
@@ -97,15 +95,14 @@ class RvNavHostTest {
     /**
      * A page showing [name] and the serial number of its saved state (a fresh state takes the next number, a restored
      * one keeps its own), with a ViewModel that records when it is cleared. Each time it comes into composition it
-     * records the tab a tab switch brought it from, if one did.
+     * records its name in [composed].
      */
     @Composable
     private fun Page(name: String) {
         val id = rememberSaveable { ++serial }
         rememberSaveable { "$SAVED$name;" }
         viewModel { Probe(name, cleared) }
-        val entering = LocalRvTabEntry.current
-        LaunchedEffect(Unit) { tabEntries += name to entering }
+        LaunchedEffect(Unit) { composed += name }
         BasicText("$name #$id", Modifier.clickable { taps += name })
     }
 
@@ -426,21 +423,55 @@ class RvNavHostTest {
     }
 
     @Test
-    fun aTabSwitchSlidesInTabOrderNotAsAPush() {
+    fun aTabSwitchShowsTheNewTabOnTheNextFrameAndBuildsNothing() {
         start(ActivityKey)
+        assertEquals("活動, then the other roots, warmed", listOf("activity", "policies", "settings"), composed)
         compose.mainClock.autoAdvance = false
-        compose.runOnIdle { stack.selectTab(Tab.Settings) }
-        assertTrue("a tab to the right comes in from the right", leftWhileComingIn("settings") > 0f)
+        listOf(Tab.Settings to "settings", Tab.Policies to "policies", Tab.Activity to "activity").forEach { (tab, name) ->
+            compose.runOnIdle { stack.selectTab(tab) }
+            frames(1)
+            assertEquals("$name shows on the next frame", 1, shown(name))
+            assertEquals("and alone", 1, shown("#"))
+            assertEquals("nothing moves", 0f, leftOf(name))
+        }
         compose.runOnIdle { stack.selectTab(Tab.Policies) }
-        assertTrue("a tab to the left comes in from the left", leftWhileComingIn("policies") < 0f)
+        frames(1)
         compose.runOnIdle { back.onBackPressed() }
-        assertTrue("back on a tab root goes left, to 活動", leftWhileComingIn("activity") < 0f)
-        compose.runOnIdle { stack.selectTab(Tab.Policies) }
+        frames(1)
+        assertEquals("back on a tab root shows 活動 on the next frame", 1, shown("activity"))
+        assertEquals("a switch builds no page", 3, composed.size)
+    }
+
+    @Test
+    fun theRootsKeepTheirStateAndOnlyThePageUnderAPopComposesAgain() {
+        start(ActivityKey)
+        onUi { stack.selectTab(Tab.Settings) }
+        val settings = stateOf("settings")
+        onUi { stack.push(GroupKey("g")) }
+        onUi { back.onBackPressed() }
+        assertEquals("the root under the page alone", listOf("activity", "policies", "settings", "group g", "settings"), composed)
+        assertEquals("with its state", settings, stateOf("settings"))
+        onUi { stack.selectTab(Tab.Policies) }
+        assertEquals("a root left with its scene is built on its next switch", "policies", composed.last())
+        assertTrue("no root's ViewModel was cleared", cleared.isEmpty())
+    }
+
+    @Test
+    fun aPushFadesTheOldPageOutMovingLeftAndThePopRunsBack() {
+        start(ActivityKey, PoliciesKey)
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { stack.push(GroupKey("g")) }
+        frames(PIPELINE_FRAMES + 1)
+        assertTrue("the old page moves left", leftOf("policies") < 0f)
+        assertEquals("the new one comes in in place", 0f, leftOf("group g"))
+        val push = framesTogether("policies", "group g")
+        assertTrue("both show for the push's $PUSH_FRAMES frames: $push", push >= PUSH_FRAMES - PIPELINE_FRAMES)
         frames(SETTLE_FRAMES)
 
-        compose.runOnIdle { stack.push(GroupKey("g")) }
-        val push = framesTogether("policies", "group g")
-        assertTrue("a push cross-fades for its whole $PUSH_FRAMES frames: $push", push >= PUSH_FRAMES)
+        compose.runOnIdle { back.onBackPressed() }
+        frames(PIPELINE_FRAMES + 1)
+        assertTrue("the page under comes back from the left", leftOf("policies") < 0f)
+        assertEquals("the page popped leaves in place", 0f, leftOf("group g"))
     }
 
     @Test
@@ -457,13 +488,8 @@ class RvNavHostTest {
         assertTrue("the pop back to search runs S1's frames too: $pop", pop in PUSH_FRAMES until SEARCH_FRAMES)
     }
 
-    /** The left edge of [name]'s page a few frames into the move bringing it in, which then runs to its end. */
-    private fun leftWhileComingIn(name: String): Float {
-        frames(PIPELINE_FRAMES + 2)
-        val left = compose.onNodeWithText(name, substring = true).fetchSemanticsNode().boundsInRoot.left
-        frames(SETTLE_FRAMES)
-        return left
-    }
+    /** The left edge of [name]'s page now. */
+    private fun leftOf(name: String): Float = compose.onNodeWithText(name, substring = true).fetchSemanticsNode().boundsInRoot.left
 
     /** Advances the clock [n] frames, letting the main looper's work between them run, as it does on a phone. */
     private fun frames(n: Int) = repeat(n) {
@@ -490,13 +516,11 @@ class RvNavHostTest {
         start(ActivityKey)
         onUi { stack.selectTab(Tab.Policies) }
         onUi { stack.push(GroupKey("g")) }
-        tabEntries.clear()
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { stack.push(SettingsKey) }
         assertEquals("the tab is the root above 活動, not the last root key", Tab.Policies, currentTab(stack))
         val push = framesTogether("group g", "settings")
         assertTrue("played as a push, not a tab switch: $push", push >= PUSH_FRAMES)
-        assertEquals(listOf("settings" to null), tabEntries)
     }
 
     @Test
@@ -526,18 +550,6 @@ class RvNavHostTest {
         tapSelectedTab()
         assertEquals(listOf(ActivityKey, SettingsKey), stack.toList())
         assertEquals(1, shown("settings"))
-    }
-
-    @Test
-    fun onlyATabSwitchFadesTheNewTabsHeroIn() {
-        start(ActivityKey)
-        onUi { stack.selectTab(Tab.Policies) }
-        onUi { stack.push(GroupKey("g")) }
-        onUi { back.onBackPressed() }
-        onUi { back.onBackPressed() }
-        // 活動 at launch; 策略 by a tab switch; a pushed page; 策略 again by a pop; 活動 by back from a tab root.
-        val expected = listOf("activity" to null, "policies" to RV_NAV_ACTIVITY, "group g" to null, "policies" to null, "activity" to RV_NAV_POLICY)
-        assertEquals(expected, tabEntries)
     }
 
     @Test
@@ -574,7 +586,7 @@ private class Probe(val name: String, private val cleared: MutableList<String>) 
  */
 private const val PIPELINE_FRAMES = 3
 
-/** The frames of a push ([RvMotion.PUSH_MS], 130 ms) at 16 ms a frame, less one for rounding. */
+/** The frames of a push ([RvMotion.PUSH_MS], 80 ms) at 16 ms a frame, less one for rounding. */
 private const val PUSH_FRAMES = (RvMotion.PUSH_MS / 16) - 1
 private const val SECOND_FRAMES = 60
 private const val SEARCH_FRAMES = (RvMotion.SEARCH_MS / 16) - 1

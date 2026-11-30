@@ -80,8 +80,7 @@ internal val LocalRvNav = staticCompositionLocalOf { RV_NAV }
 /**
  * The floating bottom bar (measured §9): a glass capsule [RvChrome.navInset] in from the sides and [rvNavBottom] above
  * the screen's edge, a filled glyph over a label for each of [LocalRvNav]'s tabs, the one whose id is [selected] on a
- * flat opaque pill, which a tab switch slides over from the last tab ([LocalRvTabEntry]) while the bar holds still
- * ([rvSharedNav]); a larger font makes the label's line, and so the capsule, taller ([rvNavLabelLine]), never cutting
+ * flat opaque pill; a larger font makes the label's line, and so the capsule, taller ([rvNavLabelLine]), never cutting
  * a glyph. [onSelect] gets a tab's id. While [scroll], the page's, moves its content up, it shrinks to icons
  * only, 336 x 52 dp, centred and almost opaque, as Revolut's bar does. Tapping the [selected] tab again first goes to
  * [onReselect], which returns true when it has handled the tap (the app pops back to the tab's root); otherwise the
@@ -119,13 +118,12 @@ internal fun RvFloatingNav(
         }
     }
     val grow = rvNavLabelGrowth()
-    // The selected tab's pill: on a page a tab switch brings in, it slides over from the tab the switch came from.
+    // The selected tab's pill, sliding if the selection changes under it.
     val items = LocalRvNav.current
     val at = items.indexOfFirst { it.id == selected }.toFloat()
-    val from = items.indexOfFirst { it.id == LocalRvTabEntry.current }.takeIf { it >= 0 }?.toFloat() ?: at
-    val pill = remember { Animatable(from) }
+    val pill = remember { Animatable(at) }
     LaunchedEffect(at) { pill.animateTo(at, motion.tween(RvMotion.AXIS_MS)) }
-    BoxWithConstraints(modifier.rvSharedNav().fillMaxWidth().padding(bottom = rvNavBottom(insets)), contentAlignment = Alignment.BottomCenter) {
+    BoxWithConstraints(modifier.fillMaxWidth().padding(bottom = rvNavBottom(insets)), contentAlignment = Alignment.BottomCenter) {
         // The labels' one size, from the open capsule's tabs ([rvRowFit]); a label folding away may shrink alone.
         val tab = (maxWidth - RvChrome.navInset * 2 - RvChrome.navPillInset * 2) / items.size
         val labelStyle = rvRowFit(items.map { stringResource(it.label) }, Rv.type.navLabel, tab - RvNavSize.labelInset * 2)

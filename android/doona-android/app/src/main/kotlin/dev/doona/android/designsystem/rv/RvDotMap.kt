@@ -90,20 +90,19 @@ internal fun Modifier.rvDotMap(focus: RvSpot?, color: Color, focusTop: Dp, clear
         DotBand(row.y, full, faint)
     }
     onDrawBehind {
-        val art = live.art()
         // Read here, so a turn of colour redraws the map and lays nothing out.
         val ink = live.tint?.invoke() ?: color
         bands.fastForEach { band ->
             val bottom = ((RvDots.FADE_END - band.y / size.height) / (RvDots.FADE_END - RvDots.FADE_START)).coerceIn(0f, 1f)
             val top = fadeFrom?.let { ((band.y - it) / topFade).coerceIn(0f, 1f) } ?: 1f
-            val alpha = RvDots.ALPHA * bottom * top * art
+            val alpha = RvDots.ALPHA * bottom * top
             if (alpha <= 0f) return@fastForEach
             drawPoints(band.full, PointMode.Points, ink.copy(alpha = alpha), RvDots.dot.toPx(), StrokeCap.Round)
             drawPoints(band.faint, PointMode.Points, ink.copy(alpha = minOf(alpha, RvDots.CLEAR_ALPHA)), RvDots.dot.toPx(), StrokeCap.Round)
         }
         if (focus != null) {
             clipRect(top = fadeFrom ?: 0f) {
-                marker(rvMarkerAt(focus, centre, pitch, live), ink, art)
+                marker(rvMarkerAt(focus, centre, pitch, live), ink)
             }
         }
     }
@@ -118,7 +117,7 @@ internal fun Modifier.rvDotPulse(focus: RvSpot?, color: Color, focusTop: Dp, fad
     val phase = live.pulse()
     if (focus == null || phase <= 0f) return@drawBehind
     val at = rvMarkerAt(focus, Offset(size.width / 2f, focusTop.toPx()), RvDots.pitch.toPx(), live)
-    clipRect(top = fadeTop?.toPx() ?: 0f) { pulse(at, live.tint?.invoke() ?: color, live.art(), phase) }
+    clipRect(top = fadeTop?.toPx() ?: 0f) { pulse(at, live.tint?.invoke() ?: color, phase) }
 }
 
 /** A band of the map: its [y], its dots drawn [full], and those kept [faint] under the hero's text. */
@@ -159,38 +158,37 @@ internal fun rvMarkerAt(spot: RvSpot, centre: Offset, pitch: Float, live: RvDotM
 }
 
 /**
- * What moves on the dot map: [art] scales its alpha (a tab's hero fade), [pulse] (0 to 1, 0 none) runs a copy of the
+ * What moves on the dot map: [pulse] (0 to 1, 0 none) runs a copy of the
  * marker's ring out to the glow's edge while connected, [lat] and [lon] centre the map where a node switch has panned it so far (null: on the focus, or at rest without one),
  * and [tint] is its colour so far while it turns to a new one (null: the map's own).
  */
 internal class RvDotMotion(
-    val art: () -> Float = { 1f },
     val pulse: () -> Float = { 0f },
     val lat: (() -> Float)? = null,
     val lon: (() -> Float)? = null,
     val tint: (() -> Color)? = null,
 ) {
     /** The same motion, its colour read from [tint] as it turns. */
-    fun tinted(tint: () -> Color) = RvDotMotion(art, pulse, lat, lon, tint)
+    fun tinted(tint: () -> Color) = RvDotMotion(pulse, lat, lon, tint)
 }
 
 private val RV_STILL = RvDotMotion()
 
 /** The marker's ring again, [phase] of the way out to the glow's edge and fading as it goes; nothing at 0. */
-private fun DrawScope.pulse(at: Offset, color: Color, art: Float, phase: Float) {
+private fun DrawScope.pulse(at: Offset, color: Color, phase: Float) {
     if (phase <= 0f || phase >= 1f) return
     val radius = RvDots.ring.toPx() + (RvDots.glow.toPx() - RvDots.ring.toPx()) * phase
-    drawCircle(color.copy(alpha = RvDots.RING_ALPHA * (1 - phase) * art), radius, at, style = Stroke(RvDots.ringStroke.toPx()))
+    drawCircle(color.copy(alpha = RvDots.RING_ALPHA * (1 - phase)), radius, at, style = Stroke(RvDots.ringStroke.toPx()))
 }
 
 /**
- * The selected node's place: a soft glow, a thin ring and one bright dot, all in the map's colour, at [art]'s alpha.
+ * The selected node's place: a soft glow, a thin ring and one bright dot, all in the map's colour.
  */
-private fun DrawScope.marker(at: Offset, color: Color, art: Float) {
+private fun DrawScope.marker(at: Offset, color: Color) {
     val glow = RvDots.glow.toPx()
-    drawCircle(Brush.radialGradient(listOf(color.copy(alpha = RvDots.GLOW_ALPHA * art), color.copy(alpha = 0f)), at, glow), glow, at) // literal: the glow's transparent end
-    drawCircle(color.copy(alpha = RvDots.RING_ALPHA * art), RvDots.ring.toPx(), at, style = Stroke(RvDots.ringStroke.toPx()))
-    drawCircle(color, RvDots.marker.toPx() / 2f, at, alpha = art)
+    drawCircle(Brush.radialGradient(listOf(color.copy(alpha = RvDots.GLOW_ALPHA), color.copy(alpha = 0f)), at, glow), glow, at) // literal: the glow's transparent end
+    drawCircle(color.copy(alpha = RvDots.RING_ALPHA), RvDots.ring.toPx(), at, style = Stroke(RvDots.ringStroke.toPx()))
+    drawCircle(color, RvDots.marker.toPx() / 2f, at)
 }
 
 /** Land of fewer cells than this is left out of the map. */

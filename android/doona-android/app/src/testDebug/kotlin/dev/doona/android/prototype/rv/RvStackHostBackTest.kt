@@ -41,7 +41,7 @@ class RvStackHostBackTest {
     private fun host() = compose.setDoonaContent {
         RvTheme(seedColorScheme(Seed.Cyan.argb, false), false) {
             dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-            RvStackHost(stack, onBack = { stack = stack.dropLast(1) }, RvMotionOptions()) {
+            RvStackHost(stack, onBack = { stack = stack.dropLast(1) }) {
                 SideEffect { composed++ }
                 Box(Modifier.fillMaxSize())
             }

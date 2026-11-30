@@ -179,7 +179,7 @@ private fun RvSample(options: RvMotionOptions, start: RvSampleStart, settings: R
         if (start.launch == RvLaunch.Connect) run.asks.connect()
         if (start.launch == RvLaunch.Disconnect) run.disconnect()
     }
-    val pages = RvSamplePages(push = { stack = stack + it }, pop = { stack = stack.dropLast(1) }, tab = { i -> TABS[i]?.let { stack = listOf(it) } })
+    val pages = remember { RvSamplePages(push = { stack = stack + it }, pop = { stack = stack.dropLast(1) }, tab = { i -> TABS[i]?.let { stack = listOf(it) } }) }
     val clipboard = LocalClipboard.current
     val actions = remember(run) {
         RvRowActions(
@@ -203,7 +203,7 @@ private fun RvSample(options: RvMotionOptions, start: RvSampleStart, settings: R
         LocalRvRowActions provides actions,
     ) {
         RvBackToHome(stack, ACTIVITY, TABS.values.toSet()) { stack = listOf(ACTIVITY) }
-        RvStackHost(stack, onBack = pages.pop, options) { route -> RvSamplePage(route, run, options, settings, onSettings, policy, pages, start.launch == RvLaunch.Nodes, level, selectLevel) }
+        RvStackHost(stack, onBack = pages.pop) { route -> RvSamplePage(route, run, options, settings, onSettings, policy, pages, start.launch == RvLaunch.Nodes, level, selectLevel) }
         RvPermissionSheet(run.asks)
     }
 }

@@ -55,7 +55,6 @@ import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.rvActionRowFit
 import dev.doona.android.designsystem.rv.rvBarHeight
 import dev.doona.android.designsystem.rv.rvDotMap
-import dev.doona.android.designsystem.rv.rvHeroArt
 import dev.doona.android.feature.model.RvAppPolicy
 import dev.doona.android.feature.model.RvDnsUpstream
 import dev.doona.android.feature.model.RvGeoData
@@ -137,10 +136,8 @@ private fun Hero(titleBlock: Modifier, insets: WindowInsets, routes: RvSettingsR
     Box(Modifier.fillMaxWidth()) {
         // No dot on the status bar's clock (S8-08): the map starts under it, as 活動's does.
         val dots = Modifier.rvDotMap(null, Rv.colors.dots, status + rvBarHeight() + RvSettingsSpace.mapDrop, fadeTop = status)
-        // After a hard-cut tab switch the dots fade in ([rvHeroArt]).
-        val art = rvHeroArt()
         val mapTrim = RvSettingsSpace.titleToActions - RvSettingsSpace.mapTitleToActions
-        Box(Modifier.matchParentSize().padding(bottom = mapTrim).graphicsLayer { alpha = RvSettingsAlpha.HERO_DOTS * art() }.then(dots))
+        Box(Modifier.matchParentSize().padding(bottom = mapTrim).graphicsLayer { alpha = RvSettingsAlpha.HERO_DOTS }.then(dots))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             RvBarSpacer(insets)
             Spacer(Modifier.height(RvSettingsSpace.heroTop))

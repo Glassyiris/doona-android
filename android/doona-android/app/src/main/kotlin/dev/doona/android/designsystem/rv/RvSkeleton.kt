@@ -566,7 +566,9 @@ private fun rvSweep(): () -> Float {
     val now = remember { mutableLongStateOf(0L) }
     val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
     val period = (RvMotion.BUSY_MS * scale).toLong().coerceAtLeast(1L)
-    LaunchedEffect(Unit) { while (true) withInfiniteAnimationFrameMillis { now.longValue = it } }
+    // It rests on a page not seen (a tab root kept under another tab, [rvAwake]).
+    val awake = rvAwake()
+    LaunchedEffect(awake) { if (awake) while (true) withInfiniteAnimationFrameMillis { now.longValue = it } }
     return remember(period) { { RvMotion.Standard.transform((now.longValue % period).toFloat() / period) } }
 }
 

@@ -13,8 +13,6 @@ import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import dev.doona.android.app.RvPushMotion
-import dev.doona.android.app.RvTabMotion
 import dev.doona.android.designsystem.rv.RvFrames
 import dev.doona.android.designsystem.rv.RvHeroSwipe
 import dev.doona.android.designsystem.rv.RvInter
@@ -41,7 +39,6 @@ import kotlin.concurrent.thread
  * settings; 連線 pushes a connection's page, which opens the quick rule from it.
  * Back returns, predictively. Start it from the launcher's "doona RV sample", or with
  * `adb shell am start -n dev.doona.android/dev.doona.android.prototype.rv.RvPreviewActivity`, adding any of:
- * `--es tab T1`, `T2` or `T3` ([RvTabMotion]; without it a tab switch slides as in the app), `--es push S2` or `S3` ([RvPushMotion]),
  * `--es hero H1` (活動's hero swipes between 全部流量 and 主節點, [RvHeroSwipe]),
  * `--es start idle` (start disconnected), `--ez fail true` (connecting fails), `--es page nodes` (start on a page over
  * 活動: nodes, stats, traffic, `gallery` (the library's parts), `welcome` (the first run), `state:<notice>` (活動 empty
@@ -57,11 +54,7 @@ class RvPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val options = RvMotionOptions(
-            tab = extra(EXTRA_TAB, RvTabMotion.entries) { it.code },
-            push = extra(EXTRA_PUSH, RvPushMotion.entries) { it.code } ?: RvPushMotion.Zoom,
-            hero = extra(EXTRA_HERO, RvHeroSwipe.entries) { it.code } ?: RvHeroSwipe.Off,
-        )
+        val options = RvMotionOptions(hero = extra(EXTRA_HERO, RvHeroSwipe.entries) { it.code } ?: RvHeroSwipe.Off)
         val launch = RvLaunch.entries.firstOrNull { it.action != null && it.action == intent.action }.takeIf { savedInstanceState == null } ?: RvLaunch.None
         val start = RvSampleStart(
             connected = when (launch) {
@@ -107,16 +100,9 @@ private fun preloadFonts(context: Context) = thread(name = FONTS, isDaemon = tru
     }
 }
 
-/** The options to compare, one change from the default each: the default (the tab slide, S1, H0), then T2, T3, S2, S3 and H1. */
+/** The options to compare: the default (H0), then H1. */
 internal class RvMotionPreviews : PreviewParameterProvider<RvMotionOptions> {
-    override val values = sequenceOf(
-        RvMotionOptions(),
-        RvMotionOptions(tab = RvTabMotion.Fade),
-        RvMotionOptions(tab = RvTabMotion.Overlap),
-        RvMotionOptions(push = RvPushMotion.Axis),
-        RvMotionOptions(push = RvPushMotion.Slide),
-        RvMotionOptions(hero = RvHeroSwipe.On),
-    )
+    override val values = sequenceOf(RvMotionOptions(), RvMotionOptions(hero = RvHeroSwipe.On))
 }
 
 /** Run in Android Studio's interactive preview to try each option by hand. */
@@ -125,8 +111,6 @@ internal class RvMotionPreviews : PreviewParameterProvider<RvMotionOptions> {
 private fun RvMotionPreview(@PreviewParameter(RvMotionPreviews::class) options: RvMotionOptions) = RvPreviewApp(options)
 
 private const val FONTS = "RvFontPreload"
-private const val EXTRA_TAB = "tab"
-private const val EXTRA_PUSH = "push"
 private const val EXTRA_HERO = "hero"
 private const val EXTRA_START = "start"
 private const val START_IDLE = "idle"

@@ -60,6 +60,9 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import dev.doona.android.R
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -68,9 +71,9 @@ import kotlin.math.roundToInt
 
 /**
  * Every duration and easing of the sample's motion, in one place (brief rv-motion). Revolut's measured values where there
- * are any: press about 60 ms, nav collapse about 130 ms, push about 130 ms, the hero art's fade 330 ms after a hard-cut
- * tab switch, the pull-down's reveal about 700 ms and return about 400 ms, decelerating with no overshoot, a long press
- * at about 500 ms. Every animation reads them through [RvMotionScale], which makes each instant at animator scale 0.
+ * are any: press about 60 ms, nav collapse about 130 ms, push about 80 ms, a tab switch at once, a theme cross-fade
+ * 330 ms, the pull-down's reveal about 700 ms and return about 400 ms, decelerating with no overshoot, a long press at
+ * about 500 ms. Every animation reads them through [RvMotionScale], which makes each instant at animator scale 0.
  */
 internal object RvMotion {
     /** The state layer under a finger comes up, and goes, in about 60 ms (measured). */
@@ -82,29 +85,23 @@ internal object RvMotion {
     /** The floating nav collapsing or expanding (measured about 130 ms). */
     const val NAV_MS = 130
 
-    /** S1 push and pop: a cross-fade with the entering page growing from 96 % (measured about 130 ms). */
-    const val PUSH_MS = 130
-    const val PUSH_ZOOM = 0.96f
+    /**
+     * A push, as Revolut's (recorded at 120 fps): the old page fades out while it moves [pushShift] left, the new one
+     * fades in in place, in about 80 ms; a pop runs it backwards.
+     */
+    const val PUSH_MS = 80
+    val pushShift = 28.dp
 
-    /** T2's tab cross-fade; also the short cross-fade of a value or a state that changes (status, rates, a result). */
+    /** The short cross-fade of a value or a state that changes (status, rates, a result). */
     const val FADE_MS = 150
 
-    /** S2, Material's shared axis X: 30 dp of travel, the old page gone in the first 35 %, the new one in the rest. */
+    /**
+     * Material's shared axis: [axisShift] of travel (the search page's rise), the old gone in the first [AXIS_FADE] of a
+     * fade through; the nav's pill slides in [AXIS_MS].
+     */
     const val AXIS_MS = 250
     const val AXIS_FADE = 0.35f
     val axisShift = 30.dp
-
-    /**
-     * S3, Android's own activity slide: the new page covers the old one from the right edge, full width, while the old one
-     * moves 1/[SLIDE_OVER_PARTS] of its width the other way and dims to [SLIDE_OVER_DIM]; a pop runs it backwards.
-     */
-    const val SLIDE_OVER_MS = 350
-    const val SLIDE_OVER_PARTS = 4
-    const val SLIDE_OVER_DIM = 0.85f
-
-    /** T3, an overlapping axis: both tabs travel [overlapShift] the same way and cross-fade together, with no empty frame. */
-    const val OVERLAP_MS = 300
-    val overlapShift = 72.dp
 
     /** The segmented control's pill sliding to the chosen segment (as long as S2's shared axis); H1's hero turning to its other view. */
     const val SLIDE_MS = 250
@@ -115,7 +112,7 @@ internal object RvMotion {
      */
     const val SEARCH_MS = 270
 
-    /** A tab's hero art fades in after the hard cut (measured 330 ms); a theme change cross-fades as long. */
+    /** A placeholder turning into the hero art, and a theme change, cross-fade in 330 ms (measured on Revolut's hero art). */
     const val HERO_FADE_MS = 330
 
     /**
@@ -379,12 +376,20 @@ internal fun <T> rememberRvLast(value: T, keep: Boolean = value != null): T {
 internal fun RvBusy(modifier: Modifier = Modifier) {
     val spoken = stringResource(R.string.rv_a11y_busy)
     val info = { ProgressBarRangeInfo.Indeterminate }
-    if (Rv.motion.instant) return RvProgressBar({ RvMotion.BUSY_STILL }, modifier, info, spoken)
+    if (Rv.motion.instant || !rvAwake()) return RvProgressBar({ RvMotion.BUSY_STILL }, modifier, info, spoken)
     val fill = rememberInfiniteTransition(label = "busy").animateFloat(0f, 1f, infiniteRepeatable(tween(RvMotion.BUSY_MS, easing = RvMotion.Standard), RepeatMode.Restart), label = "fill")
     // An ambient loop: a layer of its own, so a frame of it redraws the bar alone, voting the normal rate; the fill is
     // read as it is measured, so a frame composes nothing.
     RvProgressBar({ fill.value }, modifier.preferredFrameRate(FrameRateCategory.Normal).graphicsLayer {}, info, spoken)
 }
+
+/**
+ * Whether the page this is on can be seen: its lifecycle is at least STARTED. A tab root kept composed while another tab
+ * shows is only CREATED ([dev.doona.android.app.RvKept]); there its ambient loops (the busy bar, the shimmer, the map's
+ * pulse) rest and ask for no frame.
+ */
+@Composable
+internal fun rvAwake(): Boolean = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.STARTED)
 
 /**
  * Runs [tick] every [RvMotion.SAMPLE_MS] for as long as the caller lives: a live value's clock. Like an infinite
