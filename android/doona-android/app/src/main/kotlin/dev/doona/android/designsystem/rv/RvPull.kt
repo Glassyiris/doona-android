@@ -260,7 +260,8 @@ internal fun RvPullDown(state: RvPullState, activity: @Composable (RvPullLook) -
         Box(Modifier.fillMaxSize().rvGlassSource(blurred)) { activity(look) }
         // The pull's frames draw 活動 again only as a texture: 活動 itself records nothing while it holds still under the
         // pull, and the GPU blurs its quarter-size copy again at the pull's radius.
-        Box(Modifier.fillMaxSize().drawBehind { wash(blurred, state.anchor.translate(-blurred.origin), state.look, hole, page) })
+        // The pill stays sharp only until the page comes out: the page fades in over it, and would show it through.
+        Box(Modifier.fillMaxSize().drawBehind { wash(blurred, if (state.shown.value > 0f) Rect.Zero else state.anchor.translate(-blurred.origin), state.look, hole, page) })
         if (state.warm) PickerBox(state, Modifier.graphicsLayer { scaleOut(state.shown.value, state.anchor.translate(-blurred.origin)) }) { picker(motion) }
         if (state.moving) GrabLayer(state)
     }
