@@ -43,7 +43,6 @@ import dev.doona.android.designsystem.rv.figure
 import dev.doona.android.designsystem.rv.rememberRvGlass
 import dev.doona.android.designsystem.rv.rvGlassSource
 import dev.doona.android.designsystem.rv.rvNavMiddle
-import dev.doona.android.designsystem.rv.rvPullBlur
 import dev.doona.android.designsystem.rv.rvShade
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvRouteMode
@@ -87,7 +86,7 @@ internal fun RvActivityScreen(
     val scroll = rememberScrollState()
     val glass = rememberRvGlass()
     // While the pull or the picker covers 活動 the map's pulse rests and the tiles' lines hold, so 活動 does not change
-    // under the blur.
+    // under them.
     val covered = remember(pull) { derivedStateOf { pull.progress() > 0f } }
     val resting = remember(covered) { { covered.value } }
     // A second's tick changes the rates and the minute's samples, nothing else. The hero's figures read them through
@@ -102,8 +101,7 @@ internal fun RvActivityScreen(
     val fastest = remember(nodes) { nodes.fastest(FASTEST) }
     CompositionLocalProvider(LocalRvCovered provides resting) {
         Box(Modifier.fillMaxSize()) {
-            // The pull blurs and fades the page; the bars stay sharp, so the search pill, the picker's anchor, can grow.
-            Column(Modifier.fillMaxSize().rvPullBlur(pull.progress).rvGlassSource(glass).background(Rv.colors.page).verticalScroll(scroll)) {
+            Column(Modifier.fillMaxSize().rvGlassSource(glass).background(Rv.colors.page).verticalScroll(scroll)) {
                 Header(steady, ticking, mode, motion, insets, look, cards.node) { HeroActions(steady, onAction, onConnect, routes, cycleMode) }
                 RvGutter(pushed ?: Modifier, banner) {
                     // One host: the skeleton only while the cards are still waiting; a failed read, the empty state and

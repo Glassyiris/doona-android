@@ -434,9 +434,9 @@ private fun ImportSheet(pages: RvSamplePages) {
 }
 
 /**
- * The second 活動 shows: the run's, except while the pull or the picker covers 活動 (blurred, dimmed or hidden), when it
- * holds the one it had. A tick then changes nothing under the picker, so 活動 is not composed again, nor its blur and
- * glass drawn again, each second; it catches up as it comes back.
+ * The second 活動 shows: the run's, except while the pull or the picker covers 活動 (dimmed or hidden), when it
+ * holds the one it had. A tick then changes nothing under the picker, so 活動 is not composed again, nor its glass
+ * drawn again, each second; it catches up as it comes back.
  */
 @Composable
 internal fun rememberShownSecond(second: () -> Int, look: RvPullLook): Int {

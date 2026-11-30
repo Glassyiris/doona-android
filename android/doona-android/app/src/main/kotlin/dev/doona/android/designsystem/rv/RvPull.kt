@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,16 +27,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -52,10 +47,11 @@ import kotlin.math.abs
 /**
  * 活動's pull-down to the node picker (ARCH D30), as Revolut's (pass 2), but never deaf to the finger.
  *
- * While 活動 is at its top a downward drag is [opening]: the hero stretches with the finger, and Revolut's continuous
- * progress ([look]) blurs and fades 活動 and grows the search pill. Past the threshold a haptic tick says letting go now
- * opens; letting go, or a fast enough fling, commits: [shown] springs to 1 carrying the finger's velocity, in about
- * [RvMotion.REVEAL_MS], with no overshoot. Back (or the system's predictive back, which the picker follows), the back
+ * While 活動 is at its top a downward drag is [opening]: under P1 the picker comes down with the finger from its first
+ * pixel ([placed]) over 活動, which only dims; nothing is blurred. Revolut's continuous progress ([look]) grows the
+ * search pill. Past the threshold a haptic tick says letting go now opens; letting go, or a fast enough fling, commits:
+ * [shown] springs on to 1 from where the finger left it, carrying its velocity, in about [RvMotion.REVEAL_MS], with no
+ * overshoot. Back (or the system's predictive back, which the picker follows), the back
  * disc, or [closing], a pull down at the picker's top, run it back in about [RvMotion.RETURN_MS]. A touch while it is on
  * its way in or out catches it; the finger then moves it, and letting go settles it by the fling or by where it is.
  * Whether it is open survives a pushed page, the activity's recreation and a change of the animation scale ([motion]).
@@ -105,6 +101,15 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
         private set
 
     /**
+     * Placed on screen: [drawn], or under P1 while 活動's pull brings the picker down before it commits. Derived, so
+     * what reads it hears only of a flip, not of each frame of the pull.
+     */
+    val placed by derivedStateOf { drawn || (variant == RvPullMotion.Sheet && opening.pulled > 0f) }
+
+    /** How far P1's sheet is down: [shown], or the pull's distance while the finger holds it short of a reveal. */
+    val reach: Float get() = maxOf(shown.value, opening.pulled / height.coerceAtLeast(1f))
+
+    /**
      * Composed, shown or not: from [warmUp], as soon as 活動 is pulled, or from a reveal, and kept from then on. On the
      * phone composing the picker took the reveal's first frame 45 ms and disposing it the close's last 24 ms; composed
      * while the finger pulls (a row a frame) and kept, neither falls in a frame that moves. Not [drawn], it is measured
@@ -119,7 +124,7 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
         warm = true
     }
 
-    /** How far 活動 has blurred and faded: the pull's progress, then at least how far the picker has come in. */
+    /** How far the search pill has grown, and whether 活動 is covered: the pull's progress, then how far the picker is in. */
     val look: Float get() = maxOf(opening.progress, shown.value)
 
     /** Opens the picker, carrying a downward [velocity] in pixels per second. */
@@ -127,8 +132,8 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
         open = true
         drawn = true
         warm = true
-        // P3: 活動 has already moved down with the finger, so the reveal takes over from that distance.
-        val from = if (variant == RvPullMotion.Drop && height > 0f) (opening.pulled / height).coerceIn(0f, 1f) else null
+        // P1's sheet and P3's 活動 have already moved down with the finger, so the reveal takes over from that distance.
+        val from = if (variant != RvPullMotion.Stretch && height > 0f) (opening.pulled / height).coerceIn(0f, 1f) else null
         if (from != null) opening.clear()
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             from?.let { shown.snapTo(it) }
@@ -220,8 +225,8 @@ internal fun rememberRvPullState(open: Boolean = false): RvPullState {
 }
 
 /**
- * What 活動 shows of the pull: the hero's [stretch] in pixels (null when 活動 itself moves, P3), the [progress] its blur,
- * fade and search pill follow, and [open], the pull's action for TalkBack.
+ * What 活動 shows of the pull: the hero's [stretch] in pixels (P2's only: P1's sheet and P3's 活動 move instead), the
+ * [progress] its search pill follows, and [open], the pull's action for TalkBack.
  */
 @Immutable
 internal class RvPullLook(val stretch: (() -> Float)?, val progress: () -> Float, val open: (() -> Unit)?) {
@@ -247,7 +252,7 @@ internal fun RvPullDown(variant: RvPullMotion, state: RvPullState, activity: @Co
     WarmUp(state)
     val dropPx = with(LocalDensity.current) { RvMotion.drop.toPx() }
     val drop = variant == RvPullMotion.Drop
-    val look = remember(state, drop) { RvPullLook(if (drop) null else ({ state.opening.pulled }), { state.look }, { state.reveal() }) }
+    val look = remember(state, variant) { RvPullLook(if (variant == RvPullMotion.Stretch) ({ state.opening.pulled }) else null, { state.look }, { state.reveal() }) }
     // One motion each, kept: a new one would make the picker compose again whenever this does.
     val still = remember(state) { RvPickerMotion({ state.close() }, { Modifier }, { state.closing.pulled }) }
     val staggered = remember(state, dropPx) {
@@ -257,12 +262,12 @@ internal fun RvPullDown(variant: RvPullMotion, state: RvPullState, activity: @Co
         if (drop && state.warm) PickerBox(state, Modifier) { picker(staggered) }
         Box(Modifier.fillMaxSize().graphicsLayer { if (drop) translationY = state.opening.pulled + state.shown.value * state.height }) {
             activity(look)
-            if (variant == RvPullMotion.Sheet && state.drawn) {
+            if (variant == RvPullMotion.Sheet && state.placed) {
                 // The dim is a layer's alpha, so its frames redraw nothing: drawn, it made this box, 活動 and its bars
                 // with their glass, record again on every frame of the sheet.
                 Box(
                     Modifier.fillMaxSize().graphicsLayer {
-                        alpha = RvMotion.DIM * state.shown.value
+                        alpha = RvMotion.DIM * state.reach
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     }.background(Color.Black),
                 )
@@ -270,7 +275,7 @@ internal fun RvPullDown(variant: RvPullMotion, state: RvPullState, activity: @Co
         }
         if (state.warm) {
             when (variant) {
-                RvPullMotion.Sheet -> PickerBox(state, Modifier.graphicsLayer { translationY = (state.shown.value - 1f) * state.height }) { picker(still) }
+                RvPullMotion.Sheet -> PickerBox(state, Modifier.graphicsLayer { translationY = (state.reach - 1f) * state.height }) { picker(still) }
                 RvPullMotion.Stretch -> PickerBox(state, Modifier.graphicsLayer { alpha = state.shown.value }) { picker(still) }
                 RvPullMotion.Drop -> Unit
             }
@@ -280,14 +285,15 @@ internal fun RvPullDown(variant: RvPullMotion, state: RvPullState, activity: @Co
 }
 
 /**
- * The picker, with its own pull down at the top to close it. Until it is [RvPullState.drawn] it is measured and not
- * placed, so nothing draws it and no touch reaches it, its semantics are cleared, and its rows follow no latency test or
- * update (a busy bar would run in each).
+ * The picker, with its own pull down at the top to close it. Until it is [RvPullState.placed] it is measured and not
+ * placed, so nothing draws it and no touch reaches it; until it is [RvPullState.drawn] its semantics are cleared, and its
+ * rows follow no latency test or update (a busy bar would run in each) and still come in one a frame.
  */
 @Composable
 private fun PickerBox(state: RvPullState, modifier: Modifier, content: @Composable () -> Unit) {
     val drawn = state.drawn
     val shown = remember(state) { { state.drawn } }
+    val placed = remember(state) { { state.placed } }
     val hidden = if (drawn) Modifier else Modifier.clearAndSetSemantics {}
     Layout(
         {
@@ -305,7 +311,7 @@ private fun PickerBox(state: RvPullState, modifier: Modifier, content: @Composab
         val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
         val width = placeables.maxOfOrNull { it.width }?.coerceAtLeast(constraints.minWidth) ?: constraints.minWidth
         val height = placeables.maxOfOrNull { it.height }?.coerceAtLeast(constraints.minHeight) ?: constraints.minHeight
-        layout(width, height) { if (shown()) placeables.forEach { it.placeRelative(0, 0) } }
+        layout(width, height) { if (placed()) placeables.forEach { it.placeRelative(0, 0) } }
     }
 }
 
@@ -325,12 +331,12 @@ internal val LocalRvUpdating = compositionLocalOf { emptySet<String>() }
  */
 internal enum class RvPullMotion(val code: String) { Sheet("P1"), Stretch("P2"), Drop("P3") }
 
-/** Composes the picker ahead, hidden, as soon as 活動 is pulled: by the time the pull commits its rows are in. */
+/** Composes the picker ahead, hidden, at 活動's pull's first pixel: by the time the pull commits its rows are in. */
 @Composable
 private fun WarmUp(state: RvPullState) {
     LaunchedEffect(state) {
         if (state.warm) return@LaunchedEffect
-        snapshotFlow { state.opening.progress > 0f }.first { it }
+        snapshotFlow { state.opening.pulled > 0f }.first { it }
         state.warmUp()
     }
 }
@@ -370,47 +376,6 @@ private fun PullBack(state: RvPullState) {
 private fun ThresholdTick(stretch: RvStretch) {
     val haptic = LocalHapticFeedback.current
     LaunchedEffect(stretch) { snapshotFlow { stretch.armed }.collect { if (it) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) } }
-}
-
-/**
- * 活動 under the pull as [progress] runs to 1: a blur of a fixed radius cross-fades in (from API 31; the radius is never
- * animated, only the blurred copy's alpha), then the page colour fades over it by [RvMotion.PULL_FADE].
- *
- * A frame of the pull costs no blur. What it draws is a layer of its own, which keeps itself up to date, and the sharp
- * and blurred copies hold references to it, recorded once a pull (again only if the size changes): a frame sets the
- * blurred copy's alpha, and the blur, drawn once, is drawn again only when 活動 itself changes. This draw is a layer of
- * its own too, so a frame records it alone, not the bars beside 活動 with their glass.
- */
-@Composable
-internal fun Modifier.rvPullBlur(progress: () -> Float): Modifier {
-    val sharp = rememberGraphicsLayer()
-    val soft = rememberGraphicsLayer()
-    val radius = with(LocalDensity.current) { RvMotion.pullBlur.toPx() }
-    val page = Rv.colors.page
-    val blur = remember(radius) { BlurEffect(radius, radius, TileMode.Clamp) }
-    val recorded = remember { RvRecorded() }
-    return graphicsLayer {}.drawWithContent {
-        val p = progress()
-        if (p <= 0f) {
-            recorded.size = Size.Unspecified
-            return@drawWithContent drawContent()
-        }
-        if (recorded.size != size) {
-            sharp.record { this@drawWithContent.drawContent() }
-            soft.renderEffect = blur
-            soft.record { drawLayer(sharp) }
-            recorded.size = size
-        }
-        soft.alpha = p
-        drawLayer(sharp)
-        drawLayer(soft)
-        drawRect(page, alpha = RvMotion.PULL_FADE * p)
-    }.graphicsLayer {}
-}
-
-/** The size [rvPullBlur]'s copies were recorded at; unspecified when they are to be recorded again. */
-private class RvRecorded {
-    var size = Size.Unspecified
 }
 
 /** P3: section [index] drops in from [RvMotion.drop] above as [shown] runs, [RvMotion.STAGGER_MS] after the one before. */

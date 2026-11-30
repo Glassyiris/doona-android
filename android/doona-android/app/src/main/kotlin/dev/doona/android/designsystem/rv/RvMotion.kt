@@ -201,12 +201,9 @@ internal object RvMotion {
     val pullGive = 96.dp
 
     /**
-     * Revolut's pull: as the finger travels from [pullDead] to [pullCommit], 活動 blurs (a fixed [pullBlur] cross-faded
-     * in, the radius never animated), fades toward the page by [PULL_FADE] and the search pill, the picker's anchor,
-     * grows by [ANCHOR_GROW] (measured 1.00 to 1.03).
+     * Revolut's pull: as the finger travels from [pullDead] to [pullCommit], the search pill, the picker's anchor, grows
+     * by [ANCHOR_GROW] (measured 1.00 to 1.03). 活動 is not blurred: a live blur cost every frame of the pull.
      */
-    val pullBlur = 12.dp
-    const val PULL_FADE = 0.3f
     const val ANCHOR_GROW = 0.03f
 
     /**

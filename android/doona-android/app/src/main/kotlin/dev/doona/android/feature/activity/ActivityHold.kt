@@ -8,7 +8,7 @@ import dev.doona.android.designsystem.rv.RvPullLook
 
 /**
  * What 活動 shows of [current] while the pull or the picker ([look]) covers it: the value it showed last before it was
- * covered, so a second's traffic does not compose 活動 again under the blur; [current] is read only while uncovered, and
+ * covered, so a second's traffic does not compose 活動 again under the cover; [current] is read only while uncovered, and
  * the page catches up as it comes back (plan 2.2, as the sample's `rememberShownSecond` holds its second).
  */
 @Composable
