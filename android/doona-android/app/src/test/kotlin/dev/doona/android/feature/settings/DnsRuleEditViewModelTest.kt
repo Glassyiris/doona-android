@@ -134,6 +134,24 @@ class DnsRuleEditViewModelTest {
         assertTrue(written().any { "corp.example" in it })
     }
 
+    /** 重試 that fails for a passing reason keeps the draft being edited and its place; NotFound takes the rule away. */
+    @Test
+    fun aPassingReadFailureKeepsTheEditedDraftAndNotFoundLeavesTheFailurePage() = runTest {
+        val path = "/api/v1/dns/rules"
+        val vm = DnsRuleEditViewModel(honk, RvDnsList.Query, "dns_request:1", io)
+        val edited = checkNotNull(vm.uiState.value.draft).copy(action = RvDnsAction.Reject)
+        vm.change(edited)
+        val at = vm.uiState.value.at
+        honk.on("GET", path, 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(DnsRuleEditUiState(edited, at, vm.uiState.value.upstreams, readFailure = dev.doona.android.engine.ErrorCode.Busy), vm.uiState.value)
+        honk.on("GET", path, 404, """{"error":{"code":"resource_not_found","message":"m","details":null},"request_id":"r1"}""")
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(DnsRuleEditUiState(upstreams = vm.uiState.value.upstreams, readFailure = dev.doona.android.engine.ErrorCode.NotFound), vm.uiState.value)
+    }
+
     @Test
     fun implicitDefaultCanBeSelectedWithoutDeclaringAnUpstream() = runTest {
         honk.on("GET", "/api/v1/config", 200, HonkFixtures.body("config/editable"))

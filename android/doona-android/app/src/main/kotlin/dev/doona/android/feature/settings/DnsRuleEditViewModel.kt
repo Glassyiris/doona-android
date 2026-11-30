@@ -24,6 +24,7 @@ import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvDnsServer
 import dev.doona.android.feature.model.RvMatchKind
+import dev.doona.android.feature.passing
 import dev.doona.android.feature.policies.RvNativeRuleAt
 import dev.doona.android.feature.policies.RvRuleDraft
 import dev.doona.android.feature.policies.RvRuleFormFailed
@@ -175,8 +176,11 @@ internal class DnsRuleEditViewModel(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            // A passing failure keeps the draft being edited and what it was read with; any other leaves the failure page.
+            val code = error.errorCode()
+            if (code.passing && state.value.draft != null) return state.update { it.copy(writeFailure = null, readFailure = code) }
             read = null
-            state.update { it.copy(draft = it.draft.takeIf { ruleId == null }, at = null, writeFailure = null, readFailure = error.errorCode()) }
+            state.update { it.copy(draft = it.draft.takeIf { ruleId == null }, at = null, writeFailure = null, readFailure = code) }
         }
     }
 
@@ -222,8 +226,7 @@ internal fun DnsRuleEditRoute(api: NativeApi, query: Boolean, ruleId: String?, o
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.done) { if (ui.done) onBack() }
     val title = stringResource(if (query) R.string.rv_dns_query_title else R.string.rv_dns_response_title)
-    ui.readFailure?.let { return RvRuleFormFailed(title, readBanner(it, viewModel::retry), onBack) }
-    val draft = ui.draft ?: return RvSettingsLoading()
+    val draft = ui.draft?.takeIf { ui.readFailure?.passing != false } ?: return ui.readFailure?.let { RvRuleFormFailed(title, readBanner(it, viewModel::retry), onBack) } ?: RvSettingsLoading()
     RvDnsRuleEditPage(
         draft,
         viewModel::change,
@@ -238,7 +241,7 @@ internal fun DnsRuleEditRoute(api: NativeApi, query: Boolean, ruleId: String?, o
         banner = ui.writeFailure?.let { (code, action) ->
             val label = if (action == viewModel::retry) R.string.rv_config_reload else R.string.rv_retry
             RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_apply_failed), stringResource(code.messageRes()), stringResource(label), action)
-        },
+        } ?: ui.readFailure?.let { readBanner(it, viewModel::retry) },
     )
 }
 

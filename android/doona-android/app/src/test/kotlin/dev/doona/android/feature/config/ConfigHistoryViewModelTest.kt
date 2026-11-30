@@ -253,6 +253,44 @@ class ConfigHistoryViewModelTest {
         assertEquals(ConfigRead<RvRevisionView>(failure = ErrorCode.NotFound), revision.uiState.value)
     }
 
+    /**
+     * A revision's 還原 that failed and its page's read that failed keep their own failure: the restore's for 還原失敗 and
+     * its action, the read's for the note and 重試, so a read failing after 還原's 重試 is not 還原失敗.
+     */
+    @Test
+    fun aFailedRestoreAndAFailedReadOfARevisionKeepTheirOwnFailure() {
+        val path = "/api/v1/x-honk/config/revisions"
+        val vm = ConfigRevisionViewModel(honk, 8, reads = Dispatchers.Unconfined)
+        val view = checkNotNull(vm.uiState.value.value)
+        honk.on("POST", "$path/8/activate", 503, dev.doona.android.honk.HonkFixtures.body("errors/temporarily-unavailable"))
+        vm.restore()
+        assertEquals(ErrorCode.Busy, vm.restoreFailure.value)
+        assertEquals(ConfigRead(view), vm.uiState.value)
+        vm.restoreSeen()
+        honk.on("GET", path, 503, dev.doona.android.honk.HonkFixtures.body("errors/temporarily-unavailable"))
+        vm.retry()
+        assertNull(vm.restoreFailure.value)
+        assertEquals(ConfigRead(view, ErrorCode.Busy), vm.uiState.value)
+    }
+
+    /** A rename honk took whose read again failed is the read's failure, over the page read before, not the rename's. */
+    @Test
+    fun aRenameThatLandedAndARereadThatFailedIsAReadFailure() {
+        val path = "/api/v1/x-honk/config/revisions"
+        val history = ConfigHistoryViewModel(honk, reads = Dispatchers.Unconfined).also { it.retry() }
+        val revision = ConfigRevisionViewModel(honk, 8, reads = Dispatchers.Unconfined)
+        val list = checkNotNull(history.uiState.value.value)
+        val view = checkNotNull(revision.uiState.value.value)
+        honk.on("PATCH", "$path/8", 200, "{}")
+        honk.on("GET", path, 503, dev.doona.android.honk.HonkFixtures.body("errors/temporarily-unavailable"))
+        history.rename(8, "回家前")
+        revision.rename("回家前")
+        assertNull(history.renameFailure.value)
+        assertNull(revision.renameFailure.value)
+        assertEquals(ConfigRead(list, ErrorCode.Busy), history.uiState.value)
+        assertEquals(ConfigRead(view, ErrorCode.Busy), revision.uiState.value)
+    }
+
     private companion object {
         const val NOT_FOUND = """{"error":{"code":"resource_not_found","message":"m","details":null},"request_id":"r1"}"""
     }

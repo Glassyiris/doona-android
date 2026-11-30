@@ -375,12 +375,19 @@ internal fun ConfigRevisionRoute(api: NativeApi, rev: Long, onBack: () -> Unit, 
 internal fun ConfigRevisionRoute(viewModel: ConfigRevisionViewModel, onBack: () -> Unit, onRestored: () -> Unit) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val restored by viewModel.restored.collectAsStateWithLifecycle()
+    val restoreFailure by viewModel.restoreFailure.collectAsStateWithLifecycle()
     val renameFailure by viewModel.renameFailure.collectAsStateWithLifecycle()
     var rename by remember { mutableStateOf<RvRevisionRename?>(null) }
     var tried by remember { mutableStateOf<RvRevisionRename?>(null) }
     LaunchedEffect(restored) { if (restored) onRestored() }
     val view = ui.value ?: return ConfigWaitPage(R.string.rv_config_history, onBack, readFailed(ui.failure, viewModel::retry))
-    val banner = ui.failure?.let { changeBanner(stringResource(R.string.rv_config_restore_failed), it, if (it.rereads) viewModel::retry else viewModel::restore) }
+    val banner = readFailed(ui.failure, viewModel::retry)
+        ?: restoreFailure?.let {
+            changeBanner(stringResource(R.string.rv_config_restore_failed), it) {
+                viewModel.restoreSeen()
+                if (it.rereads) viewModel.retry() else viewModel.restore()
+            }
+        }
         ?: renameFailure?.let {
             renameFailed(it) {
                 viewModel.renameSeen()

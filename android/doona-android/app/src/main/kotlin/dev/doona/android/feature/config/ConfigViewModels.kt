@@ -226,12 +226,12 @@ internal class ConfigHistoryViewModel(
     /** Why the last 重新命名 did not land, until its banner is read. */
     val renameFailure: StateFlow<ErrorCode?> = _renameFailure.asStateFlow()
 
-    /** 重新命名: names revision [rev] [name], or takes its name away for null; the list then reads again. */
+    /** 重新命名: names revision [rev] [name], or takes its name away for null; the list then reads again, a read of its own. */
     fun rename(rev: Long, name: String?) {
         _renameFailure.value = null
         attempt(onFailure = { _renameFailure.value = it }) {
             NativeRevisions(api).rename(rev, name)
-            state.value = ConfigRead(load())
+            retry()
         }
     }
 
@@ -312,12 +312,12 @@ internal class ConfigRevisionViewModel(
     /** Why the last 重新命名 did not land, until its banner is read. */
     val renameFailure: StateFlow<ErrorCode?> = _renameFailure.asStateFlow()
 
-    /** 重新命名: names this revision [name], or takes its name away for null; the page then reads again. */
+    /** 重新命名: names this revision [name], or takes its name away for null; the page then reads again, a read of its own. */
     fun rename(name: String?) {
         _renameFailure.value = null
         attempt(onFailure = { _renameFailure.value = it }) {
             NativeRevisions(api).rename(rev, name)
-            state.value = ConfigRead(load())
+            retry()
         }
     }
 
@@ -325,11 +325,21 @@ internal class ConfigRevisionViewModel(
         _renameFailure.value = null
     }
 
+    private val _restoreFailure = MutableStateFlow<ErrorCode?>(null)
+
+    /** Why the last 還原 did not land, apart from the page's read ([uiState]'s failure), until its banner is read. */
+    val restoreFailure: StateFlow<ErrorCode?> = _restoreFailure.asStateFlow()
+
     fun restore() {
-        attempt {
+        _restoreFailure.value = null
+        attempt(onFailure = { _restoreFailure.value = it }) {
             NativeRevisions(api).activate(rev)
             _restored.value = true
         }
+    }
+
+    fun restoreSeen() {
+        _restoreFailure.value = null
     }
 
     companion object {
