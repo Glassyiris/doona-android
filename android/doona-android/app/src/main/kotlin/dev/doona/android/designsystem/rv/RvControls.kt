@@ -357,7 +357,11 @@ internal fun RvPrimaryButton(
     val on by animateFloatAsState(if (enabled) 1f else 0f, Rv.motion.effects(RvSpring.Fast), label = "primary enabled")
     val live = lerp(fill, colors.page.copy(alpha = RvAlpha.PRESSED).compositeOver(fill), press.value)
     val faded = fill.copy(alpha = RvAlpha.DISABLED).compositeOver(colors.page)
-    val shown = if (on == 1f) live else if (on == 0f) faded else lerp(faded, live, on)
+    val shown = when (on) {
+        1f -> live
+        0f -> faded
+        else -> lerp(faded, live, on)
+    }
     val lift = if (on > 0f) Modifier.rvSoftShadow(CircleShape, size.primaryShadow, size.primaryShadowDrop, RvAlpha.CTA_SHADOW * on) else Modifier
     Box(
         modifier
