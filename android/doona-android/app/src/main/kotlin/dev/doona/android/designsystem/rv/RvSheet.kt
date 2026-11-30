@@ -42,7 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -312,7 +314,13 @@ internal fun ColumnScope.RvConfirmContent(
         it()
     }
     Spacer(Modifier.height(RvSheetSize.bodyToActions))
-    RvPrimaryButton(confirm, onConfirm, enabled = confirmEnabled)
+    // The yes to what cannot be taken back (a delete, a removal) is felt as well as seen.
+    val haptic = LocalHapticFeedback.current
+    val yes: () -> Unit = {
+        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        onConfirm()
+    }
+    RvPrimaryButton(confirm, yes, enabled = confirmEnabled)
     Spacer(Modifier.height(RvSheetSize.actionGap))
     RvSecondaryButton(dismiss, onDismiss)
 }

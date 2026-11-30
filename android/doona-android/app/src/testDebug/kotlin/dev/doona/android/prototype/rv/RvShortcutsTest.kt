@@ -59,7 +59,7 @@ class RvShortcutsTest {
         compose.onNodeWithText(caption(R.string.status_starting)).assertExists()
         compose.mainClock.advanceTimeBy(RV_CONNECT_MS + RvMotion.FADE_MS)
         compose.onNodeWithText(caption(R.string.backend_connected)).assertExists()
-        assertEquals(listOf(HapticFeedbackType.ToggleOn), taps.kinds)
+        assertEquals(listOf(HapticFeedbackType.Confirm), taps.kinds)
     }
 
     @Test

@@ -34,7 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -128,6 +130,12 @@ internal fun RvNodePicker(
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val focus = remember { FocusRequester() }
     val arrived = rvPageArrived()
+    // A node picked becomes the main one: the pick is confirmed under the finger.
+    val haptic = LocalHapticFeedback.current
+    val pick: (String) -> Unit = {
+        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        onPick(it)
+    }
     // The search page (G7): the keyboard comes up once the page has arrived, and the list's end follows it as it rises.
     LaunchedEffect(searchPage) {
         if (!searchPage) return@LaunchedEffect
@@ -177,7 +185,7 @@ internal fun RvNodePicker(
                                 val members = rvSectionOrder(nodes.filter { it.subscriptionId == (sub?.id ?: RV_INLINE) }, order, titles)
                                 // Keyed by section, so each keeps its open state while the 訂閱 chip changes which are listed.
                                 key(sub?.id ?: RV_INLINE) {
-                                    RvNodeSection(sub, members, matching, labels, currentId, searching = query.isNotBlank(), onPick, onDetail, RvRowsComposed(first, composed), nowEpochMs, Modifier, alsoCurrent = alsoCurrent, score = score)
+                                    RvNodeSection(sub, members, matching, labels, currentId, searching = query.isNotBlank(), pick, onDetail, RvRowsComposed(first, composed), nowEpochMs, Modifier, alsoCurrent = alsoCurrent, score = score)
                                 }
                                 if (members.any { it.id in matching }) first += 1 + members.size
                             }

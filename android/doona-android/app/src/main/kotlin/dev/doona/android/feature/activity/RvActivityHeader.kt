@@ -218,7 +218,10 @@ internal fun HeroActions(state: RvActivityState, onAction: (ActivityAction) -> U
 /** A connect or a disconnect is under way. */
 private val Status.busy: Boolean get() = this == Status.Starting || this == Status.Stopping
 
-/** One haptic tick when [status] becomes connected, one when a disconnect ends; none on the first look or a failure. */
+/**
+ * One haptic confirm when [status] becomes connected and one when a disconnect ends, a reject when a connect fails;
+ * none on the first look.
+ */
 @Composable
 private fun ConnectionTicks(status: Status) {
     val haptic = LocalHapticFeedback.current
@@ -226,8 +229,11 @@ private fun ConnectionTicks(status: Status) {
     LaunchedEffect(status) {
         val before = last[0]
         last[0] = status
-        if (status is Status.Running && before !is Status.Running) haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-        if (status == Status.Stopped && before == Status.Stopping) haptic.performHapticFeedback(HapticFeedbackType.ToggleOff)
+        when {
+            status is Status.Running && before !is Status.Running -> haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            status == Status.Stopped && before == Status.Stopping -> haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            status is Status.Failed && before == Status.Starting -> haptic.performHapticFeedback(HapticFeedbackType.Reject)
+        }
     }
 }
 

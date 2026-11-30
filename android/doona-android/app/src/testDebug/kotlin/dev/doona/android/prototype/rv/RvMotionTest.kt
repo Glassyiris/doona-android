@@ -113,7 +113,7 @@ class RvMotionTest : MotionDurationScale {
         compose.mainClock.advanceTimeBy(RV_CONNECT_MS + FRAMES_MS)
         compose.onAllNodesWithText(caption(R.string.status_starting)).assertCountIs(0, "the old state does not linger")
         compose.onNodeWithText(caption(R.string.backend_connected)).assertExists()
-        assertEquals(listOf(HapticFeedbackType.ToggleOn), taps.kinds)
+        assertEquals(listOf(HapticFeedbackType.Confirm), taps.kinds)
     }
 
     @Test
@@ -164,23 +164,23 @@ class RvMotionTest : MotionDurationScale {
         assertEquals("no tick until connected", emptyList<HapticFeedbackType>(), taps.kinds)
         compose.mainClock.advanceTimeBy(RV_CONNECT_MS)
         compose.onNodeWithText(caption(R.string.backend_connected)).assertExists()
-        assertEquals(listOf(HapticFeedbackType.ToggleOn), taps.kinds)
+        assertEquals(listOf(HapticFeedbackType.Confirm), taps.kinds)
         compose.onNodeWithText(text(R.string.rv_disconnect)).performClick()
         compose.mainClock.advanceTimeBy(RvMotion.FADE_MS + FRAMES_MS)
         compose.onNodeWithText(caption(R.string.status_stopping)).assertExists()
         compose.mainClock.advanceTimeBy(RV_STOP_MS + RvMotion.FADE_MS)
         compose.onNodeWithText(caption(R.string.status_stopped)).assertExists()
-        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), taps.kinds)
+        assertEquals(listOf(HapticFeedbackType.Confirm, HapticFeedbackType.Confirm), taps.kinds)
     }
 
     @Test
-    fun aFailedConnectSaysItFailedWithoutATick() {
+    fun aFailedConnectSaysItFailedWithAReject() {
         app(RvSampleStart(connected = false, fails = true))
         compose.mainClock.autoAdvance = false
         connectAction().performClick()
         compose.mainClock.advanceTimeBy(RV_CONNECT_MS + RvMotion.FADE_MS + FRAMES_MS)
         compose.onNodeWithText(caption(R.string.vpn_status_failed)).assertExists()
-        assertEquals(emptyList<HapticFeedbackType>(), taps.kinds)
+        assertEquals(listOf(HapticFeedbackType.Reject), taps.kinds)
     }
 
     private fun app(start: RvSampleStart = RvSampleStart()) = compose.setContent {

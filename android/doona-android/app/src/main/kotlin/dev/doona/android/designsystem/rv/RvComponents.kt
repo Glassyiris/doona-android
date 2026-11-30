@@ -52,11 +52,13 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.painterResource
@@ -99,10 +101,15 @@ internal fun Modifier.rvRowPress(role: Role, onClick: () -> Unit, onLongClick: (
 internal fun Modifier.rvRowSelect(selected: Boolean, onClick: () -> Unit, enabled: Boolean = true): Modifier =
     selectable(selected, enabled = enabled, interactionSource = null, indication = rvRowIndication(), role = Role.RadioButton, onClick = onClick)
 
-/** A switch row: the whole row toggles [value], with [rvRowPress]'s highlight. */
+/** A switch row: the whole row toggles [value], with [rvRowPress]'s highlight and a haptic toggle on or off. */
 @Composable
-internal fun Modifier.rvRowToggle(value: Boolean, onValueChange: ((Boolean) -> Unit)?): Modifier =
-    toggleable(value, enabled = onValueChange != null, interactionSource = null, indication = rvRowIndication(), role = Role.Switch, onValueChange = onValueChange ?: {})
+internal fun Modifier.rvRowToggle(value: Boolean, onValueChange: ((Boolean) -> Unit)?): Modifier {
+    val haptic = LocalHapticFeedback.current
+    return toggleable(value, enabled = onValueChange != null, interactionSource = null, indication = rvRowIndication(), role = Role.Switch) {
+        haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+        onValueChange?.invoke(it)
+    }
+}
 
 /** A choice drawn as a tile or disc: clipped to [shape], it selects with [rvPress]'s layer; while not [enabled] it takes no press. */
 @Composable
