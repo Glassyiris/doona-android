@@ -238,7 +238,8 @@ private fun PolicyContent(
     editing: RvListEdit? = null,
 ) {
     RvGutter { ModeCard(state.mode, state.modeWritable) { onChange(state.copy(mode = it)) } }
-    // Each mode's part stands under the mode card in the same place: a switch fades one through to the other.
+    // Each mode's part stands under the mode card in the same place: a switch fades one through to the other. While honk
+    // publishes no mode, 規則's part stands.
     RvFadeThrough(state.mode ?: RvRouteMode.Rule, "mode", alignment = Alignment.TopCenter) { mode ->
         when (mode) {
             RvRouteMode.Rule -> RvGutter(Modifier.padding(top = RvSpace.cardGap)) {
