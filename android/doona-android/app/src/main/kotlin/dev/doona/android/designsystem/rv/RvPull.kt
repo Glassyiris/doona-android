@@ -7,17 +7,21 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,12 +31,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
@@ -40,6 +48,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -49,8 +60,8 @@ import kotlinx.coroutines.launch
 /**
  * 活動's pull-down to the node picker (ARCH D30), as the notification shade: never deaf to the finger.
  *
- * While 活動 is at its top a downward drag is [opening]: the picker comes down with the finger 1:1 from its first pixel
- * ([placed]) to its full height, where the rubber band starts; 活動 recedes and dims as it comes ([depth]). Revolut's
+ * While 活動 is at its top a downward drag is [opening]: from its first pixel ([placed]) the picker comes out of its
+ * [anchor] with its leading [edge] under the finger, to the screen's foot; 活動 recedes and dims as it comes ([depth]). Revolut's
  * continuous progress ([look]) grows the search pill. Past the threshold a haptic tick says letting go now opens; letting
  * go where momentum would carry the pull past the threshold commits: [shown] springs on to 1 from where the finger left
  * it, carrying its velocity, in about [RvMotion.REVEAL_MS], with no overshoot. Back (or the system's predictive back,
@@ -107,10 +118,33 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
     val placed by derivedStateOf { drawn || opening.pulled > 0f }
 
     /**
-     * How far the picker is down: [shown], or the pull's distance while the finger holds it short of a reveal. At its full
-     * height it stops; the finger meets the rubber band there.
+     * What the picker comes out of, in pixels: under P1 活動's search pill (the picker grows from its bounds), under P2
+     * the screen's top (only its foot, 0, counts). Set by [RvPullDown].
      */
-    val reach: Float get() = maxOf(shown.value, (opening.pulled / height.coerceAtLeast(1f)).coerceAtMost(1f))
+    var anchor by mutableStateOf(Rect.Zero)
+
+    /**
+     * The pull's leading edge, in pixels down the screen: from [anchor]'s foot it reaches the finger over the dead zone
+     * ([RvPullPx.dead], before the pill grows), then stays under it, never past the screen's foot.
+     */
+    val edge: Float get() {
+        val pulled = opening.pulled
+        val from = anchor.bottom
+        val caught = (pulled / px.dead).coerceAtMost(1f)
+        return (from + (opening.downY + pulled - from) * caught).coerceIn(from, maxOf(from, height))
+    }
+
+    /** From [anchor]'s foot to the screen's: the edge's whole way. */
+    private val span: Float get() = (height - anchor.bottom).coerceAtLeast(1f)
+
+    /** How far the finger has brought the picker, 0 to 1, as [reach] counts it. */
+    private fun pulledReach(): Float = (edge - anchor.bottom) / span
+
+    /**
+     * How far the picker is in: [shown], or how far the finger has brought its edge while it holds it short of a reveal;
+     * 1 with the edge at the screen's foot.
+     */
+    val reach: Float get() = maxOf(shown.value, pulledReach())
 
     /**
      * How far 活動 has receded under the picker, 0 to 1: full by half the [reach], eased, as the notification shade's
@@ -142,7 +176,7 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
         drawn = true
         warm = true
         // The picker has already come down with the finger, so the reveal takes over from that distance.
-        val from = if (height > 0f) (opening.pulled / height).coerceIn(0f, 1f) else null
+        val from = if (height > 0f) pulledReach().coerceIn(0f, 1f) else null
         if (from != null) opening.clear()
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             from?.let { shown.snapTo(it) }
@@ -181,14 +215,14 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
 
     fun drag(dy: Float) {
         moved = true
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { shown.snapTo((shown.value + dy / height.coerceAtLeast(1f)).coerceIn(0f, 1f)) }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { shown.snapTo((shown.value + dy / span).coerceIn(0f, 1f)) }
     }
 
     /** Lets the picker go: a touch that did not drag sends it on its way; otherwise where momentum would carry it decides. */
     fun letGo(velocity: Float) {
         RvFrames.end(GRAB)
         held = false
-        val opens = if (moved) shown.value + velocity * RvMotion.PROJECTION_S / height.coerceAtLeast(1f) >= HALF else open
+        val opens = if (moved) shown.value + velocity * RvMotion.PROJECTION_S / span >= HALF else open
         if (opens) reveal(velocity) else close(velocity)
     }
 
@@ -242,8 +276,9 @@ internal class RvPullLook(val progress: () -> Float, val open: (() -> Unit)?) {
 internal class RvPickerMotion(val close: () -> Unit, val stretch: () -> Float)
 
 /**
- * 活動 with the node picker it pulls down over it as one sheet, as [variant] says: under both 活動 recedes to
- * [RvMotion.PUSH_ZOOM] with [RvSize.cardRadius] corners over black and dims; P2 also blurs it.
+ * 活動 with the node picker it pulls down over it as one page, as [variant] says, its leading edge under the finger:
+ * P1 the picker's page grows out of 活動's search pill, P2 it comes down whole. Under both 活動 recedes to
+ * [RvMotion.PUSH_ZOOM] with [RvSize.cardRadius] corners over black and dims.
  */
 @Composable
 internal fun RvPullDown(variant: RvPullMotion, state: RvPullState, activity: @Composable (RvPullLook) -> Unit, picker: @Composable (RvPickerMotion) -> Unit) {
@@ -251,14 +286,27 @@ internal fun RvPullDown(variant: RvPullMotion, state: RvPullState, activity: @Co
     ThresholdTick(state.opening)
     ThresholdTick(state.closing)
     WarmUp(state)
-    val blurPx = with(LocalDensity.current) { RvMotion.pullBlur.toPx() }.takeIf { variant == RvPullMotion.Blur }
     val look = remember(state) { RvPullLook({ state.look }, { state.reveal() }) }
     // One motion, kept: a new one would make the picker compose again whenever this does.
     val motion = remember(state) { RvPickerMotion({ state.close() }, { state.closing.pulled }) }
-    Box(Modifier.fillMaxSize().onSizeChanged { state.height = it.height.toFloat() }.then(state.opening.catching).then(state.opening.nested)) {
+    var width by remember(state) { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val top = (LocalFrameInsets.current ?: WindowInsets.systemBars).getTop(density)
+    val anchor = if (variant == RvPullMotion.Grow) density.activityPill(width, top) else Rect.Zero
+    SideEffect { state.anchor = anchor }
+    val surface = if (variant == RvPullMotion.Grow) {
+        Modifier.graphicsLayer { grow(state.reach, state.anchor) }
+    } else {
+        Modifier.graphicsLayer { translationY = (state.reach - 1f) * state.height }
+    }
+    val sized = Modifier.onSizeChanged {
+        state.height = it.height.toFloat()
+        width = it.width
+    }
+    Box(Modifier.fillMaxSize().then(sized).then(state.opening.catching).then(state.opening.nested)) {
         // What 活動's corners and edges open onto as it recedes, as under an iOS sheet.
         if (state.placed) Box(Modifier.fillMaxSize().background(Color.Black))
-        Box(Modifier.fillMaxSize().graphicsLayer { recede(state.depth, blurPx) }) { activity(look) }
+        Box(Modifier.fillMaxSize().graphicsLayer { recede(state.depth) }) { activity(look) }
         if (state.placed) {
             // The dim is a layer's alpha, so its frames redraw nothing: drawn, it made this box, 活動 and its bars
             // with their glass, record again on every frame of the sheet.
@@ -269,22 +317,56 @@ internal fun RvPullDown(variant: RvPullMotion, state: RvPullState, activity: @Co
                 }.background(Color.Black),
             )
         }
-        if (state.warm) PickerBox(state, Modifier.graphicsLayer { translationY = (state.reach - 1f) * state.height }) { picker(motion) }
+        if (state.warm) PickerBox(state, surface) { picker(motion) }
         if (state.moving) GrabLayer(state)
     }
 }
 
 /**
- * 活動 [depth] of the way back under the picker: smaller, toward [RvMotion.PUSH_ZOOM], its corners rounded once it
- * moves, and blurred up to [blurPx] (P2). At rest a plain layer, as before the pull.
+ * 活動's search pill in pixels on a [width] wide screen whose status bar is [top] tall, where [RvTopBar] lays it out
+ * ([RvTabBarRow]): [RvChrome.tabBarTop] under the status bar, 44 dp tall, after the gutter, the duck's disc and a gap,
+ * before a gap, 統計's and 訂閱's discs and the gutter. The picker's field starts where it does, 2 dp lower ([RvChrome.barTop]).
  */
-private fun GraphicsLayerScope.recede(depth: Float, blurPx: Float?) {
+internal fun Density.activityPill(width: Int, top: Int): Rect {
+    val y = top + RvChrome.tabBarTop.toPx()
+    val start = (RvSpace.gutter + RvChrome.control + RvChrome.controlGap).toPx()
+    val end = width - (RvSpace.gutter + RvChrome.control * 2 + RvChrome.buttonGap + RvChrome.controlGap).toPx()
+    return Rect(start, y, end, y + RvChrome.control.toPx())
+}
+
+/**
+ * P1's surface, [reach] of the way from [anchor] (the pill: its bounds and round ends) to the whole screen, its foot at
+ * the pull's edge: the picker's page stands where it will stay, its bar, title and rows uncovered as the surface grows,
+ * never moved. Open, it is not clipped.
+ */
+private fun GraphicsLayerScope.grow(reach: Float, anchor: Rect) {
+    clip = reach < 1f
+    if (!clip) {
+        shape = RectangleShape
+        return
+    }
+    val bounds = RoundRect(
+        lerp(anchor.left, 0f, reach),
+        lerp(anchor.top, 0f, reach),
+        lerp(anchor.right, size.width, reach),
+        lerp(anchor.bottom, size.height, reach),
+        CornerRadius(lerp(anchor.height / 2f, 0f, reach)),
+    )
+    shape = object : Shape {
+        override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rounded(bounds)
+    }
+}
+
+/**
+ * 活動 [depth] of the way back under the picker: smaller, toward [RvMotion.PUSH_ZOOM], its corners rounded once it
+ * moves. At rest a plain layer, as before the pull.
+ */
+private fun GraphicsLayerScope.recede(depth: Float) {
     val scale = 1f - (1f - RvMotion.PUSH_ZOOM) * depth
     scaleX = scale
     scaleY = scale
     clip = depth > 0f
     shape = if (depth > 0f) RECEDED else RectangleShape
-    renderEffect = if (blurPx != null && depth > 0f) BlurEffect(blurPx * depth, blurPx * depth, TileMode.Clamp) else null
 }
 
 /** 活動's shape as it recedes: a card's. */
@@ -331,10 +413,10 @@ internal val LocalRvShown = staticCompositionLocalOf<() -> Boolean> { { true } }
 internal val LocalRvUpdating = compositionLocalOf { emptySet<String>() }
 
 /**
- * How 活動 goes back under the picker coming down over it: P1 it recedes and dims (the default); P2 it also blurs, as
- * under the notification shade.
+ * How the picker comes over 活動: P1 its page grows out of the search pill, its field the pill (the default); P2 the
+ * whole page comes down from the top, its foot under the finger.
  */
-internal enum class RvPullMotion(val code: String) { Sheet("P1"), Blur("P2") }
+internal enum class RvPullMotion(val code: String) { Grow("P1"), Sheet("P2") }
 
 /** Composes the picker ahead, hidden, at 活動's pull's first pixel: by the time the pull commits its rows are in. */
 @Composable
