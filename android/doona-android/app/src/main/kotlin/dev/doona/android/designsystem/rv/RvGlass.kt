@@ -129,7 +129,9 @@ internal fun Modifier.rvGlass(glass: RvGlass, shape: Shape, over: () -> Color): 
             val small = glass.shrunk
             // A glass whose content is not laid out yet has no backdrop.
             if (small.width > 0 && small.height > 0) {
-                val at = origin - glass.origin
+                // A surface held still while its content slides away (the floating nav in a tab switch) reads the
+                // nearest part of the content, never past its side, where there is nothing to blur.
+                val at = (origin - glass.origin).let { it.copy(x = it.x.coerceIn(0f, (glass.size.width - size.width).coerceAtLeast(0f))) }
                 val scaleX = glass.size.width / small.width.toFloat()
                 val scaleY = glass.size.height / small.height.toFloat()
                 translate(-at.x, -at.y) { scale(scaleX, scaleY, Offset.Zero) { drawLayer(glass.blurred) } }

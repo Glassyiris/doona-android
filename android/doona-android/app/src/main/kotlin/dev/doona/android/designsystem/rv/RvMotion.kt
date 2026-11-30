@@ -71,7 +71,7 @@ import kotlin.math.roundToInt
 
 /**
  * Every duration and easing of the sample's motion, in one place (brief rv-motion). Revolut's measured values where there
- * are any: press about 60 ms, nav collapse about 130 ms, push about 80 ms, a tab switch at once, a theme cross-fade
+ * are any: press about 60 ms, nav collapse about 130 ms, push about 80 ms, a tab switch at once (here a slide, [TAB_MS]), a theme cross-fade
  * 330 ms, the pull-down's reveal about 700 ms and return about 400 ms, decelerating with no overshoot, a long press at
  * about 500 ms. Every animation reads them through [RvMotionScale], which makes each instant at animator scale 0.
  */
@@ -91,6 +91,16 @@ internal object RvMotion {
      */
     const val PUSH_MS = 80
     val pushShift = 28.dp
+
+    /**
+     * A tab switch: the page leaving and the one coming in slide side by side a screen's width, on a critically damped
+     * spring that comes within 1 % of the way in about this (the owner, 2026-12-01: pages moving sideways, never a cut
+     * or a fade).
+     */
+    const val TAB_MS = 330
+
+    /** A spring moving something in screen widths is at rest within a thousandth of one (about a pixel). */
+    const val REST_WIDTH = 0.001f
 
     /** The short cross-fade of a value or a state that changes (status, rates, a result). */
     const val FADE_MS = 150

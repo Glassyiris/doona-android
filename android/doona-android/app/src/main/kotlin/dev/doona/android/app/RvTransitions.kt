@@ -22,7 +22,7 @@ import dev.doona.android.designsystem.rv.RvMotionScale
 import kotlin.math.roundToInt
 
 // RV's page transitions (rv-gestures S1, G7), shared by the app's NavDisplay ([RvNavHost]) and the design sandbox's
-// stack host, so both move alike. A tab switch moves nothing: the new tab shows on the next frame.
+// stack host, so both move alike. A tab switch between tab roots moves no scene: the roots' scene slides them ([RvKept]).
 
 /**
  * A push, as Revolut's ([RvMotion.PUSH_MS]): the old page fades out while it moves [shift] px left, and the new one fades
@@ -81,7 +81,7 @@ internal fun Scene<*>.rvTab(): Tab? = (this as? RvScene)?.tab?.invoke()
 
 /**
  * The app's move from one scene to the next ([forward] for a push, else a pop, predictive or not): none when the tab
- * changes, as a tab switch shows the new tab at once (活動 stays at the bottom of the stack, so a tab switch can look
+ * changes, as a tab switch from a pushed page shows the new tab at once (活動 stays at the bottom of the stack, so a tab switch can look
  * like a push, and the tab of each side tells them apart); the search page's rise of [rise] px when it is the page
  * pushed or popped; else the push of [push] px, so a detail opened from search and the pop back to search move as
  * any detail does. At animator scale 0 nothing moves.

@@ -44,6 +44,8 @@ import dev.doona.android.designsystem.rv.rememberRvGlass
 import dev.doona.android.designsystem.rv.rememberRvPullState
 import dev.doona.android.designsystem.rv.rvGlassSource
 import dev.doona.android.designsystem.rv.rvSystemScheme
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -423,19 +425,19 @@ class RvNavHostTest {
     }
 
     @Test
-    fun aTabSwitchShowsTheNewTabOnTheNextFrameAndBuildsNothing() {
+    fun aTabSwitchSlidesTheNewTabInFromItsSideAndBuildsNothing() {
         start(ActivityKey)
         assertEquals("活動, then the other roots, warmed", listOf("activity", "policies", "settings"), composed)
         compose.mainClock.autoAdvance = false
-        listOf(Tab.Settings to "settings", Tab.Policies to "policies", Tab.Activity to "activity").forEach { (tab, name) ->
+        // To a tab on the right the pages move left, so the new one comes in from the right; to one on the left, from the left.
+        listOf(Tab.Settings to 1f, Tab.Policies to -1f, Tab.Activity to -1f).forEach { (tab, side) ->
             compose.runOnIdle { stack.selectTab(tab) }
-            assertTrue("$name shows sooner than a scene change's $PIPELINE_FRAMES frames", framesUntilShown(name) < PIPELINE_FRAMES)
-            assertEquals("nothing moves", 0f, leftOf(name))
+            assertSlidesIn(tab.name.lowercase(), side)
         }
         compose.runOnIdle { stack.selectTab(Tab.Policies) }
-        framesUntilShown("policies")
+        assertSlidesIn("policies", 1f)
         compose.runOnIdle { back.onBackPressed() }
-        assertTrue("back on a tab root shows 活動 as a switch does", framesUntilShown("activity") < PIPELINE_FRAMES)
+        assertSlidesIn("activity", -1f)
         assertEquals("a switch builds no page", 3, composed.size)
     }
 
@@ -486,16 +488,19 @@ class RvNavHostTest {
     }
 
     /**
-     * Advances the clock a frame at a time until [name]'s page shows, and returns how many frames that took; in each
-     * frame one page alone shows, so no frame is between two pages.
+     * Advances the clock a frame at a time until [name]'s page stands in its place: it starts a width to [side] (1 the
+     * right, -1 the left), comes closer every frame, never jumping, and takes more frames than a cut would.
      */
-    private fun framesUntilShown(name: String): Int {
-        repeat(SECOND_FRAMES) {
+    private fun assertSlidesIn(name: String, side: Float) {
+        val lefts = mutableListOf<Float>()
+        while (lefts.lastOrNull() != 0f) {
+            assertTrue("$name settles within a second", lefts.size < SECOND_FRAMES)
             frames(1)
-            assertEquals("one page shows", 1, shown("#"))
-            if (shown(name) == 1) return it + 1
+            lefts += leftOf(name)
         }
-        throw AssertionError("$name did not show")
+        assertEquals("$name comes in from its side: $lefts", side, sign(lefts.first()))
+        assertTrue("$name moves, not cuts: $lefts", lefts.size > PIPELINE_FRAMES)
+        assertTrue("$name comes closer every frame: $lefts", lefts.zipWithNext().all { (a, b) -> abs(b) <= abs(a) })
     }
 
     /** The left edge of [name]'s page now. */

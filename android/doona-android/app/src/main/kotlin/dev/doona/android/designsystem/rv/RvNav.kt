@@ -42,8 +42,10 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.max
 import dev.doona.android.R
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** A destination of the floating bottom bar: its id (one of the `RV_NAV_*` values), glyph and label. */
@@ -78,10 +81,22 @@ internal val RV_NAV = listOf(
 internal val LocalRvNav = staticCompositionLocalOf { RV_NAV }
 
 /**
+ * How a tab switch carries the page a floating nav is on ([dev.doona.android.app.RvKept]): [shift] is how far right of
+ * its place the page stands, in its widths, which the bar takes back so it holds still while the pages slide under it;
+ * [pill] is where the selected pill stands, in tabs from the first, so it moves in step with the pages. Only the bar of
+ * the page the switch brings in ([front]) is drawn: the leaving page's lies under it.
+ */
+internal class RvTabSlide(val shift: () -> Float, val pill: () -> Float, val front: () -> Boolean)
+
+/** The tab switch that carries the page, or null on a page no tab switch moves. */
+internal val LocalRvTabSlide = staticCompositionLocalOf<RvTabSlide?> { null }
+
+/**
  * The floating bottom bar (measured §9): a glass capsule [RvChrome.navInset] in from the sides and [rvNavBottom] above
  * the screen's edge, a filled glyph over a label for each of [LocalRvNav]'s tabs, the one whose id is [selected] on a
- * flat opaque pill; a larger font makes the label's line, and so the capsule, taller ([rvNavLabelLine]), never cutting
- * a glyph. [onSelect] gets a tab's id. While [scroll], the page's, moves its content up, it shrinks to icons
+ * flat opaque pill, which moves with a tab switch's pages ([LocalRvTabSlide]) while the bar holds still; a tab switch
+ * ticks ([HapticFeedbackType.SegmentTick]). A larger font makes the label's line, and so the capsule, taller
+ * ([rvNavLabelLine]), never cutting a glyph. [onSelect] gets a tab's id. While [scroll], the page's, moves its content up, it shrinks to icons
  * only, 336 x 52 dp, centred and almost opaque, as Revolut's bar does. Tapping the [selected] tab again first goes to
  * [onReselect], which returns true when it has handled the tap (the app pops back to the tab's root); otherwise the
  * bar glides [scroll] back to its top in [RvMotion.TOP_MS] (G6), at once with animations off, and does nothing for a
@@ -99,9 +114,12 @@ internal fun RvFloatingNav(
 ) {
     val motion = Rv.motion
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val slide = LocalRvTabSlide.current
     val shrink = animateFloatAsState(if (rvCollapsedOnScroll(scroll)) 1f else 0f, motion.tween(RvMotion.NAV_MS), label = "nav")
     val pick: (Int) -> Unit = { i ->
         if (i != selected) {
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
             onSelect(i)
         } else if (!onReselect() && scroll != null) {
             scope.launch {
@@ -118,12 +136,12 @@ internal fun RvFloatingNav(
         }
     }
     val grow = rvNavLabelGrowth()
-    // The selected tab's pill, sliding if the selection changes under it.
+    // The selected tab's pill: with the pages a tab switch slides, or sliding itself if the selection changes under it.
     val items = LocalRvNav.current
     val at = items.indexOfFirst { it.id == selected }.toFloat()
     val pill = remember { Animatable(at) }
     LaunchedEffect(at) { pill.animateTo(at, motion.tween(RvMotion.AXIS_MS)) }
-    BoxWithConstraints(modifier.fillMaxWidth().padding(bottom = rvNavBottom(insets)), contentAlignment = Alignment.BottomCenter) {
+    BoxWithConstraints(modifier.rvHeld(slide).fillMaxWidth().padding(bottom = rvNavBottom(insets)), contentAlignment = Alignment.BottomCenter) {
         // The labels' one size, from the open capsule's tabs ([rvRowFit]); a label folding away may shrink alone.
         val tab = (maxWidth - RvChrome.navInset * 2 - RvChrome.navPillInset * 2) / items.size
         val labelStyle = rvRowFit(items.map { stringResource(it.label) }, Rv.type.navLabel, tab - RvNavSize.labelInset * 2)
@@ -148,7 +166,7 @@ internal fun RvFloatingNav(
                 .padding(RvChrome.navPillInset)
                 .drawBehind {
                     val w = size.width / items.size
-                    translate(left = pill.value * w) { drawOutline(CircleShape.createOutline(Size(w, size.height), layoutDirection, this), colors.navPill) }
+                    translate(left = (slide?.pill?.invoke() ?: pill.value) * w) { drawOutline(CircleShape.createOutline(Size(w, size.height), layoutDirection, this), colors.navPill) }
                 }
                 .selectableGroup(),
         ) {
@@ -196,6 +214,19 @@ private fun NavItem(item: RvNavItem, selected: Boolean, shrink: () -> Float, lab
             )
         }
     }
+}
+
+/**
+ * The bar held still while [slide] carries its page: placed back by as much as the page moved, in the page's width
+ * (the bar's, which fills it), and drawn only on the page coming in. Both are read as the bar is placed and drawn.
+ */
+private fun Modifier.rvHeld(slide: RvTabSlide?): Modifier = if (slide == null) {
+    this
+} else {
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.place(-(slide.shift() * placeable.width).roundToInt(), 0) }
+    }.graphicsLayer { alpha = if (slide.front()) 1f else 0f }
 }
 
 /** [full] high, less the share [shrink] has folded away, read as it is measured. */

@@ -57,9 +57,9 @@ internal data class RvMotionOptions(
 
 /**
  * The sample's pages: [stack] (routes, the tab home first, the page on top last), each drawn by [page] with its saved
- * state kept while it is on the stack. A push or a pop moves as the app's ([rvPushMove]); a switch between tab homes is
- * instant: the homes share one place in the move ([HOMES]), which keeps each home composed ([RvKept]), so a switch
- * only changes which one is drawn. Android's predictive back seeks [rvBackPreview] with the gesture, so the page follows
+ * state kept while it is on the stack. A push or a pop moves as the app's ([rvPushMove]); a switch between tab homes
+ * slides as the app's: the homes share one place in the move ([HOMES]), which keeps each home composed and slides
+ * between them ([RvKept]), in the nav's order ([TABS]). Android's predictive back seeks [rvBackPreview] with the gesture, so the page follows
  * the finger; releasing past the system's threshold calls [onBack] and the pop runs on from there, and a cancelled
  * gesture runs the pop back to the page and leaves the stack as it was.
  */
@@ -128,7 +128,7 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, modifier: Modi
                 if (shown == HOMES) {
                     // A home's route pushed as a page (設定 over 活動) is that page's while it is in the move.
                     val homes = TABS.values.filter { it == stack.first() || (it !in transition.currentState && it !in transition.targetState) }
-                    RvKept(homes, stack.first(), warm.value, { warm.value = false }) { home -> holder.SaveableStateProvider(home) { page(home) } }
+                    RvKept(homes, stack.first(), warm.value, { warm.value = false }, { TABS.values.indexOf(it) }) { home -> holder.SaveableStateProvider(home) { page(home) } }
                 } else {
                     seen += shown.last()
                     holder.SaveableStateProvider(shown.last()) { page(shown.last()) }
