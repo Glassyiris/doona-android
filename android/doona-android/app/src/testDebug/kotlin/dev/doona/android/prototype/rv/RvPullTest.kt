@@ -111,7 +111,8 @@ class RvPullTest {
         drag(activity(), FAR, release = false)
         compose.mainClock.advanceTimeByFrame()
         compose.runOnIdle {
-            assertEquals("1:1 past the threshold too", px(FAR - slop), pull.reach * height(), px(NEAR.dp))
+            // Within a step of the finger: banded at the threshold it would be about 160 dp down, not 290.
+            assertEquals("1:1 past the threshold too", px(FAR - slop), pull.reach * height(), px(FAR / STEPS))
             assertTrue("活動 recedes ahead of the sheet: ${pull.depth} at ${pull.reach}", pull.depth > pull.reach && pull.depth < 1f)
             assertTrue("nothing opens while the finger is down", !pull.open)
         }
@@ -139,6 +140,17 @@ class RvPullTest {
         compose.mainClock.advanceTimeBy(RvMotion.SNAP_MS.toLong())
         compose.runOnIdle { assertTrue("back at rest, nothing open", pull.reach == 0f && !pull.open) }
         assertEquals("no tick short of the threshold", emptyList<HapticFeedbackType>(), taps.kinds)
+    }
+
+    @Test
+    fun aPullLetGoStillMovingOpensShortOfTheThreshold() {
+        sheet()
+        // About 200 dp/s at the end: projected half a second on, past the threshold.
+        drag(activity(), SHORT_OF_IT, release = false)
+        activity().performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS * 2L)
+        compose.runOnIdle { assertTrue("momentum carries it open", pull.open && pull.shown.value == 1f) }
+        assertEquals("the threshold was never reached", emptyList<HapticFeedbackType>(), taps.kinds)
     }
 
     @Test
@@ -405,14 +417,17 @@ class RvPullTest {
     private fun pickerTop(): Dp = compose.onNodeWithTag(RV_PICKER).getUnclippedBoundsInRoot().top
 
     /**
-     * Drags [node] by [by] (down when positive) in small steps a frame apart, slow enough not to fling; touches down at
-     * [startAt] first unless it is null (the finger is already down), and lets go when [release].
+     * Drags [node] by [by] (down when positive) in small steps a frame apart; touches down at [startAt] first unless it is
+     * null (the finger is already down), and when [release] rests [REST_MS] and lets go, so nothing carries on.
      */
     private fun drag(node: SemanticsNodeInteraction, by: Dp, release: Boolean = true, startAt: Dp? = START) {
         node.performTouchInput {
             if (startAt != null) down(Offset(centerX, startAt.toPx()))
             steps(by.toPx() / STEPS, STEPS, FRAME_MS)
-            if (release) up()
+            if (release) {
+                advanceEventTime(REST_MS)
+                up()
+            }
         }
     }
 
@@ -435,6 +450,9 @@ class RvPullTest {
         val FLICK = 20.dp
         const val STEPS = 20
         const val FRAME_MS = 16L
+
+        /** Longer than the 40 ms after which a velocity tracker takes a finger for stopped. */
+        const val REST_MS = 50L
         const val SHEET = "sheet"
 
         /** A finger held at the end of a pull long enough for the picker's rows to come in, a row a frame. */
