@@ -20,6 +20,7 @@ import dev.doona.android.engine.InstalledApps
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.passing
+import dev.doona.android.feature.readMessageRes
 import dev.doona.android.honk.NativeApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -154,7 +155,7 @@ private fun DnsCacheRoute(api: NativeApi, onBack: () -> Unit) {
             Unit
         }
         val cache = read.getOrNull()
-        val banner = failure?.let { failureNotice(R.string.rv_diag_flush_failed, it, clear) }
+        val banner = failure?.let { failureNotice(R.string.rv_diag_flush_failed, it, clear, reason = it.messageRes()) }
             ?: read.exceptionOrNull()?.let { failureNotice(R.string.rv_diag_read_failed, it.errorCode(), reload) }
         RvDnsCacheScreen(cache?.entries.orEmpty(), cache?.usage?.entries, banner, onClear = clear.takeIf { !busy }, onBack)
     }
@@ -247,5 +248,5 @@ internal fun <T> diagAnswer(shown: Pair<Result<T>, ErrorCode?>?, answer: Result<
 }
 
 @Composable
-internal fun failureNotice(title: Int, code: ErrorCode, retry: () -> Unit, action: Int = R.string.rv_retry) =
-    RvNotice(RvNoticeKind.Error, stringResource(title), stringResource(code.messageRes()), stringResource(action), retry)
+internal fun failureNotice(title: Int, code: ErrorCode, retry: () -> Unit, action: Int = R.string.rv_retry, reason: Int = code.readMessageRes()) =
+    RvNotice(RvNoticeKind.Error, stringResource(title), stringResource(reason), stringResource(action), retry)

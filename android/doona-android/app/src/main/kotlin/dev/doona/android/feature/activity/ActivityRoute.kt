@@ -16,7 +16,7 @@ import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvPullLook
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.NetworkState
-import dev.doona.android.feature.messageRes
+import dev.doona.android.feature.readMessageRes
 import dev.doona.android.report.CrashOffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -111,7 +111,7 @@ internal fun ActivityPage(viewModel: ActivityViewModel, crash: ActivityCrashOffe
     val banner = when {
         failure != null -> rvActivityFailureBanner(failure) { onAction(ActivityAction.Retry) }
         ui.notice != null -> rvActivityBanner(ui.notice, remedy(ui.notice.remedy, routes, onConnect, onAction, crash))
-        readError != null -> RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_failed_read_profile), stringResource(readError.messageRes()), stringResource(R.string.rv_retry), viewModel::load)
+        readError != null -> RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_failed_read_profile), stringResource(readError.readMessageRes()), stringResource(R.string.rv_retry), viewModel::load)
         else -> null
     }
     RvActivityScreen(

@@ -41,6 +41,7 @@
     <string name="error_parse_failed">无法解析订阅</string>
     <string name="error_no_nodes">订阅中没有节点</string>
     <string name="error_busy">另一项更改正在应用。</string>
+    <string name="error_read_busy">honk 暂时无法响应。</string>
     <string name="error_internal">发生内部错误</string>
     <string name="error_local_network">无法连接局域网中的地址</string>
     <string name="local_network_denied_body">请在应用设置中允许 doona 访问局域网。</string>

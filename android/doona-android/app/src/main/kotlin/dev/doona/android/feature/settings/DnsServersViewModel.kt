@@ -23,6 +23,7 @@ import dev.doona.android.feature.policies.dnsRulesNaming
 import dev.doona.android.feature.policies.honkUpstreams
 import dev.doona.android.feature.policies.upstreamAdded
 import dev.doona.android.feature.policies.upstreamRemoved
+import dev.doona.android.feature.readMessageRes
 import dev.doona.android.feature.rereads
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeConfig
@@ -178,4 +179,4 @@ internal fun changeBanner(title: String, code: ErrorCode, onRetry: () -> Unit) =
 
 @Composable
 internal fun readBanner(code: ErrorCode, onRetry: () -> Unit) =
-    RvNotice(RvNoticeKind.Error, stringResource(code.messageRes()), null, stringResource(R.string.rv_retry), onRetry)
+    RvNotice(RvNoticeKind.Error, stringResource(code.readMessageRes()), null, stringResource(R.string.rv_retry), onRetry)

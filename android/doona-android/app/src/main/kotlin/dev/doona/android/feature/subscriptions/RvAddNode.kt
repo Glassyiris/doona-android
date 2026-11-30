@@ -39,6 +39,7 @@ import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.nodes.ui.LocalRvRowActions
 import dev.doona.android.feature.nodes.ui.RvNodePickRow
 import dev.doona.android.feature.nodes.ui.RvRowActions
+import dev.doona.android.feature.readMessageRes
 
 /** What 訂閱's 組態內 card and 新增節點's sheet ask for. */
 internal class RvInlineActions(
@@ -136,7 +137,7 @@ internal fun RvAddNodeSheet(sheet: RvAddNodeSheet?, actions: RvInlineActions, re
                 RvStatRow(stringResource(R.string.rv_addnode_preview_error), RV_NO_VALUE)
             }
             readFailure?.let { RvBanner(it) }
-            sheet?.groupsError?.let { code -> RvBanner(RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_group_read_failed), stringResource(code.messageRes()), stringResource(R.string.rv_retry), actions.retryGroups)) }
+            sheet?.groupsError?.let { code -> RvBanner(RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_group_read_failed), stringResource(code.readMessageRes()), stringResource(R.string.rv_retry), actions.retryGroups)) }
             if (check.addable && sheet != null && sheet.groups.isNotEmpty()) GroupPicks(sheet, actions.pick)
         },
     )

@@ -32,6 +32,10 @@ fun ErrorCode.messageRes(): Int = when (this) {
     ErrorCode.ActivationFailed -> R.string.error_activation_failed
 }
 
+/** The message for a read that failed: [messageRes], but Busy is honk not answering, not another change being applied. */
+@StringRes
+fun ErrorCode.readMessageRes(): Int = if (this == ErrorCode.Busy) R.string.error_read_busy else messageRes()
+
 /** Why an action failed, one sentence for each engine error code; every RV failure banner says why through this. */
 @StringRes
 fun ErrorCode.reasonRes(): Int = when (this) {

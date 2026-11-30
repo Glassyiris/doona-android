@@ -17,6 +17,7 @@ import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvScrollPage
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.messageRes
+import dev.doona.android.feature.readMessageRes
 import dev.doona.android.feature.settings.readBanner
 
 /**
@@ -65,7 +66,7 @@ internal fun ConnectionRoute(model: ConnectionsViewModel, id: String, session: L
         val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
         val title = stringResource(R.string.rv_nav_connections)
         RvScrollPage(title, insets, onBack = onBack) { block ->
-            RvLargeTitle(snapshot?.error?.let { stringResource(it.messageRes()) } ?: title, block, insets)
+            RvLargeTitle(snapshot?.error?.let { stringResource(it.readMessageRes()) } ?: title, block, insets)
         }
         return
     }

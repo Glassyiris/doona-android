@@ -44,6 +44,7 @@ import dev.doona.android.feature.model.RvRuleSource
 import dev.doona.android.feature.model.rvTemplate
 import dev.doona.android.feature.policies.RvTemplateRow
 import dev.doona.android.feature.policies.TemplateViewModel
+import dev.doona.android.feature.readMessageRes
 import dev.doona.android.feature.rereads
 import dev.doona.android.feature.settings.changeBanner
 import dev.doona.android.honk.NativeApi
@@ -103,7 +104,7 @@ internal fun ConfigTemplateRoute(api: NativeApi, onBack: () -> Unit) {
 /** A read that failed, with 重試; over what the page read before when it failed for a passing reason. */
 @Composable
 internal fun readFailed(failure: ErrorCode?, retry: () -> Unit): RvNotice? = failure?.let {
-    RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_read_failed), stringResource(it.messageRes()), stringResource(R.string.rv_retry), retry)
+    RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_read_failed), stringResource(it.readMessageRes()), stringResource(R.string.rv_retry), retry)
 }
 
 /** A configuration page before its first read: its title, and the failure of that read. */

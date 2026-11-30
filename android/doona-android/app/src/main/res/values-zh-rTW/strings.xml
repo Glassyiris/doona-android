@@ -41,6 +41,7 @@
     <string name="error_parse_failed">無法解析訂閱</string>
     <string name="error_no_nodes">訂閱中沒有節點</string>
     <string name="error_busy">另一項變更正在套用。</string>
+    <string name="error_read_busy">honk 暫時無法回應。</string>
     <string name="error_internal">發生內部錯誤</string>
     <string name="error_local_network">無法連線至區域網路上的位址</string>
     <string name="error_dns_failed">DNS 查詢失敗</string>

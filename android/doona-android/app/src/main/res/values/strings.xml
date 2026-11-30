@@ -44,6 +44,7 @@
     <string name="error_parse_failed">Could not parse the subscription</string>
     <string name="error_no_nodes">The subscription has no nodes</string>
     <string name="error_busy">Another change is being applied.</string>
+    <string name="error_read_busy">honk cannot answer right now.</string>
     <string name="error_internal">Internal error</string>
     <string name="error_local_network">Could not reach an address on the local network</string>
     <string name="error_dns_failed">DNS lookup failed</string>
