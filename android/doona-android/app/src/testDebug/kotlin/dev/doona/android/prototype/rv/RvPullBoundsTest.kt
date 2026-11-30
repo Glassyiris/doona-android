@@ -11,7 +11,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import dev.doona.android.designsystem.rv.RvPullDown
-import dev.doona.android.designsystem.rv.RvPullMotion
 import dev.doona.android.designsystem.rv.RvPullState
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.rememberRvPullState
@@ -115,7 +114,7 @@ class RvPullBoundsTest {
         compose.setContent {
             RvTheme(seedColorScheme(Seed.Cyan.argb, false), false) {
                 state = rememberRvPullState()
-                RvPullDown(RvPullMotion.Sheet, state, activity = { Box(Modifier.fillMaxSize()) }) { Box(Modifier.fillMaxSize()) }
+                RvPullDown(state, activity = { Box(Modifier.fillMaxSize()) }) { Box(Modifier.fillMaxSize()) }
             }
         }
         compose.waitForIdle()

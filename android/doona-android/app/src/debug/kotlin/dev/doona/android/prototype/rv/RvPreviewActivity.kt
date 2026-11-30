@@ -20,7 +20,6 @@ import dev.doona.android.designsystem.rv.RvHeroSwipe
 import dev.doona.android.designsystem.rv.RvInter
 import dev.doona.android.designsystem.rv.RvInterDisplay
 import dev.doona.android.designsystem.rv.RvNoto
-import dev.doona.android.designsystem.rv.RvPullMotion
 import dev.doona.android.designsystem.rv.rvWarmDotMap
 import dev.doona.android.feature.activity.RvActivityNotice
 import dev.doona.android.feature.settings.RvLicenses
@@ -42,7 +41,7 @@ import kotlin.concurrent.thread
  * settings; 連線 pushes a connection's page, which opens the quick rule from it.
  * Back returns, predictively. Start it from the launcher's "doona RV sample", or with
  * `adb shell am start -n dev.doona.android/dev.doona.android.prototype.rv.RvPreviewActivity`, adding any of:
- * `--es pull P2` (P1 or P2, [RvPullMotion]), `--es tab T1`, `T2` or `T3` ([RvTabMotion]; without it a tab switch slides as in the app), `--es push S2` or `S3` ([RvPushMotion]),
+ * `--es tab T1`, `T2` or `T3` ([RvTabMotion]; without it a tab switch slides as in the app), `--es push S2` or `S3` ([RvPushMotion]),
  * `--es hero H1` (活動's hero swipes between 全部流量 and 主節點, [RvHeroSwipe]),
  * `--es start idle` (start disconnected), `--ez fail true` (connecting fails), `--es page nodes` (start on a page over
  * 活動: nodes, stats, traffic, `gallery` (the library's parts), `welcome` (the first run), `state:<notice>` (活動 empty
@@ -59,7 +58,6 @@ class RvPreviewActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val options = RvMotionOptions(
-            pull = extra(EXTRA_PULL, RvPullMotion.entries) { it.code } ?: RvPullMotion.Grow,
             tab = extra(EXTRA_TAB, RvTabMotion.entries) { it.code },
             push = extra(EXTRA_PUSH, RvPushMotion.entries) { it.code } ?: RvPushMotion.Zoom,
             hero = extra(EXTRA_HERO, RvHeroSwipe.entries) { it.code } ?: RvHeroSwipe.Off,
@@ -109,11 +107,10 @@ private fun preloadFonts(context: Context) = thread(name = FONTS, isDaemon = tru
     }
 }
 
-/** The options to compare, one change from the default each: the default (P1, the tab slide, S1, H0), then P2, T2, T3, S2, S3 and H1. */
+/** The options to compare, one change from the default each: the default (the tab slide, S1, H0), then T2, T3, S2, S3 and H1. */
 internal class RvMotionPreviews : PreviewParameterProvider<RvMotionOptions> {
     override val values = sequenceOf(
         RvMotionOptions(),
-        RvMotionOptions(pull = RvPullMotion.Sheet),
         RvMotionOptions(tab = RvTabMotion.Fade),
         RvMotionOptions(tab = RvTabMotion.Overlap),
         RvMotionOptions(push = RvPushMotion.Axis),
@@ -128,7 +125,6 @@ internal class RvMotionPreviews : PreviewParameterProvider<RvMotionOptions> {
 private fun RvMotionPreview(@PreviewParameter(RvMotionPreviews::class) options: RvMotionOptions) = RvPreviewApp(options)
 
 private const val FONTS = "RvFontPreload"
-private const val EXTRA_PULL = "pull"
 private const val EXTRA_TAB = "tab"
 private const val EXTRA_PUSH = "push"
 private const val EXTRA_HERO = "hero"

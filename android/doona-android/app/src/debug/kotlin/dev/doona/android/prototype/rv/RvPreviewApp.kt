@@ -388,7 +388,6 @@ private fun ActivityPage(route: String, run: RvSampleRun, options: RvMotionOptio
         return
     }
     RvPullDown(
-        options.pull,
         pull,
         activity = { look ->
             val onAction: (ActivityAction) -> Unit = { if (it == ActivityAction.Disconnect) run.disconnect() }

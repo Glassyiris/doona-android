@@ -27,7 +27,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.doona.android.designsystem.rv.RvPullMotion
 import dev.doona.android.designsystem.rv.RvPullState
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.rememberRvPullState
@@ -177,7 +176,7 @@ class NodesRouteTest {
         compose.setContent {
             RvTheme(rvSystemScheme(false), false) {
                 val state = rememberRvPullState(open = true).also { pull = it }
-                NodesPull(vm, RvPullMotion.Sheet, state, onDetail = {}, onAdd = {}, onAddNode = {}) {
+                NodesPull(vm, state, onDetail = {}, onAdd = {}, onAddNode = {}) {
                     // 活動's own state, which must outlive the picker covering it.
                     val kept = remember { ++drawn }
                     BasicText("activity $kept")
@@ -222,7 +221,7 @@ class NodesRouteTest {
         var pull: RvPullState? = null
         compose.setContent {
             RvTheme(rvSystemScheme(false), false) {
-                NodesPull(vm, RvPullMotion.Sheet, rememberRvPullState(open = true).also { pull = it }, onDetail = {}, onAdd = {}, onAddNode = {}) {}
+                NodesPull(vm, rememberRvPullState(open = true).also { pull = it }, onDetail = {}, onAdd = {}, onAddNode = {}) {}
             }
         }
         compose.waitForIdle()
@@ -297,7 +296,7 @@ class NodesRouteTest {
     @Test
     fun `the picker's 依名稱 sorts a name of a mark alone by what the row draws`() {
         val vm = viewModel(Honk())
-        compose.setContent { RvTheme(rvSystemScheme(false), false) { NodesPull(vm, RvPullMotion.Sheet, rememberRvPullState(open = true), onDetail = {}, onAdd = {}, onAddNode = {}) {} } }
+        compose.setContent { RvTheme(rvSystemScheme(false), false) { NodesPull(vm, rememberRvPullState(open = true), onDetail = {}, onAdd = {}, onAddNode = {}) {} } }
         compose.waitForIdle()
         compose.onNodeWithText("By latency").performClick()
         compose.waitForIdle()
@@ -439,7 +438,7 @@ class NodesRouteTest {
         compose.setContent {
             RvTheme(rvSystemScheme(false), false) {
                 if (pull) {
-                    NodesPull(vm, RvPullMotion.Sheet, rememberRvPullState(open = true), onDetail = {}, onAdd = {}, onAddNode = {}) {}
+                    NodesPull(vm, rememberRvPullState(open = true), onDetail = {}, onAdd = {}, onAddNode = {}) {}
                 } else {
                     NodesRoute(vm, onBack = {}, onOpen = {}, onAllNodes = {}, onAdd = {}, onAddNode = {})
                 }
@@ -498,7 +497,7 @@ class NodesRouteTest {
         var nodeAdded = false
         compose.setContent {
             RvTheme(rvSystemScheme(false), false) {
-                NodesPull(vm, RvPullMotion.Sheet, rememberRvPullState(open = true), onDetail = {}, onAdd = { added = true }, onAddNode = { nodeAdded = true }) {}
+                NodesPull(vm, rememberRvPullState(open = true), onDetail = {}, onAdd = { added = true }, onAddNode = { nodeAdded = true }) {}
             }
         }
         compose.waitForIdle()
@@ -524,7 +523,7 @@ class NodesRouteTest {
                 when (page) {
                     0 -> NodeSearchRoute(vm, onClose = {}, onDetail = {}, onAdd = {}, onAddNode = {})
                     1 -> MainNodeRoute(vm, onBack = {}, onSearch = {}, onAdd = {}, onAddNode = {})
-                    else -> NodesPull(vm, RvPullMotion.Sheet, rememberRvPullState(open = true), onDetail = {}, onAdd = {}, onAddNode = {}) {}
+                    else -> NodesPull(vm, rememberRvPullState(open = true), onDetail = {}, onAdd = {}, onAddNode = {}) {}
                 }
             }
         }

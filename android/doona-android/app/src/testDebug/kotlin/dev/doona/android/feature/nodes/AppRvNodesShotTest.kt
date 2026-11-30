@@ -8,7 +8,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureRoboImage
-import dev.doona.android.designsystem.rv.RvPullMotion
 import dev.doona.android.designsystem.rv.rememberRvPullState
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.honk.FakeHonk
@@ -218,7 +217,7 @@ class AppRvNodesShotTest {
 
     @Composable
     private fun Picker(vm: NodesViewModel) =
-        NodesPull(vm, RvPullMotion.Sheet, rememberRvPullState(open = true), onDetail = {}, onAdd = {}, onAddNode = {}) {}
+        NodesPull(vm, rememberRvPullState(open = true), onDetail = {}, onAdd = {}, onAddNode = {}) {}
 
     /** The sample with Proxy's UDP on its first member, Hong Kong 01, while TCP is on Hong Kong 02. */
     private fun splitHonk(): FakeHonk = HonkFixtures.rvSample().apply {

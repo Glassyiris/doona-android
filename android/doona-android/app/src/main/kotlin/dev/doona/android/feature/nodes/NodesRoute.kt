@@ -26,7 +26,6 @@ import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvPullDown
 import dev.doona.android.designsystem.rv.RvPullLook
-import dev.doona.android.designsystem.rv.RvPullMotion
 import dev.doona.android.designsystem.rv.RvPullState
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.messageRes
@@ -171,14 +170,13 @@ internal fun MainNodeRoute(viewModel: NodesViewModel, onBack: () -> Unit, onSear
 @Composable
 internal fun NodesPull(
     viewModel: NodesViewModel,
-    variant: RvPullMotion,
     state: RvPullState,
     onDetail: (String) -> Unit,
     onAdd: () -> Unit,
     onAddNode: () -> Unit,
     activity: @Composable (RvPullLook) -> Unit,
 ) {
-    RvPullDown(variant, state, activity) { motion ->
+    RvPullDown(state, activity) { motion ->
         val ui by viewModel.ui.collectAsStateWithLifecycle()
         var applyTo by rememberSaveable { mutableStateOf(RvApplyTo.Both) }
         val apply = applyTo.takeIf { ui.state.split }

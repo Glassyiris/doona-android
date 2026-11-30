@@ -41,7 +41,6 @@ import dev.doona.android.designsystem.rv.RV_NAV_POLICY
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvPullDown
-import dev.doona.android.designsystem.rv.RvPullMotion
 import dev.doona.android.designsystem.rv.RvPullState
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.rememberRvGlass
@@ -115,7 +114,7 @@ class RvNavHostTest {
     private fun Picker(name: String) {
         val state = rememberRvPullState(open = true)
         pull = state
-        RvPullDown(RvPullMotion.Sheet, state, activity = { BasicText(name) }, picker = { BasicText("picker") })
+        RvPullDown(state, activity = { BasicText(name) }, picker = { BasicText("picker") })
     }
 
     private var scroll: ScrollState? = null
