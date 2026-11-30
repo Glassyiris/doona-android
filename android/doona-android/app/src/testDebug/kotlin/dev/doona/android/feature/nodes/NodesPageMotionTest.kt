@@ -49,7 +49,7 @@ class NodesPageMotionTest {
         val moving = top.first()
         // A test that finds the fastest node slower than the sixth: it ranks sixth, the first cell of the second row but one.
         val slower = top[SIXTH].latencyMs!! + 1
-        val ranked = RvData.nodes.map { if (it.id == moving.id) it.copy(latencyMs = slower) else it }
+        val ranked = RvData.nodes.map { if (it.id == moving.id) it.copy(history = it.history + slower) else it }
         val to = ranked.fastest(TOP).indexOfFirst { it.id == moving.id }
         assertTrue("the node lands in the second row", to >= COLUMNS)
         val cells = top.map { tile(it) }

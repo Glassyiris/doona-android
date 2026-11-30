@@ -85,7 +85,7 @@ class NodeDetailMotionTest {
     @Test
     fun aChipThatComesMovesTheOthersAside() {
         var current by mutableStateOf(false)
-        val slow = node.copy(latencyMs = SLOW_MS)
+        val slow = node.copy(history = node.history + SLOW_MS)
         compose.rvContent(dark = false) { RvNodeDetail(slow, current = current, rvTestTimes(), onBack = {}, onUse = {}, onTest = {}) }
         val before = high()
         compose.mainClock.autoAdvance = false
