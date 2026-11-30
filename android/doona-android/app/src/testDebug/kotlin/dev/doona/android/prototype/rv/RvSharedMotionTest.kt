@@ -209,7 +209,7 @@ class RvSharedMotionTest {
     private fun Button() {
         Column(Modifier.fillMaxWidth().padding(RvSpace.gutter)) {
             RvPrimaryButton(TITLES[0], {}, enabled = on)
-            Spacer(Modifier.height(RvSpace.gutter).testTag(BELOW))
+            Spacer(Modifier.fillMaxWidth().height(RvSpace.gutter).testTag(BELOW))
         }
     }
 
@@ -223,7 +223,7 @@ class RvSharedMotionTest {
                     RvSettingsRow(title, Modifier.rvRowPress(Role.Button, {}), R.drawable.rv_sym_rule, remove = remove, trailing = { RvNavEnd(value = VALUE) })
                 }
             }
-            Spacer(Modifier.height(RvSpace.gutter).testTag(BELOW))
+            Spacer(Modifier.fillMaxWidth().height(RvSpace.gutter).testTag(BELOW))
         }
     }
 
