@@ -42,7 +42,7 @@ import kotlin.concurrent.thread
  * settings; 連線 pushes a connection's page, which opens the quick rule from it.
  * Back returns, predictively. Start it from the launcher's "doona RV sample", or with
  * `adb shell am start -n dev.doona.android/dev.doona.android.prototype.rv.RvPreviewActivity`, adding any of:
- * `--es pull P2` (P1-P3, [RvPullMotion]), `--es tab T1` or `T2` ([RvTabMotion]; without it a tab switch slides as in the app), `--es push S2` ([RvPushMotion]),
+ * `--es pull P2` (P1-P3, [RvPullMotion]), `--es tab T1`, `T2` or `T3` ([RvTabMotion]; without it a tab switch slides as in the app), `--es push S2` or `S3` ([RvPushMotion]),
  * `--es hero H1` (活動's hero swipes between 全部流量 and 主節點, [RvHeroSwipe]),
  * `--es start idle` (start disconnected), `--ez fail true` (connecting fails), `--es page nodes` (start on a page over
  * 活動: nodes, stats, traffic, `gallery` (the library's parts), `welcome` (the first run), `state:<notice>` (活動 empty
@@ -109,14 +109,16 @@ private fun preloadFonts(context: Context) = thread(name = FONTS, isDaemon = tru
     }
 }
 
-/** The options to compare, one change from the default each: the default (P1, the tab slide, S1, H0), then P2, P3, T2, S2 and H1. */
+/** The options to compare, one change from the default each: the default (P1, the tab slide, S1, H0), then P2, P3, T2, T3, S2, S3 and H1. */
 internal class RvMotionPreviews : PreviewParameterProvider<RvMotionOptions> {
     override val values = sequenceOf(
         RvMotionOptions(),
         RvMotionOptions(pull = RvPullMotion.Stretch),
         RvMotionOptions(pull = RvPullMotion.Drop),
         RvMotionOptions(tab = RvTabMotion.Fade),
+        RvMotionOptions(tab = RvTabMotion.Overlap),
         RvMotionOptions(push = RvPushMotion.Axis),
+        RvMotionOptions(push = RvPushMotion.Slide),
         RvMotionOptions(hero = RvHeroSwipe.On),
     )
 }

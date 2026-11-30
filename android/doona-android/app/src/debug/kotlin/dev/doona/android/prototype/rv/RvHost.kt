@@ -31,6 +31,7 @@ import dev.doona.android.app.rvAxisMove
 import dev.doona.android.app.rvBackPreview
 import dev.doona.android.app.rvPopMs
 import dev.doona.android.app.rvSearchMove
+import dev.doona.android.app.rvSlideMove
 import dev.doona.android.app.rvTabSwitch
 import dev.doona.android.app.rvZoomMove
 import dev.doona.android.designsystem.rv.LocalRvShared
@@ -128,8 +129,9 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, options: RvMot
     }
     val shift = with(LocalDensity.current) { RvMotion.axisShift.roundToPx() }
     val margin = with(LocalDensity.current) { RvMotion.backMargin.roundToPx() }
+    val overlap = with(LocalDensity.current) { RvMotion.overlapShift.roundToPx() }
     SharedTransitionLayout(modifier) {
-        transition.AnimatedContent(transitionSpec = { backEdge?.let { back(options, motion, shift, margin, it) } ?: move(options, motion, shift) }, contentKey = { it.last() }) { shown ->
+        transition.AnimatedContent(transitionSpec = { backEdge?.let { back(options, motion, shift, margin, it) } ?: move(options, motion, shift, overlap) }, contentKey = { it.last() }) { shown ->
             seen += shown.last()
             val left = transition.currentState.first()
             val entering = TABS.entries.firstOrNull { it.value == left }?.key
@@ -144,18 +146,22 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, options: RvMot
     }
 }
 
-private fun AnimatedContentTransitionScope<List<String>>.move(options: RvMotionOptions, motion: RvMotionScale, shift: Int): ContentTransform {
+private fun AnimatedContentTransitionScope<List<String>>.move(options: RvMotionOptions, motion: RvMotionScale, shift: Int, overlap: Int): ContentTransform {
     val from = initialState
     val to = targetState
     return when {
         motion.instant -> EnterTransition.None togetherWith ExitTransition.None
 
-        from.first() != to.first() -> options.tab?.let { rvTabSwitch(it, motion) }
-            ?: rvAxisMove(motion, shift, forward = TABS.values.indexOf(to.first()) > TABS.values.indexOf(from.first()))
+        from.first() != to.first() -> {
+            val forward = TABS.values.indexOf(to.first()) > TABS.values.indexOf(from.first())
+            options.tab?.let { rvTabSwitch(it, motion, overlap, forward) } ?: rvAxisMove(motion, shift, forward)
+        }
 
         to.last() == SEARCH || from.last() == SEARCH -> rvSearchMove(motion, shift, forward = to.size > from.size)
 
         options.push == RvPushMotion.Zoom -> rvZoomMove(motion, forward = to.size > from.size)
+
+        options.push == RvPushMotion.Slide -> rvSlideMove(motion, forward = to.size > from.size)
 
         else -> rvAxisMove(motion, shift, forward = to.size > from.size)
     }

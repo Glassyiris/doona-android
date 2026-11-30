@@ -22,22 +22,33 @@ import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvMotionScale
 import kotlin.math.roundToInt
 
-// RV's page transitions (rv-gestures T1/T2, S1/S2, G7), shared by the app's NavDisplay ([RvNavHost]) and the design
+// RV's page transitions (rv-gestures T1-T3, S1-S3, G7), shared by the app's NavDisplay ([RvNavHost]) and the design
 // sandbox's stack host, so both move alike.
 
-/** How a tab switch looks in the design sandbox: T1 a hard cut with the hero art fading in (its default), T2 a cross-fade of the whole page. */
-internal enum class RvTabMotion(val code: String) { Cut("T1"), Fade("T2") }
+/**
+ * How a tab switch looks in the design sandbox: T1 a hard cut with the hero art fading in (its default), T2 a cross-fade
+ * of the whole page, T3 an overlapping axis ([rvOverlapMove]).
+ */
+internal enum class RvTabMotion(val code: String) { Cut("T1"), Fade("T2"), Overlap("T3") }
 
-/** How a page is pushed and popped: S1 a cross-fade with a slight zoom (the default), S2 Material's shared axis X. */
-internal enum class RvPushMotion(val code: String) { Zoom("S1"), Axis("S2") }
+/** How a page is pushed and popped: S1 a cross-fade with a slight zoom (the default), S2 Material's shared axis X, S3 Android's slide over ([rvSlideMove]). */
+internal enum class RvPushMotion(val code: String) { Zoom("S1"), Axis("S2"), Slide("S3") }
 
 /** How long a push or a pop under [push] takes: the shared elements move as long. */
-internal fun rvPopMs(push: RvPushMotion) = if (push == RvPushMotion.Zoom) RvMotion.PUSH_MS else RvMotion.AXIS_MS
+internal fun rvPopMs(push: RvPushMotion) = when (push) {
+    RvPushMotion.Zoom -> RvMotion.PUSH_MS
+    RvPushMotion.Axis -> RvMotion.AXIS_MS
+    RvPushMotion.Slide -> RvMotion.SLIDE_OVER_MS
+}
 
-/** A tab switch: [RvTabMotion.Cut] shows the new tab at once, [RvTabMotion.Fade] cross-fades the pages. */
-internal fun rvTabSwitch(tab: RvTabMotion, motion: RvMotionScale): ContentTransform = when (tab) {
+/**
+ * A tab switch: [RvTabMotion.Cut] shows the new tab at once, [RvTabMotion.Fade] cross-fades the pages,
+ * [RvTabMotion.Overlap] moves both [shift] px toward the old tab's side, [forward] when the new tab is further along the nav.
+ */
+internal fun rvTabSwitch(tab: RvTabMotion, motion: RvMotionScale, shift: Int, forward: Boolean): ContentTransform = when (tab) {
     RvTabMotion.Cut -> EnterTransition.None togetherWith ExitTransition.None
     RvTabMotion.Fade -> fadeIn(motion.tween(RvMotion.FADE_MS)) togetherWith fadeOut(motion.tween(RvMotion.FADE_MS))
+    RvTabMotion.Overlap -> rvOverlapMove(motion, shift, forward)
 }
 
 /**
@@ -70,6 +81,36 @@ internal fun rvAxisMove(motion: RvMotionScale, shift: Int, forward: Boolean): Co
     val sign = if (forward) 1 else -1
     val enter = slideInHorizontally(motion.tween(ms)) { sign * shift } + fadeIn(motion.tween(ms - out, delay = out))
     val exit = slideOutHorizontally(motion.tween(ms)) { -sign * shift } + fadeOut(motion.tween(out))
+    return enter togetherWith exit
+}
+
+/**
+ * S3, Android's own activity slide ([RvMotion.SLIDE_OVER_MS], [RvMotion.Emphasized]): the new page slides in over the old
+ * one from the right edge, full width, while the old one moves left by 1/[RvMotion.SLIDE_OVER_PARTS] of its width and dims
+ * to [RvMotion.SLIDE_OVER_DIM]; on a pop the leaving page, on top, slides out to the right and the page under it comes back.
+ */
+internal fun rvSlideMove(motion: RvMotionScale, forward: Boolean): ContentTransform {
+    val ms = RvMotion.SLIDE_OVER_MS
+    val ease = RvMotion.Emphasized
+    val under = { width: Int -> -width / RvMotion.SLIDE_OVER_PARTS }
+    return if (forward) {
+        slideInHorizontally(motion.tween(ms, ease)) { it } togetherWith
+            (slideOutHorizontally(motion.tween(ms, ease), under) + fadeOut(motion.tween(ms, ease), targetAlpha = RvMotion.SLIDE_OVER_DIM))
+    } else {
+        val enter = slideInHorizontally(motion.tween(ms, ease), under) + fadeIn(motion.tween(ms, ease), initialAlpha = RvMotion.SLIDE_OVER_DIM)
+        ContentTransform(enter, slideOutHorizontally(motion.tween(ms, ease)) { it }, targetContentZIndex = -1f)
+    }
+}
+
+/**
+ * T3, an overlapping axis ([RvMotion.OVERLAP_MS]): both tabs travel [shift] px the same way, decelerating
+ * ([RvMotion.Emphasized]), and cross-fade over the whole move, so one page is never gone before the other shows.
+ */
+internal fun rvOverlapMove(motion: RvMotionScale, shift: Int, forward: Boolean): ContentTransform {
+    val ms = RvMotion.OVERLAP_MS
+    val sign = if (forward) 1 else -1
+    val enter = slideInHorizontally(motion.tween(ms, RvMotion.Emphasized)) { sign * shift } + fadeIn(motion.tween(ms))
+    val exit = slideOutHorizontally(motion.tween(ms, RvMotion.Emphasized)) { -sign * shift } + fadeOut(motion.tween(ms))
     return enter togetherWith exit
 }
 

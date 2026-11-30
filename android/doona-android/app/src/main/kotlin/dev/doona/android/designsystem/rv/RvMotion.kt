@@ -94,6 +94,18 @@ internal object RvMotion {
     const val AXIS_FADE = 0.35f
     val axisShift = 30.dp
 
+    /**
+     * S3, Android's own activity slide: the new page covers the old one from the right edge, full width, while the old one
+     * moves 1/[SLIDE_OVER_PARTS] of its width the other way and dims to [SLIDE_OVER_DIM]; a pop runs it backwards.
+     */
+    const val SLIDE_OVER_MS = 350
+    const val SLIDE_OVER_PARTS = 4
+    const val SLIDE_OVER_DIM = 0.85f
+
+    /** T3, an overlapping axis: both tabs travel [overlapShift] the same way and cross-fade together, with no empty frame. */
+    const val OVERLAP_MS = 300
+    val overlapShift = 72.dp
+
     /** The segmented control's pill sliding to the chosen segment (as long as S2's shared axis); H1's hero turning to its other view. */
     const val SLIDE_MS = 250
 
