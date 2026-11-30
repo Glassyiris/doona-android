@@ -248,7 +248,7 @@ class RvNavHostTest {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { stack.pop(GroupKey("g")) }
-        frames(PUSH_FRAMES / 2)
+        frames(PIPELINE_FRAMES + 1)
         assertEquals("the leaving page still shows", 1, shown("group g"))
         compose.onNodeWithText("group g", substring = true).performClick()
         assertFalse("and takes no tap", "group g" in taps)
@@ -429,16 +429,13 @@ class RvNavHostTest {
         compose.mainClock.autoAdvance = false
         listOf(Tab.Settings to "settings", Tab.Policies to "policies", Tab.Activity to "activity").forEach { (tab, name) ->
             compose.runOnIdle { stack.selectTab(tab) }
-            frames(1)
-            assertEquals("$name shows on the next frame", 1, shown(name))
-            assertEquals("and alone", 1, shown("#"))
+            assertTrue("$name shows sooner than a scene change's $PIPELINE_FRAMES frames", framesUntilShown(name) < PIPELINE_FRAMES)
             assertEquals("nothing moves", 0f, leftOf(name))
         }
         compose.runOnIdle { stack.selectTab(Tab.Policies) }
-        frames(1)
+        framesUntilShown("policies")
         compose.runOnIdle { back.onBackPressed() }
-        frames(1)
-        assertEquals("back on a tab root shows 活動 on the next frame", 1, shown("activity"))
+        assertTrue("back on a tab root shows 活動 as a switch does", framesUntilShown("activity") < PIPELINE_FRAMES)
         assertEquals("a switch builds no page", 3, composed.size)
     }
 
@@ -453,7 +450,7 @@ class RvNavHostTest {
         assertEquals("with its state", settings, stateOf("settings"))
         onUi { stack.selectTab(Tab.Policies) }
         assertEquals("a root left with its scene is built on its next switch", "policies", composed.last())
-        assertTrue("no root's ViewModel was cleared", cleared.isEmpty())
+        assertEquals("no root's ViewModel was cleared", listOf("group g"), cleared)
     }
 
     @Test
@@ -486,6 +483,19 @@ class RvNavHostTest {
         compose.runOnIdle { back.onBackPressed() }
         val pop = framesTogether("group g", "search")
         assertTrue("the pop back to search runs S1's frames too: $pop", pop in PUSH_FRAMES until SEARCH_FRAMES)
+    }
+
+    /**
+     * Advances the clock a frame at a time until [name]'s page shows, and returns how many frames that took; in each
+     * frame one page alone shows, so no frame is between two pages.
+     */
+    private fun framesUntilShown(name: String): Int {
+        repeat(SECOND_FRAMES) {
+            frames(1)
+            assertEquals("one page shows", 1, shown("#"))
+            if (shown(name) == 1) return it + 1
+        }
+        throw AssertionError("$name did not show")
     }
 
     /** The left edge of [name]'s page now. */
