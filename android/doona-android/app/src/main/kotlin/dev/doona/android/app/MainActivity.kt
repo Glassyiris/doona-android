@@ -19,6 +19,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.FrameRateCategory
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.preferredFrameRate
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -82,18 +87,24 @@ class MainActivity : ComponentActivity() {
         val settings = AppSettings.get(this)
         setContent {
             AppTheme(settings) {
-                DoonaApp(
-                    container.uiEngine,
-                    container.installedApps,
-                    onConnect = ::connect,
-                    imports = container.imports,
-                    version = version,
-                    crashOffer = container.crashOffer,
-                    refusals = container.connectRefusals,
-                    onSystemSettings = ::openSystemSettings,
-                    lanAsking = lanAsking,
-                )
-                AppSheets(asks, ::onPermissionStep, localNetwork)
+                // Every layer that moves, the pages and the sheets over them, votes for the display's high rate while it
+                // moves, as the sample's root does: with no vote, an adaptive-rate panel (API 35 and later) runs the app's
+                // motion at its normal rate, 60 Hz. Ambient loops vote normal where they run; a frame where nothing moves
+                // votes nothing.
+                Box(Modifier.fillMaxSize().preferredFrameRate(FrameRateCategory.High), propagateMinConstraints = true) {
+                    DoonaApp(
+                        container.uiEngine,
+                        container.installedApps,
+                        onConnect = ::connect,
+                        imports = container.imports,
+                        version = version,
+                        crashOffer = container.crashOffer,
+                        refusals = container.connectRefusals,
+                        onSystemSettings = ::openSystemSettings,
+                        lanAsking = lanAsking,
+                    )
+                    AppSheets(asks, ::onPermissionStep, localNetwork)
+                }
             }
         }
         askNotifyOnceConnected()
