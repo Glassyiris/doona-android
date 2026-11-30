@@ -79,7 +79,7 @@ class NodesPageMotionTest {
         const val TOP = 8
         const val COLUMNS = 4
         const val SIXTH = 5
-        const val CROP_DP = 560
+        const val CROP_DP = 600
         val SHOTS = System.getProperty("doona.shots") ?: "src/test/screenshots"
         val HALF_WAY = RvMotion.MOVE_MS / 2L
 
