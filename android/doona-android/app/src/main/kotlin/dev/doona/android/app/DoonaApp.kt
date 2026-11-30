@@ -17,7 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -146,7 +148,10 @@ internal fun DoonaApp(
     val connections: @Composable () -> ConnectionsViewModel = { viewModel(owner, factory = ConnectionsViewModel.factory(nativeApi(), installedApps)) }
     val status by engine.status.collectAsStateWithLifecycle()
     RvOverDoona {
-        RvNavHost(backStack, Modifier.fillMaxSize()) {
+        // Every layer that moves votes for the display's high rate while it moves, as the sample's root does: with no
+        // vote, an adaptive-rate panel (API 35 and later) runs the app's motion at its normal rate, 60 Hz. Ambient loops
+        // vote normal where they run; a frame where nothing moves votes nothing.
+        RvNavHost(backStack, Modifier.fillMaxSize().preferredFrameRate(FrameRateCategory.High)) {
             entry<ActivityKey> {
                 // 活動 draws its own floating nav; the gate's welcome page takes the welcome frame and its nav.
                 val releases = rememberOpenReleases { backStack.selectTab(Tab.Settings) }
