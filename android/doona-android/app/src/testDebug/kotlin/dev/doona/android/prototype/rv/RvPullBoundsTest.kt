@@ -9,7 +9,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvPullDown
 import dev.doona.android.designsystem.rv.RvPullState
 import dev.doona.android.designsystem.rv.RvTheme
@@ -27,8 +31,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The node picker's state across a change of the animation scale (m-15) and its settling at the ends (m-16): turning
- * animations off leaves an open picker open, and the close after it is instant; a fast fling near an end settles at
- * that end, never past it; a short pull flung back up lands at rest, never above it.
+ * animations off leaves an open picker open, and the close after it is instant; a fast fling near the foot lands no
+ * more than [RvMotion.dropOver] past it and rests there, and one near the top settles there, never past it; a short pull
+ * flung back up lands at rest, never above it.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -74,8 +79,12 @@ class RvPullBoundsTest {
             state.drag(height * NEARLY)
             state.letGo(FLING)
         }
-        val opening = frames { maxOf(it, state.shown.value) }
-        assertTrue("open, not past it: $opening", opening <= 1f)
+        var lowest = -1f
+        repeat(FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            lowest = maxOf(lowest, compose.onNodeWithTag(PAGE).getBoundsInRoot().top.value)
+        }
+        assertTrue("open, drawn no more than ${RvMotion.dropOver} past it: $lowest", lowest <= RvMotion.dropOver.value)
         assertEquals(1f, state.shown.value)
         compose.runOnIdle {
             state.grab()
@@ -114,7 +123,7 @@ class RvPullBoundsTest {
         compose.setContent {
             RvTheme(seedColorScheme(Seed.Cyan.argb, false), false) {
                 state = rememberRvPullState()
-                RvPullDown(state, activity = { Box(Modifier.fillMaxSize()) }) { Box(Modifier.fillMaxSize()) }
+                RvPullDown(state, activity = { Box(Modifier.fillMaxSize()) }) { Box(Modifier.fillMaxSize().testTag(PAGE)) }
             }
         }
         compose.waitForIdle()
@@ -125,5 +134,6 @@ class RvPullBoundsTest {
         const val FLING = 50_000f
         const val SHORT_PX = 120f
         const val FRAMES = 60
+        const val PAGE = "page"
     }
 }
