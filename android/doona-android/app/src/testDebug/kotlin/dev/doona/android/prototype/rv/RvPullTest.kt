@@ -6,6 +6,8 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -17,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -61,8 +64,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * 活動's pull-down to the node picker and back (brief rv-gestures G1, G2), on a clock the test drives: the hero follows
- * the finger 1:1 to the threshold and with resistance past it; short of it, it springs back in about the measured
+ * 活動's pull-down to the node picker and back (brief rv-gestures G1, G2), on a clock the test drives: P1's sheet, and P2's
+ * hero, follow the finger 1:1 to the threshold and with resistance past it; short of it, it springs back in about the measured
  * 167 ms; past it, or on a fast fling past the dead zone, the picker opens; the threshold ticks each time it is crossed
  * outward; back, the system's predictive back and a pull down at the picker's top take it back; a touch catches it on
  * its way; at animator scale 0 it settles at once.
@@ -85,8 +88,35 @@ class RvPullTest {
     fun animatorScaleBack() = rvAnimatorScale(1f)
 
     @Test
-    fun theHeroFollowsTheFingerThenResists() {
-        app()
+    fun p1sSheetComesDownWithTheFingerFromItsFirstPixelOverAStillActivity() {
+        lateinit var state: RvPullState
+        var height = 0
+        compose.setContent {
+            slop = with(LocalDensity.current) { LocalViewConfiguration.current.touchSlop.toDp() }
+            RvTheme(seedColorScheme(Seed.Cyan.argb, false), false) {
+                state = rememberRvPullState()
+                RvPullDown(RvPullMotion.Sheet, state, activity = { Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).onSizeChanged { height = it.height }) }) {
+                    Box(Modifier.fillMaxSize())
+                }
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { assertTrue("at rest nothing is placed", !state.placed) }
+        drag(activity(), SHORT_OF_IT, release = false)
+        compose.mainClock.advanceTimeByFrame()
+        val down = with(compose.density) { (SHORT_OF_IT - slop).toPx() }
+        compose.runOnIdle {
+            assertTrue("placed while the finger pulls", state.placed)
+            assertEquals("the sheet's foot is under the finger", down, state.reach * height, with(compose.density) { NEAR.dp.toPx() })
+        }
+        activity().performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(RvMotion.SNAP_MS * 2L)
+        compose.runOnIdle { assertTrue("short of the threshold it goes back up and away", !state.placed && !state.open) }
+    }
+
+    @Test
+    fun p2sHeroFollowsTheFingerThenResists() {
+        app(STRETCH)
         val rest = heroTop()
         drag(activity(), SHORT_OF_IT, release = false)
         compose.mainClock.advanceTimeByFrame()
@@ -115,7 +145,7 @@ class RvPullTest {
 
     @Test
     fun aShortPullSpringsBackInAboutTheMeasuredTime() {
-        app()
+        app(STRETCH)
         val rest = heroTop()
         drag(activity(), SHORT_OF_IT)
         compose.mainClock.advanceTimeBy(RvMotion.SNAP_MS / 3L)
@@ -335,11 +365,11 @@ class RvPullTest {
 
     private fun rows(): Int = RvData.nodes.sumOf { compose.onAllNodes(hasText(it.name) and hasAnyAncestor(hasTestTag(RV_PICKER))).fetchSemanticsNodes().size }
 
-    private fun app() {
+    private fun app(options: RvMotionOptions = RvMotionOptions()) {
         compose.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             slop = with(LocalDensity.current) { LocalViewConfiguration.current.touchSlop.toDp() }
-            CompositionLocalProvider(LocalHapticFeedback provides taps) { RvPreviewApp(RvMotionOptions(), RvSampleStart()) }
+            CompositionLocalProvider(LocalHapticFeedback provides taps) { RvPreviewApp(options, RvSampleStart()) }
         }
         compose.mainClock.autoAdvance = false
     }
@@ -382,6 +412,7 @@ class RvPullTest {
 
     private companion object {
         val START = 300.dp
+        val STRETCH = RvMotionOptions(pull = RvPullMotion.Stretch)
         val SHORT_OF_IT = 64.dp
         val FAR = 300.dp
         val FLING = 64.dp
