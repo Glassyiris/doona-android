@@ -530,12 +530,8 @@ internal object RvChrome {
     val navLabel = 18.dp
     val navRim = 1.dp
 
-    /**
-     * The glass blur's radius, and how far past a glass surface's edges the blur reads the content, so its edges blur
-     * what lies there; then the shadows under the capsule and the top bar's controls (light only).
-     */
+    /** The glass blur's radius; then the shadows under the capsule and the top bar's controls (light only). */
     val blur = 20.dp
-    val blurReach = 40.dp
     val navShadow = 12.dp
     val navShadowDrop = 4.dp
     val controlShadow = 6.dp
