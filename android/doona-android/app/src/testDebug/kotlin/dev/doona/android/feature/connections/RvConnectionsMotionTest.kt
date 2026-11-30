@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvMotion
@@ -193,6 +194,30 @@ class RvConnectionsMotionTest {
         rvStrip(frames, (CROP_DP * compose.density.density).toInt(), dark = false).captureRoboImage("$SHOTS/app-rv-connections-filter-frames.png")
     }
 
+    /**
+     * A tap on the capsule (moaud row 連線 search pill ↔ field): at rest, held, then from the frame the finger lifts, as the
+     * pill gives way to the field in its place and the summary and chips fade through to the count. Frame strip
+     * `app-rv-connections-capsule-frames`.
+     */
+    @Test
+    fun framesCapsuleTap() {
+        show()
+        compose.mainClock.autoAdvance = false
+        val pill = compose.onNodeWithText(rvText(R.string.rv_conn_search))
+        val frames = mutableListOf("rest" to compose.onRoot().captureToImage())
+        pill.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(RvMotion.PRESS_MS * 2L)
+        frames += "held" to compose.onRoot().captureToImage()
+        pill.performTouchInput { up() }
+        val start = compose.mainClock.currentTime
+        CAPSULE_AT.forEach { at ->
+            compose.mainClock.advanceTimeBy(start + at - compose.mainClock.currentTime)
+            frames += "+${compose.mainClock.currentTime - start} ms" to compose.onRoot().captureToImage()
+        }
+        assertEquals("", query)
+        rvStrip(frames, (CAPSULE_CROP_DP * compose.density.density).toInt(), dark = false).captureRoboImage("$SHOTS/app-rv-connections-capsule-frames.png")
+    }
+
     private fun show(saved: Boolean = false) = compose.rvContent(dark = false) {
         back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
         val holder = rememberSaveableStateHolder()
@@ -231,6 +256,11 @@ class RvConnectionsMotionTest {
         const val CROP_DP = 640
 
         /** The strip's frames after the query changes: the leaving rows half gone, the rest on their way up, and at rest. */
+        /** The capsule's frames after the finger lifts: the first, the header's fade half done, done, and at rest. */
+        val CAPSULE_AT = listOf(FRAME_MS, RvMotion.FADE_MS / 2L, RvMotion.FADE_MS.toLong(), RvMotion.FADE_MS * 2L)
+        const val FRAME_MS = 16L
+        const val CAPSULE_CROP_DP = 240
+
         val FILTER_AT = listOf(RvMotion.ITEM_OUT_MS / 2L, RvMotion.ITEM_OUT_MS + RvMotion.MOVE_MS / 2L, RvMotion.ITEM_OUT_MS + RvMotion.MOVE_MS.toLong())
 
         val SHOTS = System.getProperty("doona.shots") ?: "src/test/screenshots"

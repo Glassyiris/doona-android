@@ -229,7 +229,7 @@ private fun Disconnected(modifier: Modifier) {
 
 /** How many connections are open and what they moved each way: the header's caption, as 節點's. */
 @Composable
-private fun Summary(connections: List<RvConnection>, truncatedTotal: Long?) {
+internal fun Summary(connections: List<RvConnection>, truncatedTotal: Long?) {
     val format = rememberRvFormat()
     fun total(bytes: (RvConnection) -> ULong?): BigInteger? {
         if (truncatedTotal != null) return null
@@ -242,7 +242,7 @@ private fun Summary(connections: List<RvConnection>, truncatedTotal: Long?) {
 
 /** The app and order chips, the header's control row: one at each end of the gutter. With no app known, the app chip has no menu. */
 @Composable
-private fun Filters(connections: List<RvConnection>, picked: String?, onApp: (String?) -> Unit, order: Int, onOrder: (Int) -> Unit) {
+internal fun Filters(connections: List<RvConnection>, picked: String?, onApp: (String?) -> Unit, order: Int, onOrder: (Int) -> Unit) {
     val choices = listOf(R.string.rv_conn_newest, R.string.rv_conn_oldest).map { label ->
         RvMenuItem(stringResource(label), R.drawable.rv_sym_schedule) { onOrder(label) }
     }
