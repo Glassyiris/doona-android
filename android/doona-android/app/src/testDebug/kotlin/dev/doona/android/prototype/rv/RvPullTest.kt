@@ -5,9 +5,7 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,7 +50,6 @@ import dev.doona.android.designsystem.rv.RvPullMotion
 import dev.doona.android.designsystem.rv.RvPullState
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.SEPARATOR
-import dev.doona.android.designsystem.rv.activityPill
 import dev.doona.android.designsystem.rv.rememberRvPullState
 import dev.doona.android.feature.nodes.RV_PICKER
 import dev.doona.android.prototype.rv.data.RvData
@@ -101,7 +98,7 @@ class RvPullTest {
         // The touch slop is the only travel the sheet does not follow.
         compose.runOnIdle {
             assertTrue("placed while the finger pulls", pull.placed)
-            assertEquals("the sheet's foot is under the finger", px(START + SHORT_OF_IT - slop), pull.reach * height(), px(NEAR.dp))
+            assertEquals("the sheet's foot is under the finger", px(SHORT_OF_IT - slop), pull.reach * height(), px(NEAR.dp))
         }
         activity().performTouchInput {
             advanceEventTime(REST_MS)
@@ -117,55 +114,17 @@ class RvPullTest {
         drag(activity(), FAR, release = false)
         compose.mainClock.advanceTimeByFrame()
         compose.runOnIdle {
-            // Within a step of the finger, where it is on the screen: not the distance it has moved from the top.
-            assertEquals("under the finger past the threshold too", px(START + FAR - slop), pull.reach * height(), px(FAR / STEPS))
-            assertTrue("活動 recedes ahead of the sheet: ${pull.depth} at ${pull.reach}", pull.depth > pull.reach)
+            // Within a step of the finger: banded at the threshold it would be about 160 dp down, not 290.
+            assertEquals("1:1 past the threshold too", px(FAR - slop), pull.reach * height(), px(FAR / STEPS))
+            assertTrue("活動 recedes ahead of the sheet: ${pull.depth} at ${pull.reach}", pull.depth > pull.reach && pull.depth < 1f)
             assertTrue("nothing opens while the finger is down", !pull.open)
         }
         assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), taps.kinds)
     }
 
     @Test
-    fun p1GrowsOutOfActivitysSearchPill() {
-        var top = 0
-        compose.setContent {
-            top = WindowInsets.systemBars.getTop(LocalDensity.current)
-            RvPreviewApp(RvMotionOptions(), RvSampleStart())
-        }
-        val pill = compose.onNodeWithText(rvText(R.string.rv_search_nodes)).getBoundsInRoot()
-        val width = with(compose.density) { compose.onRoot().getBoundsInRoot().right.roundToPx() }
-        val anchor = with(compose.density) { activityPill(width, top) }
-        with(compose.density) {
-            assertEquals("from the pill's start", pill.left.toPx(), anchor.left, NEAR)
-            assertEquals("from the pill's top", pill.top.toPx(), anchor.top, NEAR)
-            assertEquals("to the pill's end", pill.right.toPx(), anchor.right, NEAR)
-            assertEquals("to the pill's foot", pill.bottom.toPx(), anchor.bottom, NEAR)
-        }
-    }
-
-    @Test
-    fun p1sSurfaceReachesTheFingerOverTheDeadZoneThenStaysUnderIt() {
-        val height = sheet(RvPullMotion.Grow)
-        compose.runOnIdle { assertTrue("at rest the pill's bounds: ${pull.anchor}", pull.anchor.bottom > 0f && pull.reach == 0f) }
-        drag(activity(), RvMotion.pullDead / 2 + slop, release = false)
-        compose.mainClock.advanceTimeByFrame()
-        compose.runOnIdle {
-            val edge = pull.edge
-            assertTrue("half way through the dead zone, between the pill and the finger: $edge", edge > pull.anchor.bottom && edge < px(START))
-        }
-        drag(activity(), FAR, release = false, startAt = null)
-        compose.mainClock.advanceTimeByFrame()
-        compose.runOnIdle {
-            val finger = px(START + RvMotion.pullDead / 2 + FAR)
-            assertEquals("past it, under the finger", finger, pull.edge, px(FAR / STEPS))
-            val share = (pull.edge - pull.anchor.bottom) / (height() - pull.anchor.bottom)
-            assertEquals("the surface's foot is the edge", share, pull.reach, SHARE_NEAR)
-        }
-    }
-
-    @Test
     fun aPullPastTheThresholdOpensThePicker() {
-        app(P2)
+        app()
         drag(activity(), FAR)
         compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS / 2L)
         val height = compose.onRoot().getBoundsInRoot().height
@@ -211,7 +170,7 @@ class RvPullTest {
 
     @Test
     fun aFastFlingOpensShortOfTheThreshold() {
-        app(P2)
+        app()
         flick(activity(), FLING, FLING_MS)
         compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS * 2L)
         assertEquals("a fling past the dead zone opens", 0f, pickerTop().value, NEAR)
@@ -250,7 +209,7 @@ class RvPullTest {
 
     @Test
     fun aTouchWhileItComesInCatchesIt() {
-        app(P2)
+        app()
         drag(activity(), FAR)
         compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS / 4L)
         compose.onRoot().performTouchInput { down(center) }
@@ -280,7 +239,7 @@ class RvPullTest {
 
     @Test
     fun predictiveBackMovesThePickerWithTheGesture() {
-        app(P2)
+        app()
         open()
         val height = compose.onRoot().getBoundsInRoot().height
         compose.runOnIdle {
@@ -305,7 +264,7 @@ class RvPullTest {
     @Test
     fun atAnimatorScaleZeroItSettlesAtOnce() {
         rvAnimatorScale(0f)
-        app(P2)
+        app()
         val rest = heroTop()
         drag(activity(), SHORT_OF_IT)
         compose.mainClock.advanceTimeByFrame()
@@ -419,14 +378,14 @@ class RvPullTest {
     private fun rows(): Int = RvData.nodes.sumOf { compose.onAllNodes(hasText(it.name) and hasAnyAncestor(hasTestTag(RV_PICKER))).fetchSemanticsNodes().size }
 
     /** 活動's pull over a bare picker, its state in [pull]; returns the screen's height in pixels as laid out. */
-    private fun sheet(variant: RvPullMotion = RvPullMotion.Sheet): () -> Int {
+    private fun sheet(): () -> Int {
         var height = 0
         compose.setContent {
             slop = with(LocalDensity.current) { LocalViewConfiguration.current.touchSlop.toDp() }
             CompositionLocalProvider(LocalHapticFeedback provides taps) {
                 RvTheme(seedColorScheme(Seed.Cyan.argb, false), false) {
                     pull = rememberRvPullState()
-                    RvPullDown(variant, pull, activity = { Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).onSizeChanged { height = it.height }) }) {
+                    RvPullDown(RvPullMotion.Sheet, pull, activity = { Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).onSizeChanged { height = it.height }) }) {
                         Box(Modifier.fillMaxSize())
                     }
                 }
@@ -507,10 +466,6 @@ class RvPullTest {
         const val FLING_MS = 10L
         const val FLICK_MS = 4L
         const val NEAR = 1.5f
-        const val SHARE_NEAR = 0.001f
-
-        /** P2, where the picker comes down whole: its top tells how far in it is. */
-        val P2 = RvMotionOptions(pull = RvPullMotion.Sheet)
         const val EDGE_X = 10f
         const val EDGE_Y = 900f
         const val HALF = 0.5f

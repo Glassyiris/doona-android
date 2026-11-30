@@ -230,8 +230,12 @@ internal object RvMotion {
     /** A critically damped spring is within 1 % of its travel after this many radians (the root of (1 + x)e^-x = 0.01). */
     const val SETTLED_RADIANS = 6.64f
 
-    /** How dark 活動 gets under the open picker (Material's scrim). It recedes to [PUSH_ZOOM], as a page under an iOS sheet. */
+    /**
+     * How dark 活動 gets under the open picker (Material's scrim) and, under P2, how far it blurs (about the notification
+     * shade's 23 px window blur on the phone). It recedes to [PUSH_ZOOM], as a page under an iOS sheet.
+     */
     const val DIM = 0.32f
+    val pullBlur = 8.dp
 
     /** The pull-down's curve: decelerating to rest, no overshoot (Material's standard decelerate). */
     val Decelerate: Easing = CubicBezierEasing(0f, 0f, 0f, 1f)

@@ -59,7 +59,7 @@ class RvPreviewActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val options = RvMotionOptions(
-            pull = extra(EXTRA_PULL, RvPullMotion.entries) { it.code } ?: RvPullMotion.Grow,
+            pull = extra(EXTRA_PULL, RvPullMotion.entries) { it.code } ?: RvPullMotion.Sheet,
             tab = extra(EXTRA_TAB, RvTabMotion.entries) { it.code },
             push = extra(EXTRA_PUSH, RvPushMotion.entries) { it.code } ?: RvPushMotion.Zoom,
             hero = extra(EXTRA_HERO, RvHeroSwipe.entries) { it.code } ?: RvHeroSwipe.Off,
@@ -113,7 +113,7 @@ private fun preloadFonts(context: Context) = thread(name = FONTS, isDaemon = tru
 internal class RvMotionPreviews : PreviewParameterProvider<RvMotionOptions> {
     override val values = sequenceOf(
         RvMotionOptions(),
-        RvMotionOptions(pull = RvPullMotion.Sheet),
+        RvMotionOptions(pull = RvPullMotion.Blur),
         RvMotionOptions(tab = RvTabMotion.Fade),
         RvMotionOptions(tab = RvTabMotion.Overlap),
         RvMotionOptions(push = RvPushMotion.Axis),

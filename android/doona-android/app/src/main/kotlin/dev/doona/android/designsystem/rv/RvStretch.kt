@@ -47,14 +47,6 @@ internal class RvStretch(
     var pulled by mutableFloatStateOf(0f)
         private set
 
-    /**
-     * Where the finger last touched down with no pull under way, in the pulled box's pixels: a caller can keep what it
-     * pulls under the finger rather than [pulled] from the top. A touch that catches a spring back leaves it, so what
-     * the pull moves carries on from where it is.
-     */
-    var downY = 0f
-        private set
-
     /** Past the threshold: letting go now commits. The threshold's haptic tick watches it. */
     val armed by derivedStateOf { pulled >= px.commit }
 
@@ -135,8 +127,7 @@ internal class RvStretch(
      */
     val catching: Modifier = Modifier.pointerInput(this) {
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (pulled <= 0f) downY = down.position.y
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             dragged = false
             if (back?.isActive != true) return@awaitEachGesture
             back?.cancel()

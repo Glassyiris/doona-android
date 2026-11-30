@@ -153,7 +153,7 @@ internal fun DoonaApp(
                 val releases = rememberOpenReleases { backStack.selectTab(Tab.Settings) }
                 val routes = remember(backStack, onSystemSettings, releases) { activityRoutes(backStack, onSystemSettings, releases) }
                 FirstRunGate(engine, imports, onAdd = { backStack.push(SubAddKey) }, frame = { scroll, page -> WelcomeFrame(onTab, onReselect, scroll, page) }) {
-                    NodesPull(nodes, RvPullMotion.Grow, rememberRvPullState(), onDetail = { backStack.push(NodeKey(it)) }, onAdd = { backStack.push(SubAddKey) }, onAddNode = addNode) { look ->
+                    NodesPull(nodes, RvPullMotion.Sheet, rememberRvPullState(), onDetail = { backStack.push(NodeKey(it)) }, onAdd = { backStack.push(SubAddKey) }, onAddNode = addNode) { look ->
                         ActivityRoute(engine, crashOffer, network, refusals, onConnect, routes, look)
                     }
                 }
