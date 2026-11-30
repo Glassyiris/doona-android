@@ -182,6 +182,26 @@ class RuleEditViewModelTest {
         assertNotNull(vm.uiState.value.draft)
     }
 
+    @Test
+    fun `a passing re-read failure keeps the rule being edited, and NotFound or nothing read leaves the failure page`() = runTest {
+        val vm = RuleEditViewModel(honk, "traffic:4", io = io)
+        val edited = checkNotNull(vm.uiState.value.draft).copy(value = "edited.example")
+        vm.change(edited)
+        val at = vm.uiState.value.at
+        honk.on("GET", "/api/v1/rules", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(RuleEditUiState(edited, at, vm.uiState.value.targets, readFailure = ErrorCode.Busy), vm.uiState.value)
+        honk.on("GET", "/api/v1/rules", 404, HonkFixtures.body("errors/group-not-found"))
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(RuleEditUiState(targets = vm.uiState.value.targets, readFailure = ErrorCode.NotFound), vm.uiState.value)
+        honk.on("GET", "/api/v1/rules", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        val fresh = RuleEditViewModel(honk, "traffic:4", io = io)
+        advanceUntilIdle()
+        assertEquals(RuleEditUiState(readFailure = ErrorCode.Busy), fresh.uiState.value)
+    }
+
     /** The text of config.dae the one PUT wrote, by line. */
     private fun written(): List<String> = Json.parseToJsonElement(checkNotNull(honk.calls.single { it.method == "PUT" }.body)).jsonObject
         .getValue("content").jsonPrimitive.content.lines()

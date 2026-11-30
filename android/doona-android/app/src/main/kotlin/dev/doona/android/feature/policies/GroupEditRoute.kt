@@ -64,7 +64,7 @@ internal fun GroupEditRoute(
         onApply = viewModel::apply,
         onOpenSource = { ui.source?.let(onOpenSource) },
         onPick = { picking = it },
-        banner = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retryWrite) },
+        banner = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retryWrite) } ?: ui.readFailure?.let { readBanner(it, viewModel::retry) },
         onName = { it: String -> viewModel.change(draft.copy(name = it)) }.takeIf { read.writes("name") },
         nameError = if (name != read.name && ui.available.any { it.group && it.name == name }) stringResource(R.string.rv_group_name_taken) else null,
         available = ui.available,

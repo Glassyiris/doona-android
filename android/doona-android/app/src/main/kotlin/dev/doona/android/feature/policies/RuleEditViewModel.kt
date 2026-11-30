@@ -27,6 +27,7 @@ import dev.doona.android.feature.model.RV_BLOCK
 import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvMatchKind
 import dev.doona.android.feature.model.RvPolicyGroup
+import dev.doona.android.feature.passing
 import dev.doona.android.feature.settings.RvSettingsLoading
 import dev.doona.android.feature.settings.changeBanner
 import dev.doona.android.feature.settings.readBanner
@@ -193,8 +194,10 @@ internal class RuleEditViewModel(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            val code = error.errorCode()
+            if (code.passing && state.value.draft != null) return state.update { it.copy(writeFailure = null, readFailure = code) }
             read = null
-            state.update { it.copy(draft = null, at = null, writeFailure = null, readFailure = error.errorCode()) }
+            state.update { it.copy(draft = null, at = null, writeFailure = null, readFailure = code) }
         }
     }
 

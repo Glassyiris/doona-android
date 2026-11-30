@@ -10,6 +10,7 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.passing
 import dev.doona.android.feature.rereads
 import dev.doona.android.honk.HonkConfig
 import dev.doona.android.honk.HonkGroupConfig
@@ -73,7 +74,8 @@ internal class GroupEditViewModel(
         retry()
     }
 
-    fun retry() = read()
+    /** Reads the group again; what the user changed stays over it. */
+    fun retry() = read(state.value.read?.takeIf { state.value.draft != null })
 
     /**
      * The write banner's 重試: a change honk could not take now is sent again; one that met a change made elsewhere, or
@@ -134,7 +136,8 @@ internal class GroupEditViewModel(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            state.update { it.copy(readFailure = error.errorCode()) }
+            val code = error.errorCode()
+            state.update { if (code.passing && it.draft != null) it.copy(writeFailure = null, readFailure = code) else GroupEditUiState(readFailure = code) }
         }
     }
 
