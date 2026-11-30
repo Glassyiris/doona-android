@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -111,7 +110,8 @@ internal fun RvPerAppScreen(
             // The policies and the error under them are one block of the column, as a field and its message are.
             Column(Modifier.testTag(RvPart.BLOCK)) {
                 policies(state, actions)
-                if (state.asksForApp) RvFieldMessage(stringResource(R.string.rv_perapp_needs_app))
+                // It comes and goes as a row does, as a field's message, so the apps' card under it moves instead of jumping.
+                RvItems(listOfNotNull(NEEDS_APP.takeIf { state.asksForApp }), { NEEDS_APP }) { RvFieldMessage(stringResource(R.string.rv_perapp_needs_app)) }
             }
             // The search and the apps fold open under a policy that lists them and fold away under 全部, as a node group
             // does; the field keeps its query and focus while the policy changes between the two that list.
@@ -174,8 +174,9 @@ private fun Apps(state: RvPerAppState, actions: RvPerAppActions, app: @Composabl
     val rows = rvSkeletonRowsToFill()
     RvSkeletonFade(state.installed == null, { RvSkeletonCard(description = loading) { repeat(rows) { RvSkeletonRow(it) } } }) {
         val shown = state.shown
-        // The list fades through to an empty caption and back by kind alone: a search that still matches keeps the card
-        // and its rows (and their icons), and the list going keeps drawing the last apps it showed.
+        // The list fades through to an empty caption and back by kind alone: a search that still matches keeps the card,
+        // its rows fold away and the rest move up as the nodes' rows do, and the list going keeps drawing the last apps it
+        // showed.
         val listed = rememberRvLast(shown, shown.isNotEmpty())
         val kind = when {
             state.installed.isNullOrEmpty() -> AppsShown.None
@@ -186,7 +187,7 @@ private fun Apps(state: RvPerAppState, actions: RvPerAppActions, app: @Composabl
             when (it) {
                 AppsShown.None -> RvEmptyCaption(stringResource(R.string.perapp_no_apps), stringResource(R.string.perapp_no_apps_line))
                 AppsShown.NoMatch -> RvEmptyCaption(stringResource(R.string.perapp_no_match), stringResource(R.string.rv_conn_none_line))
-                AppsShown.Some -> RvCard { listed.forEach { key(it.packageName) { app(it, it.packageName in state.edited.packages) { on -> actions.toggle(it.packageName, on) } } } }
+                AppsShown.Some -> RvCard { RvItems(listed, { it.packageName }) { app(it, it.packageName in state.edited.packages) { on -> actions.toggle(it.packageName, on) } } }
             }
         }
     }
@@ -197,6 +198,9 @@ private enum class AppsShown { None, NoMatch, Some }
 
 /** The key of the save's busy card. */
 private val SAVING = Any()
+
+/** The key of 至少要勾選一個 App. */
+private val NEEDS_APP = Any()
 
 /**
  * One app: its own icon (the fallback glyph when the phone does not have it), its name over its package, and a switch
