@@ -255,12 +255,12 @@ class RvConnectionsMotionTest {
         const val HALF = 0.5f
         const val CROP_DP = 640
 
-        /** The strip's frames after the query changes: the leaving rows half gone, the rest on their way up, and at rest. */
         /** The capsule's frames after the finger lifts: the first, the header's fade half done, done, and at rest. */
         val CAPSULE_AT = listOf(FRAME_MS, RvMotion.FADE_MS / 2L, RvMotion.FADE_MS.toLong(), RvMotion.FADE_MS * 2L)
         const val FRAME_MS = 16L
         const val CAPSULE_CROP_DP = 240
 
+        /** The strip's frames after the query changes: the leaving rows half gone, the rest on their way up, and at rest. */
         val FILTER_AT = listOf(RvMotion.ITEM_OUT_MS / 2L, RvMotion.ITEM_OUT_MS + RvMotion.MOVE_MS / 2L, RvMotion.ITEM_OUT_MS + RvMotion.MOVE_MS.toLong())
 
         val SHOTS = System.getProperty("doona.shots") ?: "src/test/screenshots"
