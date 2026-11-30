@@ -30,6 +30,7 @@ import dev.doona.android.honk.NativeProbes
 import dev.doona.android.honk.NativeRouting
 import dev.doona.android.honk.NativeRuntime
 import dev.doona.android.honk.SelectionNetwork
+import dev.doona.android.honk.daeCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -219,11 +220,17 @@ internal class PoliciesViewModel(
 
     private fun groupName(id: String): String? = read.value?.policies?.groups?.firstOrNull { it.id == id }?.name
 
-    /** Group [name]'s file and block in [config], refused when it shares a line with other code (as3-01). */
+    /**
+     * Group [name]'s file and lines in [config]: its block and the comment lines directly above it, which move and go with
+     * it (a blank line ends them). Refused when the block shares a line with other code (as3-01).
+     */
     private fun groupLines(config: HonkConfig, name: String): Pair<HonkSource, IntRange> {
         val (source, block) = groupBlock(config, name) ?: throw EngineException(ErrorCode.NotFound)
         if (!groupAlone(source, block)) throw GroupRefused(R.string.rv_group_shared_line)
-        return source to block
+        val lines = source.content.lines()
+        var first = block.first
+        while (first > 0 && lines[first - 1].isNotBlank() && daeCode(lines[first - 1]).isEmpty()) first--
+        return source to (first..block.last)
     }
 
     /** The banner's 重試: makes the failed call again, as it was first made. */

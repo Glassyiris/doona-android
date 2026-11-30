@@ -26,7 +26,8 @@ import org.junit.Test
 /**
  * The groups card's move and remove on honk serving the RV sample, its file's groups named as `GET /groups` names them
  * ([PolicyHonkFixtures.namedGroups]): a move writes the group's block next to the one it passed, and a group whose lines
- * hold other code, or a move into another file, is refused before honk sees it (as3-01).
+ * hold other code, or a move into another file, is refused before honk sees it (as3-01). The comment lines directly
+ * above a group go with it.
  */
 class GroupOrderViewModelTest {
     private val honk = PolicyHonkFixtures.rvSample().apply {
@@ -107,6 +108,31 @@ class GroupOrderViewModelTest {
         assertNull("nothing was written", replaced())
     }
 
+    @Test
+    fun `the comment lines directly above a group move with it`() = runTest {
+        serve(PolicyHonkFixtures.namedGroups({ it.replace("    # Streaming services.\n", "    # Streaming services.\n    # Video and music.\n") }))
+        val vm = loaded()
+        vm.moveGroup("g-Streaming", "g-HK")
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.failure)
+        val moved = listOf("# AI services.", "AI {", "# Regions, by node name.", "HK {", "# Streaming services.", "# Video and music.", "Streaming {", "TW {")
+        assertEquals(moved, outline(replaced()!!).drop(4).take(8))
+    }
+
+    @Test
+    fun `a group removes its own comment lines, and a blank line ends them`() = runTest {
+        serve(PolicyHonkFixtures.namedGroups({ it.replace("    # AI services.\n", "    # AI services.\n\n") }))
+        val vm = loaded()
+        vm.removeGroup("g-Streaming")
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.failure)
+        assertEquals(listOf("Auto {", "# AI services.", "AI {"), outline(replaced()!!).drop(3).take(3))
+        vm.removeGroup("g-AI")
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.failure)
+        assertEquals(listOf("Streaming {", "# AI services.", "# Regions, by node name.", "HK {"), outline(replaced()!!).drop(5).take(4))
+    }
+
     /** The view model after its first read, collected as the screen collects it. */
     private fun TestScope.loaded() = PoliciesViewModel(rvSampleEngine(), honk, clock = { NOW }, io = UnconfinedTestDispatcher(testScheduler)).also { vm ->
         vm.load()
@@ -126,6 +152,10 @@ class GroupOrderViewModelTest {
     /** The groups [text] writes in its `group { }` block, in its order. */
     private fun order(text: String): List<String> =
         Regex("""^ {4}(\w+) \{""", RegexOption.MULTILINE).findAll(text.substringAfter("group {\n").substringBefore("\n}\n")).map { it.groupValues[1] }.toList()
+
+    /** The comment lines and group headers of [text]'s `group { }` block, in its order. */
+    private fun outline(text: String): List<String> =
+        Regex("""^ {4}(#.*|\w+ \{)$""", RegexOption.MULTILINE).findAll(text.substringAfter("group {\n").substringBefore("\n}\n")).map { it.groupValues[1] }.toList()
 
     private companion object {
         const val NOW = 1_780_000_000_000L
