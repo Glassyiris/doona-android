@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -32,11 +33,12 @@ import kotlin.math.ceil
  * records the content into one layer each time it draws, and a [blurred] copy of it, smaller by [GLASS_SHRINK]; each
  * [rvGlass] surface above it draws the part of that copy under it, enlarged back, then its tint. The GPU blurs the
  * content once a frame for all the surfaces, at a sixteenth of its pixels: a full-size blur for each surface took about
- * 6 of the 10 ms of GPU a frame on 活動 (perf-c). On the GPU the surfaces keep referring to the recording, so they
- * follow the content as it scrolls.
+ * 6 of the 10 ms of GPU a frame on 活動 (perf-c). [blurred] is drawn into a texture of its own
+ * ([CompositingStrategy.Offscreen]) that the surfaces sample: a blur effect on the layer they draw would run again for
+ * each of them. On the GPU the surfaces keep referring to the recording, so they follow the content as it scrolls.
  */
 @Stable
-internal class RvGlass(val layer: GraphicsLayer, val blurred: GraphicsLayer) {
+internal class RvGlass(val layer: GraphicsLayer, private val blur: GraphicsLayer, val blurred: GraphicsLayer) {
     /** Where the recorded content sits in the window, and how far it reaches: a surface's blur reads no further. */
     var origin by mutableStateOf(Offset.Zero)
     var size by mutableStateOf(IntSize.Zero)
@@ -58,11 +60,12 @@ internal class RvGlass(val layer: GraphicsLayer, val blurred: GraphicsLayer) {
         val radius = RvChrome.blur.toPx() * GLASS_SHRINK
         if (radius != this@RvGlass.radius) {
             this@RvGlass.radius = radius
-            blurred.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+            blur.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
         }
         val scaleX = small.width / this@RvGlass.size.width.toFloat()
         val scaleY = small.height / this@RvGlass.size.height.toFloat()
-        blurred.record(small) { scale(scaleX, scaleY, Offset.Zero) { drawLayer(layer) } }
+        blur.record(small) { scale(scaleX, scaleY, Offset.Zero) { drawLayer(layer) } }
+        blurred.record(small) { drawLayer(blur) }
     }
 }
 
@@ -75,8 +78,12 @@ private const val GLASS_SHRINK = 0.25f
 @Composable
 internal fun rememberRvGlass(): RvGlass {
     val layer = rememberGraphicsLayer()
+    val blur = rememberGraphicsLayer()
     val blurred = rememberGraphicsLayer()
-    return remember(layer, blurred) { RvGlass(layer, blurred) }
+    return remember(layer, blur, blurred) {
+        blurred.compositingStrategy = CompositingStrategy.Offscreen
+        RvGlass(layer, blur, blurred)
+    }
 }
 
 /** Records what this element draws for the [glass] surfaces above it, and draws it unchanged. */
