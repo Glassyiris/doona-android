@@ -67,6 +67,13 @@ fun ErrorCode.reasonRes(): Int = when (this) {
 /** Whether a write that failed with this code may have met a change, its own or another's: read before writing again. */
 val ErrorCode.rereads: Boolean get() = this == ErrorCode.Conflict || this == ErrorCode.Unconfirmed
 
+/**
+ * Whether a read that failed with this code may pass on its own: honk busy or not taking requests (503, 429), a store it
+ * could not read now, or a 5xx or failed call ([ErrorCode.Internal]). A page keeps what it read before and says why; what
+ * honk no longer has ([ErrorCode.NotFound], expired included) and every other code replace it (owner, 2026-12-01).
+ */
+val ErrorCode.passing: Boolean get() = this == ErrorCode.Busy || this == ErrorCode.ReadFailed || this == ErrorCode.Internal
+
 /** A failure banner's line: why [code] failed, then [after], what stayed the same; an unconfirmed change may have landed, so its reason stands alone. */
 @Composable
 fun rvReasonLine(code: ErrorCode, after: String): String =

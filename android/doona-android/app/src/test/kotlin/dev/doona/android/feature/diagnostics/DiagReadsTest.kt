@@ -1,5 +1,6 @@
 package dev.doona.android.feature.diagnostics
 
+import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.fake.FakeInstalledApps
 import dev.doona.android.feature.errorCode
@@ -75,6 +76,25 @@ class DiagReadsTest {
         }
         assertEquals(ErrorCode.NotFound, runCatching { api.dnsLog("c1") }.exceptionOrNull()?.errorCode())
         assertEquals(ErrorCode.Busy, runCatching { api.dnsLog("c2") }.exceptionOrNull()?.errorCode())
+    }
+
+    /**
+     * A diagnostic page read again: a passing failure keeps what it showed, with the code for its note; NotFound (expired
+     * included) leaves the failure page, as does any failure before a first answer.
+     */
+    @Test
+    fun aPassingFailureKeepsWhatThePageShowedAndNotFoundOrNothingReadDoesNot() {
+        fun failed(code: ErrorCode) = Result.failure<String>(EngineException(code))
+        val shown = diagAnswer(null, Result.success("records"))
+        assertEquals(Result.success("records") to null, shown)
+        val busy = diagAnswer(shown, failed(ErrorCode.Busy))
+        assertEquals(Result.success("records") to ErrorCode.Busy, busy)
+        assertEquals(Result.success("records") to ErrorCode.ReadFailed, diagAnswer(busy, failed(ErrorCode.ReadFailed)))
+        assertEquals(Result.success("records") to ErrorCode.Internal, diagAnswer(shown, failed(ErrorCode.Internal)))
+        val gone = diagAnswer(busy, failed(ErrorCode.NotFound))
+        assertEquals(ErrorCode.NotFound to null, gone.first.exceptionOrNull()?.errorCode() to gone.second)
+        val nothing = diagAnswer(diagAnswer(null, failed(ErrorCode.Busy)), failed(ErrorCode.Busy))
+        assertEquals(ErrorCode.Busy to null, nothing.first.exceptionOrNull()?.errorCode() to nothing.second)
     }
 
     private fun flows(next: String?, id: String): String {

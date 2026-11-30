@@ -6,11 +6,14 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import dev.doona.android.R
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.diagnostics.RvFlow
 import dev.doona.android.feature.diagnostics.RvFlowState
 import dev.doona.android.feature.diagnostics.RvFlowStep
 import dev.doona.android.feature.diagnostics.RvLevel
 import dev.doona.android.feature.diagnostics.RvLogRecord
+import dev.doona.android.feature.diagnostics.failureNotice
 import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.prototype.rv.RV_FS200
 import dev.doona.android.prototype.rv.Utc
@@ -136,6 +139,11 @@ class RvDiagSampleShotTest {
     @Test
     @Config(qualifiers = "en-w412dp-h1113dp-notnight-xhdpi")
     fun dnsLogEn() = compose.rvShot("diag-dns-log", dark = false, english = true, before = { assertWhole() }) { RvDnsLogSample() }
+
+    /** DNS 記錄 read again while honk is busy: the records read before stay under the read's failure and 重試 (first screen). */
+    @Test
+    fun dnsLogReadFailedLight() =
+        compose.rvShot("diag-dns-log-read-failed", dark = false) { RvDnsLogSample(banner = failureNotice(R.string.rv_diag_read_failed, ErrorCode.Busy, {})) }
 
     @Test
     @Config(qualifiers = "+h2012dp")

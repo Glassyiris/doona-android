@@ -210,4 +210,50 @@ class ConfigHistoryViewModelTest {
         assertEquals(RvConfigImport.Failed(null), vm.imported.value)
         assertTrue(honk.calls.none { it.method != "GET" })
     }
+
+    /**
+     * A read again that fails for a passing reason (503) keeps the list read before, with the failure for the page's note;
+     * one honk answers with NotFound leaves nothing, so the page is the failure page, as is any failure before a first read.
+     */
+    @Test
+    fun aPassingReadFailureKeepsTheListAndNotFoundOrNothingReadLeavesTheFailurePage() {
+        val path = "/api/v1/x-honk/config/revisions"
+        val vm = ConfigHistoryViewModel(honk, reads = Dispatchers.Unconfined).also { it.retry() }
+        val read = checkNotNull(vm.uiState.value.value)
+        honk.on("GET", path, 503, dev.doona.android.honk.HonkFixtures.body("errors/temporarily-unavailable"))
+        vm.retry()
+        assertEquals(ConfigRead(read, ErrorCode.Busy), vm.uiState.value)
+        honk.on("GET", path, 404, NOT_FOUND)
+        vm.retry()
+        assertEquals(ConfigRead<RvHistory>(failure = ErrorCode.NotFound), vm.uiState.value)
+        honk.on("GET", path, 503, dev.doona.android.honk.HonkFixtures.body("errors/temporarily-unavailable"))
+        val fresh = ConfigHistoryViewModel(honk, reads = Dispatchers.Unconfined).also { it.retry() }
+        assertEquals(ConfigRead<RvHistory>(failure = ErrorCode.Busy), fresh.uiState.value)
+    }
+
+    /** 設定檔 and a revision's page read the same way: a passing failure keeps the page, NotFound takes it away. */
+    @Test
+    fun theOverviewAndARevisionKeepTheirPageOnlyOverAPassingFailure() {
+        val config = "/api/v1/config"
+        val overview = ConfigOverviewViewModel(honk, reads = Dispatchers.Unconfined).also { it.retry() }
+        val revision = ConfigRevisionViewModel(honk, RvSampleConfig.HEAD.toLong(), reads = Dispatchers.Unconfined)
+        val read = checkNotNull(overview.uiState.value.value)
+        val view = checkNotNull(revision.uiState.value.value)
+        honk.on("GET", config, 503, dev.doona.android.honk.HonkFixtures.body("errors/temporarily-unavailable"))
+        honk.on("GET", "/api/v1/x-honk/config/revisions", 500, """{"error":{"code":"internal","message":"m","details":null},"request_id":"r1"}""")
+        overview.retry()
+        revision.retry()
+        assertEquals(ConfigRead(read, ErrorCode.Busy), overview.uiState.value)
+        assertEquals(ConfigRead(view, ErrorCode.Internal), revision.uiState.value)
+        honk.on("GET", config, 404, NOT_FOUND)
+        honk.on("GET", "/api/v1/x-honk/config/revisions", 404, NOT_FOUND)
+        overview.retry()
+        revision.retry()
+        assertEquals(ConfigRead<RvConfigState>(failure = ErrorCode.NotFound), overview.uiState.value)
+        assertEquals(ConfigRead<RvRevisionView>(failure = ErrorCode.NotFound), revision.uiState.value)
+    }
+
+    private companion object {
+        const val NOT_FOUND = """{"error":{"code":"resource_not_found","message":"m","details":null},"request_id":"r1"}"""
+    }
 }

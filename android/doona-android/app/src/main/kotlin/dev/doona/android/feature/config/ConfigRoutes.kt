@@ -100,9 +100,9 @@ internal fun ConfigTemplateRoute(api: NativeApi, onBack: () -> Unit) {
     }
 }
 
-/** A read that failed, with 重試. */
+/** A read that failed, with 重試; over what the page read before when it failed for a passing reason. */
 @Composable
-private fun readFailed(failure: ErrorCode?, retry: () -> Unit): RvNotice? = failure?.let {
+internal fun readFailed(failure: ErrorCode?, retry: () -> Unit): RvNotice? = failure?.let {
     RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_read_failed), stringResource(it.messageRes()), stringResource(R.string.rv_retry), retry)
 }
 
@@ -214,7 +214,7 @@ internal fun ConfigSkippedRoute(viewModel: ConfigOverviewViewModel, onBack: () -
     LaunchedEffect(viewModel) { viewModel.retry() }
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val config = ui.value ?: return ConfigWaitPage(R.string.rv_rules_skipped, onBack, readFailed(ui.failure, viewModel::retry))
-    RvConfigSkippedPage(config, onBack) { onOpen(checkNotNull(it.source), checkNotNull(it.line)) }
+    RvConfigSkippedPage(config, onBack, readFailed(ui.failure, viewModel::retry)) { onOpen(checkNotNull(it.source), checkNotNull(it.line)) }
 }
 
 @Composable
@@ -315,8 +315,9 @@ internal fun ConfigHistoryRoute(viewModel: ConfigHistoryViewModel, onBack: () ->
     val renameFailure by viewModel.renameFailure.collectAsStateWithLifecycle()
     var rename by remember { mutableStateOf<RvRevisionRename?>(null) }
     var tried by remember { mutableStateOf<RvRevisionRename?>(null) }
-    val history = ui.value?.takeIf { ui.failure == null } ?: return ConfigWaitPage(R.string.rv_config_history, onBack, readFailed(ui.failure, viewModel::retry))
-    val banner = notice.failure?.let { exportFailed(it) { asking = true } }
+    val history = ui.value ?: return ConfigWaitPage(R.string.rv_config_history, onBack, readFailed(ui.failure, viewModel::retry))
+    val banner = readFailed(ui.failure, viewModel::retry)
+        ?: notice.failure?.let { exportFailed(it) { asking = true } }
         ?: renameFailure?.let {
             renameFailed(it) {
                 viewModel.renameSeen()
