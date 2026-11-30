@@ -92,6 +92,7 @@ class RvActivityLatencyFramesTest {
 
     private companion object {
         val SHOTS = System.getProperty("doona.shots") ?: "src/test/screenshots"
+        const val PARTS = "parts"
         const val NAME = "Taipei 04"
         const val BEFORE_MS = 80
         const val AFTER_MS = 140
