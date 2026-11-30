@@ -204,7 +204,12 @@ internal fun HeroActions(state: RvActivityState, onAction: (ActivityAction) -> U
     val testName = stringResource(R.string.rv_test_latency)
     // The mode action turns a segment of 規則, 全域 and 直連, so it ticks as a segment does; a failed switch rejects ([ModeReject]).
     val haptic = LocalHapticFeedback.current
-    val switchMode = cycleMode?.let { cycle -> { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); cycle() } }
+    val switchMode = cycleMode?.let { cycle ->
+        {
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            cycle()
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = RvSpace.gutter)) {
         val style = rvActionRowFit(labels, maxWidth / labels.size)
         Row(Modifier.fillMaxWidth()) {
