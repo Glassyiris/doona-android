@@ -2,6 +2,8 @@ package dev.doona.android.prototype.rv
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
@@ -9,7 +11,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvPullDown
 import dev.doona.android.designsystem.rv.RvPullState
 import dev.doona.android.designsystem.rv.RvTheme
@@ -27,8 +34,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The node picker's state across a change of the animation scale (m-15) and its settling at the ends (m-16): turning
- * animations off leaves an open picker open, and the close after it is instant; a fast fling near an end settles at
- * that end, never past it; a short pull flung back up lands at rest, never above it.
+ * animations off leaves an open picker open, and the close after it is instant; a fast fling near the open end lands
+ * drawn no more than [RvMotion.OPEN_OVER] larger than the screen and rests open, and one near the closed end settles
+ * there, never past it; a short pull flung back up lands at rest, never above it.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -74,8 +82,13 @@ class RvPullBoundsTest {
             state.drag(height * NEARLY)
             state.letGo(FLING)
         }
-        val opening = frames { maxOf(it, state.shown.value) }
-        assertTrue("open, not past it: $opening", opening <= 1f)
+        // Scaled about the screen's top left (this bare picker has no pill), the mark's left edge is its scale times its own.
+        var largest = 0f
+        repeat(FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            largest = maxOf(largest, compose.onNodeWithTag(MARK_TAG).getBoundsInRoot().left / MARK)
+        }
+        assertTrue("past full, drawn no more than ${RvMotion.OPEN_OVER} larger: $largest", largest > 1f && largest <= 1f + RvMotion.OPEN_OVER + SCALE_NEAR)
         assertEquals(1f, state.shown.value)
         compose.runOnIdle {
             state.grab()
@@ -114,7 +127,9 @@ class RvPullBoundsTest {
         compose.setContent {
             RvTheme(seedColorScheme(Seed.Cyan.argb, false), false) {
                 state = rememberRvPullState()
-                RvPullDown(state, activity = { Box(Modifier.fillMaxSize()) }) { Box(Modifier.fillMaxSize()) }
+                RvPullDown(state, activity = { Box(Modifier.fillMaxSize()) }) {
+                    Box(Modifier.fillMaxSize()) { Box(Modifier.padding(start = MARK, top = MARK).size(MARK).testTag(MARK_TAG)) }
+                }
             }
         }
         compose.waitForIdle()
@@ -125,5 +140,10 @@ class RvPullBoundsTest {
         const val FLING = 50_000f
         const val SHORT_PX = 120f
         const val FRAMES = 60
+        val MARK = 100.dp
+        const val MARK_TAG = "mark"
+
+        /** A layer's bounds come back within about a hundredth of a dp: a thousandth of [MARK]. */
+        const val SCALE_NEAR = 0.001f
     }
 }

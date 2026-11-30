@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
@@ -61,22 +62,23 @@ import kotlinx.coroutines.launch
  * While 活動 is at its top a downward drag is [opening]: 活動 stays where it is and blurs and washes out toward the page
  * as the finger travels ([look]), all but its 節點 pill, the picker's [anchor], which stays sharp and grows a little.
  * Past the threshold a haptic tick says letting go now opens; letting go where momentum would carry the pull past the
- * threshold commits: the picker's page grows out of the pill ([shown] runs on to 1) in [RvMotion.REVEAL_MS], with no
- * overshoot. Back (or the system's predictive back, which the page follows), the back disc, or [closing], a pull down at
+ * threshold commits, as a tap on the pill does: the picker's page grows out of the pill on a spring that carries the
+ * finger's speed ([shown] runs a little past 1, [RvMotion.OPEN_DAMPING], and comes to rest there), with a confirming
+ * tick once it rests. Back (or the system's predictive back, which the page follows), the back disc, or [closing], a pull down at
  * the picker's top, run it back into the pill in the same time. A touch while it is on its way in or out catches it; the
  * finger then moves it, and letting go settles it where momentum would carry it.
  * Whether it is open survives a pushed page, the activity's recreation and a change of the animation scale ([motion]).
  */
 @Stable
-internal class RvPullState(open: Boolean, private val scope: CoroutineScope, motion: RvMotionScale, px: RvPullPx) {
+internal class RvPullState(open: Boolean, private val scope: CoroutineScope, motion: RvMotionScale, px: RvPullPx, private val haptic: HapticFeedback) {
     /**
      * The animation scale its settling follows: kept up to date by [rememberRvPullState], so that turning animations
      * off or on leaves an open picker open.
      */
     var motion = motion
 
-    /** How far the picker has come out of the pill, in time: 0 on 活動, 1 open; it settles at an end, never past it. */
-    val shown = Animatable(if (open) 1f else 0f).apply { updateBounds(0f, 1f) }
+    /** How far the picker has come out of the pill, in time: 0 on 活動, 1 open; the way out runs a little past 1. */
+    val shown = Animatable(if (open) 1f else 0f).apply { updateBounds(lowerBound = 0f) }
 
     /** Committed and not on its way back: the picker takes back, and 活動 no pull. */
     var open by mutableStateOf(open)
@@ -88,8 +90,11 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
     /** 活動's 節點 pill in the window, unscaled ([rvPullAnchor]): the hole in the wash, and where the picker grows from. */
     var anchor by mutableStateOf(Rect.Zero)
 
-    /** 活動's pull: 活動 blurs and washes out with it; let go with it projected past the threshold, the picker opens. */
-    val opening = RvStretch(scope, { this.motion }, px, enabled = { !this.open && !moving }, onCommit = { reveal() }, gesture = "pull")
+    /**
+     * 活動's pull: 活動 blurs and washes out with it; let go with it projected past the threshold, the picker opens at
+     * the speed the finger moved [look] (its progress runs from 0 to 1 over the travel from the dead zone to the threshold).
+     */
+    val opening = RvStretch(scope, { this.motion }, px, enabled = { !this.open && !moving }, onCommit = { reveal(it / (px.commit - px.dead)) }, gesture = "pull")
 
     /** The picker's pull down at its top: let go past the threshold, the picker closes. */
     val closing = RvStretch(scope, { this.motion }, px, enabled = { this.open && !moving }, onCommit = { close() }, gesture = "pull-close")
@@ -128,19 +133,23 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
 
     /**
      * How far 活動 is blurred and washed out, and how far its 節點 pill has grown: the pull's progress, then how far
-     * the picker is out.
+     * the picker is out (not past 1 as it lands).
      */
-    val look: Float get() = maxOf(opening.progress, shown.value)
+    val look: Float get() = maxOf(opening.progress, shown.value.coerceAtMost(1f))
 
-    /** Opens the picker: its page grows out of the pill from wherever it is. */
-    fun reveal() {
+    /**
+     * Opens the picker: its page springs out of the pill from wherever it is, [rate] ([shown] a second) carried on;
+     * settled open, not caught nor turned round on the way, it ticks if [confirm].
+     */
+    fun reveal(rate: Float = 0f, confirm: Boolean = true) {
         open = true
         drawn = true
         warm = true
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             RvFrames.begin(REVEAL)
             try {
-                shown.animateTo(1f, motion.tween(RvMotion.REVEAL_MS, RvMotion.Emphasized))
+                shown.animateTo(1f, motion.settle(RvMotion.REVEAL_MS, FRACTION, RvMotion.OPEN_DAMPING), rate)
+                if (confirm) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             } finally {
                 RvFrames.end(REVEAL)
             }
@@ -173,7 +182,8 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
 
     fun drag(dy: Float) {
         moved = true
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { shown.snapTo((shown.value + dy / height.coerceAtLeast(1f)).coerceIn(0f, 1f)) }
+        // Caught past 1 as it lands, it stays where it is rather than jump in.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { shown.snapTo((shown.value + dy / height.coerceAtLeast(1f)).coerceIn(0f, maxOf(1f, shown.value))) }
     }
 
     /** Lets the picker go: a touch that did not drag sends it on its way; otherwise where momentum would carry it decides. */
@@ -181,7 +191,7 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
         RvFrames.end(GRAB)
         held = false
         val opens = if (moved) shown.value + velocity * RvMotion.PROJECTION_S / height.coerceAtLeast(1f) >= HALF else open
-        if (opens) reveal() else close()
+        if (opens) reveal(velocity / height.coerceAtLeast(1f)) else close()
     }
 
     /** The system's back gesture started: the picker will follow it back from where it is. */
@@ -195,19 +205,20 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
         scope.launch(start = CoroutineStart.UNDISPATCHED) { shown.snapTo(backFrom * (1f - progress)) }
     }
 
-    /** A cancelled back gesture: the picker goes back to open. */
+    /** A cancelled back gesture: the picker goes back to open, with no tick (nothing was done). */
     fun backCancelled() {
         held = false
-        reveal()
+        reveal(confirm = false)
     }
 
     private companion object {
+        const val FRACTION = 0.001f
         const val HALF = 0.5f
         const val REVEAL = "reveal"
         const val CLOSE = "close"
         const val GRAB = "picker-grab"
 
-        /** The close's curve: the reveal's run backwards in time, so the page goes back the way it came. */
+        /** The close's curve: Material's emphasized decelerate run backwards in time, so the page goes back in fast. */
         val BACK = Easing { 1f - RvMotion.Emphasized.transform(1f - it) }
     }
 }
@@ -218,9 +229,10 @@ internal fun rememberRvPullState(open: Boolean = false): RvPullState {
     val motion = Rv.motion
     val scope = rememberCoroutineScope()
     val px = with(LocalDensity.current) { RvPullPx(RvMotion.pullCommit.toPx(), RvMotion.pullDead.toPx(), RvMotion.pullGive.toPx()) }
-    val saver = Saver<RvPullState, Boolean>({ it.open }, { RvPullState(it, scope, motion, px) })
+    val haptic = LocalHapticFeedback.current
+    val saver = Saver<RvPullState, Boolean>({ it.open }, { RvPullState(it, scope, motion, px, haptic) })
     // Not keyed on the scale: a new state would close an open picker. A plain field, read only when a settle starts.
-    return rememberSaveable(saver = saver) { RvPullState(open, scope, motion, px) }.also { it.motion = motion }
+    return rememberSaveable(saver = saver) { RvPullState(open, scope, motion, px, haptic) }.also { it.motion = motion }
 }
 
 /**
@@ -301,15 +313,16 @@ private fun DrawScope.wash(blurred: RvGlass, anchor: Rect, look: Float, hole: Pa
 
 /**
  * The picker's page [shown] of the way out of the [anchor] pill: scaled about the pill's centre from the pill's width
- * to the screen's, and fading in with it. Open, it is a plain layer.
+ * to the screen's, and fading in with it; past 1, as it lands, a little larger, [RvMotion.OPEN_OVER] at most. Open, it
+ * is a plain layer.
  */
 private fun GraphicsLayerScope.scaleOut(shown: Float, anchor: Rect) {
-    if (shown >= 1f || size.width <= 0f) return
-    val scale = lerp(anchor.width / size.width, 1f, shown)
+    if (shown == 1f || size.width <= 0f) return
+    val scale = lerp(anchor.width / size.width, 1f, shown).coerceAtMost(1f + RvMotion.OPEN_OVER)
     scaleX = scale
     scaleY = scale
     transformOrigin = TransformOrigin(anchor.center.x / size.width, anchor.center.y / size.height)
-    alpha = shown
+    alpha = shown.coerceAtMost(1f)
 }
 
 /**

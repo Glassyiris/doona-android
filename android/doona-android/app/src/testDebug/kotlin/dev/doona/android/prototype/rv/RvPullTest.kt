@@ -72,9 +72,10 @@ import org.robolectric.annotation.GraphicsMode
  * 活動's pull-down to the node picker and back (brief rv-gestures G1, G2; pull4, Revolut's home pull), on a clock the
  * test drives: 活動 holds still and washes out as the finger travels, full at the threshold; short of it the wash springs
  * back in about the measured 167 ms; let go where momentum would carry it past the threshold (a long pull, or a flick
- * past the dead zone, or a tap on the pill) the picker's page grows out of 活動's 節點 pill, its centre fixed; a flick up cancels a long pull;
+ * past the dead zone, or a tap on the pill) the picker's page grows out of 活動's 節點 pill, its centre fixed, a little
+ * past full, and rests with one confirming tick; a flick up cancels a long pull;
  * the threshold ticks each time it is crossed outward; back, the system's predictive back and a pull down at the
- * picker's top take it back into the pill; a touch catches it on its way; at animator scale 0 it settles at once.
+ * picker's top take it back into the pill, with no tick; a touch catches it on its way; at animator scale 0 it settles at once.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -143,6 +144,23 @@ class RvPullTest {
         pill().performClick()
         compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS * 2L)
         assertEquals("open, the whole screen", width(), with(compose.density) { bounds(RV_PICKER).width.toPx() }, NEAR)
+        assertEquals("one confirming tick once it rests", listOf(HapticFeedbackType.Confirm), taps.kinds)
+    }
+
+    @Test
+    fun theOpenLandsALittlePastFullThenRests() {
+        sheet()
+        val center = anchor().center.x
+        compose.runOnIdle { pull.reveal() }
+        // Scaled about the pill's centre: the mark's left edge sits its scale times as far left of that centre.
+        var largest = 0f
+        repeat(SETTLE_FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            largest = maxOf(largest, (center - px(bounds(MARK).left)) / (center - px(MARK_AT)))
+        }
+        assertTrue("a little past full: $largest", largest > 1f + OVER_SEEN && largest <= 1f + RvMotion.OPEN_OVER + SCALE_NEAR)
+        assertEquals("then rests", px(MARK_AT), px(bounds(MARK).left), NEAR)
+        assertEquals(listOf(HapticFeedbackType.Confirm), taps.kinds)
     }
 
     @Test
@@ -165,6 +183,7 @@ class RvPullTest {
         assertEquals("open, the whole screen", 0f, open.left.value, NEAR)
         assertEquals(0f, open.top.value, NEAR)
         compose.runOnIdle { assertTrue("open, 活動 stays washed under it", pull.open && pull.look == 1f) }
+        assertEquals("the threshold, then the rest", listOf(HapticFeedbackType.GestureThresholdActivate, HapticFeedbackType.Confirm), taps.kinds)
     }
 
     @Test
@@ -190,7 +209,7 @@ class RvPullTest {
         activity().performTouchInput { up() }
         compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS * 2L)
         compose.runOnIdle { assertTrue("momentum carries it open", pull.open && pull.shown.value == 1f) }
-        assertEquals("the threshold was never reached", emptyList<HapticFeedbackType>(), taps.kinds)
+        assertEquals("the threshold was never reached; the rest ticks", listOf(HapticFeedbackType.Confirm), taps.kinds)
     }
 
     @Test
@@ -211,7 +230,7 @@ class RvPullTest {
         flick(activity(), FLING, FLING_MS)
         compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS * 2L)
         compose.runOnIdle { assertTrue("a fling past the dead zone opens", pull.open && pull.shown.value == 1f) }
-        assertEquals("the threshold was never reached", emptyList<HapticFeedbackType>(), taps.kinds)
+        assertEquals("the threshold was never reached; the rest ticks", listOf(HapticFeedbackType.Confirm), taps.kinds)
     }
 
     @Test
@@ -242,6 +261,7 @@ class RvPullTest {
         compose.runOnIdle { back.onBackPressed() }
         compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS * 2L)
         compose.onAllNodesWithTag(RV_PICKER).assertCountIs(0, "back mid-reveal runs it back")
+        assertEquals("turned round, it never rested open", listOf(HapticFeedbackType.GestureThresholdActivate), taps.kinds)
     }
 
     @Test
@@ -257,6 +277,7 @@ class RvPullTest {
         drag(compose.onRoot(), -UP, startAt = null)
         compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS * 2L)
         compose.onAllNodesWithTag(RV_PICKER).assertCountIs(0, "pushed back up, it closes")
+        assertEquals("caught, it never rested open", listOf(HapticFeedbackType.GestureThresholdActivate), taps.kinds)
     }
 
     @Test
@@ -268,10 +289,12 @@ class RvPullTest {
         compose.mainClock.advanceTimeByFrame()
         val moved = pickerTitle().getUnclippedBoundsInRoot().top - title
         assertTrue("the list follows the finger with resistance: $moved", moved > RvMotion.pullCommit && moved < FAR)
-        assertEquals("the closing threshold ticks too", List(2) { HapticFeedbackType.GestureThresholdActivate }, taps.kinds)
+        val ticks = listOf(HapticFeedbackType.GestureThresholdActivate, HapticFeedbackType.Confirm, HapticFeedbackType.GestureThresholdActivate)
+        assertEquals("the closing threshold ticks too", ticks, taps.kinds)
         compose.onRoot().performTouchInput { up() }
         compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS * 2L)
         compose.onAllNodesWithTag(RV_PICKER).assertCountIs(0, "the picker has closed")
+        assertEquals("nothing on close", ticks, taps.kinds)
     }
 
     @Test
@@ -290,6 +313,7 @@ class RvPullTest {
         compose.runOnIdle { back.dispatchOnBackCancelled() }
         compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS * 2L)
         assertEquals("a cancel opens it again", screen, with(compose.density) { bounds(RV_PICKER).width.toPx() }, NEAR)
+        assertEquals("with no second confirming tick", listOf(HapticFeedbackType.GestureThresholdActivate, HapticFeedbackType.Confirm), taps.kinds)
         compose.runOnIdle {
             back.dispatchOnBackStarted(BackEventCompat(EDGE_X, EDGE_Y, 0f, BackEventCompat.EDGE_LEFT))
             back.dispatchOnBackProgressed(BackEventCompat(EDGE_X * 2, EDGE_Y, HALF, BackEventCompat.EDGE_LEFT))
@@ -432,7 +456,7 @@ class RvPullTest {
                             }
                         },
                     ) {
-                        Box(Modifier.fillMaxSize().testTag(SHEET))
+                        Box(Modifier.fillMaxSize().testTag(SHEET)) { Box(Modifier.padding(start = MARK_AT, top = MARK_AT).size(MARK_AT).testTag(MARK)) }
                     }
                 }
             }
@@ -518,6 +542,15 @@ class RvPullTest {
         const val REST_MS = 50L
         const val SHEET = "sheet"
         const val ANCHOR = "anchor"
+
+        /** A mark on the bare sheet, [MARK_AT] in from its top left, that shows the sheet's drawn scale. */
+        const val MARK = "mark"
+        val MARK_AT = 24.dp
+
+        /** Frames for the open's spring to come to rest; [OVER_SEEN] past full is plainly an overshoot, not rounding. */
+        const val SETTLE_FRAMES = 40
+        const val OVER_SEEN = 0.005f
+        const val SCALE_NEAR = 0.002f
 
         /** The sheet's stand-in for the pill: Revolut's Accounts pill's size, off the screen's centre. */
         val PILL_START = 120.dp

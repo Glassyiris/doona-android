@@ -165,8 +165,12 @@ internal object RvMotion {
     /**
      * Pull-down: the picker's page grows out of 活動's 節點 pill, and goes back into it, in about 230 ms (Revolut's home
      * pull, measured: 7 frames at 30 fps). A pull let go once committed springs back under it in about 400 ms.
+     * The way out is a spring of that speed damped by [OPEN_DAMPING] (owner, pull7: a physical release): it lands a little
+     * past full, the page drawn at most [OPEN_OVER] larger than the screen however hard the throw, and comes back.
      */
     const val REVEAL_MS = 230
+    const val OPEN_DAMPING = 0.8f
+    const val OPEN_OVER = 0.015f
     const val RETURN_MS = 400
 
     /** A pull let go short of its threshold springs back in about 167 ms (measured); so does H1's hero swipe. */
@@ -255,7 +259,7 @@ internal object RvMotion {
  * Material 3's spring speeds (md.sys.motion.spring, the standard scheme's stiffness): [spatial] for what moves or
  * changes size, [effects] for colour and opacity. Fast for small parts (a switch, a button), Default for what covers
  * part of the screen (a sheet), Slow for the whole screen. Every spring here is critically damped: Revolut overshoots
- * nowhere (UX2, "no overshoot anywhere").
+ * nowhere (UX2, "no overshoot anywhere"), but for the nodes page's way out of the pill ([RvMotion.OPEN_DAMPING]).
  */
 internal enum class RvSpring(val spatial: Float, val effects: Float) {
     Fast(1_400f, 3_800f),
@@ -273,14 +277,14 @@ internal class RvMotionScale(val instant: Boolean) {
         if (instant) snap() else androidx.compose.animation.core.tween(ms, delay, easing)
 
     /**
-     * A gesture's settling: a spring with damping ratio 1 (no overshoot) stiff enough to come within 1 % of its travel
-     * in about [ms], so it takes the finger's velocity and still lands in the measured time; [threshold] is where it
-     * counts as at rest (half a pixel, or a thousandth of a fraction).
+     * A gesture's settling: a spring stiff enough that, with damping ratio 1 (no overshoot), it comes within 1 % of its
+     * travel in about [ms], so it takes the finger's velocity and still lands in the measured time; [threshold] is where
+     * it counts as at rest (half a pixel, or a thousandth of a fraction). A lower [damping] lets it overshoot.
      */
-    fun settle(ms: Int, threshold: Float): FiniteAnimationSpec<Float> {
+    fun settle(ms: Int, threshold: Float, damping: Float = Spring.DampingRatioNoBouncy): FiniteAnimationSpec<Float> {
         if (instant) return snap()
         val omega = RvMotion.SETTLED_RADIANS * MS_PER_SECOND / ms
-        return spring(Spring.DampingRatioNoBouncy, omega * omega, threshold)
+        return spring(damping, omega * omega, threshold)
     }
 
     /** [RvSpring]'s spring for something that moves or changes size. */
