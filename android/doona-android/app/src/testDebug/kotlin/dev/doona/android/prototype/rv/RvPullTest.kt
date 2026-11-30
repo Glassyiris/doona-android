@@ -5,9 +5,9 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
@@ -31,6 +31,7 @@ import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -40,6 +41,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,8 +54,8 @@ import dev.doona.android.designsystem.rv.RvPullLook
 import dev.doona.android.designsystem.rv.RvPullState
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.SEPARATOR
-import dev.doona.android.designsystem.rv.activityPill
 import dev.doona.android.designsystem.rv.rememberRvPullState
+import dev.doona.android.designsystem.rv.rvPullAnchor
 import dev.doona.android.feature.nodes.RV_PICKER
 import dev.doona.android.prototype.rv.data.RvData
 import org.junit.After
@@ -70,7 +72,7 @@ import org.robolectric.annotation.GraphicsMode
  * 活動's pull-down to the node picker and back (brief rv-gestures G1, G2; pull4, Revolut's home pull), on a clock the
  * test drives: 活動 holds still and washes out as the finger travels, full at the threshold; short of it the wash springs
  * back in about the measured 167 ms; let go where momentum would carry it past the threshold (a long pull, or a flick
- * past the dead zone) the picker's page grows out of the search pill, its centre fixed; a flick up cancels a long pull;
+ * past the dead zone, or a tap on the pill) the picker's page grows out of 活動's 節點 pill, its centre fixed; a flick up cancels a long pull;
  * the threshold ticks each time it is crossed outward; back, the system's predictive back and a pull down at the
  * picker's top take it back into the pill; a touch catches it on its way; at animator scale 0 it settles at once.
  */
@@ -87,7 +89,6 @@ class RvPullTest {
     private val taps = RvTaps()
     private lateinit var back: OnBackPressedDispatcher
     private var slop = 0.dp
-    private var top = 0
     private lateinit var pull: RvPullState
 
     @After
@@ -121,27 +122,35 @@ class RvPullTest {
     }
 
     @Test
-    fun theAnchorIsActivitysSearchPill() {
-        compose.setContent {
-            top = WindowInsets.systemBars.getTop(LocalDensity.current)
-            RvPreviewApp(RvMotionOptions(), RvSampleStart())
-        }
-        val pill = compose.onNodeWithText(rvText(R.string.rv_search_nodes)).getBoundsInRoot()
+    fun thePickerGrowsOutOfActivitysNodesPill() {
+        app()
         val anchor = anchor()
+        assertTrue("a small pill: ${anchor.width}", anchor.width < width() / 2)
+        drag(activity(), FAR)
+        compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS / 4L)
+        val half = bounds(RV_PICKER)
         with(compose.density) {
-            assertEquals("from the pill's start", pill.left.toPx(), anchor.left, NEAR)
-            assertEquals("from the pill's top", pill.top.toPx(), anchor.top, NEAR)
-            assertEquals("to the pill's end", pill.right.toPx(), anchor.right, NEAR)
-            assertEquals("to the pill's foot", pill.bottom.toPx(), anchor.bottom, NEAR)
+            val scale = half.width.toPx() / width()
+            assertTrue("on its way: $scale", scale > anchor.width / width() && scale < 1f)
+            assertEquals("the pill's centre is fixed across", anchor.center.x * (1f - scale), half.left.toPx(), NEAR)
+            assertEquals("and down", anchor.center.y * (1f - scale), half.top.toPx(), NEAR)
         }
+    }
+
+    @Test
+    fun aTapOnTheNodesPillOpensThePicker() {
+        app()
+        pill().performClick()
+        compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS * 2L)
+        assertEquals("open, the whole screen", width(), with(compose.density) { bounds(RV_PICKER).width.toPx() }, NEAR)
     }
 
     @Test
     fun theReleaseGrowsThePageOutOfThePill() {
         sheet()
+        val anchor = anchor()
         drag(activity(), FAR)
         compose.mainClock.advanceTimeBy(RvMotion.REVEAL_MS / 4L)
-        val anchor = anchor()
         val screen = width()
         val half = bounds(SHEET)
         with(compose.density) {
@@ -254,10 +263,10 @@ class RvPullTest {
     fun aPullDownAtThePickersTopClosesIt() {
         app()
         open()
-        val title = compose.onNodeWithText(rvText(R.string.rv_nodes_title)).getUnclippedBoundsInRoot().top
+        val title = pickerTitle().getUnclippedBoundsInRoot().top
         drag(picker(), FAR, release = false)
         compose.mainClock.advanceTimeByFrame()
-        val moved = compose.onNodeWithText(rvText(R.string.rv_nodes_title)).getUnclippedBoundsInRoot().top - title
+        val moved = pickerTitle().getUnclippedBoundsInRoot().top - title
         assertTrue("the list follows the finger with resistance: $moved", moved > RvMotion.pullCommit && moved < FAR)
         assertEquals("the closing threshold ticks too", List(2) { HapticFeedbackType.GestureThresholdActivate }, taps.kinds)
         compose.onRoot().performTouchInput { up() }
@@ -268,9 +277,9 @@ class RvPullTest {
     @Test
     fun predictiveBackMovesThePageWithTheGesture() {
         app()
+        val anchor = anchor()
         open()
         val screen = width()
-        val anchor = anchor()
         compose.runOnIdle {
             back.dispatchOnBackStarted(BackEventCompat(EDGE_X, EDGE_Y, 0f, BackEventCompat.EDGE_LEFT))
             back.dispatchOnBackProgressed(BackEventCompat(EDGE_X * 2, EDGE_Y, HALF, BackEventCompat.EDGE_LEFT))
@@ -412,11 +421,17 @@ class RvPullTest {
         compose.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             slop = with(LocalDensity.current) { LocalViewConfiguration.current.touchSlop.toDp() }
-            top = WindowInsets.systemBars.getTop(LocalDensity.current)
             CompositionLocalProvider(LocalHapticFeedback provides taps) {
                 RvTheme(seedColorScheme(Seed.Cyan.argb, false), false) {
                     pull = rememberRvPullState()
-                    RvPullDown(pull, activity = { Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) }) {
+                    RvPullDown(
+                        pull,
+                        activity = { look ->
+                            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                Box(Modifier.padding(start = PILL_START, top = PILL_TOP).size(PILL_WIDTH, PILL_HEIGHT).rvPullAnchor(look).testTag(ANCHOR))
+                            }
+                        },
+                    ) {
                         Box(Modifier.fillMaxSize().testTag(SHEET))
                     }
                 }
@@ -430,8 +445,16 @@ class RvPullTest {
     /** The screen's width in pixels. */
     private fun width(): Float = px(compose.onRoot().getBoundsInRoot().right)
 
-    /** 活動's search pill in pixels, as the pull-down works it out. */
-    private fun anchor(): Rect = with(compose.density) { activityPill(width().toInt(), top) }
+    /** 活動's 節點 pill, or the bare sheet's stand-in tagged [ANCHOR]. */
+    private fun pill() = compose.onNode(hasTestTag(ANCHOR) or (hasText(rvText(R.string.rv_nodes_title)) and hasClickAction() and !hasAnyAncestor(hasTestTag(RV_PICKER))))
+
+    /** The pill in pixels, read at rest, before the pull grows it by [RvMotion.ANCHOR_GROW]. */
+    private fun anchor(): Rect = with(compose.density) {
+        val pill = pill().getBoundsInRoot()
+        Rect(pill.left.toPx(), pill.top.toPx(), pill.right.toPx(), pill.bottom.toPx())
+    }
+
+    private fun pickerTitle() = compose.onNode(hasText(rvText(R.string.rv_nodes_title)) and hasAnyAncestor(hasTestTag(RV_PICKER)))
 
     /** Where [tag] is drawn, its layer's scale included: the unclipped bounds keep its unscaled size. */
     private fun bounds(tag: String) = compose.onNodeWithTag(tag).getBoundsInRoot()
@@ -440,7 +463,6 @@ class RvPullTest {
         compose.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             slop = with(LocalDensity.current) { LocalViewConfiguration.current.touchSlop.toDp() }
-            top = WindowInsets.systemBars.getTop(LocalDensity.current)
             CompositionLocalProvider(LocalHapticFeedback provides taps) { RvPreviewApp(options, RvSampleStart()) }
         }
         compose.mainClock.autoAdvance = false
@@ -495,6 +517,13 @@ class RvPullTest {
         /** Longer than the 40 ms after which a velocity tracker takes a finger for stopped. */
         const val REST_MS = 50L
         const val SHEET = "sheet"
+        const val ANCHOR = "anchor"
+
+        /** The sheet's stand-in for the pill: Revolut's Accounts pill's size, off the screen's centre. */
+        val PILL_START = 120.dp
+        val PILL_TOP = 340.dp
+        val PILL_WIDTH = 105.dp
+        val PILL_HEIGHT = 40.dp
 
         /** A finger held at the end of a pull long enough for the picker's rows to come in, a row a frame. */
         const val HOLD_MS = 1_500L

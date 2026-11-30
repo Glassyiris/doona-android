@@ -7,9 +7,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -18,7 +16,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,11 +43,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -62,7 +60,7 @@ import kotlinx.coroutines.launch
  * 活動's pull-down to the node picker (ARCH D30), as Revolut's home pull: never deaf to the finger.
  *
  * While 活動 is at its top a downward drag is [opening]: 活動 stays where it is and blurs and washes out toward the page
- * as the finger travels ([look]), all but its search pill, the picker's anchor, which stays sharp and grows a little.
+ * as the finger travels ([look]), all but its 節點 pill, the picker's [anchor], which stays sharp and grows a little.
  * Past the threshold a haptic tick says letting go now opens; letting go where momentum would carry the pull past the
  * threshold commits: the picker's page grows out of the pill ([shown] runs on to 1) in [RvMotion.REVEAL_MS], with no
  * overshoot. Back (or the system's predictive back, which the page follows), the back disc, or [closing], a pull down at
@@ -87,6 +85,9 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
 
     /** The screen's height in pixels: what a finger that catches the picker moves it against. */
     var height by mutableFloatStateOf(0f)
+
+    /** 活動's 節點 pill in the window, unscaled ([rvPullAnchor]): the hole in the wash, and where the picker grows from. */
+    var anchor by mutableStateOf(Rect.Zero)
 
     /** 活動's pull: 活動 blurs and washes out with it; let go with it projected past the threshold, the picker opens. */
     val opening = RvStretch(scope, { this.motion }, px, enabled = { !this.open && !moving }, onCommit = { reveal() }, gesture = "pull")
@@ -127,7 +128,7 @@ internal class RvPullState(open: Boolean, private val scope: CoroutineScope, mot
     }
 
     /**
-     * How far 活動 is blurred and washed out, and how far its search pill has grown: the pull's progress, then how far
+     * How far 活動 is blurred and washed out, and how far its 節點 pill has grown: the pull's progress, then how far
      * the picker is out.
      */
     val look: Float get() = maxOf(opening.progress, shown.value)
@@ -223,9 +224,12 @@ internal fun rememberRvPullState(open: Boolean = false): RvPullState {
     return rememberSaveable(saver = saver) { RvPullState(open, scope, motion, px) }.also { it.motion = motion }
 }
 
-/** What 活動 shows of the pull: the [progress] its search pill follows, and [open], the pull's action for TalkBack. */
+/**
+ * What 活動 shows of the pull: the [progress] its 節點 pill follows, [open], what a tap on the pill does (the pull's
+ * release), and [anchor], told where the pill is.
+ */
 @Immutable
-internal class RvPullLook(val progress: () -> Float, val open: (() -> Unit)?) {
+internal class RvPullLook(val progress: () -> Float, val open: (() -> Unit)?, val anchor: (Rect) -> Unit = {}) {
     companion object {
         val None = RvPullLook({ 0f }, null)
     }
@@ -237,7 +241,7 @@ internal class RvPickerMotion(val close: () -> Unit, val stretch: () -> Float)
 
 /**
  * 活動 with the node picker it pulls down over it, as Revolut's home: 活動 never moves; as it is pulled it blurs and
- * washes out toward the page, its search pill sharp, and the picker's page then grows out of the pill ([scaleOut]).
+ * washes out toward the page, its 節點 pill sharp, and the picker's page then grows out of the pill ([scaleOut]).
  */
 @Composable
 internal fun RvPullDown(state: RvPullState, activity: @Composable (RvPullLook) -> Unit, picker: @Composable (RvPickerMotion) -> Unit) {
@@ -245,20 +249,14 @@ internal fun RvPullDown(state: RvPullState, activity: @Composable (RvPullLook) -
     ThresholdTick(state.opening)
     ThresholdTick(state.closing)
     WarmUp(state)
-    val look = remember(state) { RvPullLook({ state.look }, { state.reveal() }) }
+    val look = remember(state) { RvPullLook({ state.look }, { state.reveal() }, { state.anchor = it }) }
     // One motion, kept: a new one would make the picker compose again whenever this does.
     val motion = remember(state) { RvPickerMotion({ state.close() }, { state.closing.pulled }) }
-    var width by remember(state) { mutableIntStateOf(0) }
-    val density = LocalDensity.current
-    val top = (LocalFrameInsets.current ?: WindowInsets.systemBars).getTop(density)
-    val anchor = density.activityPill(width, top)
+    // 活動's glass records where 活動, and so this box, sits in the window: the pill's place, given in the window, less that.
     val blurred = rememberRvGlass()
     val hole = remember { Path() }
     val page = Rv.colors.page
-    val sized = Modifier.onSizeChanged {
-        state.height = it.height.toFloat()
-        width = it.width
-    }
+    val sized = Modifier.onSizeChanged { state.height = it.height.toFloat() }
     Box(Modifier.fillMaxSize().then(sized).then(state.opening.catching).then(state.opening.nested)) {
         Box(Modifier.fillMaxSize().rvGlassSource(blurred)) { activity(look) }
         // The wash is a layer's alpha, so the pull's frames draw 活動 again only as a texture: 活動 itself records
@@ -267,23 +265,21 @@ internal fun RvPullDown(state: RvPullState, activity: @Composable (RvPullLook) -
             Modifier.fillMaxSize().graphicsLayer {
                 alpha = state.look
                 compositingStrategy = CompositingStrategy.ModulateAlpha
-            }.drawBehind { wash(blurred, anchor, 1f + RvMotion.ANCHOR_GROW * state.look, hole, page) },
+            }.drawBehind { wash(blurred, state.anchor.translate(-blurred.origin), 1f + RvMotion.ANCHOR_GROW * state.look, hole, page) },
         )
-        if (state.warm) PickerBox(state, Modifier.graphicsLayer { scaleOut(state.shown.value, anchor) }) { picker(motion) }
+        if (state.warm) PickerBox(state, Modifier.graphicsLayer { scaleOut(state.shown.value, state.anchor.translate(-blurred.origin)) }) { picker(motion) }
         if (state.moving) GrabLayer(state)
     }
 }
 
 /**
- * 活動's search pill in pixels on a [width] wide screen whose status bar is [top] tall, where [RvTopBar] lays it out
- * ([RvTabBarRow]): [RvChrome.tabBarTop] under the status bar, 44 dp tall, after the gutter, the duck's disc and a gap,
- * before a gap, 統計's and 訂閱's discs and the gutter.
+ * The pull's anchor, 活動's 節點 pill: it tells [look] where it is in the window, unscaled (measured outside its own
+ * layer), and grows by [RvMotion.ANCHOR_GROW] as the pull's progress runs to 1, as the hole round it does.
  */
-internal fun Density.activityPill(width: Int, top: Int): Rect {
-    val y = top + RvChrome.tabBarTop.toPx()
-    val start = (RvSpace.gutter + RvChrome.control + RvChrome.controlGap).toPx()
-    val end = width - (RvSpace.gutter + RvChrome.control * 2 + RvChrome.buttonGap + RvChrome.controlGap).toPx()
-    return Rect(start, y, end, y + RvChrome.control.toPx())
+internal fun Modifier.rvPullAnchor(look: RvPullLook): Modifier = onGloballyPositioned { look.anchor(it.boundsInRoot()) }.graphicsLayer {
+    val grow = 1f + RvMotion.ANCHOR_GROW * look.progress()
+    scaleX = grow
+    scaleY = grow
 }
 
 /**

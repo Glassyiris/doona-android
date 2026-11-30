@@ -57,10 +57,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -173,11 +171,10 @@ internal fun RvTopBar(
     onSearch: () -> Unit,
     onStats: () -> Unit,
     modifier: Modifier = Modifier,
-    pull: RvPullLook = RvPullLook.None,
     onSubscriptions: () -> Unit,
 ) {
     RvBar(glass, insets, shade, modifier, RvChrome.tabBarTop) {
-        RvTabBarRow(glass, { RvSearchPill(onSearch, it, glass, pull) }) {
+        RvTabBarRow(glass, { RvSearchPill(onSearch, it, glass) }) {
             RvGlassButton(glass, R.drawable.rv_ic_analytics, stringResource(R.string.rv_stats), onStats)
             RvGlassButton(glass, R.drawable.rv_sym_rss_feed, stringResource(R.string.rv_open_subscriptions), onSubscriptions)
         }
@@ -208,19 +205,18 @@ internal fun RvTabBarRow(glass: RvGlass, search: @Composable (Modifier) -> Unit,
 /**
  * The search pill (measured §4: 44 dp, full round, the 24 dp magnifier 8 dp in, the 17 sp placeholder, [hint], 搜尋節點
  * unless the tab searches another list): on a tab's bar in the controls' [glass] and a 48 dp target; without glass, on
- * the page with the capsule's look at rest, its 44 dp the layout box, as a node list's first row. On the bar it is also the
- * pull-down's anchor ([barPill]).
+ * the page with the capsule's look at rest, its 44 dp the layout box, as a node list's first row. On a bar a tap makes it
+ * the search page's field ([rvSharedSearch]).
  */
 @Composable
 internal fun RvSearchPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     glass: RvGlass? = null,
-    pull: RvPullLook = RvPullLook.None,
     hint: String = stringResource(R.string.rv_search_nodes),
     enabled: Boolean = true,
 ) {
-    val target = if (glass != null) Modifier.barPill(pull).minimumInteractiveComponentSize() else Modifier
+    val target = if (glass != null) Modifier.rvSharedSearch().minimumInteractiveComponentSize() else Modifier
     Row(
         modifier
             .then(target)
@@ -235,32 +231,6 @@ internal fun RvSearchPill(
         RvGlyph(R.drawable.rv_sym_search, RvChrome.searchGlyph, Rv.colors.text)
         RvText(hint, Rv.type.search, color = Rv.colors.textSecondary)
     }
-}
-
-/**
- * The bar pill as the pull-down's anchor: it grows by [RvMotion.ANCHOR_GROW] as the pull's progress runs to 1 (the
- * picker it opens has the same pill as its field), offers the pull to TalkBack as an action, and on a tap becomes the
- * search page's field.
- */
-@Composable
-private fun Modifier.barPill(pull: RvPullLook): Modifier {
-    val open = pull.open
-    val label = stringResource(R.string.rv_nodes_title)
-    return rvSharedSearch()
-        .graphicsLayer {
-            val grow = 1f + RvMotion.ANCHOR_GROW * pull.progress()
-            scaleX = grow
-            scaleY = grow
-        }
-        .semantics {
-            if (open == null) return@semantics
-            customActions = listOf(
-                CustomAccessibilityAction(label) {
-                    open()
-                    true
-                },
-            )
-        }
 }
 
 /**

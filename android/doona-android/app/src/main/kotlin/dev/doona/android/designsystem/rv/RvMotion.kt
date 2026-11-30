@@ -156,7 +156,7 @@ internal object RvMotion {
     val sheetFling = 1_000.dp
 
     /**
-     * Pull-down: the picker's page grows out of the search pill, and goes back into it, in about 230 ms (Revolut's home
+     * Pull-down: the picker's page grows out of 活動's 節點 pill, and goes back into it, in about 230 ms (Revolut's home
      * pull, measured: 7 frames at 30 fps). A pull let go once committed springs back under it in about 400 ms.
      */
     const val REVEAL_MS = 230
@@ -213,7 +213,7 @@ internal object RvMotion {
 
     /**
      * Revolut's pull: as the finger travels from [pullDead] to [pullCommit], 活動 blurs and washes out toward the page,
-     * [PULL_WASH] of the way at most, and the search pill, the picker's anchor, stays sharp and grows by [ANCHOR_GROW]
+     * [PULL_WASH] of the way at most, and the 節點 pill, the picker's anchor, stays sharp and grows by [ANCHOR_GROW]
      * (measured 1.00 to 1.03). 活動 is blurred once, at a quarter of its size ([RvGlass]), and shown through more as the
      * pull goes on, so the pull's frames blur nothing.
      */

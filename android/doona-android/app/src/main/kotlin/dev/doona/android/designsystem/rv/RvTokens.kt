@@ -39,7 +39,6 @@ internal object RvSpace {
      * about 100 dp under the bar; the map's marker sits in that space, clear of the bar's glass.
      */
     val headerTop = 152.dp
-    val heroToActions = 64.dp
 
     /**
      * From a search control's bottom to the first content under it, on every page with a search: a tab home's bar

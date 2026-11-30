@@ -98,7 +98,10 @@ internal fun RvActivityScreen(
     CompositionLocalProvider(LocalRvCovered provides resting) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().rvGlassSource(glass).background(Rv.colors.page).verticalScroll(scroll)) {
-                Header(steady, ticking, mode, resting, insets, look, cards.node) { HeroActions(steady, onAction, onConnect, routes, cycleMode) }
+                Header(steady, ticking, mode, resting, insets, look, cards.node) {
+                    NodesPill(pull, routes.nodes)
+                    HeroActions(steady, onAction, onConnect, routes, cycleMode)
+                }
                 RvGutter(Modifier, banner) {
                     // One host: the skeleton only while the cards are still waiting; a failed read, the empty state and
                     // the cards all fade in over it in its place.
@@ -124,7 +127,7 @@ internal fun RvActivityScreen(
                 }
                 RvPageEndRoom(RvPageEnd.Nav, insets)
             }
-            RvTopBar(glass, insets, rvShade(scroll), onSearch = routes.search, onStats = routes.stats, Modifier.align(Alignment.TopCenter), pull, routes.subscriptions)
+            RvTopBar(glass, insets, rvShade(scroll), onSearch = routes.search, onStats = routes.stats, Modifier.align(Alignment.TopCenter), routes.subscriptions)
             if (navFade) RvNavFade(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(rvNavMiddle(insets)))
             RvFloatingNav(RV_NAV_ACTIVITY, routes.tab, glass, scroll, insets, Modifier.align(Alignment.BottomCenter))
         }
@@ -132,7 +135,8 @@ internal fun RvActivityScreen(
 }
 
 /**
- * Where 活動 leads: a traffic tile, 統計, the search page (the search pill), 節點 (最快節點's header), the node row's node
+ * Where 活動 leads: a traffic tile, 統計, the search page (the search pill), 節點 (最快節點's header, and the hero's 節點 pill
+ * where 活動 has no pull), the node row's node
  * page (by its node; with no node the row opens nothing), the nav's tabs, the mode picker, a rule row (by its group), the
  * full list of rules, the latency test, 訂閱 (the top bar's disc and the card's header) and the round 更多 action.
  */

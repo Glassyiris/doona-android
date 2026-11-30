@@ -4,6 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,10 +43,12 @@ import dev.doona.android.designsystem.rv.RvDelta
 import dev.doona.android.designsystem.rv.RvDotMotion
 import dev.doona.android.designsystem.rv.RvDots
 import dev.doona.android.designsystem.rv.RvFadeThrough
+import dev.doona.android.designsystem.rv.RvFilterChip
 import dev.doona.android.designsystem.rv.RvHeader
 import dev.doona.android.designsystem.rv.RvHero
 import dev.doona.android.designsystem.rv.RvHeroSwipe
 import dev.doona.android.designsystem.rv.RvMotion
+import dev.doona.android.designsystem.rv.RvPullLook
 import dev.doona.android.designsystem.rv.RvSize
 import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSkeletonHero
@@ -60,6 +63,7 @@ import dev.doona.android.designsystem.rv.rvActionRowFit
 import dev.doona.android.designsystem.rv.rvGlidingRate
 import dev.doona.android.designsystem.rv.rvHeroArt
 import dev.doona.android.designsystem.rv.rvMapPan
+import dev.doona.android.designsystem.rv.rvPullAnchor
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
 import dev.doona.android.feature.model.RvNode
@@ -98,20 +102,32 @@ internal fun Header(state: RvActivityState, ticking: State<RvActivityState>, mod
  * The hero ([placed] where the map keeps its dots faint) and the gap under it. H0 shows the
  * traffic. H1 shows it and the main node as two views a horizontal swipe turns between ([RvHeroPages]); 統計's pager dots
  * at the gap's top mark which one (owner item a11y-page-dots: they mark it only; TalkBack and the keyboard turn the
- * views on [RvHeroPages]). The dots take [RvSize.touch] of the gap, so the actions stay where they are.
+ * views on [RvHeroPages]). The dots' [RvSize.touch] band is the gap, so the 節點 pill under it ([NodesPill]) stays where it is.
  */
 @Composable
 private fun HeroBlock(state: RvActivityState, ticking: State<RvActivityState>, mode: RvRouteMode?, hero: HeroLook, placed: Modifier) {
     if (hero.swipe == RvHeroSwipe.Off) {
         HeroFigure(ticking, mode, placed, hero.loading)
-        Spacer(Modifier.height(RvSpace.heroToActions))
+        Spacer(Modifier.height(RvSpace.controlGap))
         return
     }
     val pager = rememberRvHeroPager(HERO_VIEWS)
     val names = listOf(stringResource(R.string.rv_hero_all_traffic), stringResource(R.string.rv_main_node))
     RvHeroPages(pager, names, placed) { if (it == 0) HeroFigure(ticking, mode, Modifier, hero.loading) else MainNodeFigure(state, mode, hero.nodes) }
     RvStatsDots(names.size, pager.view, Modifier, band = RvSize.touch)
-    Spacer(Modifier.height(RvSpace.heroToActions - RvSize.touch))
+}
+
+/**
+ * 節點 under the hero, as Revolut's Accounts pill under the balance, a gap over the actions: the pull-down's anchor
+ * ([rvPullAnchor]), sharp while 活動 washes out under the pull, the picker growing out of it. A tap opens the picker as
+ * the pull's release does, or 節點's page ([onNodes]) where 活動 has no pull.
+ */
+@Composable
+internal fun NodesPill(pull: RvPullLook, onNodes: () -> Unit) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        RvFilterChip(stringResource(R.string.rv_nodes_title), pull.open ?: onNodes, Modifier.rvPullAnchor(pull))
+    }
+    Spacer(Modifier.height(RvSpace.controlGap))
 }
 
 /**

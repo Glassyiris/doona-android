@@ -7,7 +7,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 files="$root/app/src/main/kotlin/dev/doona/android/designsystem/rv/RvTokens.kt $root/app/src/main/kotlin/dev/doona/android/designsystem/rv/RvSettingsTokens.kt"
 scale=" 0 4 8 12 16 24 "
 # Exceptions from LAYOUT-RULES.md, in dp.
-exceptions=" subGap:6 titleToSubtitle:2 emptyLine:10 barGap:14 headerTop:152 heroToActions:64 actionColumn:96 titleToActions:40 accentInset:10 "
+exceptions=" subGap:6 titleToSubtitle:2 emptyLine:10 barGap:14 headerTop:152 actionColumn:96 titleToActions:40 accentInset:10 "
 bad=$(
     for f in $files; do
         awk -v f="$f" '
