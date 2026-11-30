@@ -30,6 +30,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -85,8 +87,11 @@ internal fun RvBar(
     top: Dp = RvChrome.barTop,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    // At rest the strip is clear, so it is not there: its blur would be drawn again on every frame for nothing (perf-b).
+    val latest = rememberUpdatedState(shade)
+    val shown by remember { derivedStateOf { latest.value() > 0f } }
     Box(modifier.fillMaxWidth()) {
-        Box(Modifier.matchParentSize().fadeOutBottom(RvChrome.stripFade, shade).rvGlass(glass, RectangleShape, Rv.colors.barGlass))
+        if (shown) Box(Modifier.matchParentSize().fadeOutBottom(RvChrome.stripFade, shade).rvGlass(glass, RectangleShape, Rv.colors.barGlass))
         Box(
             Modifier
                 .fillMaxWidth()
