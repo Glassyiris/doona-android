@@ -58,8 +58,8 @@ import kotlin.math.sign
 /**
  * The app's page host (plan §2.3, the P1a acceptance): tabs and pops, the stack and each page's state across process
  * death, state and ViewModels cleared only after a page's exit, predictive back cancelled and committed, the pull-down's
- * picker closing before any pop, tab switches shown on the next frame with the roots kept composed, the push's fade and
- * shift, and back on a tab root going to 活動.
+ * picker closing before any pop, tab switches sliding the roots kept composed, the push's fade and shift, and back on
+ * a tab root going to 活動.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -196,16 +196,6 @@ class RvNavHostTest {
         assertEquals("a page stacked on a tab pops first", listOf(ActivityKey, SettingsKey), stack.toList())
         onUi { back.onBackPressed() }
         assertEquals(listOf<NavKey>(ActivityKey), stack.toList())
-    }
-
-    @Test
-    fun theBarsIdsSelectTabs() {
-        val keys = mutableListOf<NavKey>(ActivityKey, PoliciesKey, GroupKey("g"))
-        keys.selectTab(Tab.Settings.navId)
-        assertEquals(listOf(ActivityKey, SettingsKey), keys)
-        keys.selectTab(dev.doona.android.designsystem.rv.RV_NAV_CONNECTIONS)
-        assertEquals(listOf(ActivityKey, ConnectionsKey), keys)
-        assertEquals(Tab.entries.map { it.navId }, APP_NAV.map { it.id })
     }
 
     @Test
@@ -488,9 +478,8 @@ class RvNavHostTest {
     }
 
     /**
-     * Advances the clock a frame at a time until [name]'s page stands in its place: it starts a width to [side] (1 the
-     * right, -1 the left), comes closer every frame, never jumping, and takes more frames than a cut would; then lets the
-     * slide come to rest.
+     * Steps frames until [name]'s page is in place: it starts a width to [side] (1 the right, -1 the left), comes closer
+     * every frame, never jumping, in more frames than a cut; then the slide comes to rest.
      */
     private fun assertSlidesIn(name: String, side: Float) {
         val lefts = mutableListOf<Float>()
@@ -505,14 +494,10 @@ class RvNavHostTest {
         assertEquals("$name comes in from its side: $lefts", side, sign(lefts.first()))
         assertTrue("$name moves, not cuts: $lefts", lefts.size > PIPELINE_FRAMES)
         assertTrue("$name comes closer every frame: $lefts", lefts.zipWithNext().all { (a, b) -> abs(b) <= abs(a) })
-        // In place to the pixel, the spring still comes to rest.
         frames(SETTLE_FRAMES)
     }
 
-    /**
-     * The left edge of [name]'s page now, unclipped, from the unmerged tree: both still hold a page standing partly or
-     * wholly off screen.
-     */
+    /** The left edge of [name]'s page now, unclipped and unmerged: both still hold a page partly off screen. */
     private fun leftOf(name: String): Float = compose.onNodeWithText(name, substring = true, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.x
 
     /** Advances the clock [n] frames, letting the main looper's work between them run, as it does on a phone. */
@@ -574,17 +559,6 @@ class RvNavHostTest {
         tapSelectedTab()
         assertEquals(listOf(ActivityKey, SettingsKey), stack.toList())
         assertEquals(1, shown("settings"))
-    }
-
-    @Test
-    fun aDoubleTapOpensOnePage() {
-        val keys = mutableListOf<NavKey>(ActivityKey, PoliciesKey)
-        keys.push(GroupKey("g"))
-        keys.push(GroupKey("g"))
-        assertEquals(listOf(ActivityKey, PoliciesKey, GroupKey("g")), keys)
-        keys.push(GroupKey("h"))
-        keys.push(GroupKey("g"))
-        assertEquals("a key lower in the stack is popped back to", listOf(ActivityKey, PoliciesKey, GroupKey("g")), keys)
     }
 }
 

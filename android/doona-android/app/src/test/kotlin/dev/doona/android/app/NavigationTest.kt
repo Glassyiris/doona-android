@@ -70,6 +70,27 @@ class NavigationTest {
     }
 
     @Test
+    fun `the bar's ids select tabs`() {
+        val keys = mutableListOf<NavKey>(ActivityKey, PoliciesKey, GroupKey("g"))
+        keys.selectTab(Tab.Settings.navId)
+        assertEquals(listOf(ActivityKey, SettingsKey), keys)
+        keys.selectTab(dev.doona.android.designsystem.rv.RV_NAV_CONNECTIONS)
+        assertEquals(listOf(ActivityKey, ConnectionsKey), keys)
+        assertEquals(Tab.entries.map { it.navId }, APP_NAV.map { it.id })
+    }
+
+    @Test
+    fun `a double tap opens one page`() {
+        val keys = mutableListOf<NavKey>(ActivityKey, PoliciesKey)
+        keys.push(GroupKey("g"))
+        keys.push(GroupKey("g"))
+        assertEquals(listOf(ActivityKey, PoliciesKey, GroupKey("g")), keys)
+        keys.push(GroupKey("h"))
+        keys.push(GroupKey("g"))
+        assertEquals("a key lower in the stack is popped back to", listOf(ActivityKey, PoliciesKey, GroupKey("g")), keys)
+    }
+
+    @Test
     fun `a rename after picking members leaves the editor onto the renamed group, and back from it onto 策略`() {
         val stack = mutableListOf<NavKey>(ActivityKey, PoliciesKey, GroupKey("g-Proxy"), GroupEditKey("g-Proxy"))
         stack.push(GroupMembersKey("g-Proxy"))
