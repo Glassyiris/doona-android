@@ -597,4 +597,6 @@ internal const val CONNECTION = "connection"
 internal const val GALLERY = "gallery"
 internal const val WELCOME = "welcome"
 internal const val STATE = "state"
-internal val TABS = mapOf(RV_NAV_ACTIVITY to ACTIVITY, RV_NAV_POLICY to RvPolicyPreviewRoutes.POLICY, RV_NAV_SETTINGS to SETTINGS, RV_NAV_CONNECTIONS to CONNECTIONS)
+
+/** The tabs' home routes in the floating nav's order (the app's [dev.doona.android.app.Tab]), which a tab switch slides by. */
+internal val TABS = mapOf(RV_NAV_ACTIVITY to ACTIVITY, RV_NAV_POLICY to RvPolicyPreviewRoutes.POLICY, RV_NAV_CONNECTIONS to CONNECTIONS, RV_NAV_SETTINGS to SETTINGS)

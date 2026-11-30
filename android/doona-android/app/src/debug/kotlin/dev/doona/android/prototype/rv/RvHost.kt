@@ -55,11 +55,11 @@ internal fun RvBackToHome(stack: List<String>, home: String, tabs: Set<String>, 
     BackHandler(enabled = stack.size == 1 && stack[0] != home && stack[0] in tabs, onBack = onHome)
 }
 
-/** The motion options the owner compares; the defaults are P1, T1, S1 and H0. */
+/** The motion options the owner compares; the defaults are P1, the app's tab slide ([tab] null), S1 and H0. */
 @Immutable
 internal data class RvMotionOptions(
     val pull: RvPullMotion = RvPullMotion.Sheet,
-    val tab: RvTabMotion = RvTabMotion.Cut,
+    val tab: RvTabMotion? = null,
     val push: RvPushMotion = RvPushMotion.Zoom,
     val hero: RvHeroSwipe = RvHeroSwipe.Off,
 )
@@ -133,7 +133,7 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, options: RvMot
             seen += shown.last()
             val left = transition.currentState.first()
             val entering = TABS.entries.firstOrNull { it.value == left }?.key
-                ?.takeIf { options.tab == RvTabMotion.Cut && shown == transition.targetState && left != shown.first() }
+                ?.takeIf { options.tab != RvTabMotion.Fade && shown == transition.targetState && left != shown.first() }
             holder.SaveableStateProvider(shown.last()) {
                 val shared = RvShared(this@SharedTransitionLayout, this, rvPopMs(options.push))
                 CompositionLocalProvider(LocalRvTabEntry provides entering, LocalRvShared provides shared) {
@@ -149,9 +149,14 @@ private fun AnimatedContentTransitionScope<List<String>>.move(options: RvMotionO
     val to = targetState
     return when {
         motion.instant -> EnterTransition.None togetherWith ExitTransition.None
-        from.first() != to.first() -> rvTabSwitch(options.tab, motion)
+
+        from.first() != to.first() -> options.tab?.let { rvTabSwitch(it, motion) }
+            ?: rvAxisMove(motion, shift, forward = TABS.values.indexOf(to.first()) > TABS.values.indexOf(from.first()))
+
         to.last() == SEARCH || from.last() == SEARCH -> rvSearchMove(motion, shift, forward = to.size > from.size)
+
         options.push == RvPushMotion.Zoom -> rvZoomMove(motion, forward = to.size > from.size)
+
         else -> rvAxisMove(motion, shift, forward = to.size > from.size)
     }
 }
