@@ -57,15 +57,22 @@ internal class RvGlass(val layer: GraphicsLayer, private val blur: GraphicsLayer
     fun DrawScope.recordBlur() {
         val small = shrunk
         if (small.width == 0 || small.height == 0) return
-        val radius = RvChrome.blur.toPx() * GLASS_SHRINK
-        if (radius != this@RvGlass.radius) {
-            this@RvGlass.radius = radius
-            blur.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-        }
+        blurBy(1f)
         val scaleX = small.width / this@RvGlass.size.width.toFloat()
         val scaleY = small.height / this@RvGlass.size.height.toFloat()
         blur.record(small) { scale(scaleX, scaleY, Offset.Zero) { drawLayer(layer) } }
         blurred.record(small) { drawLayer(blur) }
+    }
+
+    /**
+     * Blurs by [fraction] of [RvChrome.blur] until the next [recordBlur], none at 0: nothing is recorded again, the GPU
+     * blurs the small copy again (the pull's blur growing with the finger).
+     */
+    fun DrawScope.blurBy(fraction: Float) {
+        val radius = RvChrome.blur.toPx() * GLASS_SHRINK * fraction
+        if (radius == this@RvGlass.radius) return
+        this@RvGlass.radius = radius
+        blur.renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Clamp) else null
     }
 }
 

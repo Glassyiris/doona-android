@@ -27,8 +27,8 @@ internal class RvPullPx(val commit: Float, val dead: Float, val give: Float)
 /**
  * A downward pull at the top of a scrolling column, which is either let go (it springs back in [RvMotion.SNAP_MS]) or
  * committed ([onCommit] with the release velocity, then it springs back in [RvMotion.RETURN_MS] while the caller runs
- * its transition). [pulled] follows the finger 1:1 up to [bound] (the threshold, unless the caller moves the edge of what
- * the pull moves further out), then with rising resistance to at most [RvPullPx.give] further: the band marks a boundary.
+ * its transition). [pulled] follows the finger 1:1 up to the threshold, then with rising resistance to at most
+ * [RvPullPx.give] further: the band marks a boundary.
  * Letting go commits where momentum would carry the pull ([RvMotion.PROJECTION_S] of its velocity on) passes the
  * threshold, once past [RvPullPx.dead]: a flick down commits a short pull, and a flick up cancels a long one. A spring
  * back can be caught: a touch stops it where it is and the finger carries on from there. It only starts while [enabled].
@@ -42,17 +42,8 @@ internal class RvStretch(
     private val enabled: () -> Boolean,
     private val onCommit: (velocity: Float) -> Unit,
     private val gesture: String,
-    private val bound: () -> Float = { px.commit },
 ) {
     var pulled by mutableFloatStateOf(0f)
-        private set
-
-    /**
-     * Where the finger last touched down with no pull under way, in the pulled box's pixels: a caller can keep what it
-     * pulls under the finger rather than [pulled] from the top. A touch that catches a spring back leaves it, so what
-     * the pull moves carries on from where it is.
-     */
-    var downY = 0f
         private set
 
     /** Past the threshold: letting go now commits. The threshold's haptic tick watches it. */
@@ -96,13 +87,6 @@ internal class RvStretch(
         springBack(if (commit) RvMotion.RETURN_MS else RvMotion.SNAP_MS, velocity)
     }
 
-    /** Drops the pull at once, as when a commit takes over its distance. */
-    fun clear() {
-        back?.cancel()
-        pulled = 0f
-        travel = 0f
-    }
-
     /** A drag's first move: a spring back under way stops, and the band carries on from where it is. */
     private fun begin() {
         if (dragged) return
@@ -135,8 +119,7 @@ internal class RvStretch(
      */
     val catching: Modifier = Modifier.pointerInput(this) {
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (pulled <= 0f) downY = down.position.y
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             dragged = false
             if (back?.isActive != true) return@awaitEachGesture
             back?.cancel()
@@ -147,23 +130,23 @@ internal class RvStretch(
 
     val nested: Modifier = Modifier.nestedScroll(connection)
 
-    /** Finger travel to pull: 1:1 to [bound], then rubber band up to [RvPullPx.give] beyond it. */
+    /** Finger travel to pull: 1:1 to the threshold, then rubber band up to [RvPullPx.give] beyond it. */
     private fun band(travel: Float): Float {
-        val edge = bound()
+        val edge = px.commit
         if (travel <= edge) return travel
         val over = travel - edge
         return edge + px.give * (1f - 1f / (1f + over / px.give))
     }
 
     private fun bandSlope(travel: Float): Float {
-        val edge = bound()
+        val edge = px.commit
         if (travel <= edge) return 1f
         val stretch = 1f + (travel - edge) / px.give
         return 1f / (stretch * stretch)
     }
 
     private fun unband(pulled: Float): Float {
-        val edge = bound()
+        val edge = px.commit
         if (pulled <= edge) return pulled
         val share = ((pulled - edge) / px.give).coerceAtMost(MAX_SHARE)
         return edge + px.give * (1f / (1f - share) - 1f)

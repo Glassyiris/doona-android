@@ -163,11 +163,10 @@ internal object RvMotion {
     val sheetFling = 1_000.dp
 
     /**
-     * Pull-down: the nodes page drops from where the finger lets go on Material 3's slow spatial spring's stiffness (300:
-     * 380 ms to rest were it critically damped), damped by [DROP_DAMPING] so it lands a little past the screen's foot and
-     * comes back, within the notification shade's 0.6 s; and the way back up (about 400 ms), with no overshoot.
+     * Pull-down: the picker's page grows out of 活動's 節點 pill, and goes back into it, in about 230 ms (Revolut's home
+     * pull, measured: 7 frames at 30 fps). A pull let go once committed springs back under it in about 400 ms.
      */
-    const val REVEAL_MS = 380
+    const val REVEAL_MS = 230
     const val RETURN_MS = 400
 
     /** A pull let go short of its threshold springs back in about 167 ms (measured); so does H1's hero swipe. */
@@ -203,11 +202,11 @@ internal object RvMotion {
 
     /**
      * The pull commits on release where its projection passes [pullCommit], once past [pullDead], the travel before
-     * anything shows (measured 16 dp). Past its edge (the commit distance, or the picker's full height) the pull meets
-     * resistance and runs out [pullGive] further at most, however far the finger goes. H1's hero swipe takes the same
+     * anything shows (measured 16 dp, then 110 dp to the full blur). Past the commit distance the pull meets resistance
+     * and runs out [pullGive] further at most, however far the finger goes. H1's hero swipe takes the same
      * rubber band sideways, and turns on a fling of [pullFling] per second.
      */
-    val pullCommit = 96.dp
+    val pullCommit = 126.dp
     val pullFling = 1_000.dp
     val pullDead = 16.dp
     val pullGive = 96.dp
@@ -220,11 +219,13 @@ internal object RvMotion {
     const val PROJECTION_S = 0.5f
 
     /**
-     * The nodes page's drop is the one spring here that overshoots (owner, pull6: a physical release): damping 0.8 carries
-     * a little past the screen's foot, and the page is drawn at most [dropOver] past it however hard the throw.
+     * Revolut's pull: as the finger travels from [pullDead] to [pullCommit], 活動 blurs and washes out toward the page,
+     * [PULL_WASH] of the way at most, and the 節點 pill, the picker's anchor, stays sharp and grows by [ANCHOR_GROW]
+     * (measured 1.00 to 1.03). 活動 is recorded once, at a quarter of its size ([RvGlass]), and its blur's radius grows
+     * with the pull, so the pull's frames blur that small copy and record nothing.
      */
-    const val DROP_DAMPING = 0.8f
-    val dropOver = 12.dp
+    const val ANCHOR_GROW = 0.03f
+    const val PULL_WASH = 0.6f
 
     /**
      * A held row (G4's reorder) scrolls the page while the finger is within [reorderEdge] of the viewport's top or
@@ -238,12 +239,6 @@ internal object RvMotion {
 
     /** A critically damped spring is within 1 % of its travel after this many radians (the root of (1 + x)e^-x = 0.01). */
     const val SETTLED_RADIANS = 6.64f
-
-    /** How dark 活動 gets under the open picker (Material's scrim). It recedes to [RECEDE], as a page under an iOS sheet. */
-    const val DIM = 0.32f
-
-    /** The scale 活動 recedes to under the open picker. */
-    const val RECEDE = 0.96f
 
     /** The pull-down's curve: decelerating to rest, no overshoot (Material's standard decelerate). */
     val Decelerate: Easing = CubicBezierEasing(0f, 0f, 0f, 1f)
@@ -260,7 +255,7 @@ internal object RvMotion {
  * Material 3's spring speeds (md.sys.motion.spring, the standard scheme's stiffness): [spatial] for what moves or
  * changes size, [effects] for colour and opacity. Fast for small parts (a switch, a button), Default for what covers
  * part of the screen (a sheet), Slow for the whole screen. Every spring here is critically damped: Revolut overshoots
- * nowhere (UX2, "no overshoot anywhere"), but for the nodes page's drop ([RvMotion.DROP_DAMPING]).
+ * nowhere (UX2, "no overshoot anywhere").
  */
 internal enum class RvSpring(val spatial: Float, val effects: Float) {
     Fast(1_400f, 3_800f),
@@ -278,14 +273,14 @@ internal class RvMotionScale(val instant: Boolean) {
         if (instant) snap() else androidx.compose.animation.core.tween(ms, delay, easing)
 
     /**
-     * A gesture's settling: a spring stiff enough that, with damping ratio 1 (no overshoot), it comes within 1 % of its
-     * travel in about [ms], so it takes the finger's velocity and still lands in the measured time; [threshold] is where
-     * it counts as at rest (half a pixel, or a thousandth of a fraction). A lower [damping] lets it overshoot.
+     * A gesture's settling: a spring with damping ratio 1 (no overshoot) stiff enough to come within 1 % of its travel
+     * in about [ms], so it takes the finger's velocity and still lands in the measured time; [threshold] is where it
+     * counts as at rest (half a pixel, or a thousandth of a fraction).
      */
-    fun settle(ms: Int, threshold: Float, damping: Float = Spring.DampingRatioNoBouncy): FiniteAnimationSpec<Float> {
+    fun settle(ms: Int, threshold: Float): FiniteAnimationSpec<Float> {
         if (instant) return snap()
         val omega = RvMotion.SETTLED_RADIANS * MS_PER_SECOND / ms
-        return spring(damping, omega * omega, threshold)
+        return spring(Spring.DampingRatioNoBouncy, omega * omega, threshold)
     }
 
     /** [RvSpring]'s spring for something that moves or changes size. */

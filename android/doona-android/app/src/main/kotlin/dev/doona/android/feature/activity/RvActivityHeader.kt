@@ -63,6 +63,7 @@ import dev.doona.android.designsystem.rv.rvActionRowFit
 import dev.doona.android.designsystem.rv.rvAwake
 import dev.doona.android.designsystem.rv.rvGlidingRate
 import dev.doona.android.designsystem.rv.rvMapPan
+import dev.doona.android.designsystem.rv.rvPullAnchor
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
 import dev.doona.android.feature.model.RvNode
@@ -117,13 +118,14 @@ private fun HeroBlock(state: RvActivityState, ticking: State<RvActivityState>, m
 }
 
 /**
- * 節點 under the hero, as Revolut's Accounts pill under the balance, a gap over the actions: a tap drops the nodes page
- * as the pull's release does, or opens 節點's page ([onNodes]) where 活動 has no pull.
+ * 節點 under the hero, as Revolut's Accounts pill under the balance, a gap over the actions: the pull-down's anchor
+ * ([rvPullAnchor]), sharp while 活動 washes out under the pull, the picker growing out of it. A tap opens the picker as
+ * the pull's release does, or 節點's page ([onNodes]) where 活動 has no pull.
  */
 @Composable
 internal fun NodesPill(pull: RvPullLook, onNodes: () -> Unit) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        RvFilterChip(stringResource(R.string.rv_nodes_title), pull.open ?: onNodes)
+        RvFilterChip(stringResource(R.string.rv_nodes_title), pull.open ?: onNodes, Modifier.rvPullAnchor(pull))
     }
     Spacer(Modifier.height(RvSpace.controlGap))
 }
