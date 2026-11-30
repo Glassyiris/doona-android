@@ -32,7 +32,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
@@ -259,14 +258,9 @@ internal fun RvPullDown(state: RvPullState, activity: @Composable (RvPullLook) -
     val sized = Modifier.onSizeChanged { state.height = it.height.toFloat() }
     Box(Modifier.fillMaxSize().then(sized).then(state.opening.catching).then(state.opening.nested)) {
         Box(Modifier.fillMaxSize().rvGlassSource(blurred)) { activity(look) }
-        // The wash is a layer's alpha, so the pull's frames draw 活動 again only as a texture: 活動 itself records
-        // nothing, and its blur is made once, while 活動 holds still under the pull.
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                alpha = state.look
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            }.drawBehind { wash(blurred, state.anchor.translate(-blurred.origin), 1f + RvMotion.ANCHOR_GROW * state.look, hole, page) },
-        )
+        // The pull's frames draw 活動 again only as a texture: 活動 itself records nothing while it holds still under the
+        // pull, and the GPU blurs its quarter-size copy again at the pull's radius.
+        Box(Modifier.fillMaxSize().drawBehind { wash(blurred, state.anchor.translate(-blurred.origin), state.look, hole, page) })
         if (state.warm) PickerBox(state, Modifier.graphicsLayer { scaleOut(state.shown.value, state.anchor.translate(-blurred.origin)) }) { picker(motion) }
         if (state.moving) GrabLayer(state)
     }
@@ -283,12 +277,16 @@ internal fun Modifier.rvPullAnchor(look: RvPullLook): Modifier = onGloballyPosit
 }
 
 /**
- * 活動 [blurred] and washed toward the [page] colour by [RvMotion.PULL_WASH], everywhere but the [anchor] pill grown by
- * [grow] about its centre, through which the sharp 活動 shows; [hole] is the pill's outline, kept between frames.
+ * 活動 [blurred] by [look] of the glass's radius and washed toward the [page] colour by [look] of [RvMotion.PULL_WASH],
+ * everywhere but the [anchor] pill grown by [RvMotion.ANCHOR_GROW] of [look] about its centre, through which the sharp
+ * 活動 shows; [hole] is the pill's outline, kept between frames. The blur grows with the pull: no sharp and blurred
+ * copies laid over each other.
  */
-private fun DrawScope.wash(blurred: RvGlass, anchor: Rect, grow: Float, hole: Path, page: Color) {
+private fun DrawScope.wash(blurred: RvGlass, anchor: Rect, look: Float, hole: Path, page: Color) {
     val small = blurred.shrunk
-    if (small.width == 0 || small.height == 0) return
+    if (look <= 0f || small.width == 0 || small.height == 0) return
+    with(blurred) { blurBy(look) }
+    val grow = 1f + RvMotion.ANCHOR_GROW * look
     val halfWidth = anchor.width * grow / 2f
     val halfHeight = anchor.height * grow / 2f
     val center = anchor.center
@@ -296,7 +294,7 @@ private fun DrawScope.wash(blurred: RvGlass, anchor: Rect, grow: Float, hole: Pa
     hole.addRoundRect(RoundRect(center.x - halfWidth, center.y - halfHeight, center.x + halfWidth, center.y + halfHeight, CornerRadius(halfHeight)))
     clipPath(hole, ClipOp.Difference) {
         scale(blurred.size.width / small.width.toFloat(), blurred.size.height / small.height.toFloat(), Offset.Zero) { drawLayer(blurred.blurred) }
-        drawRect(page, alpha = RvMotion.PULL_WASH)
+        drawRect(page, alpha = RvMotion.PULL_WASH * look)
     }
 }
 

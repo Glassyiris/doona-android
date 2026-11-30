@@ -214,8 +214,8 @@ internal object RvMotion {
     /**
      * Revolut's pull: as the finger travels from [pullDead] to [pullCommit], 活動 blurs and washes out toward the page,
      * [PULL_WASH] of the way at most, and the 節點 pill, the picker's anchor, stays sharp and grows by [ANCHOR_GROW]
-     * (measured 1.00 to 1.03). 活動 is blurred once, at a quarter of its size ([RvGlass]), and shown through more as the
-     * pull goes on, so the pull's frames blur nothing.
+     * (measured 1.00 to 1.03). 活動 is recorded once, at a quarter of its size ([RvGlass]), and its blur's radius grows
+     * with the pull, so the pull's frames blur that small copy and record nothing.
      */
     const val ANCHOR_GROW = 0.03f
     const val PULL_WASH = 0.6f
