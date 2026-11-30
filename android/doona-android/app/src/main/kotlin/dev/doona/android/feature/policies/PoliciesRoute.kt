@@ -93,10 +93,10 @@ internal fun PoliciesRoute(viewModel: PoliciesViewModel, onOpenGroup: (String, R
         ),
         noSubscription = onOpenSubscriptions.takeIf { ui.empty },
         loading = ui.loading,
-        banner = ui.failure?.let { policyBanner(it, viewModel::retry) },
+        banner = ui.failure?.let { policyBanner(it, viewModel::retry, routes.config) },
         profile = ui.profile,
         configRev = ui.configRev,
-        groupsEdit = RvListEdit(onAdd = { creating = true }, onRemove = viewModel::removeGroup),
+        groupsEdit = RvListEdit(onAdd = { creating = true }, onRemove = viewModel::removeGroup, onMove = viewModel::moveGroup),
     )
 }
 
@@ -112,14 +112,17 @@ internal fun RvPolicyProfile.groupContent(id: String): RvGroupContent? {
     return RvGroupContent(group, subscriptions.filter { it.id in held }, choice, RvApplyTo.Tcp, group.kind == RvGroupKind.Score, nowEpochMs, tcpLeaf = group.tcpLeaf, udpLeaf = group.udpLeaf)
 }
 
-/** The banner of a failed [failure]: what failed over the engine's reason, and 重試 ([onRetry]). */
+/**
+ * The banner of a failed [failure]: what failed over the engine's reason, and 重試 ([onRetry]); a change the app refused
+ * says why, and opens the configuration ([onConfig]), where the file can be changed by hand.
+ */
 @Composable
-private fun policyBanner(failure: PolicyFailure, onRetry: () -> Unit) = RvNotice(
+private fun policyBanner(failure: PolicyFailure, onRetry: () -> Unit, onConfig: () -> Unit) = RvNotice(
     RvNoticeKind.Error,
     stringResource(failure.action.title),
-    stringResource(failure.code.messageRes()),
-    stringResource(R.string.rv_retry),
-    onRetry,
+    stringResource(failure.reason ?: failure.code.messageRes()),
+    stringResource(if (failure.reason == null) R.string.rv_retry else R.string.rv_config_open),
+    if (failure.reason == null) onRetry else onConfig,
 )
 
 /** What a failed action's banner is titled, as 活動's and the picker's failures are (pv-d M8). */
@@ -133,5 +136,5 @@ private val PolicyAction.title: Int
         PolicyAction.Ads -> R.string.rv_policy_failed_ads
         PolicyAction.Quic -> R.string.rv_policy_failed_quic
         PolicyAction.Update -> R.string.rv_policy_failed_update
-        PolicyAction.RemoveGroup -> R.string.rv_config_apply_failed
+        PolicyAction.RemoveGroup, PolicyAction.MoveGroup -> R.string.rv_config_apply_failed
     }

@@ -1,10 +1,12 @@
 package dev.doona.android.feature.policies
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.doona.android.R
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
@@ -20,6 +22,7 @@ import dev.doona.android.honk.HonkConfig
 import dev.doona.android.honk.HonkDnsRules
 import dev.doona.android.honk.HonkModePin
 import dev.doona.android.honk.HonkRuntimeMode
+import dev.doona.android.honk.HonkSource
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeConfig
@@ -173,22 +176,54 @@ internal class PoliciesViewModel(
                 error
             }
             retry = error?.let { { perform(action, reread, call) } }
-            failure.value = error?.let { PolicyFailure(action, it.errorCode()) }
+            failure.value = error?.let { PolicyFailure(action, it.errorCode(), (it as? GroupRefused)?.reason) }
             if (reread) load()
         }
     }
 
     /**
      * The groups card's remove control: deletes the group's block from the file that writes it. honk checks the file
-     * before it takes it, so a group a rule or another group still names is refused, with the banner.
+     * before it takes it, so a group a rule or another group still names is refused, with the banner; so is a group
+     * that shares a line with other code ([groupAlone]).
      */
     fun removeGroup(id: String) {
-        val name = read.value?.policies?.groups?.firstOrNull { it.id == id }?.name ?: return
+        val name = groupName(id) ?: return
         perform(PolicyAction.RemoveGroup) {
             val native = NativeConfig(api)
-            val (source, block) = groupBlock(native.config(), name) ?: throw EngineException(ErrorCode.NotFound)
+            val (source, block) = groupLines(native.config(), name)
             native.replace(source, source.content.lines().filterIndexed { i, _ -> i !in block }.joinToString("\n"))
         }
+    }
+
+    /**
+     * The groups card's drag: group [id] was dropped next to group [past], the last one it passed. Its block moves in its
+     * file to just after [past]'s block when that is below it, or just before it when above, through the same replace as
+     * [removeGroup]. Groups in different files, or sharing a line with other code, are refused with the banner, and the
+     * card shows honk's order again once it reads.
+     */
+    fun moveGroup(id: String, past: String) {
+        val name = groupName(id) ?: return
+        val anchor = groupName(past) ?: return
+        perform(PolicyAction.MoveGroup) {
+            val native = NativeConfig(api)
+            val config = native.config()
+            val (source, block) = groupLines(config, name)
+            val (other, at) = groupLines(config, anchor)
+            if (other.id != source.id) throw GroupRefused(R.string.rv_group_other_file)
+            val all = source.content.lines()
+            val rest = all.filterIndexed { i, _ -> i !in block }
+            val insert = if (at.first > block.last) at.last + 1 - block.count() else at.first
+            native.replace(source, (rest.take(insert) + all.slice(block) + rest.drop(insert)).joinToString("\n"))
+        }
+    }
+
+    private fun groupName(id: String): String? = read.value?.policies?.groups?.firstOrNull { it.id == id }?.name
+
+    /** Group [name]'s file and block in [config], refused when it shares a line with other code (as3-01). */
+    private fun groupLines(config: HonkConfig, name: String): Pair<HonkSource, IntRange> {
+        val (source, block) = groupBlock(config, name) ?: throw EngineException(ErrorCode.NotFound)
+        if (!groupAlone(source, block)) throw GroupRefused(R.string.rv_group_shared_line)
+        return source to block
     }
 
     /** The banner's 重試: makes the failed call again, as it was first made. */
@@ -212,6 +247,9 @@ internal class PoliciesViewModel(
         }
     }
 }
+
+/** A group change the app refuses before honk sees it; the banner says [reason]. */
+private class GroupRefused(@StringRes val reason: Int) : Exception()
 
 /** One read of honk for 策略: what the profile was drawn from, kept for the changes made on it. */
 private class PolicyRead(

@@ -32,6 +32,9 @@
         <item quantity="other">%1$d rules still send traffic to it, so nothing changed. Change those rules first.</item>
     </plurals>
     <string name="rv_list_delete_refused_action">View rules</string>
+    <string name="rv_group_shared_line">This group shares a line with other settings, so nothing changed. Change it in the configuration.</string>
+    <string name="rv_group_other_file">These groups are in different configuration files, so nothing changed. A group moves only within its own file.</string>
+    <string name="rv_config_open">Open configuration</string>
     <string name="rv_config_file_new">Create file</string>
     <string name="rv_config_file_new_body">It starts empty and loads only if a file already includes this path.</string>
     <string name="rv_config_file_new_placeholder" translatable="false">rules/new.dae</string>

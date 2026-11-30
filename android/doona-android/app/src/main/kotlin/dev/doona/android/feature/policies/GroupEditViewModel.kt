@@ -182,3 +182,18 @@ internal fun groupBlock(config: HonkConfig, name: String): Pair<HonkSource, IntR
     }
     return null
 }
+
+/**
+ * Whether the lines [block] of [source] (from [groupBlock]) hold the group alone: no other code follows its closing brace
+ * on those lines, such as a second group on the same line or one opening where it closes. Only such a group can be
+ * removed or moved by whole lines; otherwise the other code would go with it (as3-01, until honk gives statement ranges).
+ */
+internal fun groupAlone(source: HonkSource, block: IntRange): Boolean {
+    val code = source.content.lines().slice(block).joinToString("\n", transform = ::daeCode)
+    var depth = 0
+    code.forEachIndexed { i, char ->
+        if (char == '{') depth++
+        if (char == '}' && --depth == 0) return code.substring(i + 1).isBlank()
+    }
+    return false
+}
