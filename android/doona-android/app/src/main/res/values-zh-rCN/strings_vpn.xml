@@ -24,4 +24,10 @@
     <!-- %1$s is a configuration file's path, %2$d a line number in it. -->
     <string name="vpn_config_unusable_at">%1$s 第 %2$d 行有错误。点按以恢复上一份可用的配置文件。</string>
     <string name="vpn_config_unusable_restore">点按以恢复上一份可用的配置文件。</string>
+    <!-- honk does not support a setting the configuration uses; %1$s is the setting's name. -->
+    <string name="vpn_config_unsupported_at">配置文件使用了 honk 不支持的 %1$s。点按以恢复上一份可用的配置文件。</string>
+    <string name="vpn_config_unsupported">配置文件使用了 honk 不支持的功能。点按以恢复上一份可用的配置文件。</string>
+    <string name="vpn_config_over_memory">配置文件需要的内存超过 VPN 可用的上限。点按以恢复上一份可用的配置文件。</string>
+    <string name="vpn_failure_tunnel_io">honk 无法使用 TUN 设备。请重新连接。</string>
+    <string name="vpn_failure_internal">honk 发生内部错误。请重新连接。</string>
 </resources>
