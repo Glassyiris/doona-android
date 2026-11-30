@@ -49,6 +49,7 @@ import dev.doona.android.feature.connections.ConnectionsViewModel
 import dev.doona.android.feature.nodes.MainNodeRoute
 import dev.doona.android.feature.nodes.NodeRoute
 import dev.doona.android.feature.nodes.NodeSearchRoute
+import dev.doona.android.feature.nodes.NodesHaptics
 import dev.doona.android.feature.nodes.NodesPull
 import dev.doona.android.feature.nodes.NodesRoute
 import dev.doona.android.feature.nodes.NodesViewModel
@@ -140,6 +141,7 @@ internal fun DoonaApp(
     val onReselect: () -> Boolean = { backStack.reselectTab() }
     // Held beside the root 活動 rather than in an entry: the pull-down and every 節點 page read one catalog, mapped once.
     val nodes: NodesViewModel = viewModel(factory = NodesViewModel.factory(nativeApi(), localNetwork()))
+    NodesHaptics(nodes)
     if (destination == ActivityKey || destination == NodesKey || destination is NodeKey || destination == MainNodeChoiceKey || destination == NodeSearchKey) {
         LaunchedEffect(nodes) { nodes.load() }
     }

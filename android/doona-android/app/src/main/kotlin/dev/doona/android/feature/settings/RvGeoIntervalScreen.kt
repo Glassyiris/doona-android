@@ -8,6 +8,7 @@ import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RvBannerSlot
 import dev.doona.android.designsystem.rv.RvFootnote
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageEnd
@@ -41,8 +42,12 @@ internal fun RvGeoIntervalScreen(selected: RvGeoInterval?, onSelect: (RvGeoInter
                     RvRadioRow(null, stringResource(it.label), it == selected, default, enabled = selected != null && selected != RvGeoInterval.Unavailable, onSelect = { onSelect(it) })
                 }
             }
-            if (selected == RvGeoInterval.Custom || selected == RvGeoInterval.Unavailable) RvFootnote(stringResource(selected.label))
+            // The note on a custom or unavailable schedule comes and goes as a row does, so the footer moves instead of jumping.
+            RvItems(listOfNotNull(selected?.takeIf { it == RvGeoInterval.Custom || it == RvGeoInterval.Unavailable }), { NOTE }) { RvFootnote(stringResource(it.label)) }
             RvFootnote(stringResource(if (selected == null) R.string.status_stopped else R.string.rv_geo_interval_footer))
         }
     }
 }
+
+/** The key of [RvGeoIntervalScreen]'s note on a custom or unavailable schedule. */
+private val NOTE = Any()

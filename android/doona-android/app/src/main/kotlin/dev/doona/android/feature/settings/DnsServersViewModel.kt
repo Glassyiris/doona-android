@@ -14,6 +14,7 @@ import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvDnsServer
@@ -146,6 +147,8 @@ internal fun DnsServersRoute(api: NativeApi, onBack: () -> Unit, onRules: () -> 
     val viewModel: DnsServersViewModel = viewModel(factory = DnsServersViewModel.factory(api))
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
     val readError = state.readFailure?.let { readBanner(it, viewModel::retry) }
+    // An add or a removal confirmed on its sheet's yes; it is felt again only when honk refuses it.
+    RvRejectHaptic(state.failure)
     // One page from the first wait on: the title over the servers' skeleton, or over the read's failure alone.
     RvDnsServersPage(
         state.servers,

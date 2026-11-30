@@ -15,6 +15,7 @@ import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.policies.RvReadOnReturn
@@ -138,6 +139,8 @@ internal fun DnsRulesRoute(api: NativeApi, onBack: () -> Unit, onOpen: (Boolean,
     // One page from the first wait on: skeleton cards until the lists are read; a first read that failed has none, so
     // the page then holds its banner over empty lists.
     val lists = state.lists ?: state.readFailure?.let { RvDnsLists(emptyList(), emptyList()) }
+    // A removal confirmed on its sheet's yes; it is felt again only when honk refuses it.
+    RvRejectHaptic(state.removeFailure)
     val removed = state.removeFailure?.let { (title, code, action) ->
         val label = if (action == viewModel::retry) R.string.rv_config_reload else R.string.rv_retry
         RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_list_delete_failed_title, title), stringResource(code.messageRes()), stringResource(label), action, titleKeepWords = false)

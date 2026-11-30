@@ -111,8 +111,8 @@ internal class SubDetailViewModel(
 
     fun change(state: RvSubDetailState) = sheet.update { state }
 
-    /** Updates through honk (重試 on the banner, again); a refusal shows the banner, saying why. */
-    fun update() {
+    /** Updates through honk (重試 on the banner, again), then runs [done]; a refusal shows the banner, saying why. */
+    fun update(done: () -> Unit = {}) {
         // honk-gap:sub-refresh-state
         if (!updating.compareAndSet(expect = false, update = true)) return
         call({ code ->
@@ -125,7 +125,10 @@ internal class SubDetailViewModel(
                 } finally {
                     updating.value = false
                 }
-            }.onSuccess { load() }
+            }.onSuccess {
+                load()
+                done()
+            }
         }
     }
 

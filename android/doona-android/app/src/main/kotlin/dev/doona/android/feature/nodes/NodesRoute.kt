@@ -15,7 +15,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.doona.android.R
@@ -28,6 +31,8 @@ import dev.doona.android.designsystem.rv.RvPullDown
 import dev.doona.android.designsystem.rv.RvPullLook
 import dev.doona.android.designsystem.rv.RvPullState
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.RvActionHaptic
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.RvNodeSort
@@ -76,13 +81,14 @@ internal fun NodeRoute(viewModel: NodesViewModel, nodeId: String, onBack: () -> 
     // Before the node is read only a failed read heads the page; once read, any failure.
     val failure = if (node == null) ui.failure?.takeIf { it.action == NodesAction.Read } else ui.failure
     if (node == null && failure == null) LaunchedEffect(nodeId) { viewModel.catalogState()?.let { if (it.node(nodeId) == null) onBack() } }
+    val haptic = LocalHapticFeedback.current
     NodesLocals(viewModel, ui) {
         RvNodeDetail(
             node,
             current = nodeId in ui.state.current,
             testedAtEpochMs = ui.state.testedAt[nodeId].orEmpty(),
             onBack = onBack,
-            onUse = { viewModel.pick(nodeId) },
+            onUse = { viewModel.pick(nodeId) { haptic.performHapticFeedback(HapticFeedbackType.Confirm) } },
             onTest = { viewModel.testNode(nodeId) },
             banner = failure?.let { nodesBanner(it, viewModel::retry) },
             score = ui.score,
@@ -225,13 +231,14 @@ private fun memberGroups(state: NodesState, onPick: (String) -> Unit): (@Composa
 private fun NodesLocals(viewModel: NodesViewModel, ui: NodesUi, shown: Boolean = true, content: @Composable () -> Unit) {
     val carried = ui.state.carried
     val context = LocalContext.current
-    val actions = remember(viewModel, carried, context) {
+    val haptic = LocalHapticFeedback.current
+    val actions = remember(viewModel, carried, context, haptic) {
         RvRowActions(
-            useNode = { viewModel.pick(it) },
+            useNode = { viewModel.pick(it) { haptic.performHapticFeedback(HapticFeedbackType.Confirm) } },
             testNode = viewModel::testNode,
             updateSubscription = viewModel::update,
             deleteSubscription = viewModel::remove,
-            copyLink = { id -> viewModel.copyLink(id, context::copySensitive) },
+            copyLink = { id -> viewModel.copyLink(id) { context.copySensitive(it, haptic) } },
             carried = carried,
         )
     }
@@ -277,12 +284,33 @@ private fun nodesBanner(failure: NodesFailure, onRetry: () -> Unit) = RvNotice(
 internal fun shareReason(code: ErrorCode): Int =
     if (code == ErrorCode.InvalidArgument || code == ErrorCode.SecretInContent) R.string.rv_reason_no_share_link else code.messageRes()
 
-/** [link] on the clipboard, marked sensitive: Android masks it in its copy preview and keeps it out of suggestions. */
+/**
+ * [link] on the clipboard, marked sensitive: Android masks it in its copy preview and keeps it out of suggestions. The
+ * copy is confirmed through [haptic] once the link is there.
+ */
 @SuppressLint("InlinedApi") // Before Android 13 the extra is ignored.
-internal fun Context.copySensitive(link: String) {
+internal fun Context.copySensitive(link: String, haptic: HapticFeedback) {
     val clip = ClipData.newPlainText(null, link)
     clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
     getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+}
+
+/**
+ * The 節點 actions' haptics, played once for the [viewModel] every 節點 page shares, so the app calls this beside it:
+ * a latency test and a subscription's update confirm when they end well, and any action's failure but a read rejects.
+ * A pick confirms where it is made (under the finger in the picker; when honk switched, from a node's page or a row's
+ * menu), a copied link once it is on the clipboard ([copySensitive]); a deletion confirmed on its sheet's yes.
+ */
+@Composable
+internal fun NodesHaptics(viewModel: NodesViewModel) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    RvRejectHaptic(ui.failure?.takeIf { it.action != NodesAction.Read })
+    // The failure of a test or an update is in place before its row stops showing it running.
+    RvActionHaptic(ui.testing) { before, now -> HapticFeedbackType.Confirm.takeIf { before != null && now == null && ui.failure?.action != NodesAction.Test } }
+    RvActionHaptic(ui.updating) { before, now ->
+        HapticFeedbackType.Confirm.takeIf { (before - now).any { id -> ui.failure.let { it?.action != NodesAction.Update || it.providerId != id } } }
+    }
 }
 
 @get:StringRes
