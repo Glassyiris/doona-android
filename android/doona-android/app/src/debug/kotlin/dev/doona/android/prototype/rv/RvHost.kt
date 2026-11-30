@@ -1,6 +1,5 @@
 package dev.doona.android.prototype.rv
 
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -40,15 +39,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/**
- * Android's back from a tab home: on 策略, 連線 or 設定 with nothing stacked on it, back goes to the [home] tab (活動); on
- * [home] it is left to the system, which leaves the app. A page stacked on a tab, or a page that is no tab, pops as before.
- */
-@Composable
-internal fun RvBackToHome(stack: List<String>, home: String, tabs: Set<String>, onHome: () -> Unit) {
-    BackHandler(enabled = stack.size == 1 && stack[0] != home && stack[0] in tabs, onBack = onHome)
-}
-
 /** The motion options the owner compares; the default is H0. */
 @Immutable
 internal data class RvMotionOptions(
@@ -61,10 +51,12 @@ internal data class RvMotionOptions(
  * slides as the app's: the homes share one place in the move ([HOMES]), which keeps each home composed and slides
  * between them ([RvKept]), in the nav's order ([TABS]). Android's predictive back seeks [rvBackPreview] with the gesture, so the page follows
  * the finger; releasing past the system's threshold calls [onBack] and the pop runs on from there, and a cancelled
- * gesture runs the pop back to the page and leaves the stack as it was.
+ * gesture runs the pop back to the page and leaves the stack as it was. With [onTab], a horizontal drag moves between
+ * the homes and back on a home other than 活動 slides to 活動 with the gesture, as the app's ([RvKept]); on 活動 back
+ * is left to the system.
  */
 @Composable
-internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, modifier: Modifier = Modifier, page: @Composable (String) -> Unit) {
+internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, modifier: Modifier = Modifier, onTab: ((String) -> Unit)? = null, page: @Composable (String) -> Unit) {
     val motion = Rv.motion
     val holder = rememberSaveableStateHolder()
     val state = remember { SeekableTransitionState(moved(stack)) }
@@ -128,7 +120,8 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, modifier: Modi
                 if (shown == HOMES) {
                     // A home's route pushed as a page (設定 over 活動) is that page's while it is in the move.
                     val homes = TABS.values.filter { it == stack.first() || (it !in transition.currentState && it !in transition.targetState) }
-                    RvKept(homes, stack.first(), warm.value, { warm.value = false }, { TABS.values.indexOf(it) }) { home -> holder.SaveableStateProvider(home) { page(home) } }
+                    val back = ACTIVITY.takeIf { onTab != null && stack.size == 1 }
+                    RvKept(homes, stack.first(), warm.value, { warm.value = false }, { TABS.values.indexOf(it) }, back, onTab) { home -> holder.SaveableStateProvider(home) { page(home) } }
                 } else {
                     seen += shown.last()
                     holder.SaveableStateProvider(shown.last()) { page(shown.last()) }
