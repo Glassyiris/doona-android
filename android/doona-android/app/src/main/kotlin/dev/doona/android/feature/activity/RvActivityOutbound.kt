@@ -1,12 +1,11 @@
 package dev.doona.android.feature.activity
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -20,13 +19,13 @@ import dev.doona.android.designsystem.rv.RvChoiceLine
 import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLatencyChange
-import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvNameDisc
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvSeeAll
 import dev.doona.android.designsystem.rv.RvSize
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvText
+import dev.doona.android.designsystem.rv.RvValueFade
 import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.designsystem.rv.rvShownName
 import dev.doona.android.feature.model.RvGroupKind
@@ -66,10 +65,13 @@ internal fun OutboundCard(state: RvActivityState, mode: RvRouteMode?, routes: Rv
 /** The outbound card's parts under the mode's row. */
 private enum class OutboundPart { DirectNote, Node, Rules }
 
-/** The node in use, 全域's node or 規則's main node; a node switch cross-fades the row to the new flag and name. */
+/**
+ * The node in use, 全域's node or 規則's main node; a node switch cross-fades the row to the new flag and name. Keyed by
+ * the node's id, so a new test of the same node changes only its latency.
+ */
 @Composable
 private fun NodeRow(shown: RvMainNode?, mode: RvRouteMode?, nodes: List<RvNode>, routes: RvActivityRoutes) {
-    Crossfade(shown, animationSpec = Rv.motion.tween(RvMotion.FADE_MS), label = "main node") { node ->
+    RvValueFade(shown, Alignment.TopStart, keyOf = { it?.id }) { node ->
         val listed = node?.let { at -> nodes.firstOrNull { it.id == at.id } }
         RvRow(
             // The node in use: its flag carries the current node's check.
@@ -89,7 +91,8 @@ private fun Rules(rules: List<RvActivityRule>?, cards: RvActivityCards, routes: 
     if (rules == null) {
         RvRow({ RvIconDisc(groupGlyph(null)) }, RV_NO_VALUE, null)
     } else {
-        rules.take(RULE_ROWS).forEach { RuleRow(it, cards, routes) }
+        // A group that enters or leaves the top two comes or goes as a row; 直連's row has no group.
+        RvItems(rules.take(RULE_ROWS), { it.groupId ?: RvRouteMode.Direct }) { RuleRow(it, cards, routes) }
         if (rules.isNotEmpty()) RulesScope()
     }
     RvSeeAll(pluralStringResource(R.plurals.rv_see_all_rules, cards.ruleCount, cards.ruleCount), onClick = routes.rules)
