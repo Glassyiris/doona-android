@@ -115,7 +115,7 @@ internal fun RvSettingsRow(
         titleCode = code,
         subtitleError = error,
         action = action,
-        trailing = rvRemoveTrailing(remove, removeLabel) ?: trailing,
+        trailing = rvRemoveTrailing(remove, removeLabel, trailing),
     )
 }
 

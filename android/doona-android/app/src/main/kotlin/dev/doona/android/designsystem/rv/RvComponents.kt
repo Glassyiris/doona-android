@@ -96,10 +96,15 @@ internal fun Modifier.rvPress(shape: Shape, role: Role, onClick: () -> Unit, onL
 internal fun Modifier.rvRowPress(role: Role, onClick: () -> Unit, onLongClick: (() -> Unit)? = null): Modifier =
     rvClick(rvRowIndication(), role, onClick, onLongClick)
 
-/** A radio row's choice: the whole row selects it, with [rvRowPress]'s highlight; while not [enabled] it takes no press. */
+/** A radio row's choice: the whole row selects it, with [rvRowPress]'s highlight and a tick on a new choice; while not [enabled] it takes no press. */
 @Composable
-internal fun Modifier.rvRowSelect(selected: Boolean, onClick: () -> Unit, enabled: Boolean = true): Modifier =
-    selectable(selected, enabled = enabled, interactionSource = null, indication = rvRowIndication(), role = Role.RadioButton, onClick = onClick)
+internal fun Modifier.rvRowSelect(selected: Boolean, onClick: () -> Unit, enabled: Boolean = true): Modifier {
+    val haptic = LocalHapticFeedback.current
+    return selectable(selected, enabled = enabled, interactionSource = null, indication = rvRowIndication(), role = Role.RadioButton) {
+        if (!selected) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        onClick()
+    }
+}
 
 /** A switch row: the whole row toggles [value], with [rvRowPress]'s highlight and a haptic toggle on or off. */
 @Composable
@@ -404,9 +409,9 @@ internal fun RvAppDisc(packageName: String, label: String? = null, size: Dp = Rv
 
 /**
  * A row of a list where several can be checked (依 App's apps): [RvRow] with its [leading] disc, [title] and [subtitle],
- * and a check at its end that the whole row toggles, as a switch row of 設定 toggles its switch. Not [enabled], the row
- * takes no press: no layer, no toggle, and a screen reader hears it disabled. [titleKeepWords] and [subtitleKeepWords]
- * are [RvRow]'s (false for an app's label and package).
+ * and a check at its end that the whole row toggles, as a switch row of 設定 toggles its switch, with its haptic. Not
+ * [enabled], the row takes no press: no layer, no toggle, and a screen reader hears it disabled. [titleKeepWords] and
+ * [subtitleKeepWords] are [RvRow]'s (false for an app's label and package).
  */
 @Composable
 internal fun RvCheckRow(
@@ -420,7 +425,11 @@ internal fun RvCheckRow(
     titleKeepWords: Boolean = true,
     subtitleKeepWords: Boolean = true,
 ) {
-    val toggle = Modifier.toggleable(value = checked, enabled = enabled, interactionSource = null, indication = rvRowIndication(), role = Role.Checkbox, onValueChange = onChange)
+    val haptic = LocalHapticFeedback.current
+    val toggle = Modifier.toggleable(value = checked, enabled = enabled, interactionSource = null, indication = rvRowIndication(), role = Role.Checkbox) {
+        haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+        onChange(it)
+    }
     RvRow(leading, title, subtitle, modifier.then(toggle), titleKeepWords = titleKeepWords, subtitleKeepWords = subtitleKeepWords, endFirstLine = true) { Check(checked) }
 }
 
@@ -529,16 +538,16 @@ internal fun RvStatRow(label: String, value: String, valueKeepWords: Boolean = t
 
 /**
  * Cross-fades [value], as shown, in [RvMotion.FADE_MS] when it changes, the old and the new at [alignment] in the room the
- * wider takes; at animator scale 0 at once. [keyOf] says what counts as a change: by default the value, so the same figure
- * shown again does not fade; a new value under the same key is drawn in place. A screen reader hears only the new one.
- * Animations turned off midway, it lands on the new value.
+ * wider takes, its height moving to the new one ([rvSwapHeight]); at animator scale 0 at once. [keyOf] says what counts
+ * as a change: by default the value, so the same figure shown again does not fade; a new value under the same key is
+ * drawn in place. A screen reader hears only the new one. Animations turned off midway, it lands on the new value.
  */
 @Composable
 internal fun <T> RvValueFade(value: T, alignment: Alignment, modifier: Modifier = Modifier, keyOf: (T) -> Any? = { it }, content: @Composable (T) -> Unit) {
     val motion = Rv.motion
     RvLanding(value, "value") { transition ->
         transition.AnimatedContent(
-            modifier,
+            modifier.rvSwapHeight(transition, alignment),
             transitionSpec = { ContentTransform(fadeIn(motion.tween(RvMotion.FADE_MS)), fadeOut(motion.tween(RvMotion.FADE_MS)), sizeTransform = null) },
             contentAlignment = alignment,
             contentKey = keyOf,

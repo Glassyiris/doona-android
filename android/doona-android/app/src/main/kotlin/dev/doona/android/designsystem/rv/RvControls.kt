@@ -48,11 +48,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -173,8 +175,9 @@ internal fun RvRangeRow(labels: List<String>, selected: Int, onSelect: (Int) -> 
     val density = LocalDensity.current
     val fit = rvRangeFit(labels, with(density) { width.toDp() })
     val height = maxOf(RvChartSize.range, with(density) { fit.style.lineHeight.toDp() } + RvChartSize.rangeInset * 2)
+    val pick = rvPick(selected, onSelect)
     Row(modifier.fillMaxWidth().onSizeChanged { width = it.width }.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(RvChartSize.rangeGap)) {
-        labels.forEachIndexed { i, label -> RvRangePill(label, i == selected, fit, height, i != disabledIndex) { onSelect(i) } }
+        labels.forEachIndexed { i, label -> RvRangePill(label, i == selected, fit, height, i != disabledIndex) { pick(i) } }
     }
 }
 
@@ -239,6 +242,7 @@ internal fun RvSegmented(options: List<String>, selected: Int, onSelect: (Int) -
     val slots = remember(options.size) { mutableStateListOf<IntRect?>().apply { repeat(options.size) { add(null) } } }
     var width by remember { mutableIntStateOf(0) }
     val (style, weights) = rvSegmentParts(options, glyphs.isNotEmpty(), width)
+    val pick = rvPick(selected, onSelect)
     Box(modifier.fillMaxWidth().height(rvSegmentHeight(Rv.type.segment)).onSizeChanged { width = it.width }.testTag(RvPart.SEGMENTED)) {
         Box(Modifier.matchParentSize().clip(CircleShape).background(colors.segmentTrack))
         slots.getOrNull(selected)?.let { slot ->
@@ -256,7 +260,7 @@ internal fun RvSegmented(options: List<String>, selected: Int, onSelect: (Int) -
                     Modifier
                         .weight(weights[i])
                         .fillMaxHeight()
-                        .selectable(i == selected, enabled = enabled && i != disabledIndex, interactionSource = source, indication = null, role = Role.Tab) { onSelect(i) }
+                        .selectable(i == selected, enabled = enabled && i != disabledIndex, interactionSource = source, indication = null, role = Role.Tab) { pick(i) }
                         .padding(RvChartSize.segmentInset)
                         .onPlaced { placed -> placed.boundsInParent().roundToIntRect().let { if (slots[i] != it) slots[i] = it } }
                         .clip(CircleShape)
@@ -307,6 +311,16 @@ private fun RvSegmentLabel(text: String, @DrawableRes glyph: Int?, chosen: Boole
     RvChoiceLabel(text, chosen, style, Rv.type.segment, color, glyph = glyph)
 }
 
+/** [onSelect] with the tab bar's tick when the choice changes ([RvNav]): a choice of [RvSegmented] or [RvRangeRow]. */
+@Composable
+private fun rvPick(selected: Int, onSelect: (Int) -> Unit): (Int) -> Unit {
+    val haptic = LocalHapticFeedback.current
+    return { i ->
+        if (i != selected) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        onSelect(i)
+    }
+}
+
 /** Exactly [width] by [height] pixels, so a part placed from another's measured bounds matches it to the pixel. */
 private fun Modifier.exactSize(width: Int, height: Int): Modifier = layout { measurable, _ ->
     val placeable = measurable.measure(Constraints.fixed(width, height))
@@ -317,10 +331,11 @@ private fun Modifier.exactSize(width: Int, height: Int): Modifier = layout { mea
  * The page's one main action, Revolut's full-width pill (§8): node detail's approved 'Get started' pill, moved here. One
  * style, the ink's fill (white in dark, Addendum A) with the page's colour as its label, the soft shadow under it in
  * light. Pressed, the label's colour lies over the fill as the state layer, coming up in [RvMotion.PRESS_MS] as a row's does;
- * disabled, the button stays flat at [RvAlpha.DISABLED] and takes no press. At least [RvControlSize.primary] tall, so the
- * whole pill is the target. [interactionSource] lets a caller (or a test) observe or drive the press. While [busy] (its
- * action runs) the label gives way to the busy bar a round action shows, fading through as [RvAction]'s glyph does: the
- * pill keeps its place, size and fill, reads as busy rather than disabled, and ignores a tap, so nothing is sent twice.
+ * disabled, the button stays flat at [RvAlpha.DISABLED] and takes no press, its fill and shadow turning to it and back
+ * ([RvSpring.Fast], effects). At least [RvControlSize.primary] tall, so the whole pill is the target. [interactionSource]
+ * lets a caller (or a test) observe or drive the press. While [busy] (its action runs) the label gives way to the busy
+ * bar a round action shows, fading through as [RvAction]'s glyph does: the pill keeps its place, size and fill, reads as
+ * busy rather than disabled, and ignores a tap, so nothing is sent twice.
  */
 @Composable
 internal fun RvPrimaryButton(
@@ -337,9 +352,13 @@ internal fun RvPrimaryButton(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val press = rvPressLevel(source)
     // Disabled, the pill is opaque in the colour its faded fill gives over the page, so a list scrolling under a floating
-    // action never shows through it; its label in the page's colour looks as it did faded.
-    val shown = if (enabled) lerp(fill, colors.page.copy(alpha = RvAlpha.PRESSED).compositeOver(fill), press.value) else fill.copy(alpha = RvAlpha.DISABLED).compositeOver(colors.page)
-    val lift = if (enabled) Modifier.rvSoftShadow(CircleShape, size.primaryShadow, size.primaryShadowDrop, RvAlpha.CTA_SHADOW) else Modifier
+    // action never shows through it; its label in the page's colour looks as it did faded. Between the two its fill and
+    // its shadow turn as the switch's track does.
+    val on by animateFloatAsState(if (enabled) 1f else 0f, Rv.motion.effects(RvSpring.Fast), label = "primary enabled")
+    val live = lerp(fill, colors.page.copy(alpha = RvAlpha.PRESSED).compositeOver(fill), press.value)
+    val faded = fill.copy(alpha = RvAlpha.DISABLED).compositeOver(colors.page)
+    val shown = if (on == 1f) live else if (on == 0f) faded else lerp(faded, live, on)
+    val lift = if (on > 0f) Modifier.rvSoftShadow(CircleShape, size.primaryShadow, size.primaryShadowDrop, RvAlpha.CTA_SHADOW * on) else Modifier
     Box(
         modifier
             .fillMaxWidth()

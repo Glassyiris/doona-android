@@ -58,6 +58,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import dev.doona.android.R
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -112,7 +113,7 @@ internal fun RvSheet(visible: Boolean, onDismiss: () -> Unit, label: String, onG
         // A cancelled gesture lands the card back in place as a let-go drag does.
         val back = rvOverlayBack(visible, onDismiss, motion.spatial(RvSpring.Default))
         // Falling, it still shows its last words but takes no touch: its question has gone.
-        Box(Modifier.rvNoTouch(!visible)) { RvSheetLayout({ progress * (1f - back()) }, onDismiss, label, content) }
+        Box(Modifier.rvNoTouch(!visible)) { RvSheetLayout({ progress * (1f - back()) }, onDismiss, label, visible, content) }
     }
 }
 
@@ -165,15 +166,24 @@ internal fun rvOverlayBack(enabled: Boolean, onDismiss: () -> Unit, cancel: Anim
 /**
  * The sheet's scrim and its card at the bottom, [progress] of the way in (0 under the screen's edge, 1 in place); a tap
  * on the scrim calls [onDismiss]. The card follows a drag down and the scrim lightens with it, as far as the card has
- * gone of its height; let go, it is dismissed or springs back ([RvSpring.Default]) from the finger's speed. [RvSheet]
- * draws it in its window; a golden draws it over the page at 1.
+ * gone of its height; let go, it springs ([RvSpring.Default]) from the finger's speed back into place, or, dismissed, on
+ * down out of sight as its close runs, and back into place if it is [open] again meanwhile. [RvSheet] draws it in its
+ * window; a golden draws it over the page at 1.
  */
 @Composable
-internal fun RvSheetLayout(progress: () -> Float, onDismiss: () -> Unit, label: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun RvSheetLayout(progress: () -> Float, onDismiss: () -> Unit, label: String, open: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val density = LocalDensity.current
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableFloatStateOf(0f) }
     val motion = Rv.motion
+    val scope = rememberCoroutineScope()
+    // The way out after a let-go dismissal: opened again on its way, it springs back into place from where it got to.
+    val away = remember { arrayOfNulls<Job>(1) }
+    LaunchedEffect(open) {
+        if (!open || drag == 0f) return@LaunchedEffect
+        away[0]?.cancel()
+        animate(drag, 0f, 0f, motion.spatial(RvSpring.Default, RvMotion.REST_PX)) { value, _ -> drag = value.coerceAtLeast(0f) }
+    }
     val fling = with(density) { RvMotion.sheetFling.toPx() }
     val bottom = with(density) { RvSheetSize.bottom.toPx() }
     // A sheet taller than the window keeps clear of the status bar, as far from it as from the screen's bottom edge.
@@ -208,6 +218,10 @@ internal fun RvSheetLayout(progress: () -> Float, onDismiss: () -> Unit, label: 
                     onDragStopped = { velocity ->
                         if (rvSheetAway(drag, height, velocity, fling)) {
                             onDismiss()
+                            // It goes on down out of sight at the finger's speed while the close runs, never from rest.
+                            away[0] = scope.launch {
+                                animate(drag, height + bottom, velocity.coerceAtLeast(0f), motion.spatial(RvSpring.Default, RvMotion.REST_PX)) { value, _ -> drag = value }
+                            }
                         } else {
                             // The card goes no higher than its place: a flick up lands it there, never past.
                             animate(drag, 0f, rvSheetReturn(drag, velocity), motion.spatial(RvSpring.Default, RvMotion.REST_PX)) { value, _ -> drag = value.coerceAtLeast(0f) }
