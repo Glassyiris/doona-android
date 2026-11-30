@@ -212,15 +212,15 @@ private fun RowTextBlock(titleText: RowText, subtitleText: RowText?, titleOverfl
 }
 
 /**
- * A line-wise row's text with its [ends], or under a busy bar while they are busy ([BusyAtEnd]). The bar fades out over
- * [RvMotion.FADE_MS] where the ends come back, as [RvLatencyChange]'s does; a row never busy draws no bar.
+ * A line-wise row's text with its [ends], or under a busy bar while they are busy ([BusyAtEnd]). The bar cross-fades
+ * with the ends over [RvMotion.FADE_MS] as they come back, as [RvLatencyChange]'s does; a row never busy draws no bar.
  */
 @Composable
 private fun LineWiseEnds(titleText: RowText, subtitleText: RowText?, titleOverflow: TextOverflow, ends: LineEnds, minHeight: Dp, top: Boolean, modifier: Modifier) {
     val bar = animateFloatAsState(if (ends.busy) 1f else 0f, Rv.motion.tween(RvMotion.FADE_MS), label = "busy")
     val barShown by remember { derivedStateOf { bar.value > 0f } }
     if (ends.busy || barShown) {
-        val shown: (@Composable () -> Unit) -> @Composable () -> Unit = if (ends.busy) ::hidden else { end -> end }
+        val shown: (@Composable () -> Unit) -> @Composable () -> Unit = if (ends.busy) ::hidden else { end -> { Box(Modifier.graphicsLayer { alpha = 1f - bar.value }) { end() } } } // literal: the ends show what the bar has left
         BusyAtEnd(modifier, { bar.value }) {
             LineWiseText(titleText, subtitleText, titleOverflow, ends.title?.let(shown), ends.subtitle?.let(shown), minHeight, top, Modifier)
         }

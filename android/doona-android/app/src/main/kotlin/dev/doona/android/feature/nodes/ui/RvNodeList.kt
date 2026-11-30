@@ -1,7 +1,5 @@
 package dev.doona.android.feature.nodes.ui
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -148,19 +146,17 @@ private fun NodeRow(node: RvNode, current: Boolean, sort: RvNodeSort, lead: Stri
     val pick = (if (canPick) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }).rvRowSelect(current, { onPick(node.id) }, enabled = canPick)
     val steady = stringResource(R.string.rv_nodes_stability, node.answered, node.history.size)
     val waiting = rvLatencyWaiting(order, node.id)
-    val landed by animateFloatAsState(if (waiting) 0f else 1f, Rv.motion.tween(RvMotion.FADE_MS), label = "latency")
-    val fade = Modifier.graphicsLayer { alpha = landed }
     val second: @Composable () -> Unit = if (sort == RvNodeSort.Stability) {
-        { Box(fade) { RvText(steady, Rv.type.rowSub, color = Rv.colors.textSecondary, align = TextAlign.End) } }
+        { RvText(steady, Rv.type.rowSub, color = Rv.colors.textSecondary, align = TextAlign.End) }
     } else {
-        { Box(fade) { RvDelta(node.changeMs) } }
+        { RvDelta(node.changeMs) }
     }
     RvRow(
         { RvNodeDisc(node, RvNodesSize.rowFlag, current = current) },
         rvNodeTitle(node),
         rvNodeLine(lead, node.protocol, stringResource(node.place.label)),
         if (current) pick.semantics { stateDescription = inUse } else pick,
-        titleEnd = { Box(fade) { RvLatencyText(node.latencyMs, node.timedOut) } },
+        titleEnd = { RvLatencyText(node.latencyMs, node.timedOut) },
         subtitleEnd = second,
         endBusy = waiting,
         titleKeepWords = false,
