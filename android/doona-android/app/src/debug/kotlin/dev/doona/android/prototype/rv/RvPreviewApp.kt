@@ -404,7 +404,7 @@ private fun ActivityPage(route: String, run: RvSampleRun, options: RvMotionOptio
                 run.currentId = it
                 motion.close()
             }
-            RvNodePickerSample(run.nodes, run.subscriptions, run.currentId, pick, onDetail = { pages.push("$NODE:$it") }, onClose = motion.close, section = motion.section, stretch = motion.stretch, onAdd = add)
+            RvNodePickerSample(run.nodes, run.subscriptions, run.currentId, pick, onDetail = { pages.push("$NODE:$it") }, onClose = motion.close, stretch = motion.stretch, onAdd = add)
         },
     )
     if (name == RvSubsRoutes.IMPORT) ImportSheet(pages)

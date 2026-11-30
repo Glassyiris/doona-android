@@ -4,7 +4,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,16 +68,16 @@ import dev.doona.android.feature.nodes.ui.rvNodeTitle
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collectLatest
 
-/** [state] without the second's rates, which only the hero's figures read, from [ticking]. */
+/** [state] without the second's rates, which only the hero's figures read, from [ticking]; the map's pulse rests while [resting]. */
 @Composable
-internal fun Header(state: RvActivityState, ticking: State<RvActivityState>, mode: RvRouteMode?, motion: HeaderMotion, insets: WindowInsets, hero: HeroLook, node: (String) -> RvNode?, actions: @Composable () -> Unit) {
+internal fun Header(state: RvActivityState, ticking: State<RvActivityState>, mode: RvRouteMode?, resting: () -> Boolean, insets: WindowInsets, hero: HeroLook, node: (String) -> RvNode?, actions: @Composable () -> Unit) {
     val running = state.status is Status.Running || state.status is Status.Starting
     // Direct traffic uses no node, so the map marks no place; a node marks its city, or its country's centroid.
     val spot = state.node?.takeIf { mode != RvRouteMode.Direct }?.let { node(it.id)?.spot }
     val statusBar = with(LocalDensity.current) { insets.getTop(this).toDp() }
     var heroBounds by remember { mutableStateOf<Rect?>(null) }
     val pan = rvMapPan(spot)
-    val live = RvDotMotion(rvHeroArt(), motion.stretch ?: { 0f }, rvPulse(state.status is Status.Running && spot != null, motion.resting), pan.first, pan.second)
+    val live = RvDotMotion(rvHeroArt(), rvPulse(state.status is Status.Running && spot != null, resting), pan.first, pan.second)
     // The dots run up behind the status bar, as Revolut's texture does, in the accent only while connected and in the fair
     // tone while it connects or disconnects (PV-c v3, the hero tinted by the connection state).
     val dots = when {
@@ -89,30 +88,29 @@ internal fun Header(state: RvActivityState, ticking: State<RvActivityState>, mod
     RvHeader(spot, statusBar + RvDots.focusTop, statusBar, dots, heroBounds, live = live) {
         Spacer(Modifier.windowInsetsTopHeight(insets))
         Spacer(Modifier.height(RvSpace.headerTop))
-        HeroBlock(state, ticking, mode, hero, Modifier.onPlaced { heroBounds = it.boundsInParent() }, motion.pushed)
-        if (motion.pushed == null) actions() else Box(motion.pushed) { actions() }
+        HeroBlock(state, ticking, mode, hero, Modifier.onPlaced { heroBounds = it.boundsInParent() })
+        actions()
         Spacer(Modifier.height(RvSpace.tabBlockGap))
     }
 }
 
 /**
- * The hero ([placed] where the map keeps its dots faint) and the gap under it, both [pushed] by the pull. H0 shows the
+ * The hero ([placed] where the map keeps its dots faint) and the gap under it. H0 shows the
  * traffic. H1 shows it and the main node as two views a horizontal swipe turns between ([RvHeroPages]); 統計's pager dots
  * at the gap's top mark which one (owner item a11y-page-dots: they mark it only; TalkBack and the keyboard turn the
  * views on [RvHeroPages]). The dots take [RvSize.touch] of the gap, so the actions stay where they are.
  */
 @Composable
-private fun HeroBlock(state: RvActivityState, ticking: State<RvActivityState>, mode: RvRouteMode?, hero: HeroLook, placed: Modifier, pushed: Modifier?) {
-    val moved = pushed ?: Modifier
+private fun HeroBlock(state: RvActivityState, ticking: State<RvActivityState>, mode: RvRouteMode?, hero: HeroLook, placed: Modifier) {
     if (hero.swipe == RvHeroSwipe.Off) {
-        HeroFigure(ticking, mode, placed.then(moved), hero.loading)
+        HeroFigure(ticking, mode, placed, hero.loading)
         Spacer(Modifier.height(RvSpace.heroToActions))
         return
     }
     val pager = rememberRvHeroPager(HERO_VIEWS)
     val names = listOf(stringResource(R.string.rv_hero_all_traffic), stringResource(R.string.rv_main_node))
-    RvHeroPages(pager, names, placed.then(moved)) { if (it == 0) HeroFigure(ticking, mode, Modifier, hero.loading) else MainNodeFigure(state, mode, hero.nodes) }
-    RvStatsDots(names.size, pager.view, moved, band = RvSize.touch)
+    RvHeroPages(pager, names, placed) { if (it == 0) HeroFigure(ticking, mode, Modifier, hero.loading) else MainNodeFigure(state, mode, hero.nodes) }
+    RvStatsDots(names.size, pager.view, Modifier, band = RvSize.touch)
     Spacer(Modifier.height(RvSpace.heroToActions - RvSize.touch))
 }
 

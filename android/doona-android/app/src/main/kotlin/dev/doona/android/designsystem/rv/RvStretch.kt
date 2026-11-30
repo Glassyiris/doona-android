@@ -21,16 +21,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** A pull's distances in pixels: [commit] (the threshold), [dead] (before anything shows), [give] (the rubber band's reach), [fling] (per second). */
-internal class RvPullPx(val commit: Float, val dead: Float, val give: Float, val fling: Float)
+/** A pull's distances in pixels: [commit] (the threshold), [dead] (before anything shows), [give] (the rubber band's reach). */
+internal class RvPullPx(val commit: Float, val dead: Float, val give: Float)
 
 /**
  * A downward pull at the top of a scrolling column, which is either let go (it springs back in [RvMotion.SNAP_MS]) or
  * committed ([onCommit] with the release velocity, then it springs back in [RvMotion.RETURN_MS] while the caller runs
- * its transition). [pulled] follows the finger 1:1 up to [RvPullPx.commit], then with rising resistance to at most
- * [RvPullPx.give] further. It commits on release past the threshold, or on a downward fling faster than
- * [RvPullPx.fling] once past [RvPullPx.dead]. A spring back can be caught: a touch stops it where it is and the finger
- * carries on from there. It only starts while [enabled]. [RvFrames] times the finger's part as [gesture].
+ * its transition). [pulled] follows the finger 1:1 up to [bound] (the threshold, unless the caller moves the edge of what
+ * the pull moves further out), then with rising resistance to at most [RvPullPx.give] further: the band marks a boundary.
+ * Letting go commits where momentum would carry the pull ([RvMotion.PROJECTION_S] of its velocity on) passes the
+ * threshold, once past [RvPullPx.dead]: a flick down commits a short pull, and a flick up cancels a long one. A spring
+ * back can be caught: a touch stops it where it is and the finger carries on from there. It only starts while [enabled].
+ * [RvFrames] times the finger's part as [gesture].
  */
 @Stable
 internal class RvStretch(
@@ -40,6 +42,7 @@ internal class RvStretch(
     private val enabled: () -> Boolean,
     private val onCommit: (velocity: Float) -> Unit,
     private val gesture: String,
+    private val bound: () -> Float = { px.commit },
 ) {
     var pulled by mutableFloatStateOf(0f)
         private set
@@ -80,7 +83,7 @@ internal class RvStretch(
     /** Lets the finger go: commits or springs back. */
     fun release(velocity: Float) {
         RvFrames.end(gesture)
-        val commit = pulled >= px.commit || (velocity >= px.fling && pulled >= px.dead)
+        val commit = pulled >= px.dead && pulled + velocity * RvMotion.PROJECTION_S >= px.commit
         if (commit) onCommit(velocity)
         springBack(if (commit) RvMotion.RETURN_MS else RvMotion.SNAP_MS, velocity)
     }
@@ -135,23 +138,26 @@ internal class RvStretch(
 
     val nested: Modifier = Modifier.nestedScroll(connection)
 
-    /** Finger travel to pull: 1:1 to the threshold, then rubber band up to [RvPullPx.give] beyond it. */
+    /** Finger travel to pull: 1:1 to [bound], then rubber band up to [RvPullPx.give] beyond it. */
     private fun band(travel: Float): Float {
-        if (travel <= px.commit) return travel
-        val over = travel - px.commit
-        return px.commit + px.give * (1f - 1f / (1f + over / px.give))
+        val edge = bound()
+        if (travel <= edge) return travel
+        val over = travel - edge
+        return edge + px.give * (1f - 1f / (1f + over / px.give))
     }
 
     private fun bandSlope(travel: Float): Float {
-        if (travel <= px.commit) return 1f
-        val stretch = 1f + (travel - px.commit) / px.give
+        val edge = bound()
+        if (travel <= edge) return 1f
+        val stretch = 1f + (travel - edge) / px.give
         return 1f / (stretch * stretch)
     }
 
     private fun unband(pulled: Float): Float {
-        if (pulled <= px.commit) return pulled
-        val share = ((pulled - px.commit) / px.give).coerceAtMost(MAX_SHARE)
-        return px.commit + px.give * (1f / (1f - share) - 1f)
+        val edge = bound()
+        if (pulled <= edge) return pulled
+        val share = ((pulled - edge) / px.give).coerceAtMost(MAX_SHARE)
+        return edge + px.give * (1f / (1f - share) - 1f)
     }
 
     private companion object {

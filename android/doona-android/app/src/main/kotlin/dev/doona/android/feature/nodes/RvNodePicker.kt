@@ -90,8 +90,7 @@ internal const val RV_PICKER = "rv-picker"
  * (usage and end date, which opens and closes the group) over its nodes in 節點's rows, the [currentId] node's flag
  * checked. A tap on a node picks it ([onPick]: the caller switches and closes); a long press or the row's info mark
  * opens its page ([onDetail]). Typing filters by name, code, protocol or place; rows and groups that stop matching fold
- * away and come back. [section] gives the n-th section (0 the bar, 1 the title, then each group) its modifier, for P3's
- * staggered drop; [stretch] moves the list down by that many pixels while a pull at its top would close the picker. As
+ * away and come back. [stretch] moves the list down by that many pixels while a pull at its top would close the picker. As
  * the [searchPage] (brief rv-gestures G7) its field is the search pill's, and the keyboard comes up once the page has
  * arrived. The large title is [title], 節點 unless the caller opened the picker from a card that names it (規則's 主節點).
  * A [banner] (a failed action: a node switch) stands under the title and its caption, in [RvBannerSlot], and drops with
@@ -112,7 +111,6 @@ internal fun RvNodePicker(
     onPick: (String) -> Unit,
     onDetail: (String) -> Unit,
     onClose: () -> Unit,
-    section: (Int) -> Modifier = { Modifier },
     stretch: () -> Float = { 0f },
     searchPage: Boolean = false,
     title: String = stringResource(R.string.rv_nodes_title),
@@ -161,7 +159,7 @@ internal fun RvNodePicker(
         Box(Modifier.fillMaxSize().testTag(RV_PICKER)) {
             // A pull down at the top, which closes the picker, moves the list under the bar with the finger.
             Column(Modifier.fillMaxSize().rvGlassSource(glass).background(Rv.colors.page).verticalScroll(scroll).graphicsLayer { translationY = stretch() }) {
-                Column(section(1)) {
+                Column {
                     val (subChip, orderChip) = rvNodeChips(subscriptions, nodes, picked, order, { chosen = it }, { order = it })
                     // With no node the chips have nothing to pick or order; the empty state takes the list's place. Before the
                     // catalog is read the chips stand (their labels are known) over the list's skeleton.
@@ -171,28 +169,24 @@ internal fun RvNodePicker(
                 }
                 // The list's skeleton fades into the list in its place, under the same field and scroll.
                 if (!loading || banner == null) {
-                    RvSkeletonFade(loading, { Column(section(1)) { RvNodeSectionSkeleton() } }) {
+                    RvSkeletonFade(loading, { Column { RvNodeSectionSkeleton() } }) {
                         Column(Modifier.fillMaxWidth()) {
-                            Column(section(1)) { ListStart(empty, apply, onApply, onAdd, onAddNode, noMatch = query.isNotBlank() && matching.isEmpty(), memberGroups) }
+                            Column { ListStart(empty, apply, onApply, onAdd, onAddNode, noMatch = query.isNotBlank() && matching.isEmpty(), memberGroups) }
                             var first = 0
-                            var at = 2
                             sections.forEach { sub ->
                                 val members = rvSectionOrder(nodes.filter { it.subscriptionId == (sub?.id ?: RV_INLINE) }, order, titles)
                                 // Keyed by section, so each keeps its open state while the 訂閱 chip changes which are listed.
                                 key(sub?.id ?: RV_INLINE) {
-                                    RvNodeSection(sub, members, matching, labels, currentId, searching = query.isNotBlank(), onPick, onDetail, RvRowsComposed(first, composed), nowEpochMs, section(at), alsoCurrent = alsoCurrent, score = score)
+                                    RvNodeSection(sub, members, matching, labels, currentId, searching = query.isNotBlank(), onPick, onDetail, RvRowsComposed(first, composed), nowEpochMs, Modifier, alsoCurrent = alsoCurrent, score = score)
                                 }
-                                if (members.any { it.id in matching }) {
-                                    first += 1 + members.size
-                                    at++
-                                }
+                                if (members.any { it.id in matching }) first += 1 + members.size
                             }
                         }
                     }
                 }
                 Spacer(Modifier.windowInsetsBottomHeight(bottom))
             }
-            RvBar(glass, insets, rvShade(scroll), section(0)) {
+            RvBar(glass, insets, rvShade(scroll)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     RvBackDisc(onClose)
                     Spacer(Modifier.width(RvChrome.controlGap - RvChrome.touchPad))

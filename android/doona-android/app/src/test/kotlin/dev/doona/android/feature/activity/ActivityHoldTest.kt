@@ -21,7 +21,7 @@ class ActivityHoldTest {
     fun `a tick under the cover neither changes nor composes 活動, which catches up when uncovered`() {
         val tick = mutableIntStateOf(0)
         val progress = mutableFloatStateOf(0f)
-        val look = RvPullLook(null, { progress.floatValue }, null)
+        val look = RvPullLook({ progress.floatValue }, null)
         var shown = -1
         var compositions = 0
         compose.setContent {

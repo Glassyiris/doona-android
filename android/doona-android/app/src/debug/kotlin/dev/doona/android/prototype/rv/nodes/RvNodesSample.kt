@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import dev.doona.android.R
@@ -39,14 +38,13 @@ internal fun RvNodePickerSample(
     onPick: (String) -> Unit,
     onDetail: (String) -> Unit,
     onClose: () -> Unit,
-    section: (Int) -> Modifier = { Modifier },
     stretch: () -> Float = { 0f },
     searchPage: Boolean = false,
     title: String = stringResource(R.string.rv_nodes_title),
     banner: RvNotice? = null,
     caption: String = stringResource(R.string.rv_main_node_hint),
     onAdd: () -> Unit = {},
-) = RvNodePicker(nodes, subscriptions, currentId, RvData.nowEpochMs, onPick, onDetail, onClose, section, stretch, searchPage, title, banner, caption, onAdd = onAdd, onAddNode = null)
+) = RvNodePicker(nodes, subscriptions, currentId, RvData.nowEpochMs, onPick, onDetail, onClose, stretch, searchPage, title, banner, caption, onAdd = onAdd, onAddNode = null)
 
 /** The main node's picker on the sample: the subscriptions' end dates as of [RvData]'s now. The page takes it as a parameter. */
 @Composable

@@ -12,7 +12,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.util.fastForEach
 import kotlinx.coroutines.CoroutineScope
@@ -84,7 +83,7 @@ internal fun Modifier.rvDotMap(focus: RvSpot?, color: Color, focusTop: Dp, clear
     val zone = clear?.inflate(RvDots.clearPad.toPx())
     val topFade = RvDots.topFade.toPx()
     val fadeFrom = fadeTop?.toPx()
-    // Split once here, not on each frame of a stretch: the dots kept faint under the hero's text, and the rest.
+    // Split once here, not on each frame: the dots kept faint under the hero's text, and the rest.
     val bands = rows.map { row ->
         val inZone = zone != null && row.y in zone.top..zone.bottom
         val (faint, full) = if (inZone) row.dots.partition { it.x in zone.left..zone.right } else emptyList<Offset>() to row.dots
@@ -94,21 +93,17 @@ internal fun Modifier.rvDotMap(focus: RvSpot?, color: Color, focusTop: Dp, clear
         val art = live.art()
         // Read here, so a turn of colour redraws the map and lays nothing out.
         val ink = live.tint?.invoke() ?: color
-        // P2 stretches the map downward from its top: each band moves down in proportion to its height.
-        val stretch = live.stretch() / size.height
         bands.fastForEach { band ->
             val bottom = ((RvDots.FADE_END - band.y / size.height) / (RvDots.FADE_END - RvDots.FADE_START)).coerceIn(0f, 1f)
             val top = fadeFrom?.let { ((band.y - it) / topFade).coerceIn(0f, 1f) } ?: 1f
             val alpha = RvDots.ALPHA * bottom * top * art
             if (alpha <= 0f) return@fastForEach
-            translate(top = band.y * stretch) {
-                drawPoints(band.full, PointMode.Points, ink.copy(alpha = alpha), RvDots.dot.toPx(), StrokeCap.Round)
-                drawPoints(band.faint, PointMode.Points, ink.copy(alpha = minOf(alpha, RvDots.CLEAR_ALPHA)), RvDots.dot.toPx(), StrokeCap.Round)
-            }
+            drawPoints(band.full, PointMode.Points, ink.copy(alpha = alpha), RvDots.dot.toPx(), StrokeCap.Round)
+            drawPoints(band.faint, PointMode.Points, ink.copy(alpha = minOf(alpha, RvDots.CLEAR_ALPHA)), RvDots.dot.toPx(), StrokeCap.Round)
         }
         if (focus != null) {
             clipRect(top = fadeFrom ?: 0f) {
-                marker(rvMarkerAt(focus, centre, pitch, live).let { it.copy(y = it.y * (1 + stretch)) }, ink, art)
+                marker(rvMarkerAt(focus, centre, pitch, live), ink, art)
             }
         }
     }
@@ -122,9 +117,8 @@ internal fun Modifier.rvDotMap(focus: RvSpot?, color: Color, focusTop: Dp, clear
 internal fun Modifier.rvDotPulse(focus: RvSpot?, color: Color, focusTop: Dp, fadeTop: Dp?, live: RvDotMotion): Modifier = drawBehind {
     val phase = live.pulse()
     if (focus == null || phase <= 0f) return@drawBehind
-    val stretch = live.stretch() / size.height
     val at = rvMarkerAt(focus, Offset(size.width / 2f, focusTop.toPx()), RvDots.pitch.toPx(), live)
-    clipRect(top = fadeTop?.toPx() ?: 0f) { pulse(at.copy(y = at.y * (1 + stretch)), live.tint?.invoke() ?: color, live.art(), phase) }
+    clipRect(top = fadeTop?.toPx() ?: 0f) { pulse(at, live.tint?.invoke() ?: color, live.art(), phase) }
 }
 
 /** A band of the map: its [y], its dots drawn [full], and those kept [faint] under the hero's text. */
@@ -165,21 +159,19 @@ internal fun rvMarkerAt(spot: RvSpot, centre: Offset, pitch: Float, live: RvDotM
 }
 
 /**
- * What moves on the dot map: [art] scales its alpha (a tab's hero fade), [stretch] pulls it that many pixels longer from
- * its top (P2), [pulse] (0 to 1, 0 none) runs a copy of the marker's ring out to the glow's edge while connected,
- * [lat] and [lon] centre the map where a node switch has panned it so far (null: on the focus, or at rest without one),
+ * What moves on the dot map: [art] scales its alpha (a tab's hero fade), [pulse] (0 to 1, 0 none) runs a copy of the
+ * marker's ring out to the glow's edge while connected, [lat] and [lon] centre the map where a node switch has panned it so far (null: on the focus, or at rest without one),
  * and [tint] is its colour so far while it turns to a new one (null: the map's own).
  */
 internal class RvDotMotion(
     val art: () -> Float = { 1f },
-    val stretch: () -> Float = { 0f },
     val pulse: () -> Float = { 0f },
     val lat: (() -> Float)? = null,
     val lon: (() -> Float)? = null,
     val tint: (() -> Color)? = null,
 ) {
     /** The same motion, its colour read from [tint] as it turns. */
-    fun tinted(tint: () -> Color) = RvDotMotion(art, stretch, pulse, lat, lon, tint)
+    fun tinted(tint: () -> Color) = RvDotMotion(art, pulse, lat, lon, tint)
 }
 
 private val RV_STILL = RvDotMotion()

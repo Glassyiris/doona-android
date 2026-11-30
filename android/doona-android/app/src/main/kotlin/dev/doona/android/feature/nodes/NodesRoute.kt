@@ -191,7 +191,6 @@ internal fun NodesPull(
                 onPick = { viewModel.pick(it, apply.network(), motion.close) },
                 onDetail = onDetail,
                 onClose = motion.close,
-                section = motion.section,
                 stretch = motion.stretch,
                 banner = ui.failure?.let { nodesBanner(it, viewModel::retry) },
                 caption = mainCaption(ui),

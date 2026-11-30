@@ -19,7 +19,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
@@ -94,16 +93,13 @@ internal fun RvActivityScreen(
     // tick recomposes those two and skips the rest. It recomposed the whole page each second: 7.5 ms on the phone.
     val ticking = rememberUpdatedState(state)
     val steady = state.steady()
-    // The map stretches with the pull, and what lies under it moves down as far.
-    val pushed = remember(pull) { pull.stretch?.let { stretch -> Modifier.graphicsLayer { translationY = stretch() } } }
-    val motion = remember(pull, pushed, resting) { HeaderMotion(pull.stretch, pushed, resting) }
     val look = remember(hero, nodes, loading) { HeroLook(hero, nodes, loading) }
     val fastest = remember(nodes) { nodes.fastest(FASTEST) }
     CompositionLocalProvider(LocalRvCovered provides resting) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().rvGlassSource(glass).background(Rv.colors.page).verticalScroll(scroll)) {
-                Header(steady, ticking, mode, motion, insets, look, cards.node) { HeroActions(steady, onAction, onConnect, routes, cycleMode) }
-                RvGutter(pushed ?: Modifier, banner) {
+                Header(steady, ticking, mode, resting, insets, look, cards.node) { HeroActions(steady, onAction, onConnect, routes, cycleMode) }
+                RvGutter(Modifier, banner) {
                     // One host: the skeleton only while the cards are still waiting; a failed read, the empty state and
                     // the cards all fade in over it in its place.
                     RvSkeletonCards(loading && subscriptions != null && noSubscription == null, { ActivitySkeleton(mode, steady.node?.name ?: RV_NO_VALUE) }) {
@@ -154,12 +150,6 @@ internal class RvActivityRoutes(
     val subscriptions: () -> Unit,
     val more: () -> Unit,
 )
-
-/**
- * The pull: [stretch] lengthens the map, [pushed] moves the header's text and everything under it down as far, and the
- * map's pulse rests while [resting].
- */
-internal class HeaderMotion(val stretch: (() -> Float)?, val pushed: Modifier?, val resting: () -> Boolean)
 
 /** Whether the hero [swipe]s to the main node, one of [nodes] (H1), and whether it waits for its figures ([loading]). */
 internal class HeroLook(val swipe: RvHeroSwipe, val nodes: List<RvNode>, val loading: Boolean)
