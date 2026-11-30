@@ -253,15 +253,18 @@ internal fun <K : Any> RvKept(pages: List<K>, shown: K, warm: Boolean, onWarm: (
  */
 private fun Placeable.PlacementScope.onStrip(page: Placeable, slot: Int?, at: Float, always: Boolean = false) {
     val off = (slot ?: return) - at
-    if (always || abs(off) < 1f) page.place((off * page.width).roundToInt(), 0)
+    if (always || onScreen(off)) page.place((off * page.width).roundToInt(), 0)
 }
+
+/** Whether a page [off] widths from its place shows: more than a thousandth of it, about a pixel ([RvMotion.REST_WIDTH]). */
+private fun onScreen(off: Float): Boolean = abs(off) < 1f - RvMotion.REST_WIDTH
 
 /**
  * Stands [shown], the page a switch from [from] brings in, on the strip: the pages off screen at [at] leave it, and a
  * page not on it stands one width past the ones on screen, on the side its tab is on from [from]'s in the nav ([order]).
  */
 private fun <K> MutableMap<K, Int>.stand(shown: K, from: K, at: Float, order: (K) -> Int) {
-    keys.retainAll(filterValues { abs(it - at) < 1f }.keys)
+    keys.retainAll(filterValues { onScreen(it - at) }.keys)
     if (shown in this) return
     val near = at.roundToInt()
     this[shown] = if (order(shown) > order(from)) (values.maxOrNull() ?: near) + 1 else (values.minOrNull() ?: near) - 1
