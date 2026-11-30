@@ -1,10 +1,15 @@
 package dev.doona.android.app
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,15 +21,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.Lifecycle
@@ -55,6 +65,10 @@ import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvShared
 import dev.doona.android.designsystem.rv.RvTabSlide
 import dev.doona.android.designsystem.rv.rvNoTouch
+import dev.doona.android.designsystem.rv.rvSheetAway
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -77,7 +91,7 @@ import kotlin.math.roundToInt
  * page back and pops nothing, a committed one pops once: a second back while the popped page still leaves pops
  * nothing, whether that page had been shown or was still coming in, as it is the one back would pop
  * ([RvTabMoves.shown]); a page pushed while it leaves is popped. On a tab root back goes to 活動, which is always
- * underneath, as a tab switch does: sliding, with no preview under the finger. On 活動 back is left to the system,
+ * underneath, as a tab switch does: the roots slide with the gesture ([RvKept]). On 活動 back is left to the system,
  * which leaves the app. A page that handles back itself (the pull-down's picker on 活動) registers after the host, so
  * it closes first; a root kept out of sight hears no back (its lifecycle stops at CREATED).
  *
@@ -105,13 +119,13 @@ internal fun RvNavHost(backStack: MutableList<NavKey>, modifier: Modifier = Modi
     val moves = remember(backStack) { RvTabMoves(backStack.toList()) }
     moves.see(backStack.toList())
     val tab = currentTab(backStack)
-    BackHandler(enabled = backStack.size == 2 && tab != Tab.Activity) { backStack.selectTab(Tab.Activity) }
     // NavDisplay's stack: the tab roots in the nav's order, then the pages over the current tab's root, each knowing its
     // tab. A page with another tab's root key stands with the pages. A switch between roots leaves it as it is. A stack
     // that does not start on 活動 (a page shown alone, as in a test) is all pages.
     val pages = if (backStack.first() == ActivityKey) backStack.drop(if (tab == Tab.Activity) 1 else 2) else backStack.toList()
     val roots = Tab.entries.map { it.key }.filter { it !in pages && routed(it) }
     val shown = { currentTab(backStack) }
+    val backs = { backStack.size == 2 && currentTab(backStack) != Tab.Activity }
     val warm = remember { mutableStateOf(true) }
     CompositionLocalProvider(LocalRvNav provides APP_NAV) {
         SharedTransitionLayout(modifier) {
@@ -121,7 +135,7 @@ internal fun RvNavHost(backStack: MutableList<NavKey>, modifier: Modifier = Modi
             val decorators = remember(saved, models, rv) { listOf(saved, models, rv) }
             NavDisplay(
                 entries = rememberDecoratedNavEntries(roots + pages, decorators) { key -> rvKeyed(key, provider(key), tab) },
-                sceneStrategies = listOf(RvScenes(roots.size, shown, warm)),
+                sceneStrategies = listOf(RvScenes(roots.size, shown, warm, backs) { backStack.selectTab(it) }),
                 sharedTransitionScope = this,
                 onBack = { backStack.popShown(moves) },
                 transitionSpec = { rvSceneMove(motion, rise, push, forward = true) },
@@ -136,10 +150,11 @@ internal fun RvNavHost(backStack: MutableList<NavKey>, modifier: Modifier = Modi
  * NavDisplay's scenes for [RvNavHost]'s entries, the first [roots] of them the tab roots. With no page over them, one
  * scene for all the roots, drawing the [shown] tab's root and keeping the others composed ([RvKept]; warming them once
  * while [warm]); it is the same scene whichever root shows, so NavDisplay moves nothing on a switch (the scene slides
- * its roots), and it leaves back to the host.
+ * its roots). A swipe between the roots goes to [pick], and so does back, to 活動, while [backs].
  * Each page has a scene of its own, as in Navigation 3's single pane.
  */
-private data class RvScenes(val roots: Int, val shown: () -> Tab, val warm: MutableState<Boolean>) : SceneStrategy<NavKey> {
+private data class RvScenes(val roots: Int, val shown: () -> Tab, val warm: MutableState<Boolean>, val backs: () -> Boolean, val pick: (Tab) -> Unit) :
+    SceneStrategy<NavKey> {
     override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>): Scene<NavKey> {
         if (entries.size > roots) {
             val top = entries.last()
@@ -150,10 +165,14 @@ private data class RvScenes(val roots: Int, val shown: () -> Tab, val warm: Muta
         val keys = entries.map { it.contentKey }
         // A scene still leaving after a root became a page may not hold the tab shown now: it draws its first root.
         val root = { entries.firstOrNull { rvKeyOf(it) == shown().key } ?: entries.first() }
+        val tabs = entries.associate { it.contentKey to rvKeyOf(it)?.let(::tabOf) }
         // A root's place in the nav, which the slide between roots goes by.
-        val order = entries.associate { entry -> entry.contentKey to APP_NAV.indexOfFirst { it.id == rvKeyOf(entry)?.let(::tabOf)?.navId } }
+        val order = tabs.mapValues { (_, tab) -> APP_NAV.indexOfFirst { it.id == tab?.navId } }
+        val home = tabs.entries.firstOrNull { it.value == Tab.Activity }?.key
         return RvScene(RV_ROOTS, shown, { rvKeyOf(root()) }, entries, emptyList()) {
-            RvKept(keys, root().contentKey, warm.value, { warm.value = false }, { order[it] ?: -1 }) { key -> entries.first { it.contentKey == key }.Content() }
+            RvKept(keys, root().contentKey, warm.value, { warm.value = false }, { order[it] ?: -1 }, home.takeIf { backs() }, { key -> tabs[key]?.let(pick) }) { key ->
+                entries.first { it.contentKey == key }.Content()
+            }
         }
     }
 }
@@ -189,9 +208,21 @@ private const val HASH = 31
  * nothing. Every page but [shown], on screen or not, takes no touch, has no semantics, and its lifecycle stops at
  * CREATED, which stops what it collects while STARTED (its data, its back handlers) and its ambient motion
  * ([dev.doona.android.designsystem.rv.rvAwake]).
+ *
+ * With [onPick], a horizontal drag the page leaves unused takes the strip ([rvTabSwipe]), and back, while there is a
+ * page to go [back] to, draws it in with the gesture.
  */
 @Composable
-internal fun <K : Any> RvKept(pages: List<K>, shown: K, warm: Boolean, onWarm: () -> Unit, order: (K) -> Int, page: @Composable (K) -> Unit) {
+internal fun <K : Any> RvKept(
+    pages: List<K>,
+    shown: K,
+    warm: Boolean,
+    onWarm: () -> Unit,
+    order: (K) -> Int,
+    back: K? = null,
+    onPick: ((K) -> Unit)? = null,
+    page: @Composable (K) -> Unit,
+) {
     val motion = Rv.motion
     val kept = remember { mutableStateListOf(shown) }
     if (shown !in kept) SideEffect { kept += shown }
@@ -206,13 +237,10 @@ internal fun <K : Any> RvKept(pages: List<K>, shown: K, warm: Boolean, onWarm: (
     }
     LaunchedEffect(shown) {
         val to = slots[shown] ?: return@LaunchedEffect
-        RvFrames.begin(TAB_SLIDE)
-        try {
-            at.animateTo(to.toFloat(), motion.settle(RvMotion.TAB_MS, RvMotion.REST_WIDTH))
-        } finally {
-            RvFrames.end(TAB_SLIDE)
-        }
+        at.slide(to, motion.settle(RvMotion.TAB_MS, RvMotion.REST_WIDTH), at.velocity)
     }
+    val now by rememberUpdatedState(shown)
+    val swipe = if (onPick == null) Modifier else Modifier.rvTabSwipe(shown, at, slots, order, { slots.flank(now, it, pages, kept, order) }, back, onPick)
     LaunchedEffect(warm) {
         if (!warm) return@LaunchedEffect
         pages.forEach {
@@ -223,9 +251,8 @@ internal fun <K : Any> RvKept(pages: List<K>, shown: K, warm: Boolean, onWarm: (
         }
         onWarm()
     }
-    val now by rememberUpdatedState(shown)
     val pill = { slots.pillAt(at.value, order, now) }
-    Layout({
+    Layout(content = {
         drawn.forEach { k ->
             key(k) {
                 val seen = k == shown
@@ -236,7 +263,7 @@ internal fun <K : Any> RvKept(pages: List<K>, shown: K, warm: Boolean, onWarm: (
                 }
             }
         }
-    }) { measurables, constraints ->
+    }, modifier = swipe) { measurables, constraints ->
         val placeables = measurables.map { it.measure(constraints) }
         val front = placeables[drawn.indexOf(shown)]
         layout(front.width, front.height) {
@@ -246,6 +273,109 @@ internal fun <K : Any> RvKept(pages: List<K>, shown: K, warm: Boolean, onWarm: (
             onStrip(front, slots[shown], at.value, always = true)
         }
     }
+}
+
+/**
+ * The strip of [RvKept] under the finger, the [shown] page's slot its place: a horizontal drag past the touch slop that
+ * nothing in the page took first (a pager, a map, a row that scrolls, a slider take theirs) moves it 1:1, between the
+ * pages on either side that [flank] stands, and no further. Let go, it goes to the next page as a sheet's drag decides
+ * ([rvSheetAway]: a fling, or a third of the width unless flung back), with a tick, or springs back; on the tab
+ * switch's spring either way, from the finger's speed. Back, while there is a page to go [back] to, slides it in with
+ * the gesture; a cancelled gesture springs back. A switch goes to [onPick], which makes the page shown.
+ */
+@Composable
+private fun <K : Any> Modifier.rvTabSwipe(
+    shown: K,
+    at: Animatable<Float, AnimationVector1D>,
+    slots: MutableMap<K, Int>,
+    order: (K) -> Int,
+    flank: (Float) -> Unit,
+    back: K?,
+    onPick: (K) -> Unit,
+): Modifier {
+    val motion = Rv.motion
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val fling = with(LocalDensity.current) { RvMotion.sheetFling.toPx() }
+    var width by remember { mutableFloatStateOf(0f) }
+    val now by rememberUpdatedState(shown)
+    val spring = motion.settle(RvMotion.TAB_MS, RvMotion.REST_WIDTH)
+    val springBack = { speed: Float -> slots[now]?.let { scope.launch { at.slide(it, spring, speed) } } }
+    PredictiveBackHandler(enabled = back != null && back != shown) { events ->
+        val to = back ?: now
+        slots.stand(to, now, at.value, order)
+        val from = at.value
+        val goal = slots[to]?.toFloat() ?: from
+        try {
+            events.collect { event -> at.snapTo(lerp(from, goal, event.progress)) }
+        } catch (e: CancellationException) {
+            springBack(0f)
+            throw e
+        }
+        onPick(to)
+    }
+    val drag = rememberDraggableState { dx -> if (width > 0f) scope.launch(start = CoroutineStart.UNDISPATCHED) { at.snapTo((at.value - dx / width).coerceIn(slots.span())) } }
+    return onSizeChanged { width = it.width.toFloat() }.draggable(
+        drag,
+        Orientation.Horizontal,
+        onDragStarted = {
+            RvFrames.begin(TAB_SWIPE)
+            flank(at.value)
+            at.stop()
+        },
+        onDragStopped = { velocity ->
+            RvFrames.end(TAB_SWIPE)
+            val from = slots[now] ?: return@draggable
+            val step = stepOf((at.value - from) * width, width, -velocity, fling)
+            val to = slots.entries.firstOrNull { it.value == from + step }?.key
+            val speed = -velocity / width.coerceAtLeast(1f)
+            if (to == null || to == now) {
+                springBack(speed)
+            } else {
+                // The switch's own slide takes over from this one at the speed it has, as on a tap while the strip moves.
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { at.animateTo((from + step).toFloat(), spring, speed) }
+                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onPick(to)
+            }
+        },
+    )
+}
+
+/**
+ * Where a strip let go [moved] px past its place, [width] px wide, at [speed] px a second (both toward the next slot
+ * positive) goes, as a sheet's drag decides ([rvSheetAway]): to the next slot (1), the one before (-1), or back (0).
+ */
+private fun stepOf(moved: Float, width: Float, speed: Float, fling: Float): Int = when {
+    rvSheetAway(moved, width, speed, fling) -> 1
+    rvSheetAway(-moved, width, -speed, fling) -> -1
+    else -> 0
+}
+
+/** Springs the strip to [slot] from [speed] slots a second, timed as the tab switch's slide. */
+private suspend fun Animatable<Float, AnimationVector1D>.slide(slot: Int, spring: AnimationSpec<Float>, speed: Float) {
+    RvFrames.begin(TAB_SLIDE)
+    try {
+        animateTo(slot.toFloat(), spring, speed)
+    } finally {
+        RvFrames.end(TAB_SLIDE)
+    }
+}
+
+/** The slots the strip may stand at: from the first page on it to the last. */
+private fun <K> Map<K, Int>.span(): ClosedFloatingPointRange<Float> = (values.minOrNull() ?: 0).toFloat()..(values.maxOrNull() ?: 0).toFloat()
+
+/**
+ * Stands the pages next to [shown] in the nav ([order]) beside the pages on screen at [at], for a drag to bring in, and
+ * composes them now if they are not yet ([kept]).
+ */
+private fun <K> MutableMap<K, Int>.flank(shown: K, at: Float, pages: List<K>, kept: MutableList<K>, order: (K) -> Int) {
+    val nav = pages.sortedBy(order)
+    val i = nav.indexOf(shown)
+    keys.retainAll(filter { (k, slot) -> k == shown || onScreen(slot - at) }.keys)
+    val near = at.roundToInt()
+    nav.getOrNull(i - 1)?.let { if (it !in this) this[it] = (values.minOrNull() ?: near) - 1 }
+    nav.getOrNull(i + 1)?.let { if (it !in this) this[it] = (values.maxOrNull() ?: near) + 1 }
+    listOfNotNull(nav.getOrNull(i - 1), nav.getOrNull(i + 1)).forEach { if (it !in kept) kept += it }
 }
 
 /**
@@ -283,6 +413,7 @@ private fun <K> Map<K, Int>.pillAt(at: Float, order: (K) -> Int, shown: K): Floa
 }
 
 private const val TAB_SLIDE = "tab-slide"
+private const val TAB_SWIPE = "tab-swipe"
 
 /**
  * Navigation 3's ViewModel decorator ([androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator]),
