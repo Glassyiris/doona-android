@@ -1,18 +1,13 @@
 package dev.doona.android.report
 
 import dev.doona.android.data.settings.LogLevelController
-import dev.doona.android.engine.CrashFile
-import dev.doona.android.engine.Engine
-import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.LogLevel
 import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.honk.HonkFixtures
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -42,7 +37,6 @@ class ReportExportTest : ExportFixture() {
     fun `the export holds no URL, address or host`() = runTest {
         val engine = fixtureEngine()
         val crash = appCrash(1_795_300_150_000)
-        engine.crashes = listOf(CrashFile(crash, crashDir.resolve(crash).length()))
         AppEvents.record(AppEventLevel.Info, "updateSubscription: ok after 1840 ms", 1_795_300_190_000)
         AppEvents.record(AppEventLevel.Warn, "command=start phase=complete outcome=failed code=StartFailed elapsedMs=412", 1_795_300_191_000)
 
@@ -66,7 +60,7 @@ class ReportExportTest : ExportFixture() {
         assertEquals("running", report["settings"]!!.jsonObject["runtime"]!!.jsonObject["state"]!!.jsonPrimitive.content)
         assertEquals(2, report["events"]!!.jsonArray.size)
         assertEquals("Pixel 9", report["device"]!!.jsonObject["model"]!!.jsonPrimitive.content)
-        assertTrue(report["diagnostics"] is JsonObject)
+        assertFalse("the old core's diagnostics", "diagnostics" in report)
     }
 
     @Test
@@ -113,14 +107,12 @@ class ReportExportTest : ExportFixture() {
     }
 
     @Test
-    fun `a written report contains Debug diagnostics before the capture ends`() = runTest {
+    fun `the capture ends once the report is written`() = runTest {
         val engine = fixtureEngine()
         val logLevels = LogLevelController({ engine.setLogLevel(LogLevel.valueOf(it.name)) }, backgroundScope) { testScheduler.currentTime }
         logLevels.set(RvLogLevel.Debug).getOrThrow()
 
-        val report = entries(export(engine, logLevels = logLevels).build()!!.file).getValue(ReportExport.REPORT_ENTRY)
-        val diagnostics = Json.parseToJsonElement(report).jsonObject.getValue("diagnostics").jsonObject
-        assertEquals("debug", diagnostics.getValue("level").jsonPrimitive.content)
+        assertTrue(ReportExport.REPORT_ENTRY in entries(export(engine, logLevels = logLevels).build()!!.file))
         runCurrent()
         assertEquals(RvLogLevel.Info, logLevels.level.value)
         assertEquals(LogLevel.Info, engine.diagnostics().getOrThrow().level)
@@ -142,7 +134,7 @@ class ReportExportTest : ExportFixture() {
         assertTrue(file.length() <= 64 * 1024)
         val expected = (170 until 220).map { "$BREADCRUMB${at + it} Info $text elapsedMs=$it" }
         assertEquals(expected, file.readLines().filter { it.startsWith(BREADCRUMB) })
-        val report = export(Recording(fixtureEngine(), coreUp = false)).build()!!
+        val report = export(fixtureEngine()).build()!!
         assertEquals(file.readText(), entries(report.file).getValue("crash/$crash"))
     }
 
@@ -170,26 +162,6 @@ class ReportExportTest : ExportFixture() {
         runCurrent()
         assertEquals(LogLevel.Info, engine.diagnostics().getOrThrow().level)
         assertTrue(zip.isFile)
-    }
-
-    @Test
-    fun `export checks the elapsed deadline before the diagnostics have returned`() = runTest {
-        var elapsed = 0L
-        val fake = fixtureEngine()
-        val levels = LogLevelController({ fake.setLogLevel(LogLevel.valueOf(it.name)) }, backgroundScope) { elapsed }
-        val diagnosticsAllowed = CompletableDeferred<Unit>()
-        val engine = object : Engine by fake {
-            override suspend fun diagnostics(level: LogLevel?) = fake.diagnostics(level).also { diagnosticsAllowed.await() }
-        }
-        levels.set(RvLogLevel.Debug).getOrThrow()
-        runCurrent()
-        elapsed += 3_600_000
-
-        val building = async { export(engine, logLevels = levels).build() }
-        runCurrent()
-        assertEquals(LogLevel.Info, fake.diagnostics().getOrThrow().level)
-        diagnosticsAllowed.complete(Unit)
-        assertTrue(building.await()!!.file.isFile)
     }
 
     @Test
@@ -223,59 +195,54 @@ class ReportExportTest : ExportFixture() {
     }
 
     @Test
-    fun `a pick in the share sheet clears only the crash files the zip holds, once`() = runTest {
-        val fake = fixtureEngine()
+    fun `a pick in the share sheet clears only the crash files the zip holds`() = runTest {
         val listed = listOf(appCrash(1_795_300_150_000), appCrash(1_795_300_151_000))
-        fake.crashes = listed.map { CrashFile(it, crashDir.resolve(it).length()) }
-        val engine = Recording(fake)
-        val export = export(engine)
+        val export = export(fixtureEngine())
         val ready = export.build()!!
-        // A crash written after the core's listing is neither exported nor cleared.
+        // A crash written after the listing is neither exported nor cleared.
         val later = appCrash(1_795_300_152_000)
         assertEquals(listed.map { "crash/$it" }.toSet(), entries(ready.file).keys - ReportExport.REPORT_ENTRY)
-        assertTrue(engine.cleared.isEmpty())
+        assertEquals(ExportedCrashes(listed, 1_795_300_151_000), ready.crashes)
 
         // The sheet's return comes before its pick, or after: the order is the system's.
         export.deleteAfterGrace(ready)
         runCurrent()
-        assertTrue("the return alone clears nothing", engine.cleared.isEmpty())
+        assertTrue("the return alone clears nothing", listed.all { crashDir.resolve(it).exists() })
         export.picked(ready.token)
         export.picked(ready.token)
         advanceUntilIdle()
-        assertEquals(listOf(listed to 1_795_300_151_000L), engine.cleared)
-        assertTrue(crashDir.resolve(later).exists())
+        assertEquals(listOf(later), CrashFiles(crashDir).list().map { it.name })
+        assertEquals("the mark holds every number named", "1795300152000", mark.readText())
+        assertTrue(tokens.pending().isEmpty())
+    }
+
+    @Test
+    fun `with the old core gone the export lists the crash files and clears them itself`() = runTest {
+        val crash = appCrash(1_795_300_150_000)
+        val export = export(fixtureEngine())
+        val ready = export.build()!!
+        assertEquals(ExportedCrashes(listOf(crash), 1_795_300_150_000), ready.crashes)
+        val zip = entries(ready.file)
+        assertTrue("crash/$crash" in zip)
+        assertFalse("diagnostics" in Json.parseToJsonElement(zip.getValue(ReportExport.REPORT_ENTRY)).jsonObject)
+        export.picked(ready.token)
+        export.deleteAfterGrace(ready)
+        advanceUntilIdle()
+        assertFalse(crashDir.resolve(crash).exists())
+        assertEquals("1795300150000", mark.readText())
     }
 
     @Test
     fun `a share sheet that did not open clears nothing`() = runTest {
         val fake = fixtureEngine()
         val crash = appCrash(1_795_300_150_000)
-        fake.crashes = listOf(CrashFile(crash, 1))
-        val engine = Recording(fake)
-        val export = export(engine)
+        val export = export(fake)
         val ready = export.build()!!
         export.notOpened(ready)
         advanceUntilIdle()
         export.picked(ready.token)
         advanceUntilIdle()
-        assertTrue(engine.cleared.isEmpty())
-    }
-
-    @Test
-    fun `without the core the report goes out with the app's own listing, and nothing is cleared`() = runTest {
-        val engine = Recording(fixtureEngine(), coreUp = false)
-        val crash = appCrash(1_795_300_150_000)
-        val export = export(engine)
-        val ready = export.build()!!
-        assertNull(ready.crashes)
-        val zip = entries(ready.file)
-        assertTrue("crash/$crash" in zip)
-        val diagnostics = Json.parseToJsonElement(zip.getValue(ReportExport.REPORT_ENTRY)).jsonObject["diagnostics"]!!.jsonObject
-        assertEquals("Internal", diagnostics["error"]!!.jsonPrimitive.content)
-        export.picked(ready.token)
-        export.deleteAfterGrace(ready)
-        advanceUntilIdle()
-        assertTrue(engine.cleared.isEmpty())
+        assertTrue(crashDir.resolve(crash).exists())
     }
 
     @Test
@@ -295,12 +262,10 @@ class ReportExportTest : ExportFixture() {
     fun `a share sheet closed without a pick clears nothing`() = runTest {
         val fake = fixtureEngine()
         val crash = appCrash(1_795_300_150_000)
-        fake.crashes = listOf(CrashFile(crash, 1))
-        val engine = Recording(fake)
-        val export = export(engine)
+        val export = export(fake)
         export.deleteAfterGrace(export.build()!!)
         advanceUntilIdle()
-        assertTrue(engine.cleared.isEmpty())
+        assertTrue(crashDir.resolve(crash).exists())
     }
 
     @Test
@@ -352,33 +317,27 @@ class ReportExportTest : ExportFixture() {
     fun `a late pick in an earlier sheet clears only that export's crash files`() = runTest {
         val fake = fixtureEngine()
         val first = appCrash(1_795_300_150_000)
-        fake.crashes = listOf(CrashFile(first, 1))
-        val engine = Recording(fake)
-        val export = export(engine)
+        val export = export(fake)
         val firstExport = export.build()!!
         export.deleteAfterGrace(firstExport)
         // A crash after the first export: only the second holds it.
         val second = appCrash(1_795_300_160_000)
-        fake.crashes = listOf(CrashFile(first, 1), CrashFile(second, 1))
         export.build()!!
         export.picked(firstExport.token)
         advanceUntilIdle()
-        assertEquals(listOf(listOf(first) to 1_795_300_150_000L), engine.cleared)
+        assertEquals(listOf(second), CrashFiles(crashDir).list().map { it.name })
     }
 
     @Test
     fun `a pick reaches an export the process made before it ended`() = runTest {
         val fake = fixtureEngine()
         val crash = appCrash(1_795_300_150_000)
-        fake.crashes = listOf(CrashFile(crash, 1))
-        val engine = Recording(fake)
-        val before = export(engine)
-        val ready = before.build()!!
+        val ready = export(fake).build()!!
         // The process ends with the sheet open; the pick starts a new one.
-        val after = export(engine)
+        val after = export(fake)
         after.picked(ready.token)
         advanceUntilIdle()
-        assertEquals(listOf(listOf(crash) to 1_795_300_150_000L), engine.cleared)
+        assertFalse(crashDir.resolve(crash).exists())
     }
 
     @Test
@@ -395,37 +354,34 @@ class ReportExportTest : ExportFixture() {
         tmp.root.resolve("report-exports.json").resolve("kept").apply { parentFile!!.mkdirs() }.writeText("x")
         val fake = fixtureEngine()
         val crash = appCrash(1_795_300_150_000)
-        fake.crashes = listOf(CrashFile(crash, 1))
-        assertNull(export(Recording(fake)).build())
+        assertNull(export(fake).build())
         assertTrue(outDir.list().orEmpty().none { it.endsWith(".zip") })
     }
 
     @Test
-    fun `a clear that failed is sent again at the next start, and its export is forgotten only once one succeeds`() = runTest {
-        val fake = fixtureEngine()
+    fun `a clear that failed is tried again at the next start, and its export is forgotten only once one succeeds`() = runTest {
         val crash = appCrash(1_795_300_150_000)
-        fake.crashes = listOf(CrashFile(crash, 1))
-        val engine = Recording(fake, failures = 1)
-        val export = export(engine)
-        export.picked(export.build()!!.token)
+        val export = export(fixtureEngine())
+        val ready = export.build()!!
+        // A mark that cannot be read fails the clear: saved over, a cleared name could come back.
+        mark.writeText("x")
+        export.picked(ready.token)
         advanceUntilIdle()
-        assertEquals(1, engine.cleared.size)
-        export(engine).sweep()
+        assertTrue(crashDir.resolve(crash).exists())
+        assertEquals(1, tokens.pending().size)
+        assertTrue(mark.delete())
+        export(fixtureEngine()).sweep()
         advanceUntilIdle()
-        assertEquals(List(2) { listOf(crash) to 1_795_300_150_000L }, engine.cleared)
-        export(engine).sweep()
-        advanceUntilIdle()
-        assertEquals("sent again after it succeeded", 2, engine.cleared.size)
+        assertFalse(crashDir.resolve(crash).exists())
+        assertTrue("kept after it succeeded", tokens.pending().isEmpty())
     }
 
     @Test
     fun `a tokens file that cannot be read fails the export rather than losing the clears it holds`() = runTest {
-        val fake = fixtureEngine()
         val crash = appCrash(1_795_300_150_000)
-        fake.crashes = listOf(CrashFile(crash, 1))
-        val engine = Recording(fake, failures = 1)
-        val export = export(engine)
+        val export = export(fixtureEngine())
         val ready = export.build()!!
+        mark.writeText("x")
         export.picked(ready.token)
         export.deleteAfterGrace(ready)
         advanceUntilIdle()
@@ -436,57 +392,48 @@ class ReportExportTest : ExportFixture() {
         } finally {
             saved.setReadable(true)
         }
-        export(engine).sweep()
+        assertTrue(mark.delete())
+        export(fixtureEngine()).sweep()
         advanceUntilIdle()
-        assertEquals(List(2) { listOf(crash) to 1_795_300_150_000L }, engine.cleared)
+        assertFalse(crashDir.resolve(crash).exists())
     }
 
     @Test
-    fun `a process that ends during the clear leaves it to the next start`() = runTest {
-        val fake = fixtureEngine()
+    fun `a process that ends before its clear leaves it to the next start`() = runTest {
         val crash = appCrash(1_795_300_150_000)
-        fake.crashes = listOf(CrashFile(crash, 1))
-        val dying = Recording(fake, hangs = true)
-        val process = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
-        val before = export(dying, scope = process)
-        before.picked(before.build()!!.token)
+        val ready = export(fixtureEngine()).build()!!
+        // The pick is noted, as picked notes it first; then the process ends.
+        assertEquals(listOf(crash), tokens.picked(ready.token)!!.names)
+        export(fixtureEngine()).sweep()
         advanceUntilIdle()
-        assertEquals(1, dying.cleared.size)
-        process.cancel()
-        val engine = Recording(fake)
-        export(engine).sweep()
-        advanceUntilIdle()
-        assertEquals(listOf(listOf(crash) to 1_795_300_150_000L), engine.cleared)
+        assertFalse(crashDir.resolve(crash).exists())
     }
 
     @Test
     fun `a pick in the first of nine sheets still clears that export's crash files`() = runTest {
         val fake = fixtureEngine()
         val crash = appCrash(1_795_300_150_000)
-        fake.crashes = listOf(CrashFile(crash, 1))
-        val engine = Recording(fake)
-        val export = export(engine)
+        val export = export(fake)
         val tokens = (1..9).map {
             export.build()!!.also(export::deleteAfterGrace).token
         }
         export.picked(tokens.first())
         advanceUntilIdle()
-        assertEquals(listOf(listOf(crash) to 1_795_300_150_000L), engine.cleared)
+        assertFalse(crashDir.resolve(crash).exists())
     }
 
     @Test
-    fun `an empty file the core lists is neither exported nor cleared`() = runTest {
+    fun `an empty file is neither exported nor named in the clear`() = runTest {
         val fake = fixtureEngine()
         val crash = appCrash(1_795_300_150_000)
         crashDir.resolve("1795300140000.txt").writeText("")
-        fake.crashes = listOf(CrashFile("1795300140000.txt", 0), CrashFile(crash, 1))
-        val engine = Recording(fake)
-        val export = export(engine)
+        val export = export(fake)
         val ready = export.build()!!
         assertEquals(setOf("crash/$crash"), entries(ready.file).keys - ReportExport.REPORT_ENTRY)
+        assertEquals(listOf(crash), ready.crashes!!.names)
         export.picked(ready.token)
         advanceUntilIdle()
-        assertEquals(listOf(listOf(crash) to 1_795_300_150_000L), engine.cleared)
+        assertFalse(crashDir.resolve(crash).exists())
     }
 
     @Test
@@ -506,21 +453,17 @@ class ReportExportTest : ExportFixture() {
                 "cause: dev.doona.customer.example.Leak\n",
         )
         val current = appCrash(1_795_300_160_000)
-        val fake = fixtureEngine()
-        fake.crashes = listOf(CrashFile(core, 1), CrashFile(placeholder, 0), CrashFile(old, 1), CrashFile(current, 1))
-        val engine = Recording(fake)
-        val export = export(engine)
+        val export = export(fixtureEngine())
         val ready = export.build()!!
         val zip = entries(ready.file)
         assertEquals(setOf(ReportExport.REPORT_ENTRY, "crash/$core", "crash/$current"), zip.keys)
         assertEquals(coreText, zip.getValue("crash/$core"))
         val report = Json.parseToJsonElement(zip.getValue(ReportExport.REPORT_ENTRY)).jsonObject
         assertEquals(listOf(core, current), report["crashes"]!!.jsonArray.map { it.jsonPrimitive.content })
-        val listed = report["diagnostics"]!!.jsonObject["crashes"]!!.jsonArray
-        assertEquals(listOf(core, current), listed.map { it.jsonObject["name"]!!.jsonPrimitive.content })
+        assertEquals(ExportedCrashes(listOf(core, current), 1_795_300_160_000), ready.crashes)
         export.picked(ready.token)
         advanceUntilIdle()
-        assertEquals(listOf(listOf(core, current) to 1_795_300_160_000L), engine.cleared)
+        assertEquals(listOf(old), CrashFiles(crashDir).list().map { it.name })
     }
 
     @Test
@@ -539,18 +482,17 @@ class ReportExportTest : ExportFixture() {
                 "cause: dev.doona.customer.example.Leak\nmessage: GET https://sub.example.net/?token=tk_5ecret\n",
         )
         val fake = fixtureEngine()
-        fake.crashes = listOf(CrashFile(name, 1))
         val export = export(fake)
         val text = entries(export.build()!!.file).getValue("crash/$name")
         assertEquals(kept + "  at $REDACTED\n  at $REDACTED\n", text)
     }
 
     @Test
-    fun `without the core the app trims what earlier versions left to the newest five before it lists them`() = runTest {
+    fun `the app trims what earlier versions left to the newest five before it lists them`() = runTest {
         crashDir.mkdirs()
         val text = crashText("java.lang.IllegalStateException", emptyList(), true, "0.1 debug arm64-v8a-android", 1_795_300_150_000)
         val names = (1..6).map { n -> "179530015000$n.txt".also { crashDir.resolve(it).writeText(text) } }
-        val export = export(Recording(fixtureEngine(), coreUp = false))
+        val export = export(fixtureEngine())
         val zip = entries(export.build()!!.file)
         assertEquals(names.drop(1).map { "crash/$it" }.toSet(), zip.keys - ReportExport.REPORT_ENTRY)
         assertFalse(crashDir.resolve(names.first()).exists())

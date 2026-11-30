@@ -3,9 +3,8 @@ package dev.doona.android.report
 import android.os.Process
 import dev.doona.android.data.settings.LogLevelController
 import dev.doona.android.engine.AppPolicy
+import dev.doona.android.engine.CoreDiagnostics
 import dev.doona.android.engine.Engine
-import dev.doona.android.engine.EngineException
-import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.Group
 import dev.doona.android.engine.GroupKind
 import dev.doona.android.engine.LogLevel
@@ -20,7 +19,6 @@ import dev.doona.android.honk.NativeApi
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import org.junit.Before
@@ -38,6 +36,9 @@ abstract class ExportFixture {
 
     protected val crashDir: File get() = tmp.root.resolve("crash")
     protected val outDir: File get() = tmp.root.resolve("reports")
+
+    /** The mark a clear saves; one that cannot be read fails the clear. */
+    protected val mark: File get() = crashDir.resolve(".core.mark")
 
     /** The exports a sheet may call back for, in a file that outlives an export object, as it outlives a process. */
     protected val tokensFile: File get() = tmp.root.resolve("report-exports.json")
@@ -66,7 +67,7 @@ abstract class ExportFixture {
     ): ReportExport {
         val files = CrashFiles(crashDir)
         val dispatcher = StandardTestDispatcher(testScheduler)
-        return ReportExport(engine, honk, files, CrashOffer(files, tmp.root.resolve("seen")), { outDir }, tokens, { app }, scope, dispatcher, logLevels, flowEvents, ownAddresses) { now }
+        return ReportExport(WithoutCore(engine), honk, files, CrashOffer(files, tmp.root.resolve("seen")), { outDir }, tokens, { app }, scope, dispatcher, logLevels, flowEvents, ownAddresses) { now }
     }
 
     /** Every entry of the zip, by name. */
@@ -84,25 +85,9 @@ abstract class ExportFixture {
 
 internal fun testFlowEvents(io: CoroutineDispatcher): FlowEvents = FlowEvents(ReportHonk.down(), io, { _, _, _ -> Process.INVALID_UID }, { null })
 
-/** Records the clears it is sent; the first [failures] fail, and with [hangs] none returns, as in a process that ends. */
-internal class Recording(
-    private val fake: FakeEngine,
-    private val coreUp: Boolean = true,
-    private var failures: Int = 0,
-    private val hangs: Boolean = false,
-) : Engine by fake {
-    val cleared = mutableListOf<Pair<List<String>, Long>>()
+/** The engine as the export sees it now that the old core is going: its diagnostics and its crash clear fail the test. */
+internal class WithoutCore(engine: Engine) : Engine by engine {
+    override suspend fun diagnostics(level: LogLevel?): Result<CoreDiagnostics> = throw AssertionError("the export read the core's diagnostics")
 
-    override suspend fun diagnostics(level: LogLevel?) =
-        if (coreUp) fake.diagnostics(level) else Result.failure(EngineException(ErrorCode.Internal))
-
-    override suspend fun clearCrashes(names: List<String>, mark: Long): Result<Unit> {
-        cleared += names to mark
-        if (hangs) awaitCancellation()
-        if (failures > 0) {
-            failures--
-            return Result.failure(EngineException(ErrorCode.Internal))
-        }
-        return fake.clearCrashes(names, mark)
-    }
+    override suspend fun clearCrashes(names: List<String>, mark: Long): Result<Unit> = throw AssertionError("the export cleared through the core")
 }
