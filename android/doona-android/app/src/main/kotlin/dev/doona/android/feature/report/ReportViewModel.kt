@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import dev.doona.android.engine.Engine
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.ProviderKind
@@ -27,14 +26,18 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 /**
- * What the report page reads besides the engine: the app's version and the phone, as the preview names them, and how
- * many events the app's log holds. The app gives its own; a test gives fixed ones.
+ * What the report page reads besides honk: the app's version and the phone, as the preview names them, how many events
+ * the app's log holds and how many crash files the app's crash directory holds. The app gives its own; a test gives
+ * fixed ones.
  */
 internal interface ReportFacts {
     val app: String
     val device: String
 
     suspend fun events(): Int
+
+    /** Disk work: the caller runs it off the main thread. */
+    fun crashes(): Int
 }
 
 /**
@@ -45,7 +48,6 @@ internal interface ReportFacts {
  * written again rather than shared ([share]).
  */
 internal class ReportViewModel(
-    private val engine: Engine,
     private val api: NativeApi,
     private val reports: ReportExporter,
     private val facts: ReportFacts,
@@ -60,7 +62,7 @@ internal class ReportViewModel(
     val uiState: StateFlow<ReportUiState> = state.asStateFlow()
 
     init {
-        viewModelScope.launch { state.update { it.copy(preview = reportPreview(engine, api, facts, io)) } }
+        viewModelScope.launch { state.update { it.copy(preview = reportPreview(api, facts, io)) } }
         build()
     }
 
@@ -132,8 +134,8 @@ internal class ReportViewModel(
     }
 
     companion object {
-        fun factory(engine: Engine, api: NativeApi, reports: ReportExporter, facts: ReportFacts): ViewModelProvider.Factory = viewModelFactory {
-            initializer { ReportViewModel(engine, api, reports, facts) }
+        fun factory(api: NativeApi, reports: ReportExporter, facts: ReportFacts): ViewModelProvider.Factory = viewModelFactory {
+            initializer { ReportViewModel(api, reports, facts) }
         }
     }
 }
@@ -162,27 +164,24 @@ internal fun RvRedaction.options() = RedactionOptions(
 private fun emptyPreview(facts: ReportFacts) = RvReportPreview(facts.app, facts.device, nodes = null, subscriptions = null, rules = null, events = null, crashes = null)
 
 /**
- * The preview of what a report holds, from honk ([api]: its nodes, subscriptions and rules), the core's crash listing
- * and the app's log as they stand ([rvReportPreview]). A ready report supplies its own log counts.
+ * The preview of what a report holds, from honk ([api]: its nodes, subscriptions and rules), the app's crash files and
+ * its log as they stand. A count stays unknown when its source cannot be read; a ready report supplies its own log
+ * counts.
  */
-internal suspend fun reportPreview(engine: Engine, api: NativeApi, facts: ReportFacts, io: CoroutineDispatcher): RvReportPreview {
+internal suspend fun reportPreview(api: NativeApi, facts: ReportFacts, io: CoroutineDispatcher): RvReportPreview {
     val catalog = NativeCatalog(api)
-    val (nodes, subscriptions, rules) = withContext(io) {
-        Triple(
-            runCatching { catalog.nodes().size }.getOrNull(),
-            runCatching { catalog.providers().count { it.kind == ProviderKind.Subscription } }.getOrNull(),
-            runCatching { api.read("GET", "/api/v1/rules", HonkRuleCount.serializer()).rules.size }.getOrNull(),
+    val events = readEvents(facts)
+    return withContext(io) {
+        RvReportPreview(
+            app = facts.app,
+            device = facts.device,
+            nodes = runCatching { catalog.nodes().size }.getOrNull(),
+            subscriptions = runCatching { catalog.providers().count { it.kind == ProviderKind.Subscription } }.getOrNull(),
+            rules = runCatching { api.read("GET", "/api/v1/rules", HonkRuleCount.serializer()).rules.size }.getOrNull(),
+            events = events,
+            crashes = runCatching { facts.crashes() }.getOrNull(),
         )
     }
-    return rvReportPreview(
-        app = facts.app,
-        device = facts.device,
-        nodes = nodes,
-        subscriptions = subscriptions,
-        rules = rules,
-        events = readEvents(facts),
-        diagnostics = engine.diagnostics().getOrNull(),
-    )
 }
 
 /** honk's `GET /rules`, only to count its rows. */

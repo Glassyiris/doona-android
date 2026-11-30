@@ -253,8 +253,9 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<N
     entry<GeoIntervalKey> { key -> GeoIntervalRoute(rememberNativeSettings(), onBack = { backStack.pop(key) }) }
     entry<ReportKey> { key ->
         val context = LocalContext.current
-        val facts = remember(context) { AppReportFacts(context.applicationContext) }
-        ReportRoute(engine, container().reportExporter, facts, onBack = { backStack.pop(key) })
+        val container = container()
+        val facts = remember(context, container) { AppReportFacts(context.applicationContext, container.crashFiles) }
+        ReportRoute(container.reportExporter, facts, onBack = { backStack.pop(key) })
     }
     entry<AboutKey> { key ->
         val system = rememberSettingsSystem()
