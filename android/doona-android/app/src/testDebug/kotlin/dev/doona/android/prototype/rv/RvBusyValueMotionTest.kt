@@ -12,18 +12,14 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.designsystem.rv.RvCard
@@ -34,7 +30,6 @@ import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.feature.stats.RvDayTile
 import dev.doona.android.feature.stats.RvDayTileCard
-import dev.doona.android.testing.drawFully
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,14 +69,14 @@ class RvBusyValueMotionTest : MotionDurationScale {
         show()
         compose.mainClock.autoAdvance = false
         val clock = compose.mainClock
-        val frames = mutableListOf("rest" to capture())
+        val frames = mutableListOf("rest" to compose.rvCapture())
         busy = true
         total = AFTER
         Snapshot.sendApplyNotifications()
         val start = clock.currentTime
         AT.forEach { at ->
             clock.advanceTimeBy(start + at - clock.currentTime)
-            frames += "+${clock.currentTime - start} ms" to capture()
+            frames += "+${clock.currentTime - start} ms" to compose.rvCapture()
         }
         val bottom = compose.onNodeWithTag(PARTS).fetchSemanticsNode().boundsInRoot.bottom.toInt() + PAD
         rvStrip(frames, bottom, dark = false).captureRoboImage("$SHOTS/proto-rv-busy-value-frames-light.png")
@@ -106,15 +101,15 @@ class RvBusyValueMotionTest : MotionDurationScale {
     fun theSameFigureStaysAndANewOneIsReadAlone() {
         show()
         compose.mainClock.autoAdvance = false
-        val rest = capture()
+        val rest = compose.rvCapture()
         total = String(BEFORE.toCharArray())
         Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeBy(RvMotion.FADE_MS / 2L)
-        assertTrue("the same figure does not fade", same(rest, capture()))
+        assertTrue("the same figure does not fade", rvSame(rest, compose.rvCapture()))
         total = AFTER
         Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeBy(RvMotion.FADE_MS / 2L)
-        assertFalse("a new figure fades", same(rest, capture()))
+        assertFalse("a new figure fades", rvSame(rest, compose.rvCapture()))
         compose.onAllNodes(hasText(BEFORE, substring = true)).assertCountIs(0, "the old figure is drawn, not read")
         compose.onAllNodes(hasText(AFTER, substring = true)).assertCountIs(1, "the new one is read")
     }
@@ -130,9 +125,9 @@ class RvBusyValueMotionTest : MotionDurationScale {
         rvAnimatorScale(0f)
         scaleFactor = 0f
         compose.mainClock.advanceTimeBy(FRAMES_MS)
-        val landed = capture()
+        val landed = compose.rvCapture()
         compose.mainClock.advanceTimeBy(SETTLED_MS)
-        assertTrue("the pill and the figure stand at their target", same(landed, capture()))
+        assertTrue("the pill and the figure stand at their target", rvSame(landed, compose.rvCapture()))
     }
 
     /** 下載's tile: new hours of the same range draw in place; another range's bars cross-fade over the old ones. */
@@ -146,15 +141,15 @@ class RvBusyValueMotionTest : MotionDurationScale {
         tile = tile(HOURS_TODAY, TODAY.map { it * 2 })
         Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeByFrame()
-        val drawn = capture()
+        val drawn = compose.rvCapture()
         compose.mainClock.advanceTimeBy(RvMotion.FADE_MS / 2L)
-        assertTrue("the same range's new hours do not fade", same(drawn, capture()))
+        assertTrue("the same range's new hours do not fade", rvSame(drawn, compose.rvCapture()))
         tile = tile(DAYS_WEEK, WEEK)
         Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeBy(RvMotion.FADE_MS / 2L)
-        val midway = capture()
+        val midway = compose.rvCapture()
         compose.mainClock.advanceTimeBy(SETTLED_MS)
-        assertFalse("another range cross-fades", same(midway, capture()))
+        assertFalse("another range cross-fades", rvSame(midway, compose.rvCapture()))
     }
 
     /** The figure stays, so only the bars can change. */
@@ -165,17 +160,6 @@ class RvBusyValueMotionTest : MotionDurationScale {
             RvCard { RvStatRow(DOWN, total, fades = true) }
             RvPrimaryButton(QUERY, { clicks++ }, busy = busy)
         }
-    }
-
-    private fun capture(): ImageBitmap {
-        compose.drawFully()
-        return compose.onRoot().captureToImage()
-    }
-
-    private fun same(a: ImageBitmap, b: ImageBitmap): Boolean {
-        val one = a.toPixelMap()
-        val two = b.toPixelMap()
-        return a.width == b.width && a.height == b.height && (0 until a.height).all { y -> (0 until a.width).all { x -> one[x, y] == two[x, y] } }
     }
 
     private companion object {

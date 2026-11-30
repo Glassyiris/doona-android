@@ -4,13 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
@@ -19,7 +16,6 @@ import dev.doona.android.engine.Status
 import dev.doona.android.feature.activity.ActivityAction
 import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.data.rvUnknownPlaceNodes
-import dev.doona.android.testing.drawFully
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -129,22 +125,22 @@ class RvActivityPlaceFramesTest {
         val clock = compose.mainClock
         val disc = compose.onNode(action)
         val bottom = disc.fetchSemanticsNode().boundsInRoot.bottom.toInt() + (CROP_BELOW_DP * compose.density.density).toInt()
-        val frames = mutableListOf(stopped to capture())
+        val frames = mutableListOf(stopped to compose.rvCapture())
         disc.performTouchInput { down(Offset(centerX, RvSize.actionDisc.toPx() / 2)) }
         clock.advanceTimeBy(HOLD_MS)
-        frames += "held $HOLD_MS ms" to capture()
+        frames += "held $HOLD_MS ms" to compose.rvCapture()
         disc.performTouchInput { up() }
         val up = clock.currentTime
         AFTER_UP.forEach { at ->
             clock.advanceTimeBy(up + at - clock.currentTime)
-            frames += "up +${clock.currentTime - up} ms" to capture()
+            frames += "up +${clock.currentTime - up} ms" to compose.rvCapture()
         }
         clock.advanceTimeBy(up + STOP_AT - clock.currentTime)
         state = ended
         val stop = clock.currentTime
         AFTER_STOP.forEach { at ->
             clock.advanceTimeBy(stop + at - clock.currentTime)
-            frames += "$end +${clock.currentTime - stop} ms" to capture()
+            frames += "$end +${clock.currentTime - stop} ms" to compose.rvCapture()
         }
         val theme = if (dark) "dark" else "light"
         rvStrip(frames, bottom, dark).captureRoboImage("$SHOTS/proto-rv-activity-$kind-frames-${place.tag}-$theme.png")
@@ -157,11 +153,6 @@ class RvActivityPlaceFramesTest {
             RvActivityScreenSample(state, onAction, onConnect = onConnect)
         }
         compose.waitForIdle()
-    }
-
-    private fun capture(): ImageBitmap {
-        compose.drawFully()
-        return compose.onRoot().captureToImage()
     }
 
     /**

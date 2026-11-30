@@ -3,7 +3,6 @@ package dev.doona.android.feature.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import dev.doona.android.designsystem.rv.RvListEdit
@@ -11,7 +10,9 @@ import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.feature.policies.RvNativeRuleAt
 import dev.doona.android.prototype.rv.Utc
 import dev.doona.android.prototype.rv.policy.RvNativeSample
+import dev.doona.android.prototype.rv.rvChange
 import dev.doona.android.prototype.rv.rvContent
+import dev.doona.android.prototype.rv.rvCount
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -42,13 +43,13 @@ class DnsRulesMotionTest {
         compose.rvContent(dark = false) { RvDnsRulesPage(lists, onBack = {}, edit = RvListEdit({}, {})) }
         val page = titleId(RULES_TITLE)
         val first = RvNativeSample.dnsLists.query.first().source!!
-        assertEquals("the sections' titles stand before the read", 1, count(QUERIES))
-        assertEquals("before the read no statement is drawn", 0, count(first))
+        assertEquals("the sections' titles stand before the read", 1, compose.rvCount(QUERIES))
+        assertEquals("before the read no statement is drawn", 0, compose.rvCount(first))
         compose.mainClock.autoAdvance = false
-        change { lists = RvNativeSample.dnsLists }
+        compose.rvChange { lists = RvNativeSample.dnsLists }
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS / 2L)
-        assertTrue("half way the statements fade in", count(first) >= 1)
+        assertTrue("half way the statements fade in", compose.rvCount(first) >= 1)
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS.toLong())
         assertEquals("on the page that waited", page, titleId(RULES_TITLE))
     }
@@ -58,12 +59,12 @@ class DnsRulesMotionTest {
         var draft by mutableStateOf<RvDnsRuleDraft?>(null)
         compose.rvContent(dark = false) { RvDnsRuleEditPage(draft, { draft = it }, RvNativeSample.upstreams, RvNativeRuleAt(0, 0), {}, {}, {}, list = RvDnsList.Query) }
         val page = titleId(QUERY_TITLE)
-        assertEquals("before the read there is no form", 0, count(ACTION))
+        assertEquals("before the read there is no form", 0, compose.rvCount(ACTION))
         compose.mainClock.autoAdvance = false
-        change { draft = RvNativeSample.dnsAsIs }
+        compose.rvChange { draft = RvNativeSample.dnsAsIs }
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS / 2L)
-        assertEquals("half way the form fades in", 1, count(ACTION))
+        assertEquals("half way the form fades in", 1, compose.rvCount(ACTION))
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS.toLong())
         assertEquals("under the title that waited", page, titleId(QUERY_TITLE))
     }
@@ -72,24 +73,17 @@ class DnsRulesMotionTest {
     fun theServersFoldWithTheAction() {
         var draft by mutableStateOf<RvDnsRuleDraft?>(RvNativeSample.dnsQuery)
         compose.rvContent(dark = false) { RvDnsRuleEditPage(draft, { draft = it }, RvNativeSample.upstreams, RvNativeRuleAt(0, 0), {}, {}, {}) }
-        val listed = count(SERVERS)
+        val listed = compose.rvCount(SERVERS)
         compose.mainClock.autoAdvance = false
-        change { draft = RvNativeSample.dnsQuery.copy(action = RvDnsAction.AsIs) }
+        compose.rvChange { draft = RvNativeSample.dnsQuery.copy(action = RvDnsAction.AsIs) }
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
-        assertEquals("the servers fold away rather than vanish", listed, count(SERVERS))
+        assertEquals("the servers fold away rather than vanish", listed, compose.rvCount(SERVERS))
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         // 動作's slider keeps its own DNS 伺服器.
-        assertEquals("until they have gone", listed - 1, count(SERVERS))
+        assertEquals("until they have gone", listed - 1, compose.rvCount(SERVERS))
     }
-
-    private fun change(write: () -> Unit) = compose.runOnIdle {
-        write()
-        Snapshot.sendApplyNotifications()
-    }
-
-    private fun count(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
 
     private fun titleId(title: String) = compose.onAllNodesWithText(title)[0].fetchSemanticsNode().id
 

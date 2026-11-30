@@ -6,15 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -79,12 +76,12 @@ class RvListsMotionTest {
             }
         }
         compose.mainClock.autoAdvance = false
-        change { testing = false }
+        compose.rvChange { testing = false }
         compose.mainClock.advanceTimeBy(RvMotion.STAGGER_MS * 2L)
-        assertTrue("the last rows still wait for their turn", busy() > 0)
+        assertTrue("the last rows still wait for their turn", compose.rvTagged(RvPart.BUSY) > 0)
         animationsOff()
         compose.mainClock.advanceTimeBy(RvMotion.FADE_MS.toLong())
-        assertEquals("every result has landed, long before the last one's turn", 0, busy())
+        assertEquals("every result has landed, long before the last one's turn", 0, compose.rvTagged(RvPart.BUSY))
     }
 
     @Test
@@ -93,7 +90,7 @@ class RvListsMotionTest {
         lateinit var glide: RvGlide
         compose.rvContent(dark = false) { glide = rememberRvGlide(values) }
         compose.mainClock.autoAdvance = false
-        change { values = listOf(2f, 3f, 4f) }
+        compose.rvChange { values = listOf(2f, 3f, 4f) }
         compose.mainClock.advanceTimeBy(RvMotion.SAMPLE_MS / 4L)
         assertTrue("the line is gliding", glide.shift.value > 0f)
         animationsOff()
@@ -122,12 +119,12 @@ class RvListsMotionTest {
         field.performClick()
         field.performTextInput(QUERY)
         compose.mainClock.autoAdvance = false
-        change { loading = false }
+        compose.rvChange { loading = false }
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS / 2L)
-        assertTrue("half way the skeleton is still there", skeleton() > 0)
+        assertTrue("half way the skeleton is still there", compose.rvTagged(RvPart.SKELETON_DISC) > 0)
         assertTrue("and the list under it", rows() > 0)
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS.toLong())
-        assertEquals("the skeleton has gone", 0, skeleton())
+        assertEquals("the skeleton has gone", 0, compose.rvTagged(RvPart.SKELETON_DISC))
         field.assertTextEquals(QUERY, includeEditableText = true)
         field.assertIsFocused()
     }
@@ -139,12 +136,12 @@ class RvListsMotionTest {
         compose.rvContent(dark = false) { RvFastestCard(top, RvData.CURRENT_ID) {} }
         val leaving = ranked[TOP - 1]
         compose.mainClock.autoAdvance = false
-        change { top = ranked.take(TOP - 1) + ranked[TOP] }
+        compose.rvChange { top = ranked.take(TOP - 1) + ranked[TOP] }
         compose.mainClock.advanceTimeBy(RvMotion.ITEM_MS / 2L)
-        assertEquals("the node leaving is still going", 1, named(leaving.name))
-        assertEquals("the node entering is coming", 1, named(ranked[TOP].name))
+        assertEquals("the node leaving is still going", 1, compose.rvCount(leaving.name, unmerged = true))
+        assertEquals("the node entering is coming", 1, compose.rvCount(ranked[TOP].name, unmerged = true))
         compose.mainClock.advanceTimeBy(RvMotion.ITEM_MS * 2L)
-        assertEquals("the node that left has gone", 0, named(leaving.name))
+        assertEquals("the node that left has gone", 0, compose.rvCount(leaving.name, unmerged = true))
     }
 
     /**
@@ -160,7 +157,7 @@ class RvListsMotionTest {
         }
         compose.mainClock.autoAdvance = false
         val frames = mutableListOf("testing" to compose.onRoot().captureToImage())
-        change { testing = false }
+        compose.rvChange { testing = false }
         val end = compose.mainClock.currentTime
         LANDING_AT.forEach { at ->
             compose.mainClock.advanceTimeBy(end + at - compose.mainClock.currentTime)
@@ -169,24 +166,12 @@ class RvListsMotionTest {
         rvStrip(frames, (CROP_DP * compose.density.density).toInt(), dark = false).captureRoboImage("$SHOTS/proto-rv-node-groups-landing-frames.png")
     }
 
-    /** A change made while the clock is paused, sent on to the composition as a frame would. */
-    private fun change(write: () -> Unit) = compose.runOnIdle {
-        write()
-        Snapshot.sendApplyNotifications()
-    }
-
-    private fun animationsOff() = change {
+    private fun animationsOff() = compose.rvChange {
         rvAnimatorScale(0f)
         scale.factor = 0f
     }
 
-    private fun busy() = compose.onAllNodesWithTag(RvPart.BUSY, useUnmergedTree = true).fetchSemanticsNodes().size
-
-    private fun skeleton() = compose.onAllNodesWithTag(RvPart.SKELETON_DISC, useUnmergedTree = true).fetchSemanticsNodes().size
-
-    private fun rows() = RvData.nodes.sumOf { named(it.name) }
-
-    private fun named(name: String) = compose.onAllNodesWithText(name, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size
+    private fun rows() = RvData.nodes.sumOf { compose.rvCount(it.name, unmerged = true) }
 
     private companion object {
         const val ROWS = 8

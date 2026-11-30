@@ -1,21 +1,20 @@
 package dev.doona.android.feature.traffic
 
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RV_CHART
 import dev.doona.android.prototype.rv.Utc
+import dev.doona.android.prototype.rv.rvCapture
 import dev.doona.android.prototype.rv.rvContent
+import dev.doona.android.prototype.rv.rvSame
 import dev.doona.android.prototype.rv.rvStrip
 import dev.doona.android.prototype.rv.rvText
-import dev.doona.android.testing.drawFully
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -53,31 +52,20 @@ class TrafficMotionTest {
         compose.mainClock.autoAdvance = false
         val clock = compose.mainClock
         val bottom = compose.onNodeWithTag(RV_CHART, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.bottom.toInt() + CROP_BELOW
-        val frames = mutableListOf("rest" to capture())
+        val frames = mutableListOf("rest" to compose.rvCapture())
         compose.onNodeWithText(rvText(R.string.ui_upload)).performClick()
         val start = clock.currentTime
         val charts = mutableListOf<ImageBitmap>()
         AT.forEach { at ->
             clock.advanceTimeBy(start + at - clock.currentTime)
-            frames += "+${clock.currentTime - start} ms" to capture()
+            frames += "+${clock.currentTime - start} ms" to compose.rvCapture()
             charts += chartShot()
         }
         rvStrip(frames, bottom, dark = false).captureRoboImage("$SHOTS/app-rv-traffic-direction-frames-light.png")
-        assertFalse("midway the chart is between the two series", same(charts[MIDWAY], charts.last()))
-    }
-
-    private fun capture(): ImageBitmap {
-        compose.drawFully()
-        return compose.onRoot().captureToImage()
+        assertFalse("midway the chart is between the two series", rvSame(charts[MIDWAY], charts.last()))
     }
 
     private fun chartShot(): ImageBitmap = compose.onNodeWithTag(RV_CHART, useUnmergedTree = true).captureToImage()
-
-    private fun same(a: ImageBitmap, b: ImageBitmap): Boolean {
-        val one = a.toPixelMap()
-        val two = b.toPixelMap()
-        return a.width == b.width && a.height == b.height && (0 until a.height).all { y -> (0 until a.width).all { x -> one[x, y] == two[x, y] } }
-    }
 
     private companion object {
         val SHOTS = System.getProperty("doona.shots") ?: "src/test/screenshots"

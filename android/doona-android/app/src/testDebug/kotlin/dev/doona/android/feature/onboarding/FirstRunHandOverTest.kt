@@ -7,14 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
@@ -32,12 +29,12 @@ import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.prototype.rv.RvActivityScreenSample
 import dev.doona.android.prototype.rv.Seed
 import dev.doona.android.prototype.rv.Utc
+import dev.doona.android.prototype.rv.rvCapture
 import dev.doona.android.prototype.rv.rvContent
 import dev.doona.android.prototype.rv.rvSampleActivity
 import dev.doona.android.prototype.rv.rvStrip
 import dev.doona.android.prototype.rv.rvText
 import dev.doona.android.prototype.rv.seedColorScheme
-import dev.doona.android.testing.drawFully
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -92,13 +89,13 @@ class FirstRunHandOverTest {
         show { RvActivityScreenSample(rvSampleActivity(), {}, onConnect = {}) }
         val clock = compose.mainClock
         clock.autoAdvance = false
-        val frames = mutableListOf("welcome" to capture())
+        val frames = mutableListOf("welcome" to compose.rvCapture())
         engine.subscriptions.value = saved
         clock.advanceTimeByFrame()
         val start = clock.currentTime
         AT.forEach { at ->
             clock.advanceTimeBy(start + at - clock.currentTime)
-            frames += "+${clock.currentTime - start} ms" to capture()
+            frames += "+${clock.currentTime - start} ms" to compose.rvCapture()
         }
         rvStrip(frames, frames.first().second.height, dark = false).captureRoboImage("$SHOTS/proto-rv-first-run-frames-light.png")
     }
@@ -131,11 +128,6 @@ class FirstRunHandOverTest {
         compose.mainClock.advanceTimeByFrame()
         compose.onAllNodes(policy).assertCountEquals(1)
         compose.onNode(policy).performClick()
-    }
-
-    private fun capture(): ImageBitmap {
-        compose.drawFully()
-        return compose.onRoot().captureToImage()
     }
 
     private companion object {

@@ -14,6 +14,7 @@ import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.prototype.rv.Utc
 import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.rvContent
+import dev.doona.android.prototype.rv.rvCount
 import dev.doona.android.prototype.rv.subs.rvSubsStateSample
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -42,25 +43,25 @@ class SubsMotionTest {
     fun theChainSheetKeepsItsFormWhileItFalls() {
         var sheet by mutableStateOf<RvAddNodeSheet?>(RvAddNodeSheet(chain = true, name = CHAIN))
         compose.rvContent(dark = false) { RvAddNodeSheet(sheet, RvInlineActions()) }
-        assertEquals(1, count(CHAIN))
+        assertEquals(1, compose.rvCount(CHAIN))
         fall { sheet = null }
-        assertEquals("the falling sheet still shows the chain's name", 1, count(CHAIN))
-        assertEquals("and not the link's form", 0, count(LINK_LABEL))
+        assertEquals("the falling sheet still shows the chain's name", 1, compose.rvCount(CHAIN))
+        assertEquals("and not the link's form", 0, compose.rvCount(LINK_LABEL))
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        assertEquals("until it has gone", 0, count(CHAIN))
+        assertEquals("until it has gone", 0, compose.rvCount(CHAIN))
     }
 
     @Test
     fun theLinkSheetKeepsItsTextWhileItFalls() {
         var sheet by mutableStateOf<RvAddNodeSheet?>(RvAddNodeSheet(text = LINK))
         compose.rvContent(dark = false) { RvAddNodeSheet(sheet, RvInlineActions()) }
-        assertEquals(1, count(LINK))
+        assertEquals(1, compose.rvCount(LINK))
         fall { sheet = null }
-        assertEquals("the falling sheet still shows the link pasted", 1, count(LINK))
+        assertEquals("the falling sheet still shows the link pasted", 1, compose.rvCount(LINK))
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        assertEquals("until it has gone", 0, count(LINK))
+        assertEquals("until it has gone", 0, compose.rvCount(LINK))
     }
 
     @Test
@@ -70,14 +71,14 @@ class SubsMotionTest {
         compose.rvContent(dark = false) {
             RvSubsPage(rvSubsStateSample(), RvSubsActions(), extra = { RvInlineCard(nodes, RvInlineActions()) }, extraShown = nodes.isNotEmpty())
         }
-        assertEquals(1, count(INLINE))
+        assertEquals(1, compose.rvCount(INLINE))
         fall { nodes = emptyList() }
         compose.mainClock.advanceTimeBy(RvMotion.ITEM_OUT_MS / 2L)
-        assertEquals("the leaving card still says what it is", 1, count(INLINE))
-        assertEquals("and draws its last node", 1, count(node.name))
+        assertEquals("the leaving card still says what it is", 1, compose.rvCount(INLINE))
+        assertEquals("and draws its last node", 1, compose.rvCount(node.name))
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        assertEquals("until it has gone", 0, count(INLINE))
+        assertEquals("until it has gone", 0, compose.rvCount(INLINE))
     }
 
     @Test
@@ -95,7 +96,7 @@ class SubsMotionTest {
         val card = compose.onAllNodesWithText(IMPORTING)[0].fetchSemanticsNode().id
         compose.runOnIdle { state = state.copy(phase = RvAddPhase.Importing(BYTES * 2, null)) }
         compose.waitForIdle()
-        assertEquals("one download card", 1, count(IMPORTING))
+        assertEquals("one download card", 1, compose.rvCount(IMPORTING))
         assertEquals("the same card, updated in place", card, compose.onAllNodesWithText(IMPORTING)[0].fetchSemanticsNode().id)
     }
 
@@ -117,8 +118,6 @@ class SubsMotionTest {
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
     }
-
-    private fun count(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
 
     private companion object {
         const val CHAIN = "跳板鏈"

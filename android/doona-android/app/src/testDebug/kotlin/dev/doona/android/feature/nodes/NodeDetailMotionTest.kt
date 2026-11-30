@@ -3,11 +3,9 @@ package dev.doona.android.feature.nodes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.designsystem.rv.Tone
@@ -16,7 +14,9 @@ import dev.doona.android.feature.model.RvNode
 import dev.doona.android.prototype.rv.Utc
 import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.data.rvTestTimes
+import dev.doona.android.prototype.rv.rvChange
 import dev.doona.android.prototype.rv.rvContent
+import dev.doona.android.prototype.rv.rvCount
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -47,13 +47,13 @@ class NodeDetailMotionTest {
         var shown by mutableStateOf<RvNode?>(null)
         compose.rvContent(dark = false) { RvNodeDetail(shown, current = false, rvTestTimes(), onBack = {}, onUse = {}, onTest = {}) }
         val back = backId()
-        assertEquals("before the read the page has no action", 0, count(USE))
+        assertEquals("before the read the page has no action", 0, compose.rvCount(USE))
         compose.mainClock.autoAdvance = false
-        change { shown = node }
+        compose.rvChange { shown = node }
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS / 2L)
-        assertTrue("half way the node fades in", count(node.name) >= 1)
-        assertEquals("and its action", 1, count(USE))
+        assertTrue("half way the node fades in", compose.rvCount(node.name) >= 1)
+        assertEquals("and its action", 1, compose.rvCount(USE))
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS.toLong())
         assertEquals("the back disc stayed", back, backId())
     }
@@ -64,13 +64,13 @@ class NodeDetailMotionTest {
         compose.rvContent(dark = false) { RvNodeDetail(node, current = current, rvTestTimes(), onBack = {}, onUse = {}, onTest = {}) }
         assertEquals(0, chips())
         compose.mainClock.autoAdvance = false
-        change { current = true }
+        compose.rvChange { current = true }
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(RvMotion.ITEM_MS / 2L)
         assertEquals("half way the chip is growing in", 1, chips())
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        change { current = false }
+        compose.rvChange { current = false }
         compose.mainClock.autoAdvance = false
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
@@ -79,13 +79,6 @@ class NodeDetailMotionTest {
         compose.waitForIdle()
         assertEquals("until it has gone", 0, chips())
     }
-
-    private fun change(write: () -> Unit) = compose.runOnIdle {
-        write()
-        Snapshot.sendApplyNotifications()
-    }
-
-    private fun count(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
 
     // 使用中 is also the main action's word for the node in use, so the chips' row is found by its part.
     private fun chips() = compose.onAllNodesWithTag(RvPart.CONTROL, useUnmergedTree = true).fetchSemanticsNodes().size

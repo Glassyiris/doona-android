@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.semantics.SemanticsActions
@@ -21,7 +20,6 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -35,8 +33,11 @@ import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.prototype.rv.Utc
 import dev.doona.android.prototype.rv.data.RV_NOW
 import dev.doona.android.prototype.rv.rvAnimatorScale
+import dev.doona.android.prototype.rv.rvChange
 import dev.doona.android.prototype.rv.rvContent
+import dev.doona.android.prototype.rv.rvCount
 import dev.doona.android.prototype.rv.rvStrip
+import dev.doona.android.prototype.rv.rvTagged
 import dev.doona.android.prototype.rv.rvText
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -91,9 +92,9 @@ class RvConnectionsMotionTest {
         compose.onNode(hasSetTextAction()).performTextReplacement("host-1")
         list().performScrollToKey("c-12")
         val before = top("host-12.example")
-        change { open = false }
+        compose.rvChange { open = false }
         compose.waitForIdle()
-        change { open = true }
+        compose.rvChange { open = true }
         compose.waitForIdle()
         assertEquals("host-1", query)
         compose.onNode(hasSetTextAction()).assertIsNotFocused()
@@ -101,9 +102,9 @@ class RvConnectionsMotionTest {
         assertTrue("the older match is still above", top("host-12.example") < top("host-11.example"))
         // An empty search, kept likewise, does not take the cursor (and the keyboard) again either.
         compose.onNode(hasSetTextAction()).performTextReplacement("")
-        change { open = false }
+        compose.rvChange { open = false }
         compose.waitForIdle()
-        change { open = true }
+        compose.rvChange { open = true }
         compose.waitForIdle()
         assertEquals("", query)
         compose.onNode(hasSetTextAction()).assertIsNotFocused()
@@ -133,7 +134,7 @@ class RvConnectionsMotionTest {
         show()
         val from = top("host-3.example")
         compose.mainClock.autoAdvance = false
-        change { query = "host-3" }
+        compose.rvChange { query = "host-3" }
         compose.mainClock.advanceTimeBy(RvMotion.ITEM_OUT_MS + RvMotion.MOVE_MS / 2L)
         val mid = top("host-3.example")
         assertTrue("the row is on its way up", mid < from)
@@ -151,13 +152,13 @@ class RvConnectionsMotionTest {
     fun theSkeletonStandsUntilTheFirstRead() {
         loaded = false
         show()
-        assertTrue("the skeleton stands", skeleton() > 0)
+        assertTrue("the skeleton stands", compose.rvTagged(RvPart.SKELETON_DISC) > 0)
         compose.mainClock.autoAdvance = false
-        change { loaded = true }
+        compose.rvChange { loaded = true }
         compose.mainClock.advanceTimeBy(RvMotion.ITEM_OUT_MS + RvMotion.FADE_MS / 2L)
-        assertTrue("the rows are coming in", named("host-0.example") > 0)
+        assertTrue("the rows are coming in", compose.rvCount("host-0.example", unmerged = true) > 0)
         compose.mainClock.advanceTimeBy(RvMotion.FADE_MS.toLong() + RvMotion.ITEM_OUT_MS)
-        assertEquals("the skeleton has gone", 0, skeleton())
+        assertEquals("the skeleton has gone", 0, compose.rvTagged(RvPart.SKELETON_DISC))
     }
 
     /** A connection's page opened before the list is read shows 連線 under its bar, then the connection in its place. */
@@ -168,9 +169,9 @@ class RvConnectionsMotionTest {
         val title = rvText(R.string.rv_nav_connections)
         assertTrue(compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty())
         compose.mainClock.autoAdvance = false
-        change { shown = connection(3) }
+        compose.rvChange { shown = connection(3) }
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS / 2L)
-        assertTrue("the connection fades in", named("host-3") > 0)
+        assertTrue("the connection fades in", compose.rvCount("host-3", unmerged = true) > 0)
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS.toLong())
         assertEquals("the waiting title has gone", 0, compose.onAllNodesWithText(title).fetchSemanticsNodes().size)
         assertNotNull(compose.onNodeWithText(rvText(R.string.rv_conn_close)).fetchSemanticsNode())
@@ -183,7 +184,7 @@ class RvConnectionsMotionTest {
         show()
         compose.mainClock.autoAdvance = false
         val frames = mutableListOf("0 ms" to compose.onRoot().captureToImage())
-        change { query = "host-3" }
+        compose.rvChange { query = "host-3" }
         val start = compose.mainClock.currentTime
         FILTER_AT.forEach { at ->
             compose.mainClock.advanceTimeBy(start + at - compose.mainClock.currentTime)
@@ -213,13 +214,7 @@ class RvConnectionsMotionTest {
         }
     }
 
-    /** A change made while the clock is paused, sent on to the composition as a frame would. */
-    private fun change(write: () -> Unit) = compose.runOnIdle {
-        write()
-        Snapshot.sendApplyNotifications()
-    }
-
-    private fun animationsOff() = change {
+    private fun animationsOff() = compose.rvChange {
         rvAnimatorScale(0f)
         scale.factor = 0f
     }
@@ -227,10 +222,6 @@ class RvConnectionsMotionTest {
     private fun list() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
 
     private fun top(host: String) = compose.onNodeWithText(host, substring = true).fetchSemanticsNode().boundsInRoot.top
-
-    private fun skeleton() = compose.onAllNodesWithTag(RvPart.SKELETON_DISC, useUnmergedTree = true).fetchSemanticsNodes().size
-
-    private fun named(host: String) = compose.onAllNodesWithText(host, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size
 
     private companion object {
         const val PAGE = "connections"

@@ -6,15 +6,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -83,7 +80,7 @@ class RvStateMotionTest {
         }
         compose.mainClock.autoAdvance = false
         // Rows arriving together wait their turn, the later ones past this point.
-        change { items = listOf(FIRST) + ARRIVING }
+        compose.rvChange { items = listOf(FIRST) + ARRIVING }
         compose.mainClock.advanceTimeBy(RvMotion.ITEM_MS / 3L)
         val arriving = height()
         animationsOff()
@@ -102,21 +99,21 @@ class RvStateMotionTest {
             RvRow(null, NODE, PLACE, titleEnd = { RvText(LATENCY, Rv.type.rowValue) }, endBusy = busy)
         }
         compose.mainClock.autoAdvance = false
-        assertEquals("the bar stands in for the ends", 1, bars())
-        assertEquals("which are not read out", 0, spoken(LATENCY))
-        change { busy = false }
+        assertEquals("the bar stands in for the ends", 1, compose.rvTagged(RvPart.BUSY))
+        assertEquals("which are not read out", 0, compose.rvCount(LATENCY))
+        compose.rvChange { busy = false }
         compose.mainClock.advanceTimeBy(RvMotion.FADE_MS / 2L)
-        assertEquals("half way the bar is still fading", 1, bars())
-        assertEquals("and the latency is back under it", 1, spoken(LATENCY))
+        assertEquals("half way the bar is still fading", 1, compose.rvTagged(RvPart.BUSY))
+        assertEquals("and the latency is back under it", 1, compose.rvCount(LATENCY))
         compose.mainClock.advanceTimeBy(RvMotion.FADE_MS.toLong())
-        assertEquals("the bar has gone", 0, bars())
-        change { busy = true }
+        assertEquals("the bar has gone", 0, compose.rvTagged(RvPart.BUSY))
+        compose.rvChange { busy = true }
         compose.mainClock.advanceTimeByFrame()
         animationsOff()
-        change { busy = false }
+        compose.rvChange { busy = false }
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
-        assertEquals("with animations off the bar goes at once", 0, bars())
+        assertEquals("with animations off the bar goes at once", 0, compose.rvTagged(RvPart.BUSY))
     }
 
     @Test
@@ -126,24 +123,24 @@ class RvStateMotionTest {
             RvNodesPage(RvNodesPageState(emptyList(), emptySet()), onBack = {}, onOpen = {}, onAllNodes = {}, loading = loading, onAddNode = null)
         }
         compose.mainClock.autoAdvance = false
-        change { loading = false }
+        compose.rvChange { loading = false }
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS / 2L)
-        assertTrue("half way the skeleton is still there", skeleton() > 0)
-        assertEquals("and the empty state under it", 1, named(EMPTY))
+        assertTrue("half way the skeleton is still there", compose.rvTagged(RvPart.SKELETON_DISC) > 0)
+        assertEquals("and the empty state under it", 1, compose.rvCount(EMPTY, unmerged = true))
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS.toLong())
-        assertEquals("the skeleton has gone", 0, skeleton())
+        assertEquals("the skeleton has gone", 0, compose.rvTagged(RvPart.SKELETON_DISC))
     }
 
     @Test
     fun aFailedFirstReadFadesTheReviewsSkeletonOutUnderItsBanner() {
         var banner by mutableStateOf<RvNotice?>(null)
         compose.rvContent(dark = false) { RvTemplateImpactPage(null, onBack = {}, onApply = null, banner = banner) }
-        assertTrue("the review waits as its skeleton", skeleton() > 0)
+        assertTrue("the review waits as its skeleton", compose.rvTagged(RvPart.SKELETON_DISC) > 0)
         compose.mainClock.autoAdvance = false
-        change { banner = RvNotice(RvNoticeKind.Error, FAILED, FAILED, RETRY, {}) }
+        compose.rvChange { banner = RvNotice(RvNoticeKind.Error, FAILED, FAILED, RETRY, {}) }
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS * 2L)
-        assertEquals("the skeleton has faded out", 0, skeleton())
-        assertTrue("under the banner", named(FAILED) > 0)
+        assertEquals("the skeleton has faded out", 0, compose.rvTagged(RvPart.SKELETON_DISC))
+        assertTrue("under the banner", compose.rvCount(FAILED, unmerged = true) > 0)
     }
 
     @Test
@@ -165,26 +162,12 @@ class RvStateMotionTest {
         field.assertTextEquals(QUERY, includeEditableText = true)
     }
 
-    /** A change made while the clock is paused, sent on to the composition as a frame would. */
-    private fun change(write: () -> Unit) = compose.runOnIdle {
-        write()
-        Snapshot.sendApplyNotifications()
-    }
-
-    private fun animationsOff() = change {
+    private fun animationsOff() = compose.rvChange {
         rvAnimatorScale(0f)
         scale.factor = 0f
     }
 
     private fun height() = compose.onNodeWithTag(LIST).fetchSemanticsNode().size.height
-
-    private fun bars() = compose.onAllNodesWithTag(RvPart.BUSY, useUnmergedTree = true).fetchSemanticsNodes().size
-
-    private fun skeleton() = compose.onAllNodesWithTag(RvPart.SKELETON_DISC, useUnmergedTree = true).fetchSemanticsNodes().size
-
-    private fun spoken(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
-
-    private fun named(text: String) = compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size
 
     private companion object {
         const val LIST = "list"

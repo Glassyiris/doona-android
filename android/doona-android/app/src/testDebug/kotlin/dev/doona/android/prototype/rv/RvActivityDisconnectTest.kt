@@ -8,14 +8,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -24,7 +22,6 @@ import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvSize
 import dev.doona.android.engine.Status
 import dev.doona.android.feature.activity.ActivityAction
-import dev.doona.android.testing.drawFully
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -86,7 +83,7 @@ class RvActivityDisconnectTest {
         // Each frame until well past the turn: how far the marker is from the accent and from the fair tone.
         val frames = (0 until TURN_FRAMES).map {
             compose.mainClock.advanceTimeByFrame()
-            capture().let { it.nearest(dots) to it.nearest(fair) }
+            compose.rvCapture().let { it.nearest(dots) to it.nearest(fair) }
         }
         assertTrue("a frame shows the marker between the accent and the fair tone: $frames", frames.any { (accent, fair) -> accent > SAME && fair > SAME })
         assertTrue("it ends in the fair tone: ${frames.last()}", frames.last().second <= SAME)
@@ -142,7 +139,7 @@ class RvActivityDisconnectTest {
         rvAnimatorScale(0f)
         state = state.copy(status = status)
         show()
-        assertTrue("the marker is in the fair tone while $status", capture().nearest(fair) <= SAME)
+        assertTrue("the marker is in the fair tone while $status", compose.rvCapture().nearest(fair) <= SAME)
     }
 
     /** 活動 in [state], which its 中斷連線 makes 中斷連線中; [fair] and [dots] read from its theme. */
@@ -163,11 +160,6 @@ class RvActivityDisconnectTest {
 
     private fun connect() = hasText(rvText(R.string.rv_connect)) and !isSelectable()
 
-    private fun capture(): ImageBitmap {
-        compose.drawFully()
-        return compose.onRoot().captureToImage()
-    }
-
     /** Presses 中斷連線's disc, holds it, lets go, and later ends the disconnect, capturing a frame at each time. */
     private fun strip(name: String, dark: Boolean) {
         show(dark)
@@ -175,22 +167,22 @@ class RvActivityDisconnectTest {
         val clock = compose.mainClock
         val action = compose.onNodeWithText(rvText(R.string.rv_disconnect))
         val bottom = action.fetchSemanticsNode().boundsInRoot.bottom.toInt() + (CROP_BELOW_DP * compose.density.density).toInt()
-        val frames = mutableListOf("running" to capture())
+        val frames = mutableListOf("running" to compose.rvCapture())
         action.performTouchInput { down(Offset(centerX, RvSize.actionDisc.toPx() / 2)) }
         clock.advanceTimeBy(HOLD_MS)
-        frames += "held ${HOLD_MS} ms" to capture()
+        frames += "held ${HOLD_MS} ms" to compose.rvCapture()
         action.performTouchInput { up() }
         val up = clock.currentTime
         AFTER_UP.forEach { at ->
             clock.advanceTimeBy(up + at - clock.currentTime)
-            frames += "up +${clock.currentTime - up} ms" to capture()
+            frames += "up +${clock.currentTime - up} ms" to compose.rvCapture()
         }
         clock.advanceTimeBy(up + STOP_AT - clock.currentTime)
         state = state.copy(status = Status.Stopped)
         val stop = clock.currentTime
         AFTER_STOP.forEach { at ->
             clock.advanceTimeBy(stop + at - clock.currentTime)
-            frames += "stopped +${clock.currentTime - stop} ms" to capture()
+            frames += "stopped +${clock.currentTime - stop} ms" to compose.rvCapture()
         }
         rvStrip(frames, bottom, dark).captureRoboImage("$SHOTS/proto-rv-activity-disconnect-frames-$name.png")
     }

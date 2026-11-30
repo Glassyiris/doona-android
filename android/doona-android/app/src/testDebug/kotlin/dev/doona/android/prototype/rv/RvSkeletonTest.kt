@@ -9,13 +9,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -32,7 +29,6 @@ import dev.doona.android.designsystem.rv.RvSkeletonEnd
 import dev.doona.android.designsystem.rv.RvSkeletonRow
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.prototype.rv.gallery.RvGallerySkeleton
-import dev.doona.android.testing.drawFully
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -147,7 +143,7 @@ class RvSkeletonTest {
         val shots = SHIMMER_AT.map { pass ->
             at.value = pass
             compose.waitForIdle()
-            "pass ${(pass * PERCENT).roundToInt()} %" to capture()
+            "pass ${(pass * PERCENT).roundToInt()} %" to compose.rvCapture()
         }
         rvStrip(shots, shots.first().second.height, dark = false).captureRoboImage("$SHOTS/proto-rv-skeleton-shimmer-light.png")
         val pixels = shots.map { it.second.toPixelMap().buffer }
@@ -166,12 +162,12 @@ class RvSkeletonTest {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         val clock = compose.mainClock
-        val shots = mutableListOf("skeleton" to capture())
+        val shots = mutableListOf("skeleton" to compose.rvCapture())
         loading.value = false
         val loaded = clock.currentTime
         AFTER_LOAD.forEach { at ->
             clock.advanceTimeBy(loaded + at - clock.currentTime)
-            shots += "loaded +${clock.currentTime - loaded} ms" to capture()
+            shots += "loaded +${clock.currentTime - loaded} ms" to compose.rvCapture()
         }
         val first = shots.first().second
         rvStrip(shots, first.height, dark = false).captureRoboImage("$SHOTS/proto-rv-$page-loading-frames-light.png")
@@ -205,11 +201,6 @@ class RvSkeletonTest {
 
     private fun same(drift: MutableList<String>, what: String, actual: Float, expected: Float) {
         if (abs(actual - expected) > TOLERANCE) drift += "$what: $actual dp with the skeleton, $expected dp with the content"
-    }
-
-    private fun capture(): ImageBitmap {
-        compose.drawFully()
-        return compose.onRoot().captureToImage()
     }
 
     /** The tagged cards and rows, each in root dp, top to bottom. */

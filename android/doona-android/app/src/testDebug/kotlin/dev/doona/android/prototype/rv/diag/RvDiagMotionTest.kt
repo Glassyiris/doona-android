@@ -4,14 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.doona.android.prototype.rv.rvCapture
 import dev.doona.android.prototype.rv.rvContent
 import dev.doona.android.prototype.rv.rvStrip
-import dev.doona.android.testing.drawFully
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,20 +35,15 @@ class RvDiagMotionTest {
         compose.rvContent(dark = false, gesture = false) { RvDnsQuerySample(if (answered) RvDiagData.query else emptyList()) }
         compose.mainClock.autoAdvance = false
         val clock = compose.mainClock
-        val frames = mutableListOf("rest" to capture())
+        val frames = mutableListOf("rest" to compose.rvCapture())
         answered = true
         Snapshot.sendApplyNotifications()
         val start = clock.currentTime
         AT.forEach { at ->
             clock.advanceTimeBy(start + at - clock.currentTime)
-            frames += "+${clock.currentTime - start} ms" to capture()
+            frames += "+${clock.currentTime - start} ms" to compose.rvCapture()
         }
         rvStrip(frames, frames.first().second.height, dark = false).captureRoboImage("$SHOTS/proto-rv-diag-dns-query-frames-light.png")
-    }
-
-    private fun capture(): ImageBitmap {
-        compose.drawFully()
-        return compose.onRoot().captureToImage()
     }
 
     private companion object {

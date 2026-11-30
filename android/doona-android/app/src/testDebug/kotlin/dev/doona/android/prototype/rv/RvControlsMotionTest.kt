@@ -26,7 +26,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.Rv
@@ -49,7 +48,6 @@ import dev.doona.android.designsystem.rv.RvSegmented
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatsDots
 import dev.doona.android.designsystem.rv.RvTextField
-import dev.doona.android.testing.drawFully
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -128,12 +126,12 @@ class RvControlsMotionTest : MotionDurationScale {
         compose.mainClock.autoAdvance = false
         val clock = compose.mainClock
         val bottom = compose.onNodeWithTag(BELOW).fetchSemanticsNode().boundsInRoot.bottom.toInt()
-        val frames = mutableListOf("rest" to capture())
+        val frames = mutableListOf("rest" to compose.rvCapture())
         turn(to)
         val start = clock.currentTime
         AT.forEach { at ->
             clock.advanceTimeBy(start + at - clock.currentTime)
-            frames += "+${clock.currentTime - start} ms" to capture()
+            frames += "+${clock.currentTime - start} ms" to compose.rvCapture()
         }
         // The banner and the error push what follows down: crop under where the end frame's controls end.
         val end = compose.onNodeWithTag(BELOW).fetchSemanticsNode().boundsInRoot.bottom.toInt()
@@ -147,11 +145,6 @@ class RvControlsMotionTest : MotionDurationScale {
     }
 
     private fun show() = compose.rvContent(dark = false, gesture = false) { Controls(step) }
-
-    private fun capture(): ImageBitmap {
-        compose.drawFully()
-        return compose.onRoot().captureToImage()
-    }
 
     /** The share of [bar]'s middle row in the fill's colour. */
     private fun filled(bar: ImageBitmap): Float {

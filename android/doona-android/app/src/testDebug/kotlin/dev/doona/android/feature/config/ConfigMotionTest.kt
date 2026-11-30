@@ -3,12 +3,13 @@ package dev.doona.android.feature.config
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.prototype.rv.Utc
+import dev.doona.android.prototype.rv.rvChange
 import dev.doona.android.prototype.rv.rvContent
+import dev.doona.android.prototype.rv.rvCount
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,16 +37,16 @@ class ConfigMotionTest {
     fun theFirstReadFadesInOnThePageThatWaited() {
         var state by mutableStateOf<RvConfigState?>(null)
         compose.rvContent(dark = false) { RvConfigOverviewPage(state, onBack = {}) }
-        assertEquals("before the read only 範本 stands under the title", 1, count(TEMPLATE))
+        assertEquals("before the read only 範本 stands under the title", 1, compose.rvCount(TEMPLATE))
         val page = titleId()
         compose.mainClock.autoAdvance = false
-        change { state = RvConfigData.overview }
+        compose.rvChange { state = RvConfigData.overview }
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS / 2L)
-        val fading = count(TEMPLATE)
-        assertTrue("half way the sections fade in", count(FILES) > 0)
+        val fading = compose.rvCount(TEMPLATE)
+        assertTrue("half way the sections fade in", compose.rvCount(FILES) > 0)
         compose.mainClock.advanceTimeBy(RvMotion.HERO_FADE_MS.toLong())
-        assertEquals("over the waiting 範本, which has gone", fading - 1, count(TEMPLATE))
+        assertEquals("over the waiting 範本, which has gone", fading - 1, compose.rvCount(TEMPLATE))
         assertEquals("on the page that waited", page, titleId())
     }
 
@@ -53,23 +54,16 @@ class ConfigMotionTest {
     fun theRenameSheetKeepsTheNameWhileItFalls() {
         var rename by mutableStateOf<RvRevisionRename?>(RvRevisionRename(REV, NAME))
         compose.rvContent(dark = false) { RvRevisionRenameSheet(rename, { rename = it }, { _, _ -> }) }
-        assertEquals(1, count(NAME))
+        assertEquals(1, compose.rvCount(NAME))
         compose.mainClock.autoAdvance = false
-        change { rename = null }
+        compose.rvChange { rename = null }
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
-        assertEquals("the falling sheet still shows the name typed", 1, count(NAME))
+        assertEquals("the falling sheet still shows the name typed", 1, compose.rvCount(NAME))
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        assertEquals("until it has gone", 0, count(NAME))
+        assertEquals("until it has gone", 0, compose.rvCount(NAME))
     }
-
-    private fun change(write: () -> Unit) = compose.runOnIdle {
-        write()
-        Snapshot.sendApplyNotifications()
-    }
-
-    private fun count(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
 
     private fun titleId() = compose.onAllNodesWithText(TITLE)[0].fetchSemanticsNode().id
 

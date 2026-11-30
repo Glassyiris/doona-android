@@ -3,11 +3,11 @@ package dev.doona.android.feature.perapp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import dev.doona.android.feature.model.RvAppPolicy
 import dev.doona.android.prototype.rv.Utc
+import dev.doona.android.prototype.rv.rvChange
 import dev.doona.android.prototype.rv.rvContent
 import dev.doona.android.prototype.rv.settings.RvPerAppData
 import dev.doona.android.prototype.rv.settings.rvPerAppActions
@@ -41,9 +41,9 @@ class PerAppMotionTest {
     fun typingThatStillMatchesKeepsTheRows() {
         show()
         val row = id(APP)
-        change { state = state.copy(query = "B") }
+        compose.rvChange { state = state.copy(query = "B") }
         compose.waitForIdle()
-        change { state = state.copy(query = "Br") }
+        compose.rvChange { state = state.copy(query = "Br") }
         compose.waitForIdle()
         assertEquals("the row of an app still matched is the one it was", row, id(APP))
     }
@@ -69,15 +69,10 @@ class PerAppMotionTest {
 
     private fun show() = compose.rvContent(dark = false) { RvPerAppScreen(state, rvPerAppActions(), {}) }
 
-    private fun change(write: () -> Unit) = compose.runOnIdle {
-        write()
-        Snapshot.sendApplyNotifications()
-    }
-
     /** Runs [write] on a paused clock and lets two frames go. */
     private fun pause(write: () -> Unit) {
         compose.mainClock.autoAdvance = false
-        change(write)
+        compose.rvChange(write)
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
     }
