@@ -318,15 +318,16 @@ private fun GraphicsLayerScope.scaleOut(shown: Float, anchor: Rect) {
 }
 
 /**
- * The picker, with its own pull down at the top to close it. Until it is [RvPullState.drawn] it is measured and not
- * placed, so nothing draws it and no touch reaches it, its semantics are cleared, and its rows follow no latency test or
+ * The picker, with its own pull down at the top to close it. Until it is [RvPullState.drawn] its content is measured and
+ * not placed, so nothing draws it, no touch reaches it nor its pull, its semantics are cleared, and its rows follow no latency test or
  * update (a busy bar would run in each) and still come in one a frame.
  */
 @Composable
 private fun PickerBox(state: RvPullState, modifier: Modifier, content: @Composable () -> Unit) {
     val drawn = state.drawn
     val shown = remember(state) { { state.drawn } }
-    val hidden = if (drawn) Modifier else Modifier.clearAndSetSemantics {}
+    // Hidden, it is still laid out over 活動, scaled round the pill: it must not take 活動's touches.
+    val touch = if (drawn) state.closing.catching.then(state.closing.nested) else Modifier.clearAndSetSemantics {}
     Layout(
         {
             CompositionLocalProvider(
@@ -337,7 +338,7 @@ private fun PickerBox(state: RvPullState, modifier: Modifier, content: @Composab
                 content = content,
             )
         },
-        modifier.fillMaxSize().then(state.closing.catching).then(state.closing.nested).then(hidden),
+        modifier.fillMaxSize().then(touch),
     ) { measurables, constraints ->
         // As a Box lays out its content, at its top start, but placed only while shown.
         val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }

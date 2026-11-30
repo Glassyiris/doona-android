@@ -167,6 +167,10 @@ class RvPullTest {
         compose.mainClock.advanceTimeBy(RvMotion.SNAP_MS.toLong())
         compose.runOnIdle { assertTrue("back sharp, nothing open", pull.look == 0f && !pull.open && !pull.drawn) }
         assertEquals("no tick short of the threshold", emptyList<HapticFeedbackType>(), taps.kinds)
+        // The picker is composed now, hidden round the pill: the next pull is still 活動's.
+        drag(activity(), FAR, release = false)
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { assertEquals("a second pull washes 活動 out too", 1f, pull.look) }
     }
 
     @Test
@@ -429,7 +433,8 @@ class RvPullTest {
     /** 活動's search pill in pixels, as the pull-down works it out. */
     private fun anchor(): Rect = with(compose.density) { activityPill(width().toInt(), top) }
 
-    private fun bounds(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+    /** Where [tag] is drawn, its layer's scale included: the unclipped bounds keep its unscaled size. */
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag).getBoundsInRoot()
 
     private fun app(options: RvMotionOptions = RvMotionOptions()) {
         compose.setContent {
