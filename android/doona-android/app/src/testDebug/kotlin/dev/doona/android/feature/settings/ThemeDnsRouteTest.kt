@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,6 +38,7 @@ import dev.doona.android.prototype.rv.RvTaps
 import dev.doona.android.prototype.rv.rvContent
 import dev.doona.android.prototype.rv.seedSchemes
 import dev.doona.android.prototype.rv.settings.RV_SAMPLE_THEME_PREVIEW
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -259,16 +261,22 @@ class ThemeDnsRouteTest {
     /** 檢查更新 is felt when GitHub answers: a confirm for an answer, a reject for none; the page opens on nothing. */
     @Test
     fun aReleaseCheckConfirmsAnAnswerAndRejectsNone() {
-        var answer: Result<String?> = Result.success(null)
-        val vm = SettingsViewModel(FakeEngine(), NativeSettings(SettingsHonk.running()), FakeSettingsStore(), releases = { answer }, io = Dispatchers.Unconfined)
+        // GitHub answers when the test says, so the page sees the check under way as it would on a network.
+        var answer = CompletableDeferred<Result<String?>>()
+        val vm = SettingsViewModel(FakeEngine(), NativeSettings(SettingsHonk.running()), FakeSettingsStore(), releases = { answer.await() }, io = Dispatchers.Unconfined)
         felt { SettingsPage(vm, NoSystem, SettingsNav({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, config = {}, diagnostics = {}), "0.1.0", onTab = {}) }
         compose.waitForIdle()
         assertEquals(emptyList<HapticFeedbackType>(), answers())
         compose.onAllNodesWithText(CHECK).onFirst().performScrollTo().performClick()
         compose.waitForIdle()
+        assertEquals("nothing on the tap", emptyList<HapticFeedbackType>(), answers())
+        answer.complete(Result.success(null))
+        compose.waitForIdle()
         assertEquals(listOf(HapticFeedbackType.Confirm), answers())
-        answer = Result.failure(IOException("offline"))
+        answer = CompletableDeferred()
         compose.onAllNodesWithText(CHECK).onFirst().performScrollTo().performClick()
+        compose.waitForIdle()
+        answer.complete(Result.failure(IOException("offline")))
         compose.waitForIdle()
         assertEquals(listOf(HapticFeedbackType.Confirm, HapticFeedbackType.Reject), answers())
     }
@@ -278,8 +286,10 @@ class ThemeDnsRouteTest {
     fun aPresetHonkRefusesRejectsOnce() {
         val honk = honk().apply { on("PUT", "/api/v1/config/sources/source-main", 412, HonkFixtures.body("errors/stale-revision")) }
         felt { DnsRoute(honk, onBack = {}, onServers = {}, onRules = {}) }
+        // A preset is taken once honk's server is read, which checks its row.
+        compose.waitUntil(5_000) { compose.onAllNodes(isSelected()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(QUAD9).performClick()
-        compose.waitUntil(5_000) { answers().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(SAVE_FAILED).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         assertEquals(listOf(HapticFeedbackType.Reject), answers())
     }
@@ -326,6 +336,7 @@ class ThemeDnsRouteTest {
         const val QUAD9 = "Quad9"
         const val CUSTOM = "自訂"
         const val SAVE = "儲存"
+        const val SAVE_FAILED = "無法儲存"
         const val CHECK = "檢查更新"
         const val VIEW = "在 GitHub 檢視"
         const val LOG_LEVEL = "日誌等級"
