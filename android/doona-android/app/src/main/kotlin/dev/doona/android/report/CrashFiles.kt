@@ -11,7 +11,7 @@ import java.nio.file.attribute.BasicFileAttributes
 /**
  * The crash files the core and the app share, in the core's `dataDir/crash` (core-api.md, `diagnostics`). A file is
  * `<n>.txt`, `n` a millisecond time of 13 digits ([MIN_NUMBER], [MAX_NUMBER]) above every number a crash file had:
- * above the files present and above the mark the core saves in `.core.mark` when a clear removes them. A file holds at
+ * above the files present and above the mark a clear ([clear], or the core's) saves in `.core.mark` when it removes them. A file holds at
  * most [MAX_BYTES], and the directory keeps the newest [MAX_FILES]. The core writes its own (`crash.rs`); the app writes
  * one from its uncaught-exception handler ([CrashCapture]), with [clock] for the name.
  *
@@ -78,6 +78,33 @@ class CrashFiles(locate: () -> File, private val clock: () -> Long = System::cur
         locked { publish(capped(text)) }
     } catch (_: IOException) {
         null
+    }
+
+    /**
+     * Removes the crash files [names] whose numbers are [mark] or below, the newest number of the listing they were
+     * exported from, as the core's clear does (`crash.rs`, `remove`): under the directory's lock, it first saves the mark,
+     * the highest number a crash file has or the mark saved before, so no write takes a cleared name again; then it
+     * removes the placeholders, the oldest files past [MAX_FILES] and the files named. A name already gone is passed
+     * over. False when it could not, and when [mark] is above every number, which no listing gives: saved, it would
+     * leave no name to take.
+     */
+    fun clear(names: List<String>, mark: Long): Boolean = try {
+        locked {
+            val named = named(dir.listFiles() ?: throw IOException("not listed"))
+            val kept = maxOf(savedMark(), named.lastOrNull()?.number ?: 0)
+            if (mark > kept) return@locked false
+            saveMark(kept)
+            val (present, placeholders) = named.partition { it.size > 0 }
+            (placeholders + present.dropLast(MAX_FILES)).forEach { it.file.delete() }
+            for (name in names) {
+                if ((number(name) ?: continue) > mark) continue
+                val file = File(dir, name)
+                if (!file.delete() && file.exists()) throw IOException("not removed")
+            }
+            true
+        }
+    } catch (_: IOException) {
+        false
     }
 
     /**
@@ -151,7 +178,7 @@ class CrashFiles(locate: () -> File, private val clock: () -> Long = System::cur
     }
 
     /**
-     * The mark the core saved with its last clear: 0 only when it never saved one. One that cannot be read, or holds no
+     * The mark the last clear saved: 0 only when none ever saved one. One that cannot be read, or holds no
      * number up to [MAX_NUMBER], is an [IOException]: read as 0, it could give a cleared name again.
      */
     private fun savedMark(): Long {
@@ -161,6 +188,21 @@ class CrashFiles(locate: () -> File, private val clock: () -> Long = System::cur
             return 0
         }
         return text.trim().toLongOrNull()?.takeIf { it in 0..MAX_NUMBER } ?: throw IOException("no mark")
+    }
+
+    /** Under the lock: saves [mark] in `.core.mark`, written under a part name and synced first, as the core saves it. */
+    private fun saveMark(mark: Long) {
+        val part = File(dir, MARK + PART)
+        try {
+            FileOutputStream(part).use {
+                it.write(mark.toString().toByteArray())
+                it.fd.sync()
+            }
+            if (!part.renameTo(File(dir, MARK))) throw IOException("not renamed")
+        } catch (e: IOException) {
+            part.delete()
+            throw e
+        }
     }
 
     /** A file with a crash file's name: its number, the file, and its size, 0 for a placeholder. */
