@@ -133,7 +133,7 @@ class RvPullTest {
             RvPreviewApp(RvMotionOptions(), RvSampleStart())
         }
         val pill = compose.onNodeWithText(rvText(R.string.rv_search_nodes)).getBoundsInRoot()
-        val width = with(compose.density) { compose.onRoot().getBoundsInRoot().width.roundToPx() }
+        val width = with(compose.density) { compose.onRoot().getBoundsInRoot().right.roundToPx() }
         val anchor = with(compose.density) { activityPill(width, top) }
         with(compose.density) {
             assertEquals("from the pill's start", pill.left.toPx(), anchor.left, NEAR)
