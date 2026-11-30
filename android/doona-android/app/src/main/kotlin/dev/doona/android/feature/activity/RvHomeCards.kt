@@ -125,7 +125,7 @@ internal fun RvSubscriptionsCard(subscriptions: List<RvSubscription>, nowEpochMs
             RvText(stringResource(R.string.rv_remaining), Rv.type.cardUnit, Modifier.alignByBaseline(), color = Rv.colors.textSecondary)
         }
         Spacer(Modifier.height(RvSpace.tight))
-        subscriptions.forEach { RvSubscriptionRow(it, nowEpochMs) }
+        RvItems(subscriptions, { it.id }) { RvSubscriptionRow(it, nowEpochMs) }
     }
 }
 

@@ -1,7 +1,5 @@
 package dev.doona.android.feature.activity
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +55,7 @@ import dev.doona.android.designsystem.rv.RvStatsDots
 import dev.doona.android.designsystem.rv.RvSteadyHero
 import dev.doona.android.designsystem.rv.RvSteadyInline
 import dev.doona.android.designsystem.rv.RvText
+import dev.doona.android.designsystem.rv.RvValueFade
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.figure
 import dev.doona.android.designsystem.rv.rvActionRowFit
@@ -162,19 +161,21 @@ private fun HeroLines(ticking: State<RvActivityState>, mode: RvRouteMode?) {
 /**
  * H1's second view in the hero's three slots: 主節點 and the node's place, its latency as the figure (the number large,
  * the unit small, as the rate's), its name and the change since the test before under it. Direct traffic uses no node,
- * so it shows dashes. A node switch cross-fades, as the outbound card's row does.
+ * so it shows dashes. A node switch cross-fades, as the outbound card's row does; keyed by the node's id, so a new test
+ * of the same node fades only its latency.
  */
 @Composable
 private fun MainNodeFigure(state: RvActivityState, mode: RvRouteMode?, nodes: List<RvNode>) {
-    Crossfade(state.node?.takeIf { mode != RvRouteMode.Direct }, animationSpec = Rv.motion.tween(RvMotion.FADE_MS), label = "hero node") { node ->
+    RvValueFade(state.node?.takeIf { mode != RvRouteMode.Direct }, Alignment.TopCenter, keyOf = { it?.id }) { node ->
         val listed = node?.let { at -> nodes.firstOrNull { it.id == at.id } }
-        val latency = node?.latencyMs?.takeUnless { node.failed }
-        val figure = latency?.let { stringResource(R.string.latency_ms, it) }
-        val whole = latency?.toString()?.takeIf { figure.orEmpty().startsWith(it) } ?: figure ?: RV_NO_VALUE
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             RvText(stringResource(R.string.rv_main_node) + SEPARATOR + (listed?.let { stringResource(it.place.label) } ?: RV_NO_VALUE), Rv.type.caption)
             Spacer(Modifier.height(RvSpace.tight))
-            RvHero(whole, figure?.removePrefix(whole).orEmpty())
+            RvValueFade(node?.latencyMs?.takeUnless { node.failed }, Alignment.Center) { latency ->
+                val figure = latency?.let { stringResource(R.string.latency_ms, it) }
+                val whole = latency?.toString()?.takeIf { figure.orEmpty().startsWith(it) } ?: figure ?: RV_NO_VALUE
+                RvHero(whole, figure?.removePrefix(whole).orEmpty())
+            }
             Spacer(Modifier.height(RvSpace.subGap))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RvSpace.tight)) {
                 RvText(node?.let { rvNodeTitle(it.name, listed?.place) } ?: RV_NO_VALUE, Rv.type.sub, color = Rv.colors.textSecondary)
@@ -201,13 +202,21 @@ internal fun HeroActions(state: RvActivityState, onAction: (ActivityAction) -> U
     )
     val modeName = stringResource(R.string.act_mode)
     val testName = stringResource(R.string.rv_test_latency)
+    // The mode action turns a segment of 規則, 全域 and 直連, so it ticks as a segment does; a failed switch rejects ([ModeReject]).
+    val haptic = LocalHapticFeedback.current
+    val switchMode = cycleMode?.let { cycle ->
+        {
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            cycle()
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = RvSpace.gutter)) {
         val style = rvActionRowFit(labels, maxWidth / labels.size)
         Row(Modifier.fillMaxWidth()) {
             val toggle = if (on) ({ onAction(ActivityAction.Disconnect) }) else onConnect
             // A disconnect under way takes no second one: the tap would only start it again.
             RvAction(R.drawable.rv_sym_power, labels[0], toggle, Modifier.weight(1f), busy = state.status.busy, labelStyle = style, enabled = state.status != Status.Stopping)
-            RvAction(R.drawable.rv_sym_directions, labels[1], cycleMode ?: {}, Modifier.weight(1f), labelStyle = style, enabled = cycleMode != null, description = modeName)
+            RvAction(R.drawable.rv_sym_directions, labels[1], switchMode ?: {}, Modifier.weight(1f), labelStyle = style, enabled = switchMode != null, description = modeName)
             RvAction(R.drawable.rv_sym_speed, labels[2], routes.test, Modifier.weight(1f), labelStyle = style, description = testName)
             RvAction(R.drawable.rv_sym_more_horiz, labels[3], routes.more, Modifier.weight(1f), labelStyle = style)
         }

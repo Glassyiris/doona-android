@@ -14,11 +14,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
@@ -88,6 +90,10 @@ internal fun RvActivityScreen(
     // under them.
     val covered = remember(pull) { derivedStateOf { pull.progress() > 0f } }
     val resting = remember(covered) { { covered.value } }
+    // The pulse rests too once the header, the map with it, is scrolled out of view: nothing redraws for a ring not seen.
+    var headerPx by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val mapAway = remember(scroll) { derivedStateOf { scroll.value >= headerPx } }
+    val pulseRests = remember(resting, mapAway) { { resting() || mapAway.value } }
     // A second's tick changes the rates and the minute's samples, nothing else. The hero's figures read them through
     // [ticking] and the traffic tiles take [state]; the rest of 活動 takes [steady], equal from one tick to the next, so a
     // tick recomposes those two and skips the rest. It recomposed the whole page each second: 7.5 ms on the phone.
@@ -98,9 +104,11 @@ internal fun RvActivityScreen(
     CompositionLocalProvider(LocalRvCovered provides resting) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().rvGlassSource(glass).background(Rv.colors.page).verticalScroll(scroll)) {
-                Header(steady, ticking, mode, resting, insets, look, cards.node) {
-                    NodesPill(pull, routes.nodes)
-                    HeroActions(steady, onAction, onConnect, routes, cycleMode)
+                Box(Modifier.onSizeChanged { headerPx = it.height }) {
+                    Header(steady, ticking, mode, pulseRests, insets, look, cards.node) {
+                        NodesPill(pull, routes.nodes)
+                        HeroActions(steady, onAction, onConnect, routes, cycleMode)
+                    }
                 }
                 RvGutter(Modifier, banner) {
                     // One host: the skeleton only while the cards are still waiting; a failed read, the empty state and
