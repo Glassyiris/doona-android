@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -163,15 +162,14 @@ internal fun RvNavEnd(mark: (@Composable () -> Unit)? = null, value: String? = n
         else -> value
     }
     // A mark that leaves fades out as it was.
-    val last = remember { arrayOfNulls<@Composable () -> Unit>(1) }
-    if (mark != null) last[0] = mark
+    val lastMark = rememberRvLast(mark)
     // A chip is taller than the first line it is centred on, so it is not held to that line's height.
     Row(Modifier.wrapContentHeight(unbounded = true), verticalAlignment = Alignment.CenterVertically) {
         RvFadeThrough(shown, "nav end", alignment = Alignment.CenterEnd) { part ->
             if (part == null) return@RvFadeThrough
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when (part) {
-                    NAV_MARK -> (mark ?: last[0])?.invoke()
+                    NAV_MARK -> lastMark?.invoke()
                     NAV_BUSY -> RvBusy(Modifier.width(RvSize.busy))
                     else -> RvText(part as String, Rv.type.rowSub, color = Rv.colors.textSecondary)
                 }

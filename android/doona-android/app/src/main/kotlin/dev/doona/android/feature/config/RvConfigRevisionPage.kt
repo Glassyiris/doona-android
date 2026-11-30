@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
@@ -31,6 +30,7 @@ import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSourceDiff
 import dev.doona.android.designsystem.rv.RvTextField
 import dev.doona.android.designsystem.rv.RvWhole
+import dev.doona.android.designsystem.rv.rememberRvLast
 import dev.doona.android.honk.revisionNameAccepted
 
 /**
@@ -116,11 +116,8 @@ private fun RevisionBody(revision: RvRevision, files: List<RvDiffFile>?, onOpen:
  */
 @Composable
 internal fun RvRevisionRenameSheet(rename: RvRevisionRename?, onRename: ((RvRevisionRename?) -> Unit)?, onSaveName: ((Long, String?) -> Unit)?) {
-    // The sheet keeps drawing the last name typed while it falls; visible reads [rename] itself. A plain holder, since
-    // only an open sheet changes it.
-    val last = remember { arrayOfNulls<RvRevisionRename>(1) }
-    if (rename != null) last[0] = rename
-    val form = rename ?: last[0]
+    // The sheet keeps drawing the last name typed while it falls; visible reads [rename] itself.
+    val form = rememberRvLast(rename)
     RvConfirmSheet(
         visible = rename != null,
         title = stringResource(R.string.rv_sub_rename),

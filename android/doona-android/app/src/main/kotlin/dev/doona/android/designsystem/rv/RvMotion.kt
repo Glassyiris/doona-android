@@ -343,6 +343,18 @@ internal fun Modifier.rvMoves(animate: Boolean = true): Modifier {
     }.offset { offset.value }
 }
 
+/**
+ * [value] while [keep], else the last value kept: what a sheet, a fold or a row on its way out goes on drawing after the
+ * state that showed it is gone. It may draw, never act: act on the live value.
+ */
+@Composable
+internal fun <T> rememberRvLast(value: T, keep: Boolean = value != null): T {
+    val last = remember { arrayOf<Any?>(value) }
+    if (keep) last[0] = value
+    @Suppress("UNCHECKED_CAST")
+    return last[0] as T
+}
+
 /** Something under way with no known end (connecting, a latency test): [RvProgress] filling across, again and again. */
 @Composable
 internal fun RvBusy(modifier: Modifier = Modifier) {

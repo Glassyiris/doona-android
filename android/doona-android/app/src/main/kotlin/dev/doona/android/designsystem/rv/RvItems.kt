@@ -1,8 +1,15 @@
 package dev.doona.android.designsystem.rv
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +26,7 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrainHeight
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -75,6 +83,35 @@ internal fun <T> RvItems(items: List<T>, key: (T) -> Any, gap: Dp = RvSpace.none
     ) { measurables, constraints ->
         rvStack(measurables, constraints, gap.roundToPx()) { rows.getOrNull(it)?.progress?.value ?: 1f }
     }
+}
+
+/**
+ * A lazy item's coming, going and moving, as [RvItems]' rows: one leaving fades out in [RvMotion.ITEM_OUT_MS], one
+ * arriving fades in after it, so text never sits over text, and one that stays moves to its new place in
+ * [RvMotion.MOVE_MS], as a re-sorted list does ([rvMoves]). At animator scale 0 nothing animates, and an item under way
+ * lands where it goes. A lazy list cannot hold [RvItems]; this is its form there.
+ */
+@Composable
+internal fun LazyItemScope.rvItem(): Modifier {
+    val motion = Rv.motion
+    if (motion.instant) return Modifier
+    return Modifier.animateItem(
+        fadeInSpec = motion.tween(RvMotion.FADE_MS, RvMotion.Standard, RvMotion.ITEM_OUT_MS),
+        placementSpec = motion.tween(RvMotion.MOVE_MS),
+        fadeOutSpec = motion.tween(RvMotion.ITEM_OUT_MS, RvMotion.Accelerate),
+    )
+}
+
+/**
+ * [content] folding open while [visible] and away after: it fades in as it grows to its height over [RvMotion.MOVE_MS],
+ * and fades out as it shrinks, as a node group or the apps under a policy do; at animator scale 0 at once.
+ */
+@Composable
+internal fun RvFold(visible: Boolean, modifier: Modifier = Modifier, content: @Composable AnimatedVisibilityScope.() -> Unit) {
+    val motion = Rv.motion
+    val fade = motion.tween<Float>(RvMotion.MOVE_MS)
+    val size = motion.tween<IntSize>(RvMotion.MOVE_MS)
+    AnimatedVisibility(visible, modifier, enter = fadeIn(fade) + expandVertically(size), exit = fadeOut(fade) + shrinkVertically(size), content = content)
 }
 
 /**

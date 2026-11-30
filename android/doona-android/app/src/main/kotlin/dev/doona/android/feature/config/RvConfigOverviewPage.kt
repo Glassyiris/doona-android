@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -43,6 +42,7 @@ import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvSwitchRow
 import dev.doona.android.designsystem.rv.RvTextField
 import dev.doona.android.designsystem.rv.rememberRvFormat
+import dev.doona.android.designsystem.rv.rememberRvLast
 import dev.doona.android.designsystem.rv.rvConfigLine
 import dev.doona.android.designsystem.rv.rvConfigPhrase
 import java.time.Instant
@@ -185,12 +185,11 @@ private fun FilesCard(state: RvConfigState, onFile: (String) -> Unit, editing: R
         }
         if (editing != null) RvSettingsAddRow(stringResource(R.string.rv_config_file_new), editing.onAdd, disc = false)
     }
-    // The sheet keeps naming the last file asked about while it falls; a plain holder, since only a new question changes it.
-    val asked = remember { arrayOfNulls<Pair<RvConfigFile, List<String>>>(1) }
+    // The sheet keeps naming the last file asked about while it falls.
     val live = deleting?.let { path -> state.files.firstOrNull { it.path == path } }
-    if (live != null) asked[0] = live to state.includedUnder(live.path)
-    val target = asked[0]?.first
-    val nested = asked[0]?.second.orEmpty().joinToString(stringResource(R.string.rv_effective_list_separator))
+    val asked = rememberRvLast(live?.let { it to state.includedUnder(it.path) })
+    val target = asked?.first
+    val nested = asked?.second.orEmpty().joinToString(stringResource(R.string.rv_effective_list_separator))
     val parent = target?.parent.orEmpty()
     RvConfirmSheet(
         visible = live != null,
@@ -218,11 +217,8 @@ internal class RvConfigAddFile(val path: String, val onPath: (String?) -> Unit, 
 
 @Composable
 private fun AddFileSheet(state: RvConfigState?, add: RvConfigAddFile?) {
-    // The sheet keeps drawing its last form while it falls; visible reads [add] itself. A plain holder, since only an
-    // open sheet changes it.
-    val last = remember { arrayOfNulls<RvConfigAddFile>(1) }
-    if (add != null) last[0] = add
-    val form = add ?: last[0]
+    // The sheet keeps drawing its last form while it falls; visible reads [add] itself.
+    val form = rememberRvLast(add)
     val path = form?.path?.trim().orEmpty()
     val valid = path.endsWith(DAE) && !path.startsWith("/") && ".." !in path.split('/') && state?.files.orEmpty().none { it.path == path }
     RvConfirmSheet(

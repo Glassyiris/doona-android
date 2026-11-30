@@ -1,11 +1,11 @@
 package dev.doona.android.feature.localnetwork
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvConfirmSheet
 import dev.doona.android.designsystem.rv.RvPromptText
+import dev.doona.android.designsystem.rv.rememberRvLast
 
 /**
  * [LocalNetworkPrompt.Ask] says why before Android's own dialog, the first time a subscription or node on the local
@@ -35,9 +35,7 @@ internal fun LocalNetworkPrompt.text(): RvPromptText = when (this) {
  */
 @Composable
 internal fun RvLanSheet(prompt: LocalNetworkPrompt?, onConfirm: () -> Unit, onDismiss: () -> Unit, onDismissRequest: () -> Unit = onDismiss, onGone: (() -> Unit)? = null) {
-    // The sheet keeps its last words while it falls; a plain holder, since only a new prompt changes them.
-    val last = remember { arrayOf(LocalNetworkPrompt.Ask) }
-    if (prompt != null) last[0] = prompt
-    val text = last[0].text()
+    // The sheet keeps its last words while it falls.
+    val text = (rememberRvLast(prompt) ?: LocalNetworkPrompt.Ask).text()
     RvConfirmSheet(prompt != null, text.title, text.body, text.confirm, text.dismiss, onConfirm, onDismiss, onDismissRequest = onDismissRequest, onGone = onGone)
 }

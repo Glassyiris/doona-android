@@ -1,11 +1,6 @@
 package dev.doona.android.feature.perapp
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,15 +9,12 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntSize
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
-import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvAppDisc
 import dev.doona.android.designsystem.rv.RvBannerSlot
 import dev.doona.android.designsystem.rv.RvBusy
@@ -30,10 +22,10 @@ import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvEmptyCaption
 import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvFieldMessage
+import dev.doona.android.designsystem.rv.RvFold
 import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLargeTitle
-import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvPart
@@ -50,6 +42,7 @@ import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSkeletonRow
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvSwitchRow
+import dev.doona.android.designsystem.rv.rememberRvLast
 import dev.doona.android.designsystem.rv.rvSkeletonRowsToFill
 import dev.doona.android.feature.FailureFix
 import dev.doona.android.feature.model.RvAppPolicy
@@ -122,10 +115,7 @@ internal fun RvPerAppScreen(
             }
             // The search and the apps fold open under a policy that lists them and fold away under 全部, as a node group
             // does; the field keeps its query and focus while the policy changes between the two that list.
-            val motion = Rv.motion
-            val fold = motion.tween<Float>(RvMotion.MOVE_MS)
-            val size = motion.tween<IntSize>(RvMotion.MOVE_MS)
-            AnimatedVisibility(listed && !state.unread, enter = fadeIn(fold) + expandVertically(size), exit = fadeOut(fold) + shrinkVertically(size)) {
+            RvFold(listed && !state.unread) {
                 Column {
                     RvSearchSlot { RvSearchField(null, state.query, actions.query, it, hint = hint) }
                     Apps(state, actions, app)
@@ -185,11 +175,8 @@ private fun Apps(state: RvPerAppState, actions: RvPerAppActions, app: @Composabl
     RvSkeletonFade(state.installed == null, { RvSkeletonCard(description = loading) { repeat(rows) { RvSkeletonRow(it) } } }) {
         val shown = state.shown
         // The list fades through to an empty caption and back by kind alone: a search that still matches keeps the card
-        // and its rows (and their icons), and the list going keeps drawing the last apps it showed. A plain holder, since
-        // only apps to show change it.
-        val last = remember { arrayOf(shown) }
-        if (shown.isNotEmpty()) last[0] = shown
-        val listed = last[0]
+        // and its rows (and their icons), and the list going keeps drawing the last apps it showed.
+        val listed = rememberRvLast(shown, shown.isNotEmpty())
         val kind = when {
             state.installed.isNullOrEmpty() -> AppsShown.None
             shown.isEmpty() -> AppsShown.NoMatch

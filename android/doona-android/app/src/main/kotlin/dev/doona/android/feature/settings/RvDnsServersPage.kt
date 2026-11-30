@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
@@ -31,6 +30,7 @@ import dev.doona.android.designsystem.rv.RvSkeletonCard
 import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSkeletonRow
 import dev.doona.android.designsystem.rv.RvTextField
+import dev.doona.android.designsystem.rv.rememberRvLast
 import dev.doona.android.feature.model.RvDnsServer
 
 /**
@@ -69,12 +69,11 @@ internal fun RvDnsServersPage(
             }
         }
     }
-    // The sheet keeps naming the last server asked about while it falls; a plain holder, since only a new question changes it.
-    val asked = remember { arrayOfNulls<String>(1) }
-    if (deleting != null) asked[0] = deleting
+    // The sheet keeps naming the last server asked about while it falls.
+    val asked = rememberRvLast(deleting)
     RvConfirmSheet(
         visible = deleting != null,
-        title = stringResource(R.string.rv_list_delete_title, asked[0].orEmpty()),
+        title = stringResource(R.string.rv_list_delete_title, asked.orEmpty()),
         body = stringResource(R.string.rv_dns_server_delete_body),
         confirm = stringResource(R.string.rv_rule_delete_confirm),
         dismiss = stringResource(R.string.rv_rule_delete_cancel),
@@ -118,11 +117,8 @@ private const val SKELETON_ROWS = 2
  */
 @Composable
 private fun AddServerSheet(servers: List<RvDnsServer>, adding: RvDnsServer?, onAdding: (RvDnsServer?) -> Unit, onCreate: (RvDnsServer) -> Unit) {
-    // The sheet keeps drawing its last form while it falls; visible reads [adding] itself. A plain holder, since only
-    // an open sheet changes it.
-    val last = remember { arrayOfNulls<RvDnsServer>(1) }
-    if (adding != null) last[0] = adding
-    val form = adding ?: last[0]
+    // The sheet keeps drawing its last form while it falls; visible reads [adding] itself.
+    val form = rememberRvLast(adding)
     val name = form?.name?.trim().orEmpty()
     val address = form?.address?.trim().orEmpty()
     val taken = servers.any { it.name == name }

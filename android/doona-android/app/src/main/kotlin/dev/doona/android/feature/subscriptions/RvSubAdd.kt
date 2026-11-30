@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -41,6 +40,7 @@ import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvTextField
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.rememberRvFormat
+import dev.doona.android.designsystem.rv.rememberRvLast
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.reasonRes
@@ -108,11 +108,8 @@ internal fun RvSubAdd(
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val phase = state.phase
-    // Done fades through from the form, which keeps drawing what it last showed (the download card) while it goes. A
-    // plain holder, since only a phase before Done changes it.
-    val last = remember { arrayOf(state) }
-    if (phase !is RvAddPhase.Done) last[0] = state
-    val form = last[0]
+    // Done fades through from the form, which keeps drawing what it last showed (the download card) while it goes.
+    val form = rememberRvLast(state, phase !is RvAddPhase.Done)
     RvScrollPage(
         stringResource(R.string.rv_add_subscription),
         insets,

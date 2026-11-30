@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +46,6 @@ import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvLazyTabPage
 import dev.doona.android.designsystem.rv.RvLongPressTiming
 import dev.doona.android.designsystem.rv.RvMenuItem
-import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.designsystem.rv.RvRow
@@ -63,6 +61,7 @@ import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.RvValueFade
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.rememberRvFormat
+import dev.doona.android.designsystem.rv.rvItem
 import dev.doona.android.designsystem.rv.rvSkeletonRowsToFill
 import dev.doona.android.feature.model.RvRuleEnd
 import dev.doona.android.honk.wide
@@ -198,23 +197,6 @@ private const val OFF = "off"
 private const val WAIT = "wait"
 private const val EMPTY = "empty"
 private const val NONE = "none"
-
-/**
- * A lazy item's coming, going and moving, as [dev.doona.android.designsystem.rv.RvItems]'s rows: one leaving fades out
- * in [RvMotion.ITEM_OUT_MS], one arriving fades in after it, so text never sits over text, and one that stays moves to
- * its new place in [RvMotion.MOVE_MS], as a re-sorted list does ([dev.doona.android.designsystem.rv.rvMoves]). At
- * animator scale 0 nothing animates, and an item under way lands where it goes.
- */
-@Composable
-private fun LazyItemScope.rvItem(): Modifier {
-    val motion = Rv.motion
-    if (motion.instant) return Modifier
-    return Modifier.animateItem(
-        fadeInSpec = motion.tween(RvMotion.FADE_MS, RvMotion.Standard, RvMotion.ITEM_OUT_MS),
-        placementSpec = motion.tween(RvMotion.MOVE_MS),
-        fadeOutSpec = motion.tween(RvMotion.ITEM_OUT_MS, RvMotion.Accelerate),
-    )
-}
 
 /** Before the first read: a card of connection rows' skeletons, each as a row is laid out, running past the window's foot as the list does. */
 @Composable

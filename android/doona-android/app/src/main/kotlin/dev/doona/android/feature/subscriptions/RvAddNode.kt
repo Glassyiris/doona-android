@@ -34,6 +34,7 @@ import dev.doona.android.designsystem.rv.RvSegmented
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvTextField
+import dev.doona.android.designsystem.rv.rememberRvLast
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvNode
@@ -68,11 +69,8 @@ internal class RvInlineActions(
  */
 @Composable
 internal fun RvInlineCard(nodes: List<RvNode>, actions: RvInlineActions) {
-    // The page's list takes the card away with its last node; meanwhile it keeps drawing that node. A plain holder, since
-    // only a new list of nodes changes it.
-    val last = remember { arrayOf(nodes) }
-    if (nodes.isNotEmpty()) last[0] = nodes
-    val shown = last[0]
+    // The page's list takes the card away with its last node; meanwhile it keeps drawing that node.
+    val shown = rememberRvLast(nodes, nodes.isNotEmpty())
     if (shown.isEmpty()) return
     RvCard {
         RvRow({ RvIconDisc(R.drawable.rv_sym_link) }, stringResource(R.string.rv_inline_source), pluralStringResource(R.plurals.rv_nodes_nodes, shown.size, shown.size))
@@ -92,11 +90,8 @@ internal fun RvInlineCard(nodes: List<RvNode>, actions: RvInlineActions) {
  */
 @Composable
 internal fun RvAddNodeSheet(sheet: RvAddNodeSheet?, actions: RvInlineActions, readFailure: RvNotice? = null, hopNodes: List<RvNode> = emptyList()) {
-    // The sheet keeps drawing its last form while it falls, the chain's or the link's; visible reads [sheet] itself. A
-    // plain holder, since only a new form changes it.
-    val last = remember { arrayOfNulls<RvAddNodeSheet>(1) }
-    if (sheet != null) last[0] = sheet
-    val form = sheet ?: last[0]
+    // The sheet keeps drawing its last form while it falls, the chain's or the link's; visible reads [sheet] itself.
+    val form = rememberRvLast(sheet)
     val title = stringResource(R.string.rv_addnode)
     val check = form?.check ?: RvAddNodeCheck.None
     val chain = form?.chain == true

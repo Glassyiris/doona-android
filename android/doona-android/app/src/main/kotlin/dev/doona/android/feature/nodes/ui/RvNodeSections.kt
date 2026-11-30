@@ -2,8 +2,6 @@ package dev.doona.android.feature.nodes.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
@@ -34,6 +32,7 @@ import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvConfirmSheet
 import dev.doona.android.designsystem.rv.RvEndMark
+import dev.doona.android.designsystem.rv.RvFold
 import dev.doona.android.designsystem.rv.RvFoldRow
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvLatencyChange
@@ -88,14 +87,13 @@ internal fun RvNodeSection(
     if (limit <= 0) return
     val motion = Rv.motion
     var open by rememberSaveable(sub?.id ?: RV_INLINE) { mutableStateOf(initiallyOpen) }
-    val fold = motion.tween<Float>(RvMotion.MOVE_MS)
     val size = motion.tween<IntSize>(RvMotion.MOVE_MS)
     // A new test or order moves the rows that stay to their new places; a fold above a row moves it smoothly already.
     val ids = members.map { it.id }
     val before = remember { arrayOf(ids) }
     val reordered = ids.filter { it in before[0] } != before[0].filter { it in ids }
     before[0] = ids
-    AnimatedVisibility(members.any { it.id in matching }, modifier, enter = fadeIn(fold) + expandVertically(size), exit = fadeOut(fold) + shrinkVertically(size)) {
+    RvFold(members.any { it.id in matching }, modifier) {
         Column(Modifier.padding(horizontal = RvSpace.gutter)) {
             RvCard {
                 if (sub != null) {
@@ -109,7 +107,7 @@ internal fun RvNodeSection(
                             // The group's 訂閱 row is its first row.
                             if (1 + order >= limit) return@forEachIndexed
                             key(node.id) {
-                                AnimatedVisibility(node.id in matching, Modifier.rvMoves(reordered), enter = fadeIn(fold) + expandVertically(size), exit = fadeOut(fold) + shrinkVertically(size)) {
+                                RvFold(node.id in matching, Modifier.rvMoves(reordered)) {
                                     val label = labels.getValue(node.id)
                                     val current = node.id == currentId || node.id in alsoCurrent
                                     if (row != null) row(node, label, current, order) else RvNodePickRow(node, label, current, order, onPick, onDetail, lead = score?.mark(node.id))

@@ -2,12 +2,12 @@ package dev.doona.android.feature.permissions
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvConfirmSheet
 import dev.doona.android.designsystem.rv.RvPromptText
+import dev.doona.android.designsystem.rv.rememberRvLast
 
 /**
  * The two permissions doona asks for on the way to its first connection: [Vpn], the system's VPN consent, and
@@ -40,10 +40,8 @@ internal fun Permission.text(): RvPromptText = when (this) {
  */
 @Composable
 internal fun PermissionSheet(showing: Permission?, onConfirm: () -> Unit, onDismiss: () -> Unit, onDismissRequest: () -> Unit = onDismiss, onGone: (() -> Unit)? = null) {
-    // The sheet keeps its last words while it falls; a plain holder, since only a new explanation changes them.
-    val last = remember { arrayOf(Permission.Vpn) }
-    if (showing != null) last[0] = showing
-    val text = last[0].text()
+    // The sheet keeps its last words while it falls.
+    val text = (rememberRvLast(showing) ?: Permission.Vpn).text()
     RvConfirmSheet(showing != null, text.title, text.body, text.confirm, text.dismiss, onConfirm, onDismiss, onDismissRequest = onDismissRequest, onGone = onGone)
 }
 
