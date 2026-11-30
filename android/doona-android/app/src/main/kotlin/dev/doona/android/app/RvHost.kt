@@ -107,8 +107,9 @@ internal fun RvNavHost(backStack: MutableList<NavKey>, modifier: Modifier = Modi
     val tab = currentTab(backStack)
     BackHandler(enabled = backStack.size == 2 && tab != Tab.Activity) { backStack.selectTab(Tab.Activity) }
     // NavDisplay's stack: the tab roots in the nav's order, then the pages over the current tab's root, each knowing its
-    // tab. A page with another tab's root key stands with the pages. A switch between roots leaves it as it is.
-    val pages = backStack.drop(if (tab == Tab.Activity) 1 else 2)
+    // tab. A page with another tab's root key stands with the pages. A switch between roots leaves it as it is. A stack
+    // that does not start on 活動 (a page shown alone, as in a test) is all pages.
+    val pages = if (backStack.first() == ActivityKey) backStack.drop(if (tab == Tab.Activity) 1 else 2) else backStack.toList()
     val roots = Tab.entries.map { it.key }.filter { it !in pages && routed(it) }
     val shown = { currentTab(backStack) }
     val warm = remember { mutableStateOf(true) }
