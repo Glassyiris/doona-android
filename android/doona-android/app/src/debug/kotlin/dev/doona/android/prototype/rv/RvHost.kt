@@ -59,7 +59,7 @@ internal fun RvBackToHome(stack: List<String>, home: String, tabs: Set<String>, 
 /** The motion options the owner compares; the defaults are P1, the app's tab slide ([tab] null), S1 and H0. */
 @Immutable
 internal data class RvMotionOptions(
-    val pull: RvPullMotion = RvPullMotion.Sheet,
+    val pull: RvPullMotion = RvPullMotion.Grow,
     val tab: RvTabMotion? = null,
     val push: RvPushMotion = RvPushMotion.Zoom,
     val hero: RvHeroSwipe = RvHeroSwipe.Off,
