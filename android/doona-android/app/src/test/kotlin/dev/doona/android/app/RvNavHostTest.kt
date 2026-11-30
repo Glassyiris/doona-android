@@ -489,22 +489,31 @@ class RvNavHostTest {
 
     /**
      * Advances the clock a frame at a time until [name]'s page stands in its place: it starts a width to [side] (1 the
-     * right, -1 the left), comes closer every frame, never jumping, and takes more frames than a cut would.
+     * right, -1 the left), comes closer every frame, never jumping, and takes more frames than a cut would; then lets the
+     * slide come to rest.
      */
     private fun assertSlidesIn(name: String, side: Float) {
         val lefts = mutableListOf<Float>()
+        var waited = 0
         while (lefts.lastOrNull() != 0f) {
-            assertTrue("$name settles within a second", lefts.size < SECOND_FRAMES)
+            assertTrue("$name settles within a second", waited++ < SECOND_FRAMES)
             frames(1)
-            lefts += leftOf(name)
+            // A page composed in a frame is placed in the next one here, not on a phone.
+            val page = compose.onNodeWithText(name, substring = true, useUnmergedTree = true).fetchSemanticsNode()
+            if (page.layoutInfo.isPlaced) lefts += page.positionInRoot.x
         }
         assertEquals("$name comes in from its side: $lefts", side, sign(lefts.first()))
         assertTrue("$name moves, not cuts: $lefts", lefts.size > PIPELINE_FRAMES)
         assertTrue("$name comes closer every frame: $lefts", lefts.zipWithNext().all { (a, b) -> abs(b) <= abs(a) })
+        // In place to the pixel, the spring still comes to rest.
+        frames(SETTLE_FRAMES)
     }
 
-    /** The left edge of [name]'s page now. */
-    private fun leftOf(name: String): Float = compose.onNodeWithText(name, substring = true).fetchSemanticsNode().boundsInRoot.left
+    /**
+     * The left edge of [name]'s page now, unclipped, from the unmerged tree: both still hold a page standing partly or
+     * wholly off screen.
+     */
+    private fun leftOf(name: String): Float = compose.onNodeWithText(name, substring = true, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.x
 
     /** Advances the clock [n] frames, letting the main looper's work between them run, as it does on a phone. */
     private fun frames(n: Int) = repeat(n) {
