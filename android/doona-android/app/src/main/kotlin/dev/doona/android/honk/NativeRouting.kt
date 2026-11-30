@@ -62,8 +62,8 @@ internal class HonkRule(
 ) {
     val isFallback: Boolean get() = kind == FALLBACK
 
-    /** Both ways' bytes. */
-    val bytes: Long get() = uploadBytes.toLong() + downloadBytes.toLong()
+    /** Both ways' bytes, [Long.MAX_VALUE] once they pass it. */
+    val bytes: Long get() = (uploadBytes.toBigInteger() + downloadBytes.toBigInteger()).min(Long.MAX_VALUE.toBigInteger()).toLong()
 }
 
 @Serializable
