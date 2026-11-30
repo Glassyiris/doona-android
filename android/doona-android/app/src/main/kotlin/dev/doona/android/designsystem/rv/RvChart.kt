@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -57,11 +58,14 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -198,16 +202,20 @@ private fun RvFigure.text(unit: SpanStyle) = buildAnnotatedString {
 /**
  * A tile's sparkline, as Revolut's crypto tiles draw one: [values] as a 2 dp line in [color] from zero to 10 % above
  * their peak, over a neutral grey fill that fades to nothing at the bottom, and a light grey dotted line at the first
- * known sample. Missing samples keep their place in the window. No axes and no labels.
+ * known sample. Missing samples keep their place in the window. No axes and no labels. It glides only where it can be
+ * seen: scrolled out of the screen, or on a page not seen ([rvAwake]), it stands at rest and asks for no frame.
  */
 @Composable
 internal fun RvSparkline(values: List<Float>, color: Color, modifier: Modifier = Modifier) {
     val colors = Rv.colors
-    val glide = rememberRvGlide(values)
+    var inView by remember { mutableStateOf(true) }
+    val glide = if (inView && rvAwake()) rememberRvGlide(values) else AT_REST
     val opening = remember(values) { values.firstOrNull { !it.isNaN() } }
     val peak = remember(values) { values.maxOfOrNull { if (it.isNaN()) 0f else it } ?: 0f }
     // A layer of its own: a frame of the glide records the line alone, not the page around it with the glass over it.
-    Canvas(modifier.fillMaxWidth().height(RvChartSize.spark).testTag(RvPart.FRAME).graphicsLayer {}) {
+    // An ambient loop, so the layer votes the normal rate, as the map's pulse does.
+    val layer = Modifier.preferredFrameRate(FrameRateCategory.Normal).graphicsLayer {}
+    Canvas(modifier.fillMaxWidth().height(RvChartSize.spark).testTag(RvPart.FRAME).onGloballyPositioned { inView = !it.boundsInWindow().isEmpty }.then(layer)) {
         if (values.size < 2 || opening == null) return@Canvas
         val stroke = RvChartSize.sparkStroke.toPx()
         val scale = Scale(peak * RvChartSize.SPARK_HEADROOM, 0f, size.height - stroke / 2)
