@@ -12,11 +12,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.Dp
 import androidx.core.view.drawToBitmap
 import androidx.navigationevent.DirectNavigationEventInput
@@ -46,7 +49,8 @@ import org.robolectric.util.ReflectionHelpers
  * sent to the overlay's own window, moves the sheet down and shrinks the menu with the gesture; cancelled, each goes back
  * to open and stays; completed, it is dismissed once and closes from where the gesture left it. Closed while it still
  * comes in, each goes back from where it got to instead of vanishing. With animations off the finger still moves the
- * sheet (owner item a11y-pull) and what follows is instant.
+ * sheet (owner item a11y-pull) and what follows is instant. A sheet flung down leaves at the finger's speed and falls on
+ * (mo-shared); opened again on its way, it comes back into place.
  * `proto-rv-sheet-back-frames-light` and `proto-rv-menu-back-frames-light`: open, half the gesture, then the close
  * after it completes.
  */
@@ -138,6 +142,44 @@ class RvOverlayBackTest {
         assertTrue("and falls from there: ${cardTop()} from $turn", cardTop() > turn)
         compose.mainClock.advanceTimeBy(RvMotion.MENU_OUT_MS * 2L)
         compose.onAllNodes(isDialog()).assertCountIs(0, "then it is gone")
+    }
+
+    /** A flick down: the card leaves at the finger's speed, not from rest, and falls on without stopping (mo-shared). */
+    @Test
+    fun aFlungSheetGoesOnDownAtTheFingersSpeed() {
+        sheet()
+        flick()
+        val tops = (0..FALL_FRAMES).map {
+            compose.mainClock.advanceTimeByFrame()
+            // Past the screen's edge too: its window's bounds would cut it.
+            compose.onNodeWithText(TITLE).getUnclippedBoundsInRoot().top
+        }
+        val steps = tops.zipWithNext { a, b -> (b - a).value }
+        val finger = FLICK_DP_S * FRAME_MS / MS_PER_S
+        assertTrue("it leaves at the finger's pace, about ${finger.toInt()} dp a frame: $steps", steps.take(FALL_FRAMES / 2).max() > finger * CARRIED)
+        assertTrue("and never stops or turns back on its way: $steps", steps.all { it >= 0f })
+        assertEquals("dismissed once", 1, dismissed)
+        compose.mainClock.advanceTimeBy(RvMotion.MENU_OUT_MS * 2L)
+        compose.onAllNodes(isDialog()).assertCountIs(0, "closed, its window is gone")
+    }
+
+    @Test
+    fun aSheetOpenedAgainWhileItFallsAfterAFlingComesBackIntoPlace() {
+        sheet()
+        val rest = cardTop()
+        flick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        open = true
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        assertEquals("all the way back, not where the fling left it", rest.value, cardTop().value, NEAR)
+        compose.onAllNodes(isDialog()).assertCountIs(1, "and up")
+    }
+
+    /** A drag down the card that lets go at [FLICK_DP_S]. */
+    private fun flick() {
+        val px = compose.density.density
+        compose.onNodeWithText(TITLE).performTouchInput { swipeWithVelocity(center, center + Offset(0f, FLICK_DP * px), FLICK_DP_S * px, FLICK_MS) }
     }
 
     @Test
@@ -284,5 +326,16 @@ class RvOverlayBackTest {
         val TURN = Dp(16f)
         const val SETTLE_MS = 1_000L
         const val MENU_AT = 100f
+
+        /** A flick 100 dp down in 100 ms, let go at 3 000 dp a second, three times [RvMotion.sheetFling]. */
+        const val FLICK_DP = 100f
+        const val FLICK_DP_S = 3_000f
+        const val FLICK_MS = 100L
+        const val FALL_FRAMES = 6
+        const val FRAME_MS = 16f
+        const val MS_PER_S = 1_000f
+
+        /** The share of the finger's travel a frame the card must keep: a fall from rest makes about a sixth of it. */
+        const val CARRIED = 0.4f
     }
 }
