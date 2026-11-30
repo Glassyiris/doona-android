@@ -1,14 +1,9 @@
 package dev.doona.android.report
 
-import dev.doona.android.engine.CrashFile
-import dev.doona.android.engine.Engine
-import dev.doona.android.engine.LogLevel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -28,24 +23,10 @@ class ReportBaselineTest : ExportFixture() {
                 "location: src/api.rs:42:7\nmessage: panic in doonacore::api\n\nbacktrace:\n0 libdoonacore.so 0x1f2e\n",
         )
         crashDir.resolve(names[1]).writeText(crashText("java.lang.IllegalStateException", null, true, app.crashVersion, 1_795_300_150_000))
-        fake.crashes = names.map { CrashFile(it, crashDir.resolve(it).length()) }
         var addressReads = 0
-        val engine = object : Engine by fake {
-            override suspend fun diagnostics(level: LogLevel?) = fake.diagnostics(level).map {
-                it.copy(
-                    json = """
-                        {"core":{"version":"0.1.0","schema":2,"profile":"debug","target":"aarch64-android","features":[]},"level":"info",
-                         "events":[{"atEpochMs":1795300140000,"level":"warn","name":"start","code":"internal","detail":null,"counts":{},"ms":4}],
-                         "overwritten":0,"snapshot":{"atEpochMs":1795300140000,"revision":1,"running":true,"generation":1,"error":null,"warning":null},
-                         "stats":{"traffic":{"upTotal":1,"downTotal":2,"activeFlows":3,"upPeak":4,"downPeak":5},"today":{"upTotal":6,"downTotal":7,"yesterdayByNow":null}},
-                         "crashes":[{"name":"${names[0]}","bytes":${it.crashes[0].bytes}},{"name":"${names[1]}","bytes":${it.crashes[1].bytes}}],"crashMark":${it.crashMark}}
-                    """.trimIndent(),
-                )
-            }
-        }
         AppEvents.record(AppEventLevel.Info, "updateSubscription: ok after 1840 ms", 1_795_300_190_000)
         AppEvents.record(AppEventLevel.Warn, "init failed: IOException", 1_795_300_191_000)
-        val reports = export(engine, ownAddresses = {
+        val reports = export(fake, ownAddresses = {
             addressReads++
             listOf(InetAddress.getByAddress(byteArrayOf(192.toByte(), 0, 2, 84)))
         })

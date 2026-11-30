@@ -139,16 +139,18 @@ private fun dnsLine(servers: List<String>): String = servers.map { server ->
 
 private const val DNS_PORT = ":53"
 
-/** The mode, and the node the main group uses when the configuration has a main group. */
+/** The mode (「—」 while honk publishes none), and the node the main group uses when the configuration has a main group. */
 @Composable
 private fun ModeCard(policy: RvPolicyState, main: RvPolicyGroup?) {
     val mode = when (policy.mode) {
         RvRouteMode.Rule -> R.string.rv_mode_rule
         RvRouteMode.Global -> R.string.mode_global
         RvRouteMode.Direct -> R.string.mode_direct
+        null -> null
     }
     RvCard {
-        RvStatRow(stringResource(R.string.rv_effective_mode), stringResource(mode))
+        // honk-gap:runtime-mode
+        RvStatRow(stringResource(R.string.rv_effective_mode), mode?.let { stringResource(it) } ?: RV_NO_VALUE)
         main?.let { RvStatRow(stringResource(R.string.rv_main_node), policy.group(it).selected?.name ?: RV_NO_VALUE, valueKeepWords = false) }
     }
 }

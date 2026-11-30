@@ -1415,9 +1415,9 @@ data · LicenseRef-Public-domain · [Source](https://www.naturalearthdata.com/ab
 
 Made with Natural Earth. Derived map geometry: LandMask, WorldShapes.
 
-### geoip.dat 5f22a3b3371d1a489fb3d0df25d00db049a6a603
+### geoip.dat a2d2ba3b94194416725aec849e9b5d74c4209f82
 
-data · [CC-BY-SA-4.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L358) AND [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) AND LicenseRef-MaxMind-GeoLite · [Source](https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/5f22a3b3371d1a489fb3d0df25d00db049a6a603/geoip.dat)
+data · [CC-BY-SA-4.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L358) AND [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) AND LicenseRef-MaxMind-GeoLite · [Source](https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/a2d2ba3b94194416725aec849e9b5d74c4209f82/geoip.dat)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>
@@ -1430,9 +1430,9 @@ This product includes GeoLite Data created by MaxMind, available from https://ww
 
 - [maxmind-eula.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L34597) Upstream wording does not match a complete declared SPDX body.
 
-### geosite.dat 5f22a3b3371d1a489fb3d0df25d00db049a6a603
+### geosite.dat a2d2ba3b94194416725aec849e9b5d74c4209f82
 
-data · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) AND [GPL-2.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L696) AND [LGPL-2.1-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L1065) AND [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) AND [WTFPL](android/doona-android/app/src/main/assets/licenses/notices.txt#L1410) AND LicenseRef-Unlicensed-rules · [Source](https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/5f22a3b3371d1a489fb3d0df25d00db049a6a603/geosite.dat)
+data · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) AND [GPL-2.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L696) AND [LGPL-2.1-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L1065) AND [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) AND [WTFPL](android/doona-android/app/src/main/assets/licenses/notices.txt#L1410) AND LicenseRef-Unlicensed-rules · [Source](https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/a2d2ba3b94194416725aec849e9b5d74c4209f82/geosite.dat)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>

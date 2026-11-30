@@ -3,9 +3,7 @@ package dev.doona.android.feature.report
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.doona.android.engine.CoreDiagnostics
-import dev.doona.android.engine.CrashFile
-import dev.doona.android.engine.LogLevel
+import dev.doona.android.report.CrashFiles
 import dev.doona.android.report.ExportFixture
 import dev.doona.android.report.FakeReports
 import dev.doona.android.report.RedactionOptions
@@ -44,6 +42,8 @@ class ReportViewModelTest : ExportFixture() {
         override val device = "Pixel 9 · Android 16"
 
         override suspend fun events() = 7
+
+        override fun crashes() = CrashFiles(crashDir).list().size
     }
 
     @After
@@ -53,7 +53,7 @@ class ReportViewModelTest : ExportFixture() {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val engine = fixtureEngine()
         val reports = FakeReports(export(engine, scope = backgroundScope)).also { it.fail = fail }
-        val vm = ReportViewModel(engine, ReportHonk.secrets(), reports, facts, StandardTestDispatcher(testScheduler))
+        val vm = ReportViewModel(ReportHonk.secrets(), reports, facts, StandardTestDispatcher(testScheduler))
         backgroundScope.launch { vm.uiState.collect {} }
         return vm to reports
     }
@@ -257,7 +257,7 @@ class ReportViewModelTest : ExportFixture() {
         val engine = fixtureEngine()
         val reports = FakeReports(export(engine, scope = backgroundScope))
         val store = ViewModelStore()
-        val vm = ViewModelProvider(store, ReportViewModel.factory(engine, ReportHonk.secrets(), reports, facts))[ReportViewModel::class.java]
+        val vm = ViewModelProvider(store, ReportViewModel.factory(ReportHonk.secrets(), reports, facts))[ReportViewModel::class.java]
         advanceUntilIdle()
         assertNotNull(vm.uiState.value.share)
         val zip = zips().single()
@@ -268,26 +268,33 @@ class ReportViewModelTest : ExportFixture() {
     }
 
     @Test
-    fun `an unreadable log leaves the event count unknown and the page still opens`() = runTest {
+    fun `an unreadable log or crash directory leaves its count unknown and the page still opens`() = runTest {
         val broken = object : ReportFacts {
             override val app = "0.1"
             override val device = "Pixel 9 · Android 16"
 
             override suspend fun events(): Int = error("log unreadable")
+
+            override fun crashes(): Int = error("crash directory unreadable")
         }
         val (vm, _) = page(facts = broken)
         advanceUntilIdle()
         assertNull(vm.uiState.value.preview.events)
+        assertNull(vm.uiState.value.preview.crashes)
         assertEquals(3, vm.uiState.value.preview.nodes)
         assertEquals(RvReportBuild.Ready(RvRedaction()), vm.uiState.value.build)
     }
 
     @Test
-    fun `the preview distinguishes empty lists from unread sources`() = runTest {
-        val diagnostics = CoreDiagnostics(LogLevel.Info, listOf(CrashFile("1.txt", 1), CrashFile("2.txt", 1)), crashMark = 0, json = "{}")
-        val read = rvReportPreview("0.1", "phone", nodes = 3, subscriptions = 0, rules = 14, events = 5, diagnostics = diagnostics)
-        assertEquals(RvReportPreview("0.1", "phone", nodes = 3, subscriptions = 0, rules = 14, events = 5, crashes = 2), read)
-        val none = rvReportPreview("0.1", "phone", nodes = null, subscriptions = null, rules = null, events = null, diagnostics = null)
-        assertEquals(RvReportPreview("0.1", "phone", nodes = null, subscriptions = null, rules = null, events = null, crashes = null), none)
+    fun `the preview counts the app's crash files, with no old core to ask`() = runTest {
+        val (none, _) = page()
+        advanceUntilIdle()
+        assertEquals("an empty directory is 0, not unknown", 0, none.uiState.value.preview.crashes)
+        val files = CrashFiles(crashDir)
+        checkNotNull(files.write("panic one"))
+        checkNotNull(files.write("panic two"))
+        val (vm, _) = page()
+        advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.preview.crashes)
     }
 }

@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
  * 策略 on honk's native API: its groups, nodes, subscriptions, rules, the file its routing is in and its DNS rules, read
  * into a profile on [io] at start, after each change made here, and on 重試, with honk's mode (an applied configuration
  * resets it to 規則). The changes go to honk; the mode switches only while honk says it is writable, and the mode shown is
- * the one honk answers with, the [engine]'s while honk publishes none. A read that fails keeps the profile shown and shows
+ * the one honk answers with, none while honk publishes none. A read that fails keeps the profile shown and shows
  * its failure with 重試. [places] places the nodes by name; [clock] is now, for the subscriptions' end dates.
  */
 internal class PoliciesViewModel(
@@ -68,7 +68,7 @@ internal class PoliciesViewModel(
     private var reading: Job? = null
 
     val uiState: StateFlow<PoliciesUiState> =
-        combine(engine.catalog, native, read, local, failure) { catalog, native, read, local, failure -> policiesUiState(catalog?.mode, native, read, local, failure) }
+        combine(native, read, local, failure) { native, read, local, failure -> policiesUiState(native, read, local, failure) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), current())
 
     /** Reads honk again; a read still running gives way to it. */
@@ -99,9 +99,10 @@ internal class PoliciesViewModel(
         local.update { it.copy(nodeSort = next.nodeSort) }
         val read = read.value ?: return
         val pinned = next.globalTarget.takeIf { it != shown.state.globalTarget }
-        if (shown.state.modeWritable && (next.mode != shown.state.mode || pinned != null)) {
+        val mode = next.mode
+        if (shown.state.modeWritable && mode != null && (mode != shown.state.mode || pinned != null)) {
             val kind = if (read.policies.groups.any { it.id == pinned }) "group" else "node"
-            perform(PolicyAction.Mode, reread = false) { switchMode(engineMode(next.mode), pinned?.let { HonkModePin(kind, it) }) }
+            perform(PolicyAction.Mode, reread = false) { switchMode(engineMode(mode), pinned?.let { HonkModePin(kind, it) }) }
         }
         if (next.blockAds != shown.state.blockAds) {
             perform(PolicyAction.Ads) { adsEdit(read.config, read.dns, next.blockAds)?.let { (source, text) -> NativeConfig(api).replace(source, text) } }
@@ -203,7 +204,7 @@ internal class PoliciesViewModel(
         return PolicyRead(policies, config, dns, routing, policies.profile(places, clock(), routing, pausedRules(config)))
     }
 
-    private fun current() = policiesUiState(engine.catalog.value?.mode, native.value, read.value, local.value, failure.value)
+    private fun current() = policiesUiState(native.value, read.value, local.value, failure.value)
 
     companion object {
         fun factory(engine: Engine, api: NativeApi, localNetwork: LocalNetworkAccess): ViewModelProvider.Factory = viewModelFactory {
@@ -222,17 +223,17 @@ private class PolicyRead(
 )
 
 /**
- * The page's state: the mode and 全域's pin as honk ([native]) publishes them, else the engine's [mode]; the two switches
- * as honk runs them, the order from [local].
+ * The page's state: the mode and 全域's pin as honk ([native]) publishes them, none while it publishes none; the two
+ * switches as honk runs them, the order from [local].
  */
-private fun policiesUiState(mode: Mode?, native: HonkRuntimeMode?, read: PolicyRead?, local: RvPolicyState, failure: PolicyFailure?) = PoliciesUiState(
+private fun policiesUiState(native: HonkRuntimeMode?, read: PolicyRead?, local: RvPolicyState, failure: PolicyFailure?) = PoliciesUiState(
     loading = read == null && failure?.action != PolicyAction.Read,
     empty = read?.policies?.let {
         it.subscriptions.isEmpty() && it.nodes.none { node -> node.providerId != null } && it.groups.isEmpty() &&
             it.rules.fallback.source == null && read.profile.rules.all { rule -> rule.match == RvRuleMatch.Rest }
     } == true,
     state = RvPolicyState(
-        mode = (native?.engineMode ?: mode)?.let(::rvRouteMode) ?: local.mode,
+        mode = native?.engineMode?.let(::rvRouteMode),
         blockAds = read?.dns?.let(::blocksAds) ?: false,
         blockQuic = read?.routing?.blockQuic ?: false,
         nodeSort = local.nodeSort,

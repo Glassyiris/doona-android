@@ -3,8 +3,6 @@ package dev.doona.android.feature.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import dev.doona.android.data.settings.LogLevelController
-import dev.doona.android.engine.CrashFile
-import dev.doona.android.engine.Engine
 import dev.doona.android.engine.fake.rvSampleEngine
 import dev.doona.android.feature.report.ReportFacts
 import dev.doona.android.feature.report.ReportPage
@@ -152,14 +150,9 @@ class ReportAppEnShotTest {
  * [linkFailed]: 在 GitHub 回報 could not open its link.
  */
 private fun reportPage(built: Built, tmp: TemporaryFolder, linkFailed: Boolean = false): @Composable () -> Unit {
-    val vm = ReportViewModel(reportEngine(), reportHonk(), ShotReports(built, tmp), SampleFacts, Dispatchers.Unconfined)
+    val vm = ReportViewModel(reportHonk(), ShotReports(built, tmp), SampleFacts, Dispatchers.Unconfined)
     if (linkFailed) vm.linkFailed()
     return { ReportPage(vm, onBack = {}) }
-}
-
-/** The RV sample engine with the sample report's two crash files. */
-private fun reportEngine(): Engine = rvSampleEngine().apply {
-    crashes = listOf(CrashFile("1795300000000.txt", 2_048), CrashFile("1795300100000.txt", 1_024))
 }
 
 /** honk on the RV sample, its node list cut to the sample report's node count; its 2 subscriptions and 14 rules as they are. */
@@ -170,12 +163,14 @@ private fun reportHonk(): NativeApi = HonkFixtures.rvSample().apply {
     on("GET", "/api/v1/nodes", 200, JsonObject(list + ("nodes" to JsonArray(nodes))).toString())
 }
 
-/** The sample report's app, phone and event count ([rvSampleReport]). */
+/** The sample report's app, phone, event count and crash file count ([rvSampleReport]). */
 private object SampleFacts : ReportFacts {
     override val app = rvSampleReport.app
     override val device = rvSampleReport.device
 
     override suspend fun events() = checkNotNull(rvSampleReport.events)
+
+    override fun crashes() = checkNotNull(rvSampleReport.crashes)
 }
 
 /** Where the report stands when the page is drawn. */

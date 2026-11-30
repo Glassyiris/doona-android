@@ -3539,13 +3539,13 @@
     {
       "kind": "data",
       "name": "geoip.dat",
-      "version": "5f22a3b3371d1a489fb3d0df25d00db049a6a603",
+      "version": "a2d2ba3b94194416725aec849e9b5d74c4209f82",
       "license": "CC-BY-SA-4.0 AND GPL-3.0-only AND LicenseRef-MaxMind-GeoLite",
       "bodies": [
         "CC-BY-SA-4.0",
         "GPL-3.0-only"
       ],
-      "source": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/5f22a3b3371d1a489fb3d0df25d00db049a6a603/geoip.dat",
+      "source": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/a2d2ba3b94194416725aec849e9b5d74c4209f82/geoip.dat",
       "attribution": [
         " Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>",
         "    Copyright (C) <year>  <name of author>"
@@ -3572,7 +3572,7 @@
     {
       "kind": "data",
       "name": "geosite.dat",
-      "version": "5f22a3b3371d1a489fb3d0df25d00db049a6a603",
+      "version": "a2d2ba3b94194416725aec849e9b5d74c4209f82",
       "license": "GPL-3.0-only AND GPL-2.0-only AND LGPL-2.1-only AND MIT AND WTFPL AND LicenseRef-Unlicensed-rules",
       "bodies": [
         "GPL-2.0-only",
@@ -3581,7 +3581,7 @@
         "MIT",
         "WTFPL"
       ],
-      "source": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/5f22a3b3371d1a489fb3d0df25d00db049a6a603/geosite.dat",
+      "source": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/a2d2ba3b94194416725aec849e9b5d74c4209f82/geosite.dat",
       "attribution": [
         " Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>",
         "    Copyright (C) <year>  <name of author>",

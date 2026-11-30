@@ -190,9 +190,9 @@ internal class RvSettingsRoutes(
 /**
  * 連線: always-on as a row that opens the system's VPN settings, since Android, not the app, turns it on; until the
  * quick settings tile is added, 加到快速設定 under it, the other row that hands over to the system, with 活動's power
- * glyph since the tile connects and disconnects as that action does; the drop notice; and the apps that use the tunnel,
- * which opens 依 App, kept last over the footnote that explains it. The LAN always stays outside the tunnel (D25), so
- * there is no switch for it.
+ * glyph since the tile connects and disconnects as that action does; the apps that use the tunnel, which opens 依 App;
+ * and the drop notice, last as the card's one-line row (rows with a second line first, owner, 2026-12-01). The LAN always
+ * stays outside the tunnel (D25), so there is no switch for it; the footnote says so.
  */
 @Composable
 private fun ConnectionGroup(state: RvSettingsState, onChange: (RvSettingsState) -> Unit, routes: RvSettingsRoutes, perAppLoaded: Boolean) {
@@ -213,8 +213,8 @@ private fun ConnectionGroup(state: RvSettingsState, onChange: (RvSettingsState) 
                 subtitle = stringResource(R.string.rv_settings_quick_tile_sub),
             )
         }
-        RvSwitchRow(R.drawable.rv_settings_ic_notifications, stringResource(R.string.rv_settings_notify_drop), state.notifyOnDrop, onChange = { onChange(state.copy(notifyOnDrop = it)) })
         RvSettingsNavRow(stringResource(R.string.rv_settings_per_app), R.drawable.rv_sym_apps, routes.perApp, perAppValue(state.perApp).takeIf { perAppLoaded })
+        RvSwitchRow(R.drawable.rv_settings_ic_notifications, stringResource(R.string.rv_settings_notify_drop), state.notifyOnDrop, onChange = { onChange(state.copy(notifyOnDrop = it)) })
     }
     RvFootnote(stringResource(R.string.rv_settings_connection_footer))
 }
@@ -223,6 +223,14 @@ private fun ConnectionGroup(state: RvSettingsState, onChange: (RvSettingsState) 
 private fun SubscriptionGroup(state: RvSettingsState, onChange: (RvSettingsState) -> Unit, onOpenInterval: () -> Unit) {
     RvSettingsSection(stringResource(R.string.rv_settings_group_subscription))
     RvSettingsCard {
+        // The interval's row has a second line; 自動更新 has one only with honk's switch, so it goes last (owner, 2026-12-01).
+        // honk-gap:sub-interval
+        RvSettingsNavRow(
+            stringResource(R.string.rv_settings_update_interval),
+            R.drawable.rv_sym_schedule,
+            onOpenInterval,
+            RV_NO_VALUE,
+        )
         val auto = state.subscriptionAutoUpdate
         if (auto != null) {
             RvSwitchRow(R.drawable.rv_sym_rss_feed, stringResource(R.string.rv_settings_auto_update), auto, stringResource(R.string.rv_settings_auto_update_sub)) {
@@ -234,13 +242,6 @@ private fun SubscriptionGroup(state: RvSettingsState, onChange: (RvSettingsState
                 RvText(RV_NO_VALUE, Rv.type.rowValue, color = Rv.colors.textSecondary)
             }
         }
-        // honk-gap:sub-interval
-        RvSettingsNavRow(
-            stringResource(R.string.rv_settings_update_interval),
-            R.drawable.rv_sym_schedule,
-            onOpenInterval,
-            RV_NO_VALUE,
-        )
     }
 }
 
@@ -254,19 +255,20 @@ private fun AppearanceGroup(state: RvSettingsState, onOpenTheme: () -> Unit, onO
 }
 
 /**
- * 進階: the DNS server (the picker); 回報問題, the report page, with the hero's 匯出診斷
- * glyph; under it 診斷, the diagnostic pages' 總覽; then 日誌等級, the core's [logLevel] as its value (owner, 2026-11-26 07:13, q-p6a-logrow), with the log
- * page's 除錯 glyph; the effective config, read-only.
+ * 進階: the rows with a second line first, those with one line last, so the two heights do not alternate (owner, 2026-12-01).
+ * Two lines: the DNS server (the picker); 日誌等級, the core's [logLevel] as its value (owner, 2026-11-26 07:13, q-p6a-logrow),
+ * with the log page's 除錯 glyph; the config and its revision. One line: 回報問題, the report page, with the hero's 匯出診斷
+ * glyph; 診斷, the diagnostic pages' 總覽; the effective config, read-only.
  */
 @Composable
 private fun AdvancedGroup(state: RvSettingsState, routes: RvSettingsRoutes, configRev: Long?, dnsLoaded: Boolean, logLevel: RvLogLevel) {
     RvSettingsSection(stringResource(R.string.rv_settings_group_advanced))
     RvSettingsCard {
         RvSettingsNavRow(stringResource(R.string.rv_settings_dns), R.drawable.rv_sym_dns, routes.dns, dnsValue(state.dns).takeIf { dnsLoaded })
-        RvSettingsNavRow(stringResource(R.string.rv_report_title), R.drawable.rv_sym_ios_share, routes.report)
-        RvSettingsNavRow(stringResource(R.string.rv_diag_title), R.drawable.rv_sym_info, routes.diagnostics)
         RvSettingsNavRow(stringResource(R.string.rv_settings_log_level), R.drawable.rv_settings_ic_description, routes.logLevel, stringResource(logLevel.label))
         RvSettingsNavRow(stringResource(R.string.rv_config_title), R.drawable.rv_sym_edit, routes.config, configRev?.let { stringResource(R.string.rv_config_revision, it) } ?: RV_NO_VALUE)
+        RvSettingsNavRow(stringResource(R.string.rv_report_title), R.drawable.rv_sym_ios_share, routes.report)
+        RvSettingsNavRow(stringResource(R.string.rv_diag_title), R.drawable.rv_sym_info, routes.diagnostics)
         RvSettingsNavRow(stringResource(R.string.rv_effective_open), R.drawable.rv_sym_rule, routes.effectiveConfig)
     }
 }

@@ -33,6 +33,7 @@ import dev.doona.android.feature.localnetwork.LocalNetworkPrompts
 import dev.doona.android.feature.onboarding.FirstRunGate
 import dev.doona.android.feature.onboarding.FirstRunViewModel
 import dev.doona.android.feature.reasonRes
+import dev.doona.android.honk.ActivityHonkFixtures.empty
 import dev.doona.android.honk.FakeHonk
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.prototype.rv.RV_EN
@@ -561,8 +562,8 @@ class AppRvSubsShotTest {
     private companion object {
         const val APP = "app-rv"
 
-        /** honk with no node, so a profile of no subscription has none: the first run's welcome page shows. */
-        val NO_NODES = FakeHonk().apply { on("GET", "/api/v1/nodes", 200, HonkFixtures.emptyNodes) }
+        /** honk with no subscription and no node: the first run's welcome page shows. */
+        val NO_NODES = FakeHonk().empty()
 
         /**
          * The approved 匯入中 frame of the busy bar: 24 frames (384 ms) into its loop, the time the prototype's page

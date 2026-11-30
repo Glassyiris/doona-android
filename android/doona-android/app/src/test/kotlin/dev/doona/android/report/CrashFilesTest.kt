@@ -41,6 +41,32 @@ class CrashFilesTest {
     }
 
     @Test
+    fun `a clear removes the files named up to its mark and saves the mark, so a later write numbers above it`() {
+        val first = files(1_795_300_150_000).write("first")!!
+        val second = files(1_795_300_151_000).write("second")!!
+        // Written after the listing the export took: above its mark, kept.
+        val newer = files(1_795_300_152_000).write("newer")!!
+        dir.resolve("1795300140000.txt").writeText("")
+        assertTrue(files(0).clear(listOf(first, second, "note.txt"), CrashFiles.number(second)!!))
+        assertEquals("the placeholder goes, the mark stays", listOf(".core.mark", ".lock", newer), dir.list()!!.sorted())
+        assertEquals("1795300152000", dir.resolve(".core.mark").readText())
+        assertTrue("a name already gone is passed over", files(0).clear(listOf(first), CrashFiles.number(second)!!))
+        assertTrue(files(0).clear(listOf(newer), CrashFiles.number(newer)!!))
+        assertEquals("1795300152001.txt", files(1_795_300_100_000).write("after"))
+    }
+
+    @Test
+    fun `a clear passes over names above its mark, and refuses a mark above every number or a mark it cannot read`() {
+        val name = files(1_795_300_150_000).write("text")!!
+        assertTrue(files(0).clear(listOf(name), 1_795_300_149_999))
+        assertTrue("above the mark given", dir.resolve(name).exists())
+        assertFalse(files(0).clear(listOf(name), 1_795_300_150_001))
+        dir.resolve(".core.mark").writeText("x")
+        assertFalse(files(0).clear(listOf(name), 1_795_300_150_000))
+        assertTrue(dir.resolve(name).exists())
+    }
+
+    @Test
     fun `no part of a file is left under another name`() {
         files(1_795_300_150_000).write("text")
         assertEquals(listOf(".lock", "1795300150000.txt"), dir.list()!!.sorted())

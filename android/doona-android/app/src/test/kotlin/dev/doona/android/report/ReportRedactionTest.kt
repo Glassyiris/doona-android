@@ -1,9 +1,6 @@
 package dev.doona.android.report
 
-import dev.doona.android.engine.CrashFile
-import dev.doona.android.engine.Engine
 import dev.doona.android.engine.ErrorCode
-import dev.doona.android.engine.LogLevel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -101,22 +98,10 @@ class ReportRedactionTest : ExportFixture() {
         )
         val appText = crashText("java.lang.IllegalStateException", null, true, app.crashVersion, 1_795_300_150_000)
         crashDir.resolve(appCrash).writeText(appText + "message: app-crash-token $raw\n  at $credential\n")
-        fake.crashes = listOf(crashName, appCrash).map { CrashFile(it, crashDir.resolve(it).length()) }
         AppEvents.record(AppEventLevel.Warn, "token=$token")
         AppEvents.record(AppEventLevel.Warn, "GET $sub")
         AppEvents.record(AppEventLevel.Warn, ACTION, visitedDomain = sub, appPackage = credential)
         AppEvents.record(AppEventLevel.Warn, ACTION, visitedDomain = token, appPackage = token)
-        val engine = object : Engine by fake {
-            override suspend fun diagnostics(level: LogLevel?) = fake.diagnostics(level).map {
-                it.copy(
-                    json = """
-                        {"core":{"version":"0.1.0","target":"$credential","features":["$token"]},
-                         "events":[{"name":"start","code":"internal","detail":"$token","counts":{"$credential":42},"payload":"$sub"}],
-                         "stats":{"traffic":{"upTotal":12,"payload":"$token"}},"$sub":{"password":"$credential"}}
-                    """.trimIndent(),
-                )
-            }
-        }
         val honk = ReportHonk.secrets().apply {
             on(
                 "GET",
@@ -126,12 +111,10 @@ class ReportRedactionTest : ExportFixture() {
                     """"build":{"revision":"$sub","target":"$credential","built_at":null}}""",
             )
         }
-        val result = export(engine, ownAddresses = { listOf(address) }, honk = honk).build(SHOW_ALL, FAILURE)!!
+        val result = export(fake, ownAddresses = { listOf(address) }, honk = honk).build(SHOW_ALL, FAILURE)!!
         val files = entries(result.file)
         val report = files.getValue(ReportExport.REPORT_ENTRY)
         val crash = files.getValue("crash/$crashName")
-        assertTrue("\"code\": \"internal\"" in report)
-        assertTrue("\"upTotal\": 12" in report)
         assertTrue("0 libdoonacore.so 0x1f2e" in crash)
         assertTrue(address.hostAddress!!.substringBefore('%') in report)
         assertTrue(appText.trimEnd() in files.getValue("crash/$appCrash"))

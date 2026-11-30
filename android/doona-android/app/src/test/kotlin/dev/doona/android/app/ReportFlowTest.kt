@@ -11,8 +11,6 @@ import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.doona.android.engine.CrashFile
-import dev.doona.android.engine.fake.FakeEngine
 import dev.doona.android.report.REPORT_MIME
 import dev.doona.android.report.ReportPickReceiver
 import dev.doona.android.report.ReportShare
@@ -79,10 +77,9 @@ class ReportFlowTest {
 
     @Test
     fun `an export gives a share sheet whose return keeps the crash files and whose pick clears them`() {
-        val engine = app.container.engine as FakeEngine
-        val dir = app.container.crashFiles.dir.apply { mkdirs() }
+        val crashes = app.container.crashFiles
+        val dir = crashes.dir.apply { mkdirs() }
         dir.resolve("1795300150000.txt").writeText("source: core\n")
-        engine.crashes = listOf(CrashFile("1795300150000.txt", 13))
 
         val share = export()
         assertWellFormed(share.intent)
@@ -90,14 +87,14 @@ class ReportFlowTest {
         // The sheet closed without a pick answers as a share sent through it does: no result.
         share.deleteAfterGrace()
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue("a return alone keeps the crash files", engine.crashes.isNotEmpty())
+        assertTrue("a return alone keeps the crash files", crashes.list().isNotEmpty())
 
         // The sheet's Copy names no app and sends the zip nowhere; a pick names the app.
         val sender = pickSender(share.intent)!!
         pick(sender, app = null)
-        assertTrue(engine.crashes.isNotEmpty())
+        assertTrue(crashes.list().isNotEmpty())
         pick(sender, mail)
-        assertTrue(engine.crashes.isEmpty())
+        assertTrue(crashes.list().isEmpty())
     }
 
     /** Exports a report, closes its sheet without a pick, and answers the sheet's callback. */
@@ -121,32 +118,29 @@ class ReportFlowTest {
 
     @Test
     fun `a pick reported as a chooser result clears, a copy does not`() {
-        val engine = app.container.engine as FakeEngine
-        val dir = app.container.crashFiles.dir.apply { mkdirs() }
+        val crashes = app.container.crashFiles
+        val dir = crashes.dir.apply { mkdirs() }
         dir.resolve("1795300150000.txt").writeText("source: core\n")
-        engine.crashes = listOf(CrashFile("1795300150000.txt", 13))
         val sender = share()
         chooserResult(sender, ChooserResult.CHOOSER_RESULT_COPY, null)
-        assertTrue(engine.crashes.isNotEmpty())
+        assertTrue(crashes.list().isNotEmpty())
         chooserResult(sender, ChooserResult.CHOOSER_RESULT_SELECTED_COMPONENT, mail)
-        assertTrue(engine.crashes.isEmpty())
+        assertTrue(crashes.list().isEmpty())
     }
 
     @Test
     fun `a late pick in the first sheet clears only the first export's crash files`() {
-        val engine = app.container.engine as FakeEngine
-        val dir = app.container.crashFiles.dir.apply { mkdirs() }
+        val crashes = app.container.crashFiles
+        val dir = crashes.dir.apply { mkdirs() }
         dir.resolve("1795300150000.txt").writeText("source: core\n")
-        engine.crashes = listOf(CrashFile("1795300150000.txt", 13))
         val first = share()
         // A crash after the first export: only the second holds it.
         dir.resolve("1795300160000.txt").writeText("source: core\n")
-        engine.crashes = engine.crashes + CrashFile("1795300160000.txt", 12)
         val second = share()
         pick(first, mail)
-        assertEquals(listOf("1795300160000.txt"), engine.crashes.map { it.name })
+        assertEquals(listOf("1795300160000.txt"), crashes.list().map { it.name })
         pick(second, mail)
-        assertTrue(engine.crashes.isEmpty())
+        assertTrue(crashes.list().isEmpty())
     }
 
     @Test

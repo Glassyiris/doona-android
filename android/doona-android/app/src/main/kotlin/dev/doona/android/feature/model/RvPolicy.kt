@@ -114,14 +114,14 @@ internal class RvPolicyRule(
 )
 
 /**
- * The page's own state: the mode, whether honk takes a mode switch now ([modeWritable]), the group or node 全域 is pinned
+ * The page's own state: the mode (null while honk publishes none), whether honk takes a mode switch now ([modeWritable]), the group or node 全域 is pinned
  * to ([globalTarget], by id; null leaves 全域's list on the main group's choice), the two switches, each selector's choice
  * where the user changed it, and the order of 全域's node list, kept here so the tab shows its last choice when the user
  * comes back.
  */
 @Immutable
 internal data class RvPolicyState(
-    val mode: RvRouteMode = RvRouteMode.Rule,
+    val mode: RvRouteMode? = RvRouteMode.Rule,
     val blockAds: Boolean = true,
     val blockQuic: Boolean = false,
     val choices: Map<String, String> = emptyMap(),

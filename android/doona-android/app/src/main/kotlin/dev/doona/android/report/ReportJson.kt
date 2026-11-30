@@ -57,7 +57,7 @@ data class AppInfo(
     }
 }
 
-/** What the report reads besides the core's diagnostics: the mode and per-app choice the app keeps, and honk ([HonkView]). */
+/** What the report reads: the mode and per-app choice the app keeps, and honk ([HonkView]). */
 internal data class EngineView(val settings: Settings, val honk: HonkView)
 
 /** The report format's version, for whoever reads `report.json`. */
@@ -72,7 +72,6 @@ internal fun reportJson(
     atEpochMs: Long,
     app: AppInfo,
     engine: EngineView,
-    diagnostics: JsonObject,
     events: List<AppEvent>,
     crashes: List<String>,
     addresses: List<InetAddress>,
@@ -100,7 +99,6 @@ internal fun reportJson(
             }
         }
         put("settings", settingsSummary(engine, scrubber.options.showNodeEndpoints))
-        put("diagnostics", diagnostics)
         putJsonArray("events") {
             events.forEach { e ->
                 addJsonObject {
