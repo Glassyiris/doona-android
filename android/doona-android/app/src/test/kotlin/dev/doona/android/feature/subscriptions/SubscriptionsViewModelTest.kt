@@ -136,6 +136,23 @@ class SubscriptionsViewModelTest {
     }
 
     @Test
+    fun `each update hears honk's answer once, and update all once at its end`() = runTest {
+        val answers = mutableListOf<Boolean>()
+        refreshes("s1", "provider-refresh-s1")
+        refreshes("s2", "provider-refresh-s1")
+        honk.on("POST", "/api/v1/providers/s1/refresh", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        val vm = list()
+        vm.update("s1") { answers += it }
+        advanceUntilIdle()
+        vm.update("s2") { answers += it }
+        advanceUntilIdle()
+        assertEquals(listOf(false, true), answers)
+        vm.updateAll { answers += it }
+        advanceUntilIdle()
+        assertEquals("one answer for the run, which s1's failure fails", listOf(false, true, false), answers)
+    }
+
+    @Test
     fun `update all updates each subscription once, one after another`() = runTest {
         refreshes("s1", "provider-refresh-s1")
         refreshes("s2", "provider-refresh-s1")

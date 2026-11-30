@@ -181,11 +181,15 @@ class SubDetailViewModelTest {
             vm.setUserAgent(null)
             assertEquals(RvSubDetailFailure.UserAgent(code, null), vm.uiState.value.sheet.failed)
 
+            var done = 0
+            vm.update { done++ }
+            assertEquals("a refusal is not done", 0, done)
             honk.on("POST", "/api/v1/providers/s1/refresh", 202, HonkFixtures.body("operations/provider-refresh-accepted"))
             honk.on("GET", "/api/v1/operations/op-refresh", 200, HonkFixtures.body("operations/provider-refresh-s1"))
-            vm.update()
+            vm.update { done++ }
             advanceUntilIdle()
             assertNull(vm.uiState.value.sheet.failed)
+            assertEquals("done once honk took it", 1, done)
         }
     }
 
