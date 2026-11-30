@@ -282,8 +282,6 @@ private fun GraphicsLayerScope.recede(depth: Float, blurPx: Float?) {
     val scale = 1f - (1f - RvMotion.PUSH_ZOOM) * depth
     scaleX = scale
     scaleY = scale
-    clip = depth > 0f
-    shape = if (depth > 0f) RECEDED else RectangleShape
     renderEffect = if (blurPx != null && depth > 0f) BlurEffect(blurPx * depth, blurPx * depth, TileMode.Clamp) else null
 }
 
