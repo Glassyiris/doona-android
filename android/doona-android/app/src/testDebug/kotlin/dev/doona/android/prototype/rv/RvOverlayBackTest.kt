@@ -327,10 +327,10 @@ class RvOverlayBackTest {
         const val SETTLE_MS = 1_000L
         const val MENU_AT = 100f
 
-        /** A flick 100 dp down in 100 ms, let go at 3 000 dp a second, three times [RvMotion.sheetFling]. */
+        /** A flick 100 dp down in 50 ms, let go at 3 000 dp a second, three times [RvMotion.sheetFling]. */
         const val FLICK_DP = 100f
         const val FLICK_DP_S = 3_000f
-        const val FLICK_MS = 100L
+        const val FLICK_MS = 50L
         const val FALL_FRAMES = 6
         const val FRAME_MS = 16f
         const val MS_PER_S = 1_000f
