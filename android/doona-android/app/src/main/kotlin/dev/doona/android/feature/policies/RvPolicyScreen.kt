@@ -141,8 +141,8 @@ internal fun RvPolicyScreen(
     val title = stringResource(R.string.nav_policies)
     val testAll = stringResource(R.string.rv_policy_test_all)
     val update = stringResource(R.string.rv_policy_update_subscriptions)
-    // Groups can be edited in Rule mode once the profile is shown.
-    val groupsEditable = groupsEdit?.takeIf { state.mode == RvRouteMode.Rule && noSubscription == null && profile != null && !loading }
+    // Groups can be edited in Rule mode, or with no mode, once the profile is shown.
+    val groupsEditable = groupsEdit?.takeIf { (state.mode ?: RvRouteMode.Rule) == RvRouteMode.Rule && noSubscription == null && profile != null && !loading }
     RvScrollPage(
         title,
         insets,
@@ -208,18 +208,19 @@ internal data class RvPolicyProfile private constructor(
 
 /**
  * 規則 | 全域 | 直連, each after its glyph, in a card, as Revolut sets a segmented control, and one line under it saying what
- * the mode does.
+ * the mode does; with no [mode] (honk publishes none) no segment is picked and the line is 「—」.
  */
 @Composable
-private fun ModeCard(mode: RvRouteMode, enabled: Boolean, onMode: (RvRouteMode) -> Unit) {
-    RvControlCard(stringResource(mode.line)) {
-        RvSegmented(MODES.map { stringResource(it.label) }, MODES.indexOf(mode), { onMode(MODES[it]) }, glyphs = MODES.map { it.glyph }, enabled = enabled)
+private fun ModeCard(mode: RvRouteMode?, enabled: Boolean, onMode: (RvRouteMode) -> Unit) {
+    // honk-gap:runtime-mode
+    RvControlCard(mode?.let { stringResource(it.line) } ?: RV_NO_VALUE) {
+        RvSegmented(MODES.map { stringResource(it.label) }, MODES.indexOfFirst { it == mode }, { onMode(MODES[it]) }, glyphs = MODES.map { it.glyph }, enabled = enabled)
     }
 }
 
 /**
  * The page under the bar as [RvPolicyState.mode] lays it out. 全域 sends everything through the main node: no group or rule
- * applies, so the node picker follows the mode card. 直連 uses no node: the mode card alone.
+ * applies, so the node picker follows the mode card. 直連 uses no node: the mode card alone. With no mode, 規則's layout.
  */
 @Composable
 private fun PolicyContent(
@@ -232,7 +233,7 @@ private fun PolicyContent(
 ) {
     RvGutter {
         ModeCard(state.mode, state.modeWritable) { onChange(state.copy(mode = it)) }
-        if (state.mode == RvRouteMode.Rule) {
+        if ((state.mode ?: RvRouteMode.Rule) == RvRouteMode.Rule) {
             profile.main?.let { MainCard(state.group(it), routes.mainNode) }
             if (profile.groups.isNotEmpty() || editing != null) GroupsCard(state, profile, routes.group, editing)
             RulesCard(profile, routes.rules)
@@ -256,7 +257,8 @@ private fun PolicyContent(
 @Composable
 private fun PolicySkeleton(state: RvPolicyState, profile: RvPolicyProfile?) {
     val rows = rvSkeletonRowsToFill()
-    val mode = state.mode
+    // With no mode the bars take 規則's lines: a bar shows no word, so it names no mode.
+    val mode = state.mode ?: RvRouteMode.Rule
     RvGutter {
         RvSkeletonControlCard(stringResource(mode.line))
         if (mode == RvRouteMode.Rule) {

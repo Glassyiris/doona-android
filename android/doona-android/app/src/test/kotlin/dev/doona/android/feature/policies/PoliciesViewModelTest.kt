@@ -114,6 +114,22 @@ class PoliciesViewModelTest {
     }
 
     @Test
+    fun `the mode is honk's, not the engine's, and none with no switch while honk publishes none`() = runTest {
+        honk.on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rv-sample-global"))
+        assertEquals(RvRouteMode.Global, collected(Modes(FakeEngine(mode = Mode.Direct))).uiState.value.state.mode)
+
+        honk.on("GET", HonkFixtures.MODE_PATH, 503, HonkFixtures.body("errors/snapshot-unavailable"))
+        val vm = collected(Modes(FakeEngine(mode = Mode.Direct)))
+        val state = vm.uiState.value.state
+        assertNull(state.mode)
+        assertFalse(state.modeWritable)
+        vm.onChange(state.copy(mode = RvRouteMode.Global, blockQuic = true))
+        advanceUntilIdle()
+        // The other change still goes to honk; the mode does not.
+        assertEquals(listOf("PUT /api/v1/config/sources/source-main"), writes())
+    }
+
+    @Test
     fun `a mode honk does not take sends nothing`() = runTest {
         honk.on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rule").replace("\"writable\": true", "\"writable\": false"))
         val vm = collected()
