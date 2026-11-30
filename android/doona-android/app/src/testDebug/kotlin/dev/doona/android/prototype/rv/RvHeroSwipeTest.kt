@@ -163,13 +163,12 @@ class RvHeroSwipeTest {
     }
 
     @Test
-    fun withTheOptionOffAHorizontalDragChangesNothing() {
+    fun withTheOptionOffAHorizontalDragTurnsTheTabsNotTheHero() {
         app(RvHeroSwipe.Off)
-        val rest = compose.onNodeWithText(traffic).getUnclippedBoundsInRoot()
         swipe(-FAR, STEPS)
-        compose.mainClock.advanceTimeBy(RvMotion.SLIDE_MS * 3L)
-        assertEquals(rest, compose.onNodeWithText(traffic).getUnclippedBoundsInRoot())
+        compose.mainClock.advanceTimeBy(RvMotion.TAB_MS * 3L)
         compose.onAllNodesWithText(mainNode).assertCountIs(0, "no second view")
+        compose.onAllNodesWithText(traffic).assertCountIs(0, "活動 has slid away to the next tab")
     }
 
     /** The hero while it shows [view]: the node that offers the other view to TalkBack. */

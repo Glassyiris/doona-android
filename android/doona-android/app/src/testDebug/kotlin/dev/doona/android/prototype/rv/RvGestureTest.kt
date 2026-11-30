@@ -91,7 +91,8 @@ class RvGestureTest {
     @Test
     fun aHeldGlassDiscGrowsAndComesBack() {
         activity()
-        heldGrowsThenComesBack(compose.onNodeWithContentDescription(rvText(R.string.rv_stats)), 0L)
+        // A tab root takes a horizontal swipe between tabs, so its press too shows after the tap timeout.
+        heldGrowsThenComesBack(compose.onNodeWithContentDescription(rvText(R.string.rv_stats)), android.view.ViewConfiguration.getTapTimeout().toLong())
     }
 
     @Test
@@ -101,8 +102,8 @@ class RvGestureTest {
         val disc = compose.onNodeWithContentDescription(rvText(R.string.rv_stats))
         val rest = disc.width()
         disc.performTouchInput { down(center) }
-        compose.mainClock.advanceTimeBy(FRAMES_MS)
-        assertEquals("grown at once", 1 + RvMotion.DISC_GROW, disc.width() / rest, GROW_NEAR)
+        compose.mainClock.advanceTimeBy(android.view.ViewConfiguration.getTapTimeout() + FRAMES_MS)
+        assertEquals("grown at once after the tap timeout", 1 + RvMotion.DISC_GROW, disc.width() / rest, GROW_NEAR)
         disc.performTouchInput { cancel() }
     }
 
