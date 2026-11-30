@@ -218,7 +218,14 @@ internal fun NodesPull(
 private fun memberGroups(state: NodesState, onPick: (String) -> Unit): (@Composable () -> Unit)? {
     val main = state.main?.takeIf { it.groups.isNotEmpty() } ?: return null
     val choice = RvApplyChoice(main.selectedId, state.udpMemberId, state.split)
-    return { MemberGroupsCard(main.groups, choice, main.kind == RvGroupKind.Score, onPick) }
+    return {
+        // A member group picked is confirmed under the finger, as a node picked in the picker is.
+        val haptic = LocalHapticFeedback.current
+        MemberGroupsCard(main.groups, choice, main.kind == RvGroupKind.Score) {
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            onPick(it)
+        }
+    }
 }
 
 /**
