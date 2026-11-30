@@ -11,19 +11,23 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.Rv
@@ -77,6 +81,8 @@ import dev.doona.android.feature.nodes.ui.rvNodeLine
 import dev.doona.android.feature.nodes.ui.rvNodeMenu
 import dev.doona.android.feature.nodes.ui.rvNodeTitle
 import dev.doona.android.feature.nodes.ui.rvPicked
+import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /**
  * The 節點 page, pushed from 活動, in the language of Revolut's Analytics and Crypto pages: the back disc and the large
@@ -213,13 +219,46 @@ private fun TopCard(top: List<RvNode>, current: Set<String>, steadiest: Boolean,
             modifier = Modifier.padding(horizontal = RvSpace.rowPadding),
         )
         Spacer(Modifier.height(RvNodesSize.topRowGap))
-        for (line in top.chunked(TOP_COLUMNS)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = RvSpace.rowPadding - RvSpace.tight)) {
-                line.forEach { TopNode(it, it.id in current, onOpen, Modifier.weight(1f)) }
-                repeat(TOP_COLUMNS - line.size) { Spacer(Modifier.weight(1f)) }
+        TopGrid(top, current, onOpen)
+        Spacer(Modifier.height(RvSpace.rowPadding - RvSpace.tight))
+    }
+}
+
+/**
+ * The top nodes in rows of [TOP_COLUMNS] cells of one width, laid out as a row of cells weighted alike lays them out. Each
+ * tile is keyed by its node, in one parent: when a test or 最快 | 最穩 re-ranks them, each tile moves to its new cell,
+ * from one row to the other too ([rvMoves]), and a node new to the grid fades in where it lands. The tiles shown first
+ * stand at rest.
+ */
+@Composable
+private fun TopGrid(top: List<RvNode>, current: Set<String>, onOpen: (String) -> Unit) {
+    val composed = remember { booleanArrayOf(false) }
+    SideEffect { composed[0] = true }
+    Layout(
+        content = {
+            top.forEach { node ->
+                key(node.id) { TopNode(node, node.id in current, onOpen, Modifier.rvMoves().rvArrives(composed[0])) }
+            }
+        },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = RvSpace.rowPadding - RvSpace.tight),
+    ) { measurables, constraints ->
+        // A weighted row's share: each cell the rounded quarter, the rounding's remainder a pixel each from the first.
+        val unit = (constraints.maxWidth.toFloat() / TOP_COLUMNS).roundToInt()
+        var remainder = constraints.maxWidth - unit * TOP_COLUMNS
+        val cells = IntArray(TOP_COLUMNS) { unit + remainder.sign.also { remainder -= it } }
+        val placeables = measurables.mapIndexed { i, tile -> tile.measure(Constraints.fixedWidth(cells[i % TOP_COLUMNS])) }
+        val lines = placeables.chunked(TOP_COLUMNS)
+        layout(constraints.maxWidth, lines.sumOf { line -> line.maxOf { it.height } }) {
+            var y = 0
+            lines.forEach { line ->
+                var x = 0
+                line.forEachIndexed { i, tile ->
+                    tile.place(x, y)
+                    x += cells[i]
+                }
+                y += line.maxOf { it.height }
             }
         }
-        Spacer(Modifier.height(RvSpace.rowPadding - RvSpace.tight))
     }
 }
 
