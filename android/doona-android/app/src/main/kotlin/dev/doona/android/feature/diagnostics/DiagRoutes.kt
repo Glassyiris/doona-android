@@ -1,6 +1,7 @@
 package dev.doona.android.feature.diagnostics
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -220,9 +221,16 @@ private fun DnsStatsRoute(api: NativeApi, nav: DiagNav, onBack: () -> Unit) {
 /** How many pages of the DNS log DNS 統計 reads: 1,000 records at honk's page of 200. */
 private const val STATS_PAGES = 5
 
-/** The read of the page this entry (or the page it is a step of) shows, made on its first use. */
+/** The read of the page this entry (or the page it is a step of) shows, made on its first use, read again as [DiagReadModel.shown] says. */
 @Composable
-private fun <T> diagRead(read: () -> T): DiagReadModel<T> = viewModel(factory = DiagReadModel.factory(read))
+private fun <T> diagRead(read: () -> T): DiagReadModel<T> {
+    val model: DiagReadModel<T> = viewModel(factory = DiagReadModel.factory(read))
+    DisposableEffect(model) {
+        model.shown()
+        onDispose { model.hidden() }
+    }
+    return model
+}
 
 /**
  * The page of [model]'s read: [content] gets the value and the reload; until the first answer the page is its bare

@@ -31,16 +31,35 @@ internal data class DiagReadState<T>(
 
 /**
  * A diagnostic page's read, held by its entry, so a page pushed as a step of it (流量路徑, a DNS record) shows what the
- * page read and the page shows it again when the step is popped, without reading again. It reads when it is made and
- * on [reload], on [reads]; a reload keeps the last answer until honk answers again.
+ * page read and the page shows it again when the step is popped, without reading again. It reads when it is made, on
+ * [reload], and when a page showing it comes back after none did ([shown]: back from another page), on [reads]; a
+ * reload keeps the last answer until honk answers again.
  */
 internal class DiagReadModel<T>(private val read: () -> T, private val reads: CoroutineDispatcher = Dispatchers.IO) : ViewModel() {
     private val state = MutableStateFlow(DiagReadState<T>())
     val uiState: StateFlow<DiagReadState<T>> = state.asStateFlow()
     private var job: Job? = null
 
+    /** How many pages now show this read (a page and its step, while one comes and the other goes), and whether one has. */
+    private var showing = 0
+    private var shownOnce = false
+
     init {
         reload()
+    }
+
+    /**
+     * A page showing this read came into composition: back from another page, which covered it, it reads again; back
+     * from its own step, which showed it until this page came back, it does not.
+     */
+    fun shown() {
+        if (showing++ == 0 && shownOnce) reload()
+        shownOnce = true
+    }
+
+    /** A page showing this read left the composition. */
+    fun hidden() {
+        showing--
     }
 
     fun reload() {

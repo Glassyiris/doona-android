@@ -6,8 +6,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
+import androidx.lifecycle.viewmodel.compose.saveable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.doona.android.R
 import dev.doona.android.app.localNetwork
@@ -129,14 +132,15 @@ private fun policies(engine: Engine): PoliciesViewModel = viewModel(factory = Po
 
 /**
  * 新增群組's draft, kept among 策略's ViewModels so 新增群組 and its pickers, each a page of its own, change one draft;
- * 策略's 新增 starts it afresh ([reset]). In memory, as the existing group editor's draft is.
+ * 策略's 新增 starts it afresh ([reset]). In [saved], so a process that dies on 新增群組 brings the draft back with it.
  */
-internal class NewGroupViewModel : ViewModel() {
-    var name by mutableStateOf("")
-    var ids by mutableStateOf(emptyList<String>())
-    var kind by mutableStateOf(RvGroupPolicyKind.Selector.kind)
-    var default by mutableStateOf<String?>(null)
-    var final by mutableStateOf<String?>(null)
+@OptIn(SavedStateHandleSaveableApi::class)
+internal class NewGroupViewModel(saved: SavedStateHandle) : ViewModel() {
+    var name by saved.saveable { mutableStateOf("") }
+    var ids by saved.saveable { mutableStateOf(emptyList<String>()) }
+    var kind by saved.saveable { mutableStateOf(RvGroupPolicyKind.Selector.kind) }
+    var default by saved.saveable { mutableStateOf<String?>(null) }
+    var final by saved.saveable { mutableStateOf<String?>(null) }
 
     fun reset() {
         name = ""

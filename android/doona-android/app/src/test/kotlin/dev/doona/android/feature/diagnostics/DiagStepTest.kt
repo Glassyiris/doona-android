@@ -20,6 +20,7 @@ import dev.doona.android.app.ActivityKey
 import dev.doona.android.app.DiagPageKey
 import dev.doona.android.app.DnsRecordKey
 import dev.doona.android.app.RvNavHost
+import dev.doona.android.app.SettingsKey
 import dev.doona.android.app.pop
 import dev.doona.android.app.push
 import dev.doona.android.designsystem.rv.RvTheme
@@ -60,6 +61,7 @@ class DiagStepTest {
                 back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
                 RvNavHost(backStack, Modifier.fillMaxSize()) {
                     entry<ActivityKey> { BasicText("activity") }
+                    entry<SettingsKey> { BasicText("settings") }
                     entry<DiagPageKey> { key -> DiagPageRoute(honk, RvDiagPageKind.valueOf(key.page), nav, onBack = { backStack.pop(key) }) }
                     entry<DnsRecordKey> { key -> DnsRecordRoute(honk, key.index, nav, onBack = { backStack.pop(key) }) }
                 }
@@ -157,6 +159,26 @@ class DiagStepTest {
         await("c.example")
         compose.waitUntil(TIMEOUT_MS) { shown("b.example") == 0 }
         assertEquals(listOf(ActivityKey, LOG), stack.toList())
+    }
+
+    /** c-06: back from another page reads the list again, as a page coming back did; back from its own record does not. */
+    @Test
+    fun backFromAnotherPageReadsAgainButBackFromARecordDoesNot() {
+        start(ActivityKey, LOG)
+        await("a.example")
+        compose.onNodeWithText("a.example").performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { back.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals("a record's back reads nothing", 1, firstReads())
+
+        honk.on("GET", FIRST, 200, page(null, "d.example"))
+        compose.runOnIdle { stack.push(SettingsKey) }
+        compose.waitForIdle()
+        compose.runOnIdle { back.onBackPressed() }
+        await("d.example")
+        assertEquals(listOf(ActivityKey, LOG), stack.toList())
+        assertEquals("another page's back reads once", 2, firstReads())
     }
 
     private fun page(next: String?, name: String): String {
