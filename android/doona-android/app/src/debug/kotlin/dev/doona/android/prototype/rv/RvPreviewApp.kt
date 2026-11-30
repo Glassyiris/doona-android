@@ -358,8 +358,7 @@ private fun ConnectionsPage(route: String, pages: RvSamplePages, running: Boolea
 
 /**
  * 活動 with its pull-down (open at first when [picking]): a picked node becomes the current one and the picker closes;
- * its page opens over 活動. [route] `state:<notice>` puts a notice on it instead ([NoticeActivity]), and `sub-import` the
- * deep link's sheet over it.
+ * its page opens over 活動. [route] `state:<notice>` puts a notice on it instead ([NoticeActivity]), `sub-import` the link's sheet.
  */
 @Composable
 private fun ActivityPage(route: String, run: RvSampleRun, options: RvMotionOptions, pages: RvSamplePages, picking: Boolean, policy: RvPolicyPreviewState) {
