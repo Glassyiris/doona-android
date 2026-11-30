@@ -52,6 +52,7 @@ import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvChrome
 import dev.doona.android.designsystem.rv.RvEmptyCaption
 import dev.doona.android.designsystem.rv.RvFilterChipRow
+import dev.doona.android.designsystem.rv.RvFold
 import dev.doona.android.designsystem.rv.RvFrames
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvLongPressTiming
@@ -233,7 +234,8 @@ private fun ListStart(
         RvGutter { memberGroups() }
         Spacer(Modifier.height(RvSpace.cardGap))
     }
-    if (noMatch) RvGutter { RvEmptyCaption(stringResource(R.string.rv_nodes_no_match), stringResource(R.string.rv_conn_none_line)) }
+    // It folds open as the last section folds away, and away as one comes back.
+    RvFold(noMatch) { RvGutter { RvEmptyCaption(stringResource(R.string.rv_nodes_no_match), stringResource(R.string.rv_conn_none_line)) } }
 }
 
 /**
