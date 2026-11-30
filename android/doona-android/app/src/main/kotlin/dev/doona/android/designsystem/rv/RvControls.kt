@@ -29,7 +29,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -353,14 +352,11 @@ internal fun RvPrimaryButton(
             .padding(horizontal = RvSpace.gutter, vertical = RvSpace.tight),
         contentAlignment = Alignment.Center,
     ) {
-        // Keyed on the scale, so a fade under way when animations are turned off lands at once.
-        key(Rv.motion.instant) {
-            RvFadeThrough(busy, "busy") { working ->
-                // The label keeps its room under the bar, so the pill keeps its height at any font size, and is still read.
-                Box(if (working == busy) Modifier else Modifier.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-                    RvText(label, Rv.type.button, if (working) Modifier.alpha(0f) else Modifier, color = colors.page, align = TextAlign.Center)
-                    if (working) RvBusy(Modifier.width(RvSize.busy))
-                }
+        RvFadeThrough(busy, "busy") { working ->
+            // The label keeps its room under the bar, so the pill keeps its height at any font size, and is still read.
+            Box(if (working == busy) Modifier else Modifier.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+                RvText(label, Rv.type.button, if (working) Modifier.alpha(0f) else Modifier, color = colors.page, align = TextAlign.Center)
+                if (working) RvBusy(Modifier.width(RvSize.busy))
             }
         }
     }

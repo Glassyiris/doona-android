@@ -35,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -530,14 +529,11 @@ internal fun RvStatRow(label: String, value: String, valueKeepWords: Boolean = t
 @Composable
 internal fun <T> RvValueFade(value: T, alignment: Alignment, modifier: Modifier = Modifier, keyOf: (T) -> Any? = { it }, content: @Composable (T) -> Unit) {
     val motion = Rv.motion
-    // Keyed on the scale, so a fade under way when animations are turned off lands on the new value at once.
-    key(motion.instant) {
-        AnimatedContent(
-            value,
+    RvLanding(value, "value") { transition ->
+        transition.AnimatedContent(
             modifier,
             transitionSpec = { ContentTransform(fadeIn(motion.tween(RvMotion.FADE_MS)), fadeOut(motion.tween(RvMotion.FADE_MS)), sizeTransform = null) },
             contentAlignment = alignment,
-            label = "value",
             contentKey = keyOf,
         ) { shown ->
             Box(if (keyOf(shown) == keyOf(value)) Modifier else Modifier.clearAndSetSemantics {}) { content(shown) }

@@ -2,6 +2,7 @@ package dev.doona.android.prototype.rv
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -9,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
@@ -34,6 +36,7 @@ import dev.doona.android.designsystem.rv.RV_MENU
 import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvPart
+import dev.doona.android.designsystem.rv.RvValueFade
 import dev.doona.android.feature.model.RvPolicyState
 import dev.doona.android.feature.model.RvRouteMode
 import dev.doona.android.feature.nodes.ui.RvApplyTo
@@ -130,6 +133,35 @@ class RvPolicyPagesMotionTest {
         val landed = capture()
         compose.mainClock.advanceTimeBy(SETTLED_MS)
         assertTrue("the target stands at once", same(landed, capture()))
+    }
+
+    /**
+     * c-08: turning animations off keeps what a fade through and a value fade hold (活動 under FirstRunGate's fade, an
+     * open picker, a scroll); only a fade under way lands.
+     */
+    @Test
+    fun turningAnimationsOffKeepsWhatTheFadesHold() {
+        var made = 0
+        compose.rvContent(dark = false, gesture = false) {
+            Column {
+                RvFadeThrough(true, "test") {
+                    remember { ++made }
+                    Box(Modifier.size(SWATCH.dp).background(Color.Blue))
+                }
+                RvValueFade(1, Alignment.Center) {
+                    remember { ++made }
+                    Box(Modifier.size(SWATCH.dp).background(Color.Red))
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(2, made)
+        change {
+            rvAnimatorScale(0f)
+            scale.factor = 0f
+        }
+        compose.waitForIdle()
+        assertEquals("nothing was made again", 2, made)
     }
 
     @Test

@@ -12,6 +12,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -19,6 +20,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
@@ -413,19 +415,44 @@ internal fun <T> RvFadeThrough(
 ) {
     val motion = Rv.motion
     val out = (RvMotion.FADE_MS * RvMotion.AXIS_FADE).roundToInt()
-    // Keyed on the scale: animations turned off midway, the fade under way is dropped and the target drawn at once.
-    key(motion.instant) {
-        AnimatedContent(
-            target,
+    RvLanding(target, label) { transition ->
+        transition.AnimatedContent(
             modifier,
             transitionSpec = {
                 val enter = fadeIn(motion.tween(RvMotion.FADE_MS - out, RvMotion.Decelerate, delay = out))
                 ContentTransform(enter, fadeOut(motion.tween(out, RvMotion.Accelerate)), sizeTransform = null)
             },
             contentAlignment = alignment,
-            label = label,
             contentKey = keyOf,
         ) { content(it) }
+    }
+}
+
+/**
+ * [content] on the transition of [RvFadeThrough] and [RvValueFade] to [target]. Animations turned off while it runs, it
+ * is made again at the target, so the fade under way lands at once (a running transition keeps the duration scale it
+ * started with); turned off at rest, it is kept, and so is what its content holds (an open picker, a scroll).
+ */
+@Composable
+internal fun <T> RvLanding(target: T, label: String, content: @Composable (Transition<T>) -> Unit) {
+    val instant = Rv.motion.instant
+    val landing = remember { RvLandings(instant) }
+    key(landing.of(instant)) {
+        val transition = updateTransition(target, label)
+        landing.running = transition.currentState != transition.targetState
+        content(transition)
+    }
+}
+
+/** [RvLanding]'s count of the times animations were turned off while its transition ran; plain fields, set as it composes. */
+private class RvLandings(private var instant: Boolean) {
+    var running = false
+    private var count = 0
+
+    fun of(now: Boolean): Int {
+        if (now && !instant && running) count++
+        instant = now
+        return count
     }
 }
 
