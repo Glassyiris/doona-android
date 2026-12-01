@@ -388,30 +388,47 @@ internal fun Modifier.rvMoves(animate: Boolean = true): Modifier {
 internal fun Modifier.rvSwapHeight(transition: Transition<*>, alignment: Alignment): Modifier {
     val motion = Rv.motion
     val scope = rememberCoroutineScope()
-    val height = remember { arrayOfNulls<Animatable<Float, AnimationVector1D>>(1) }
-    // Whether the last measure was in a swap, and where the content stood in the height shown: plain holders.
+    val shown = remember { Animatable(0f) }
+    // The content's height and whether a swap was under way at the last placement, and where the content stood in the
+    // height shown: plain holders. Measure only reads them: a lookahead or intrinsic pass measures again and must not act.
+    val seen = remember { intArrayOf(-1) }
     val swapped = remember { booleanArrayOf(false) }
     val drawn = remember { intArrayOf(0, 0) }
-    return layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        val target = placeable.height.toFloat()
-        val swapping = transition.currentState != transition.targetState
-        val shown = height[0] ?: Animatable(target).also { height[0] = it }
-        val follow = when {
-            shown.targetValue == target -> shown.isRunning
-            (swapping || swapped[0]) && !motion.instant -> true.also { scope.launch { shown.animateTo(target, motion.tween(RvMotion.MOVE_MS)) } }
-            else -> false.also { scope.launch { shown.snapTo(target) } }
-        }
-        swapped[0] = swapping
-        val h = constraints.constrainHeight(if (follow) shown.value.roundToInt() else placeable.height)
-        drawn[0] = placeable.height
-        drawn[1] = alignment.align(IntSize(0, placeable.height), IntSize(0, h), layoutDirection).y
-        layout(placeable.width, h) { placeable.place(0, drawn[1]) }
-    }.drawWithContent {
+    return drawWithContent {
         val top = drawn[1]
         if (top >= 0 && top + drawn[0] <= size.height) return@drawWithContent drawContent()
         // Cut only the side the content overflows: a card's shadow on the other side stays.
         clipRect(-size.width, if (top < 0) 0f else -size.height, size.width * 2, if (top + drawn[0] > size.height) size.height else size.height * 2) { this@drawWithContent.drawContent() }
+    }.layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val swap = !motion.instant && !isLookingAhead && (transition.currentState != transition.targetState || swapped[0])
+        // Until the move starts the height last placed stands, so a new height never shows for a frame first.
+        val h = when {
+            isLookingAhead || motion.instant -> placeable.height
+            shown.isRunning -> constraints.constrainHeight(shown.value.roundToInt())
+            swap && seen[0] >= 0 -> constraints.constrainHeight(seen[0])
+            else -> placeable.height
+        }
+        layout(placeable.width, h) {
+            drawn[0] = placeable.height
+            drawn[1] = alignment.align(IntSize(0, placeable.height), IntSize(0, h), layoutDirection).y
+            placeable.place(0, drawn[1])
+        }
+    }.onPlaced { coordinates ->
+        val now = coordinates.size.height
+        val before = seen[0]
+        val swapping = transition.currentState != transition.targetState
+        val move = before >= 0 && before != now && (swapping || swapped[0]) && !motion.instant
+        swapped[0] = swapping
+        if (!move) {
+            seen[0] = now
+            return@onPlaced
+        }
+        scope.launch {
+            if (!shown.isRunning) shown.snapTo(before.toFloat())
+            seen[0] = now
+            shown.animateTo(now.toFloat(), motion.tween(RvMotion.MOVE_MS))
+        }
     }
 }
 
