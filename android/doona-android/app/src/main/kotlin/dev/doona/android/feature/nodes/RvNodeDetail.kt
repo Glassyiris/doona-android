@@ -254,7 +254,6 @@ private fun HistoryCard(node: RvNode, times: List<String>, picked: Int, onPick: 
     }
 }
 
-
 /**
  * Key stats: the node's protocol, endpoint and transport, a chain's hops from entry to exit, the subscription it came from
  * (組態內 for a node the profile lists itself, decision q-s5-inline-name) and when it was last tested. Each fact honk did

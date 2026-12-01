@@ -118,7 +118,10 @@ internal fun RvLatencyDots(
         Modifier.semantics {
             stateDescription = spoken
             progressBarRangeInfo = ProgressBarRangeInfo(selected.coerceAtLeast(0).toFloat(), 0f..history.lastIndex.toFloat(), steps = maxOf(0, history.size - 2))
-            setProgress { pick(it.roundToInt().coerceIn(history.indices)); true }
+            setProgress {
+                pick(it.roundToInt().coerceIn(history.indices))
+                true
+            }
         }
     }
     Box(modifier.fillMaxWidth().testTag(RvPart.FRAME)) {
