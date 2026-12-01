@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -206,12 +207,15 @@ private fun RvStacked(under: List<NavEntry<NavKey>>, content: @Composable () -> 
 internal fun <K : Any> RvUnder(pages: List<K>, page: @Composable (K) -> Unit) {
     val owner = rememberLifecycleOwner(Lifecycle.State.CREATED)
     Layout(content = {
-        CompositionLocalProvider(LocalLifecycleOwner provides owner) { pages.forEach { key(it) { page(it) } } }
+        CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalRvUnder provides true) { pages.forEach { key(it) { page(it) } } }
     }, Modifier.clearAndSetSemantics {}) { measurables, constraints ->
         measurables.forEach { it.measure(constraints) }
         layout(0, 0) {}
     }
 }
+
+/** Whether a page is kept out of sight under the one on top ([RvUnder]). */
+private val LocalRvUnder = compositionLocalOf { false }
 
 /**
  * A scene of [RvScenes]: it draws [top]'s page, on [tab]. Two are equal when they hold the same entries under the same
@@ -493,14 +497,15 @@ private const val RV_NAV_TAB = "dev.doona.android.app.tab"
 /**
  * Gives each page the shared-element scopes of [layout] and its own coming and going, on the page's background, so a page
  * sliding over another hides it. A page leaving takes no touch.
- * Only the page on top is taken as shown: the roots kept out of sight under it are not.
+ * Only the page on top is taken as shown: the roots and the pages kept out of sight under it ([RvUnder]) are not, even
+ * in the frame back has popped the page over them and the move to them has not begun.
  */
 private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) = NavEntryDecorator<NavKey> { entry ->
     val scope = LocalNavAnimatedContentScope.current
     val shared = remember(scope) { RvShared(layout, scope, RvMotion.TAB_MS) }
     val key = rvKeyOf(entry)
     val move = scope.transition
-    if (key != null && key == moves.top && move.currentState == EnterExitState.Visible && move.targetState == EnterExitState.Visible) {
+    if (key != null && key == moves.top && !LocalRvUnder.current && move.currentState == EnterExitState.Visible && move.targetState == EnterExitState.Visible) {
         SideEffect { moves.show(key) }
     }
     if (key != null) DisposableEffect(key) { onDispose { moves.left(key) } }
