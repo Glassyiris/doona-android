@@ -56,9 +56,11 @@ import dev.doona.android.feature.activity.ActivityRemedy
 import dev.doona.android.feature.activity.RvActivityNotice
 import dev.doona.android.feature.activity.RvActivityRoutes
 import dev.doona.android.feature.activity.remedy
+import dev.doona.android.feature.activity.routeMode
 import dev.doona.android.feature.activity.rvActivityBanner
 import dev.doona.android.feature.model.RvLanguage
 import dev.doona.android.feature.model.RvNode
+import dev.doona.android.feature.model.RvRouteMode
 import dev.doona.android.feature.model.RvSettingsState
 import dev.doona.android.feature.model.fastest
 import dev.doona.android.feature.nodes.RvNodeDetail
@@ -104,11 +106,11 @@ import dev.doona.android.prototype.rv.states.RvPermission
 import dev.doona.android.prototype.rv.states.RvPermissionAsks
 import dev.doona.android.prototype.rv.states.RvPermissionSheet
 import dev.doona.android.prototype.rv.states.rvNoticeActivity
-import dev.doona.android.prototype.rv.stats.RvStatsScreenSample
-import dev.doona.android.prototype.rv.stats.rvStatsSample
+import dev.doona.android.prototype.rv.stats.RvStatsSampleRoute
 import dev.doona.android.prototype.rv.subs.RvImportSheet
 import dev.doona.android.prototype.rv.subs.RvSubsRoute
 import dev.doona.android.prototype.rv.subs.RvSubsRoutes
+import dev.doona.android.prototype.rv.subs.refreshed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -223,7 +225,7 @@ private fun RvSamplePage(
     when (route.substringBefore(':')) {
         TRAFFIC -> RvTrafficSample(run.activity(), RvData.session, onBack = pages.pop)
 
-        STATS -> RvStatsScreenSample(rvStatsSample(), onBack = pages.pop, onExport = { pages.push(REPORT) })
+        STATS -> RvStatsSampleRoute(run, onBack = pages.pop, onExport = { pages.push(REPORT) })
 
         // The search page: the node picker, its field the search pill's; a picked node becomes the main one.
         SEARCH -> RvNodePickerSample(
@@ -257,7 +259,7 @@ private fun RvSamplePage(
 
         in RvSettingsPreviewRoutes.all -> RvSettingsPreview(route, settings, onSettings, pages.push, pages.pop, level, selectLevel)
 
-        in RvPolicyPreviewRoutes.all -> RvPolicyPreview(route, policy, settings, pages.push, pages.pop, pages.tab, run.nodes, run.subscriptions)
+        in RvPolicyPreviewRoutes.all -> RvPolicyPreview(route, policy, settings, pages.push, pages.pop, pages.tab, run.nodes, run.subscriptions, testAll = run::test, update = run::updateAll)
 
         else -> OtherPage(route, run, options, pages, picking, policy)
     }
@@ -277,7 +279,8 @@ private fun OtherPage(route: String, run: RvSampleRun, options: RvMotionOptions,
 
         CONNECTION -> {
             val i = route.substringAfter(':').toInt()
-            RvConnectionDetail(RvPolicyData.connections[i], onBack = pages.pop, onClose = pages.pop, onNewRule = { pages.push("${RvPolicyPreviewRoutes.RULE}:$i") })
+            val now = remember { System.currentTimeMillis() }
+            RvConnectionDetail(RvPolicyData.connections[i], onBack = pages.pop, onClose = pages.pop, onNewRule = { pages.push("${RvPolicyPreviewRoutes.RULE}:$i") }, nowEpochMs = now)
         }
 
         REPORT -> RvReportSample(failed = route.substringAfter(':', "") == REPORT_FAILED, pages.pop)
@@ -364,10 +367,14 @@ private fun ActivityPage(route: String, run: RvSampleRun, options: RvMotionOptio
     RvPullDown(
         pull,
         activity = { look ->
-            val onAction: (ActivityAction) -> Unit = { if (it == ActivityAction.Disconnect) run.disconnect() }
+            // The mode action switches 策略's mode, which 活動 shows, as honk's mode is both pages' in the app.
+            val onAction: (ActivityAction) -> Unit = {
+                if (it == ActivityAction.Disconnect) run.disconnect()
+                if (it is ActivityAction.SetMode) policy.policy = policy.policy.copy(mode = it.mode.routeMode())
+            }
             RvActivityScreenSample(
                 run.activity(rememberShownSecond({ run.second }, look)), onAction, run.asks::connect, routes,
-                nodes = run.nodes, subscriptions = run.subscriptions, pull = look, hero = options.hero,
+                mode = policy.policy.mode ?: RvRouteMode.Rule, nodes = run.nodes, subscriptions = run.subscriptions, pull = look, hero = options.hero,
                 noSubscription = if (run.subscriptions.isEmpty()) add else null,
                 choices = policy.choices.mapValues { it.value.tcpId },
             )
@@ -430,8 +437,9 @@ internal fun rememberShownSecond(second: () -> Int, look: RvPullLook): Int {
  * What the sample runs by itself, at the sample's own pace: connecting takes [RV_CONNECT_MS] and ends connected, or
  * failed when it [fails]; disconnecting takes [RV_STOP_MS]; while connected the live minute moves on a [second] at a
  * time; a latency test runs [RV_TEST_MS] and gives every node a new result ([testNode] one node); the current node is
- * the one picked last. A row menu [update]s a subscription (as long as a test) or [delete]s it with its nodes. 連線 goes
- * through [asks], where the VPN consent connects; unless the permissions were [explained], it explains them first.
+ * the one picked last. A row menu [update]s a subscription (as long as a test, then [refreshed]) or [delete]s it with
+ * its nodes; [updateAll] updates every one. 連線 goes through [asks], where the VPN consent connects; unless the
+ * permissions were [explained], it explains them first.
  */
 @Stable
 internal class RvSampleRun(private val scope: CoroutineScope, connected: Boolean, private val fails: Boolean, explained: Boolean = true) {
@@ -520,9 +528,12 @@ internal class RvSampleRun(private val scope: CoroutineScope, connected: Boolean
         updating += id
         scope.launch {
             delay(RV_TEST_MS)
+            subscriptions = subscriptions.map { if (it.id == id) it.refreshed() else it }
             updating -= id
         }
     }
+
+    fun updateAll() = subscriptions.forEach { update(it.id) }
 
     /** Removes the subscription and its nodes; when the main node goes with them, the fastest left takes its place. */
     fun delete(id: String) {
@@ -539,7 +550,7 @@ internal class RvSampleRun(private val scope: CoroutineScope, connected: Boolean
 }
 
 /** The node after one more test: the oldest result drops off and a new one, within [SWING] ms of the last, comes in. */
-private fun RvNode.retested(round: Int): RvNode {
+internal fun RvNode.retested(round: Int): RvNode {
     val last = latencyMs ?: medianMs
     val next = last?.let { (it + (id.hashCode() + round * SWING_STEP).mod(SWING * 2 + 1) - SWING).coerceAtLeast(1) }
     return copy(history = history.drop(1) + next)

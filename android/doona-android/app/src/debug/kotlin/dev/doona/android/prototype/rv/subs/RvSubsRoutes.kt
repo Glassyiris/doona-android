@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.doona.android.feature.localnetwork.LocalNetworkPrompt
+import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.nodes.ui.LocalRvRowActions
 import dev.doona.android.feature.subscriptions.CHAIN_HOPS
 import dev.doona.android.feature.subscriptions.RvAddFailure
@@ -21,6 +22,7 @@ import dev.doona.android.feature.subscriptions.addNodeCheck
 import dev.doona.android.feature.subscriptions.addNodeLines
 import dev.doona.android.feature.subscriptions.addNodeUnread
 import dev.doona.android.feature.subscriptions.rvAgentOf
+import dev.doona.android.prototype.rv.RV_TEST_MS
 import dev.doona.android.prototype.rv.RvSampleRun
 import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.gallery.RV_SAMPLE_LINK
@@ -41,9 +43,9 @@ internal object RvSubsRoutes {
 }
 
 /**
- * The subscription pages with invented behaviour: 訂閱 (`subs`, `subs:failed` with Harbor Cloud's failed update, or
- * `subs:add-node` with 新增節點's sheet open), a
- * subscription (`sub:<id>`), and 新增訂閱 (`sub-add`, or `sub-add:<phase>`: `importing`, `done`, `unreachable`,
+ * The subscription pages with invented behaviour: 訂閱 (`subs`, whose 更新 and 全部更新 run [RvSampleRun.update];
+ * `subs:failed` with Harbor Cloud's failed update, or `subs:add-node` with 新增節點's sheet open), a subscription
+ * (`sub:<id>`), and 新增訂閱 (`sub-add`, or `sub-add:<phase>`: `importing`, `done`, `unreachable`,
  * `not-subscription`, `too-large`, `lan-ask` or `lan-denied` with a link on the local network, and `user-agent` or
  * `user-agent-invalid` with a User-Agent typed). An import runs for [IMPORT_MS] and then lists Harbor Cloud's nodes.
  */
@@ -58,8 +60,14 @@ internal fun RvSubsRoute(route: String, run: RvSampleRun, push: (String) -> Unit
                 back = pop,
                 open = { push("${RvSubsRoutes.DETAIL}:$it") },
                 add = { push(RvSubsRoutes.ADD) },
-                update = { state = state.copy(failed = null) },
-                updateAll = { state = state.copy(failed = null) },
+                update = {
+                    state = state.copy(failed = null)
+                    run.update(it)
+                },
+                updateAll = {
+                    state = state.copy(failed = null)
+                    run.updateAll()
+                },
                 delete = { state = state.copy(deletingId = it) },
                 confirmDelete = { id ->
                     delete(id)
@@ -67,6 +75,11 @@ internal fun RvSubsRoute(route: String, run: RvSampleRun, push: (String) -> Unit
                 },
             )
             var sheet by remember { mutableStateOf(if (arg == RvSubsRoutes.ADD_NODE) RvAddNodeSheet(clipboard = true) else null) }
+            LaunchedEffect(sheet?.adding) {
+                if (sheet?.adding != true) return@LaunchedEffect
+                delay(RV_TEST_MS)
+                sheet = null
+            }
             val inline = addNodeActions(run.nodes.map { it.name }.toSet(), { sheet }) { sheet = it }
             RvSubsPage(state.copy(subscriptions = run.subscriptions), actions, addNode = inline.add)
             RvAddNodeSheet(sheet, inline, hopNodes = run.nodes)
@@ -116,11 +129,12 @@ internal fun RvSubsRoute(route: String, run: RvSampleRun, push: (String) -> Unit
 
 /**
  * 新增節點's sheet answered as the app's AddNodeViewModel answers it, on the sample's node [names]: the clipboard's row
- * pastes a 東京 03 link, the field says what it holds, and 新增 closes the sheet as an add that went through.
+ * pastes a 東京 03 link, the field says what it holds, and 新增 adds for [RV_TEST_MS], the sheet taking no change, then
+ * closes it as an add that went through.
  */
 private fun addNodeActions(names: Set<String>, sheet: () -> RvAddNodeSheet?, set: (RvAddNodeSheet?) -> Unit): RvInlineActions {
     fun change(change: (RvAddNodeSheet) -> RvAddNodeSheet) {
-        sheet()?.let { set(change(it)) }
+        sheet()?.takeIf { !it.adding }?.let { set(change(it)) }
     }
 
     fun write(text: String) = change { it.copy(text = text, clipboard = false, check = addNodeCheck(addNodeLines(text), names, addNodeUnread(text))) }
@@ -129,12 +143,15 @@ private fun addNodeActions(names: Set<String>, sheet: () -> RvAddNodeSheet?, set
         close = { set(null) },
         edit = ::write,
         paste = { write(NODE_LINK) },
-        confirmAdd = { set(null) },
+        confirmAdd = { change { it.copy(adding = true) } },
         tab = { chain -> change { it.copy(chain = chain) } },
         nameChain = { name -> change { it.copy(name = name, nameTaken = name.trim() in names) } },
         hop = { id -> change { it.copy(hops = if (id in it.hops) it.hops - id else (it.hops + id).takeIf { hops -> hops.size <= CHAIN_HOPS.last } ?: it.hops) } },
     )
 }
+
+/** The subscription as the sample's update leaves it: fetched now, its provider counting [REFRESH_USED] more used. */
+internal fun RvSubscription.refreshed() = copy(updatedAtEpochMs = RvData.nowEpochMs, usedBytes = usedBytes?.plus(REFRESH_USED.toBigInteger()))
 
 /** The add page in one of its phases, with the sample link typed for every phase after editing. */
 internal fun rvAddSample(phase: String): RvAddState {
@@ -169,6 +186,9 @@ internal const val RV_SAMPLE_AGENT_BAD = " 測試"
 /** A subscription served on the local network, which needs the local network permission. */
 internal const val RV_LAN_LINK = "http://192.168.1.20/sub.yaml"
 private const val IMPORT_MS = 1_500L
+
+/** What a subscription used between its last fetch and the sample's update: 180 MB. */
+private const val REFRESH_USED = 180_000_000L
 private const val NODE_LINK = "vless://b831381d-6324-4d53-ad4f-8cda48b30811@203.0.113.24:443?security=reality&type=tcp#%E6%9D%B1%E4%BA%AC%2003"
 
 /** Halfway through Harbor Cloud's body: 1.24 MB of about 3.1 MB. */

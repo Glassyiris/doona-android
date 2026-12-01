@@ -64,13 +64,14 @@ internal class PoliciesViewModel(
     private val read = MutableStateFlow<PolicyRead?>(null)
     private val failure = MutableStateFlow<PolicyFailure?>(null)
     private val native = MutableStateFlow<HonkRuntimeMode?>(null)
+    private val running = MutableStateFlow(emptySet<PolicyAction>())
 
     /** The call that failed last, for the banner's 重試; null once an attempt succeeds. */
     private var retry: (() -> Unit)? = null
     private var reading: Job? = null
 
     val uiState: StateFlow<PoliciesUiState> =
-        combine(native, read, local, failure) { native, read, local, failure -> policiesUiState(native, read, local, failure) }
+        combine(native, read, local, failure, running, ::policiesUiState)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), current())
 
     /** Reads honk again; a read still running gives way to it. */
@@ -162,9 +163,10 @@ internal class PoliciesViewModel(
 
     /**
      * Runs [call] on [io] at once, in tap order, and shows its failure when it ends, or clears the banner when it
-     * succeeds; honk's changes are read back after it ([reread]).
+     * succeeds; honk's changes are read back after it ([reread]). While it runs, [action] is in [PoliciesUiState.running].
      */
     private fun perform(action: PolicyAction, reread: Boolean = true, call: suspend () -> Unit) {
+        running.update { it + action }
         viewModelScope.launch {
             val error = try {
                 withContext(io) { call() }
@@ -173,6 +175,8 @@ internal class PoliciesViewModel(
                 throw cancelled
             } catch (error: Exception) {
                 error
+            } finally {
+                running.update { it - action }
             }
             retry = error?.let { { perform(action, reread, call) } }
             failure.value = error?.let { PolicyFailure(action, it.errorCode(), (it as? GroupRefused)?.reason) }
@@ -244,7 +248,7 @@ internal class PoliciesViewModel(
         return PolicyRead(policies, config, dns, routing, policies.profile(places, clock(), routing, pausedRules(config)))
     }
 
-    private fun current() = policiesUiState(native.value, read.value, local.value, failure.value)
+    private fun current() = policiesUiState(native.value, read.value, local.value, failure.value, running.value)
 
     companion object {
         fun factory(api: NativeApi, localNetwork: LocalNetworkAccess): ViewModelProvider.Factory = viewModelFactory {
@@ -269,7 +273,7 @@ private class PolicyRead(
  * The page's state: the mode and 全域's pin as honk ([native]) publishes them, none while it publishes none; the two
  * switches as honk runs them, the order from [local].
  */
-private fun policiesUiState(native: HonkRuntimeMode?, read: PolicyRead?, local: RvPolicyState, failure: PolicyFailure?) = PoliciesUiState(
+private fun policiesUiState(native: HonkRuntimeMode?, read: PolicyRead?, local: RvPolicyState, failure: PolicyFailure?, running: Set<PolicyAction>) = PoliciesUiState(
     loading = read == null && failure?.action != PolicyAction.Read,
     empty = read?.policies?.let {
         it.subscriptions.isEmpty() && it.nodes.none { node -> node.providerId != null } && it.groups.isEmpty() &&
@@ -286,4 +290,5 @@ private fun policiesUiState(native: HonkRuntimeMode?, read: PolicyRead?, local: 
     profile = read?.profile,
     configRev = read?.config?.revision,
     failure = failure,
+    running = running,
 )

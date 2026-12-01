@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.doona.android.designsystem.rv.LocalRvTesting
+import dev.doona.android.designsystem.rv.LocalRvUpdating
 import dev.doona.android.designsystem.rv.RV_NAV_POLICY
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.feature.model.RvGroupKind
@@ -119,6 +121,8 @@ internal fun RvPolicyPreview(
     onTab: (Int) -> Unit,
     nodes: List<RvNode> = RvData.nodes,
     subscriptions: List<RvSubscription> = RvData.subscriptions,
+    testAll: () -> Unit = {},
+    update: () -> Unit = {},
 ) {
     val r = RvPolicyPreviewRoutes
     val choices = state.choices.toMap()
@@ -142,7 +146,7 @@ internal fun RvPolicyPreview(
                 onSort = { state.pickerSort = it },
                 onPick = pickBoth,
                 onBack = pop,
-                onTest = {},
+                onTest = testAll,
                 onSearch = { push(r.PICKER_SEARCH) },
                 onAdd = { push(RvSubsRoutes.ADD) },
             )
@@ -205,7 +209,7 @@ internal fun RvPolicyPreview(
 
         in RvPolicyEditRoutes.all -> RvPolicyEditPreview(route, state, push, pop, nodes)
 
-        else -> PolicyHome(state, groups, nodes, subscriptions, push, onTab) { next -> next.choices[group.id]?.let(pickBoth) }
+        else -> PolicyHome(state, groups, nodes, subscriptions, push, onTab, testAll, update) { next -> next.choices[group.id]?.let(pickBoth) }
     }
 }
 
@@ -228,7 +232,11 @@ private fun GroupPage(group: RvPolicyGroup, choice: RvApplyChoice, subscriptions
     )
 }
 
-/** The 策略 tab on [groups] (the main group first): its rows push their pages; [onChoice] takes a choice made in 全域. */
+/**
+ * The 策略 tab on [groups] (the main group first): its rows push their pages; [onChoice] takes a choice made in 全域;
+ * 測試延遲 runs [testAll] and 更新 [update]. As the app's 策略 does, the main card shows its busy bar while the test runs and
+ * 全域's subscription rows theirs while the update runs (the sample's [LocalRvTesting] and [LocalRvUpdating]).
+ */
 @Composable
 private fun PolicyHome(
     state: RvPolicyPreviewState,
@@ -237,6 +245,8 @@ private fun PolicyHome(
     subscriptions: List<RvSubscription>,
     push: (String) -> Unit,
     onTab: (Int) -> Unit,
+    testAll: () -> Unit,
+    update: () -> Unit,
     onChoice: (RvPolicyState) -> Unit,
 ) {
     val r = RvPolicyPreviewRoutes
@@ -247,6 +257,8 @@ private fun PolicyHome(
         template = { push(r.TEMPLATE) },
         newRule = { push(r.RULE) },
         tab = onTab,
+        testAll = testAll,
+        update = update,
         search = { push(SEARCH) },
         config = { push(RvConfigPreviewRoutes.OVERVIEW) },
     )

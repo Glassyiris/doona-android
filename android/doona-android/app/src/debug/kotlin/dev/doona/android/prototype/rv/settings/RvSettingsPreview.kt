@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.LocalContext
 import dev.doona.android.data.settings.UpdateCheck
 import dev.doona.android.feature.NOT_WIRED
 import dev.doona.android.feature.diagnostics.RvOverviewScreen
+import dev.doona.android.feature.model.RvGeoData
+import dev.doona.android.feature.model.RvGeoUpdate
 import dev.doona.android.feature.model.RvSettingsState
 import dev.doona.android.feature.report.RvRedaction
 import dev.doona.android.feature.report.RvReportActions
@@ -33,6 +35,7 @@ import dev.doona.android.prototype.rv.DNS
 import dev.doona.android.prototype.rv.LICENSES
 import dev.doona.android.prototype.rv.PERAPP
 import dev.doona.android.prototype.rv.REPORT
+import dev.doona.android.prototype.rv.RV_TEST_MS
 import dev.doona.android.prototype.rv.THEME
 import dev.doona.android.prototype.rv.config.RvConfigPreview
 import dev.doona.android.prototype.rv.config.RvConfigPreviewRoutes
@@ -62,8 +65,8 @@ internal object RvSettingsPreviewRoutes {
 }
 
 /**
- * 設定: always-on opens the system's VPN settings, the tile row adds [rvQuickTile], 檢查更新 ends as [outcome] says, and
- * each row the app opens a page from [push]es the sample's.
+ * 設定: always-on opens the system's VPN settings, the tile row adds [rvQuickTile], 檢查更新 ends as [outcome] says,
+ * GeoIP/GeoSite's 更新 runs as [rvGeoSample]'s, and each row the app opens a page from [push]es the sample's.
  */
 @Composable
 internal fun RvSettingsPage(settings: RvSettingsState, onSettings: (RvSettingsState) -> Unit, push: (String) -> Unit, tab: (Int) -> Unit, outcome: String, level: RvLogLevel) {
@@ -71,6 +74,7 @@ internal fun RvSettingsPage(settings: RvSettingsState, onSettings: (RvSettingsSt
     val activity = LocalActivity.current
     val tile = rvQuickTile(settings, onSettings)
     val update = rvUpdateSample(outcome)
+    val geo = rvGeoSample()
     val routes = rvSettingsRoutes(
         alwaysOn = { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) },
         addTile = tile.add,
@@ -87,11 +91,12 @@ internal fun RvSettingsPage(settings: RvSettingsState, onSettings: (RvSettingsSt
         lab = { push(RvSettingsPreviewRoutes.LAB) },
         diagnostics = { push(RvSettingsPreviewRoutes.DIAGNOSTICS) },
         config = { push(RvConfigPreviewRoutes.OVERVIEW) },
+        geoUpdate = geo.update,
         release = { activity?.let(UpdateCheck::openReleases) },
     )
     // Until the tile store answers only the page's background shows, so no row is inserted into a card already drawn.
     val added = tile.added ?: return RvSettingsLoading()
-    RvSettingsScreenSample(settings.copy(tileAdded = added), onChange = onSettings, onOpenTheme = { push(THEME) }, onTab = tab, routes = routes, update = update.update, logLevel = level)
+    RvSettingsScreenSample(settings.copy(tileAdded = added), onChange = onSettings, onOpenTheme = { push(THEME) }, onTab = tab, routes = routes, update = update.update, logLevel = level, geo = geo.data)
 }
 
 /** The sample at [route], each choosing as the real page would; [push] opens a page over it and [pop] goes back. */
@@ -156,6 +161,24 @@ internal fun rvUpdateSample(outcome: String): RvUpdateSample {
         }
     }
     return RvUpdateSample(update) { update = RvUpdate.Checking }
+}
+
+/** GeoIP/GeoSite's row as [rvGeoSample] runs it, and its 更新. */
+internal class RvGeoSample(val data: RvGeoData, val update: () -> Unit)
+
+/**
+ * GeoIP/GeoSite's 更新 as the app's runs on honk, at the sample's pace: it updates for [RV_TEST_MS], then the row has
+ * the newer data, or says it was the latest when it already had it. A tap while it updates does nothing.
+ */
+@Composable
+internal fun rvGeoSample(): RvGeoSample {
+    var data by remember { mutableStateOf(RvGeoData(RV_SAMPLE_GEO_SHIPPED)) }
+    LaunchedEffect(data.update) {
+        if (data.update != RvGeoUpdate.Updating) return@LaunchedEffect
+        delay(RV_TEST_MS)
+        data = if (data.date == RV_SAMPLE_GEO_NEWER) data.copy(update = RvGeoUpdate.Latest) else RvGeoData(RV_SAMPLE_GEO_NEWER, RvGeoUpdate.Updated)
+    }
+    return RvGeoSample(data) { if (data.update != RvGeoUpdate.Updating) data = data.copy(update = RvGeoUpdate.Updating) }
 }
 
 /**
