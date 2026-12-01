@@ -61,7 +61,11 @@ internal fun RvPolicyEditPreview(route: String, state: RvPolicyPreviewState, pus
  */
 @Composable
 private fun GroupEditPreview(route: String, state: RvPolicyPreviewState, push: (String) -> Unit, pop: () -> Unit, nodes: List<RvNode>) {
-    val available = rvGroupMembers(nodes)
+    // A group cannot hold itself: the editor's own group (its route's id, none for 新增群組) is no candidate. A picker
+    // over the editor knows it by the route its draft is held under.
+    val editor = if (route.substringBefore(':') in setOf(RvPolicyEditRoutes.GROUP_EDIT, RvPolicyEditRoutes.GROUP_NEW)) route else state.groupDraft?.first
+    val editing = editor?.takeIf { it.startsWith("${RvPolicyEditRoutes.GROUP_EDIT}:") }?.substringAfter(':')
+    val available = rvGroupMembers(nodes).filterNot { it.id == editing }
     val draft = state.groupDraft?.second
     val change: (HonkGroupConfig) -> Unit = { next -> state.groupDraft = state.groupDraft?.copy(second = next) }
     val members = draft?.config?.memberIds.orEmpty().mapNotNull { id -> available.firstOrNull { it.id == id } }
