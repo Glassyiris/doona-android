@@ -3533,7 +3533,7 @@
       "bodies": [],
       "source": "https://www.naturalearthdata.com/about/terms-of-use/",
       "attribution": [],
-      "notice": "Made with Natural Earth. Derived map geometry: LandMask, WorldShapes.",
+      "notice": "Made with Natural Earth. Derived map geometry: RvLandMask, RvWorld.",
       "extras": []
     },
     {

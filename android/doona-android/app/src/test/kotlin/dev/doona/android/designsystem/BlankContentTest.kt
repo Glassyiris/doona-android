@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -12,7 +13,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.doona.android.designsystem.components.DoonaPageTitle
 import dev.doona.android.designsystem.theme.DoonaTheme
 import dev.doona.android.testing.PhoneFrame
 import dev.doona.android.testing.SeedTheme
@@ -58,7 +58,7 @@ class BlankContentTest {
     @Test
     fun aPageWithATitleShowsContent() {
         val image = capture {
-            Box(Modifier.fillMaxSize().background(DoonaTheme.colors.page).padding(top = 80.dp, start = 16.dp)) { DoonaPageTitle("Title") }
+            Box(Modifier.fillMaxSize().background(DoonaTheme.colors.page).padding(top = 80.dp, start = 16.dp)) { Text("Title", style = DoonaTheme.type.pageTitle, color = DoonaTheme.colors.text) }
         }
         assertTrue("content ink ${image.contentInk(density)}", image.showsContent(density))
     }

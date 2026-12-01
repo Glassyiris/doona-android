@@ -11,9 +11,7 @@ import com.github.takahirom.roborazzi.checkRoboAccessibility
  * The accessibility checks of a rendered node: ATF's, through Roborazzi, then [unnamedActions] on its merged semantics.
  * ATF alone passes an unnamed action whose content has a semantics node of its own (a clipped or filled box, an Image):
  * Compose hands that action to ATF as a plain View with no description and children, and ATF's speakable-text check lets
- * it through. An empty label on [dev.doona.android.designsystem.components.DoonaChartTools] or
- * [dev.doona.android.designsystem.components.DoonaToolDisc] passed ATF that way; an icon action with a bare Material
- * Icon in it did not.
+ * it through. A bare glyph that only clicks passed ATF that way; an icon action with a bare Material Icon in it did not.
  */
 fun SemanticsNodeInteraction.checkAccessibility() {
     checkRoboAccessibility()

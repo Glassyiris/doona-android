@@ -3,8 +3,6 @@ package dev.doona.android.designsystem.rv
 import android.content.Context
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -339,18 +337,6 @@ internal fun rvSystemScheme(context: Context, dark: Boolean): ColorScheme =
  * bars provides fixed ones.
  */
 val LocalFrameInsets = compositionLocalOf<WindowInsets?> { null }
-
-/**
- * Material's theme as plumbing under RV content where a Material part draws (a screenshot frame's clock): [scheme] for
- * Material's roles, and [ColorScheme.onSurface], RV's text colour, as the content colour. RV parts read [Rv], not this;
- * the app's own RV screens run without it.
- */
-@Composable
-internal fun RvMaterialPlumbing(scheme: ColorScheme, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme) {
-        CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
-    }
-}
 
 /**
  * [text] with every run of CJK set in Noto Sans TC; the rest keeps the style's Inter. A space stays in the run it falls

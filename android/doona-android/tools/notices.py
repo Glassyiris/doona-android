@@ -335,8 +335,8 @@ def assets():
     for p in sorted(paths):
         if p.name not in owned or main not in p.parents:
             raise SystemExit(f'Classify artwork or data: {p.relative_to(APP)}')
-    maps = [p.stem for p in (main / 'kotlin').rglob('*.kt') if p.stem in ('LandMask', 'WorldShapes')]
-    if sorted(maps) != ['LandMask', 'WorldShapes']:
+    maps = [p.stem for p in (main / 'kotlin').rglob('*.kt') if p.stem in ('RvLandMask', 'RvWorld')]
+    if sorted(maps) != ['RvLandMask', 'RvWorld']:
         raise SystemExit('Review the Natural Earth inventory after moving or removing map geometry')
     add('data', 'Natural Earth 1:110m', '5.1.2', 'LicenseRef-Public-domain', 'https://www.naturalearthdata.com/about/terms-of-use/', [],
         'Made with Natural Earth. Derived map geometry: ' + ', '.join(sorted(maps)) + '.')

@@ -19,15 +19,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import dev.doona.android.data.settings.UpdateCheck
-import dev.doona.android.designsystem.components.DoonaHubShell
-import dev.doona.android.designsystem.components.DoonaHubTab
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvOverDoona
 import dev.doona.android.designsystem.rv.rememberRvGlass
@@ -84,20 +81,6 @@ import dev.doona.android.report.CrashOffer
 import dev.doona.android.vpn.tunCarries
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-
-/**
- * The old hub bar's frame (see [DoonaHubShell]), which the old pages' screenshot cases still draw them in until the page
- * lanes delete those goldens (plan §2.5). The app itself frames its tab roots with RV's floating nav ([RvNavHost]).
- */
-@Composable
-fun DoonaAppShell(current: Tab, onSelect: (Tab) -> Unit, content: @Composable () -> Unit) {
-    DoonaHubShell(
-        tabs = Tab.entries.map { DoonaHubTab(stringResource(it.label), it.icon) },
-        selected = current.ordinal,
-        onSelect = { onSelect(Tab.entries[it]) },
-        content = content,
-    )
-}
 
 /**
  * The app shell: one back stack shown by [RvNavHost], RV's NavDisplay. The back stack is saved with the activity,
