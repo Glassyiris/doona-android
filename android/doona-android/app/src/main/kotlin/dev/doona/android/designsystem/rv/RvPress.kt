@@ -94,7 +94,8 @@ private class PressNode(private val source: InteractionSource, private val spec:
     private var focused = false
 
     override fun onAttach() {
-        if (spec.layer) coroutineScope.launch { source.rvFollowPress(::to) }
+        // Not `::to`: in this lambda that is Kotlin's `to` on the CoroutineScope, a Pair, and the layer never rose.
+        if (spec.layer) coroutineScope.launch { source.rvFollowPress(::layerTo) }
         coroutineScope.launch {
             source.interactions.collect { interaction ->
                 val now = when (interaction) {
@@ -110,7 +111,7 @@ private class PressNode(private val source: InteractionSource, private val spec:
         }
     }
 
-    private suspend fun to(target: Float) {
+    private suspend fun layerTo(target: Float) {
         // A row's highlight (the inset one) fades out slower than it came.
         val ms = if (target == 0f && spec.inset != null) RvMotion.PRESS_FADE_MS else RvMotion.PRESS_MS
         if (spec.instant) shown.snapTo(target) else shown.animateTo(target, tween(ms, easing = LinearEasing)) { invalidateDraw() }
