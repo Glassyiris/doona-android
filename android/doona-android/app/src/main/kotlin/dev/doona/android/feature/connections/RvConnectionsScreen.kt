@@ -38,7 +38,6 @@ import dev.doona.android.designsystem.rv.RvAppDisc
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvChipPick
 import dev.doona.android.designsystem.rv.RvEmptyCaption
-import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvFilterChipRow
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvGlass
@@ -135,15 +134,15 @@ internal fun RvConnectionsPage(
             RvFloatingNav(RV_NAV_CONNECTIONS, routes.tab, glass, scroll, insets, Modifier.align(Alignment.BottomCenter))
         },
     ) {
-        // The header turns into the search's count and back in place; the count and the summary follow the list as it changes.
-        item(key = Head.KEY) {
-            RvFadeThrough(head, "head", Modifier.fillMaxWidth(), Alignment.TopStart) {
-                Column(Modifier.fillMaxWidth()) {
-                    when (it) {
-                        Head.Bare -> RvTabHeader(insets)
-                        Head.Summary -> RvTabHeader(insets, caption = { Summary(connections, truncatedTotal) }, control = { Filters(connections, picked, { app = it }, order) { order = it } })
-                        Head.Matches -> RvTabHeader(insets, caption = { RvCaption(pluralStringResource(R.plurals.rv_conn_matches, shown.size, shown.size)) })
-                    }
+        // Each header is an item of its own, as the list's states are: the old fades out, the new fades in, and the rows
+        // move once to the new height (the item's placement, not a height tween they would chase). The count and the
+        // summary follow the list as it changes.
+        item(key = head.name) {
+            Column(rvItem().fillMaxWidth()) {
+                when (head) {
+                    Head.Bare -> RvTabHeader(insets)
+                    Head.Summary -> RvTabHeader(insets, caption = { Summary(connections, truncatedTotal) }, control = { Filters(connections, picked, { app = it }, order) { order = it } })
+                    Head.Matches -> RvTabHeader(insets, caption = { RvCaption(pluralStringResource(R.plurals.rv_conn_matches, shown.size, shown.size)) })
                 }
             }
         }
@@ -184,11 +183,6 @@ private enum class Head {
     Bare,
     Summary,
     Matches,
-    ;
-
-    companion object {
-        const val KEY = "head"
-    }
 }
 
 private const val BANNER = "banner"

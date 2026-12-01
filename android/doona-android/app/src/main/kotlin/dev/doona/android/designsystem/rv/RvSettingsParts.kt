@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -163,11 +164,13 @@ internal fun RvNavEnd(mark: (@Composable () -> Unit)? = null, value: String? = n
     }
     // A mark that leaves fades out as it was.
     val lastMark = rememberRvLast(mark)
+    // The busy bar takes a value's line, so a value swapping with it keeps its height and is never cut.
+    val line = with(LocalDensity.current) { Rv.type.rowSub.lineHeight.toDp() }
     // A chip is taller than the first line it is centred on, so it is not held to that line's height.
     Row(Modifier.wrapContentHeight(unbounded = true), verticalAlignment = Alignment.CenterVertically) {
         RvFadeThrough(shown, "nav end", alignment = Alignment.CenterEnd) { part ->
             if (part == null) return@RvFadeThrough
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = line), verticalAlignment = Alignment.CenterVertically) {
                 when (part) {
                     NAV_MARK -> lastMark?.invoke()
                     NAV_BUSY -> RvBusy(Modifier.width(RvSize.busy))

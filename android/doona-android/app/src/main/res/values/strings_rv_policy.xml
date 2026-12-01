@@ -133,7 +133,7 @@
     <string name="rv_rule_edit_need_domain">Enter a domain</string>
     <string name="rv_rule_edit_need_cidr">Enter an IP range</string>
     <string name="rv_rule_edit_bad_domain">Use letters, digits, hyphens and dots only</string>
-    <string name="rv_rule_edit_bad_cidr">Write the range as 91.108.56.0/22</string>
+    <string name="rv_rule_edit_bad_cidr">Write the range as 91.108.56.0/22 or 2001:db8::/32</string>
     <string name="rv_rule_edit_cidr_line">Addresses in %1$s</string>
     <string name="rv_rule_edit_geoip_line">Addresses GeoIP locates in mainland China</string>
     <string name="rv_rule_edit_private_line">Private addresses stay outside the tunnel, so this rule matches nothing</string>

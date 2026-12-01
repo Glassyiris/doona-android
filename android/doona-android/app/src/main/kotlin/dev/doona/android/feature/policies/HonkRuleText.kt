@@ -60,7 +60,7 @@ internal fun rvRuleMatch(condition: String): RvRuleMatch {
 /**
  * [condition] as the rule form edits it, or null when the form cannot hold it: a single [domain] matcher (`domain` in
  * routing, `qname` in DNS) of one suffix, full or keyword value, or a single [address] matcher (`dip` in routing, `ip`
- * in a DNS response) of one IPv4 range, `geoip: cn` or `geoip: private`.
+ * in a DNS response) of one IPv4 or IPv6 range, `geoip: cn` or `geoip: private`.
  */
 internal fun formMatch(condition: String, domain: String = "domain", address: String = "dip"): Pair<RvMatchKind, String>? {
     val matcher = MATCHER.matchEntire(condition)?.takeIf { topLevel(condition, AND).size == 1 } ?: return null

@@ -117,31 +117,55 @@ internal class DnsViewModel(private val api: NativeApi, private val io: Coroutin
             RvDnsUpstream.AliDns to "https://223.5.5.5/dns-query?tls_server_name=dns.alidns.com",
         )
 
-        private val BRACKETED = Regex("""\[(.+)](?::(\d+))?""")
-        private val IPV4 = Regex("""(\d{1,3}(?:\.\d{1,3}){3})(?::(\d+))?""")
-        private val IPV6 = Regex("""[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*""")
+        private val DNS_SCHEMES = setOf("udp", "tcp", "tcp+udp", "tls", "https", "h3", "quic")
+        private val BRACKETED = Regex("""\[([^\]]+)](?::(\d{1,5}))?""")
+        private val HOST_PORT = Regex("""([^:\[\]\s/]+)(?::(\d{1,5}))?""")
+        private const val OCTET = """(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"""
+        private val IPV4 = Regex("""$OCTET(?:\.$OCTET){3}""")
+        private val HEX_GROUP = Regex("""[0-9A-Fa-f]{1,4}""")
+        private val HOST_NAME = Regex("""(?:[A-Za-z0-9-]+\.)*[A-Za-z][A-Za-z0-9-]*\.?""")
 
         /**
-         * What 自訂 writes for [typed]: an address in one of honk's DNS schemes as it is, else one IP address with an
-         * optional port (`1.1.1.1`, `1.1.1.1:5353`, `2606:4700:4700::1111`, `[2606:4700:4700::1111]:53`) as plain DNS
-         * on port 53 unless given; null for anything else, a link-local address among them.
+         * [typed] as honk's DNS endpoint parser takes it, in the form a DNS server is written; 新增伺服器 and 自訂 both
+         * check with it. A URL in one of honk's schemes (`DnsProtocol`, and `tcp+udp`) stays as it is when its host is
+         * an IPv4 address, an IPv6 one in brackets or a host name; one IP address with an optional port (`1.1.1.1`,
+         * `1.1.1.1:5353`, `2606:4700:4700::1111`, `[2606:4700:4700::1111]:53`) becomes plain DNS, on port 53 unless
+         * given. Null for anything else: an IPv6 zone id (`fe80::1%wlan0`), a link-local address or an unclosed bracket.
          */
         internal fun honkAddress(typed: String): String? {
-            if ("://" in typed) return typed.takeIf(::rvDnsAddressValid)
-            val v4 = IPV4.matchEntire(typed)
-            val v6 = BRACKETED.matchEntire(typed)
-            val (host, port) = when {
-                v4 != null -> v4.groupValues[1].takeIf { ip -> ip.split('.').all { it.toInt() <= 255 } } to v4.groupValues[2]
-                v6 != null -> v6.groupValues[1].takeIf(IPV6::matches) to v6.groupValues[2]
-                IPV6.matches(typed) -> typed to ""
-                else -> null to ""
+            if ("://" in typed) {
+                val rest = typed.substringAfter("://")
+                val host = rest.substringBefore('/').substringBefore('?')
+                val known = typed.substringBefore("://").lowercase() in DNS_SCHEMES && rest.none { it.isWhitespace() }
+                return typed.takeIf { known && hostPort(host, names = true) != null }
             }
-            if (host == null) return null
-            val number = port.ifEmpty { "$DNS_PORT" }.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+            val (host, port) = hostPort(typed, names = false) ?: return null
+            val number = port.ifEmpty { "$DNS_PORT" }
+            return if (':' in host) "udp://[$host]:$number" else "udp://$host:$number"
+        }
+
+        /** [authority]'s host and port ("" for none): an IP address, IPv6 bare or in brackets, or with [names] a host name. */
+        private fun hostPort(authority: String, names: Boolean): Pair<String, String>? {
+            val match = BRACKETED.matchEntire(authority)?.takeIf { ':' in it.groupValues[1] } ?: HOST_PORT.matchEntire(authority)
+            val host = match?.groupValues?.get(1) ?: authority
+            val port = match?.groupValues?.get(2).orEmpty()
+            if (port.isNotEmpty() && port.toInt() !in 1..65535) return null
+            val literal = if (':' in host) ipv6(host) else IPV4.matches(host)
+            if (!literal) return (host to port).takeIf { names && ':' !in host && HOST_NAME.matches(host) }
             // A literal: getByName parses it and asks no resolver.
             val ip = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return null
-            if (ip.isLinkLocalAddress) return null
-            return if (':' in host) "udp://[$host]:$number" else "udp://$host:$number"
+            return (host to port).takeIf { !ip.isLinkLocalAddress }
+        }
+
+        /** Whether [text] is an IPv6 address written out: eight groups, or fewer around one `::`, the last two maybe as IPv4. */
+        private fun ipv6(text: String): Boolean {
+            val halves = text.split("::")
+            if (halves.size > 2) return false
+            val groups = halves.filter { it.isNotEmpty() }.flatMap { it.split(':') }
+            val v4 = groups.lastOrNull()?.let(IPV4::matches) == true
+            val hex = if (v4) groups.dropLast(1) else groups
+            val width = hex.size + if (v4) 2 else 0
+            return hex.all(HEX_GROUP::matches) && if (halves.size == 2) width <= 7 else width == 8
         }
 
         /** An address as the user types it: a plain DNS one without its scheme, default port or IPv6's brackets. */
