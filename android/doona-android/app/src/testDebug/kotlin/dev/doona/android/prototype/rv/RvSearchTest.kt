@@ -97,7 +97,7 @@ class RvSearchTest {
         rvAnimatorScale(0f)
         var closed = 0
         lateinit var host: View
-        compose.setContent {
+        compose.rvContent(dark = false) {
             host = LocalView.current
             RvNodePickerSample(RvData.nodes, RvData.subscriptions, RvData.CURRENT_ID, onPick = {}, onDetail = {}, onClose = { closed++ }, searchPage = true)
         }

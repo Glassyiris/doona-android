@@ -11,7 +11,7 @@ import org.junit.Test
 /**
  * The back stack keys as process death sees them: Navigation 3 saves each under its class name and finds its
  * serializer by that name (`NavKeySerializer`), which is what `proguard-rules.pro` keeps through R8 for every
- * `@Serializable` class in the app. Every key round-trips, carries only ids, and the list here is every key there is.
+ * `@Serializable` class in the app. Every key round-trips, carries only ids (or an opening flag), and the list here is every key there is.
  */
 class AppKeyTest {
     private val keys: List<AppKey> = listOf(
@@ -41,8 +41,11 @@ class AppKeyTest {
     fun aKeyCarriesOnlyIds() {
         keys.forEach { key ->
             val fields = key::class.java.declaredFields.filterNot { java.lang.reflect.Modifier.isStatic(it.modifiers) }
-            // An id is a string, a line number, or a configuration revision's number (honk's 64-bit `revision`).
-            fields.forEach { assertTrue("$key: ${it.name} is ${it.type}", it.type in listOf(String::class.java, Int::class.javaPrimitiveType, Long::class.javaPrimitiveType)) }
+            // An id is a string, a line number, or a configuration revision's number (honk's 64-bit `revision`); a flag
+            // is the page's opening choice (流量詳情's 上傳), not engine data.
+            fields.forEach {
+                assertTrue("$key: ${it.name} is ${it.type}", it.type in listOf(String::class.java, Int::class.javaPrimitiveType, Long::class.javaPrimitiveType, Boolean::class.javaPrimitiveType))
+            }
         }
     }
 }
