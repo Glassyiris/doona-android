@@ -465,7 +465,8 @@ private fun liveValue(values: List<Float>, glide: RvGlide): Float? {
 
 /**
  * Sets value pills on the detail chart without covering its line, its live point or one another: each tries its value's
- * height, then just above it, then just under it (down into the strip under the plot), and takes the first that is clear.
+ * height, then just above it, then just under it (down into the strip under the plot), first at its edge and then a pill's
+ * height further in at a time up to the middle, and takes the first that is clear.
  */
 private class PillPlacer(val scope: DrawScope, val values: List<Float>, val scale: Scale, val right: Float, live: Offset?) {
     private val taken = mutableListOf<Rect>()
@@ -478,10 +479,11 @@ private class PillPlacer(val scope: DrawScope, val values: List<Float>, val scal
     fun place(text: TextLayoutResult, y: Float, end: Boolean, ink: RvPillInk, alpha: Float) = with(scope) {
         val pill = rvPillSize(text)
         val inset = RvChartSize.pillInset.toPx()
-        val left = if (end) size.width - inset - pill.width else inset
+        val edge = if (end) size.width - inset - pill.width else inset
         val tops = listOf(y - pill.height / 2, y - clear - pill.height, y + clear).map { it.coerceIn(0f, size.height - pill.height) }
-        val top = tops.firstOrNull { free(Rect(Offset(left, it), pill)) } ?: tops.last()
-        val rect = Rect(Offset(left, top), pill)
+        val steps = maxOf(0, ((size.width / 2 - inset - pill.width / 2) / pill.height).toInt())
+        val spots = (0..steps).flatMap { k -> tops.map { Offset(if (end) edge - k * pill.height else edge + k * pill.height, it) } }
+        val rect = Rect(spots.firstOrNull { free(Rect(it, pill)) } ?: Offset(edge, tops.last()), pill)
         taken += rect
         rvValuePill(text, rect.topLeft, ink, alpha)
     }
