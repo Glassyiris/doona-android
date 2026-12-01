@@ -31,6 +31,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowViewRootImpl
 
 /**
  * The search page (brief rv-gestures G7), on a clock the test drives: a tap on 活動's search pill pushes the page, whose
@@ -108,16 +110,22 @@ class RvSearchTest {
         val all = rvText(R.string.rv_nodes_all_subscriptions)
         compose.showKeyboard(host, KEYBOARD)
         // The menu's popup window takes the focus, then the keyboard goes down.
-        compose.runOnUiThread { host.dispatchWindowFocusChanged(false) }
+        windowFocus(host, false)
         assertEquals("the window has lost the focus", false, window.isWindowFocused)
         compose.onNodeWithText(all).performClick()
         compose.showKeyboard(host, 0.dp)
         assertEquals("the menu's keyboard-down leaves the page open", 0, closed)
         compose.onAllNodes(hasText(all)).assertCountIs(2, "the chip and its menu's first item")
-        compose.runOnUiThread { host.dispatchWindowFocusChanged(true) }
+        windowFocus(host, true)
         compose.showKeyboard(host, KEYBOARD)
         compose.showKeyboard(host, 0.dp)
         assertEquals("back's keyboard-down ends the search", 1, closed)
+    }
+
+    /** Gives the window the focus or takes it away, as the system does when another window (a popup) takes it. */
+    private fun windowFocus(host: View, focused: Boolean) {
+        compose.runOnUiThread { Shadow.extract<ShadowViewRootImpl>(host.rootView.parent).callWindowFocusChanged(focused) }
+        compose.waitForIdle()
     }
 
     /** How many node rows the search page has composed. */
