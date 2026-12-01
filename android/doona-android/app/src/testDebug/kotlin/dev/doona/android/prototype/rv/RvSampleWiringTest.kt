@@ -1,6 +1,7 @@
 package dev.doona.android.prototype.rv
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import dev.doona.android.R
 import dev.doona.android.feature.diagnostics.RvDiagPageKind
 import dev.doona.android.prototype.rv.policy.RvPolicyData
@@ -56,8 +58,10 @@ class RvSampleWiringTest {
     @Test
     fun policyOpensANewRuleAndTheConfiguration() {
         app(RvPolicyPreviewRoutes.POLICY)
-        opensAndGoesBack(rvText(R.string.rv_policy_new_rule), R.string.rv_rule_edit_title, R.string.nav_policies)
-        opensAndGoesBack(rvText(R.string.rv_config_title), R.string.rv_config_title, R.string.nav_policies)
+        // The tab's title is no heading: back on the tab, its 新增規則 row shows again.
+        opensAndGoesBack(rvText(R.string.rv_policy_new_rule), R.string.rv_rule_edit_title, null)
+        compose.onAllNodes(hasText(rvText(R.string.rv_policy_new_rule))).assertCountEquals(1)
+        opensAndGoesBack(rvText(R.string.rv_config_title), R.string.rv_config_title, null)
     }
 
     /** 設定's 設定檔 opens the overview, whose rows open 版本紀錄, 範本 and a file's source. */
@@ -95,15 +99,18 @@ class RvSampleWiringTest {
 
     private fun app(vararg routes: String) = compose.setContent { RvPreviewApp(RvMotionOptions(), RvSampleStart(routes = routes.toList())) }
 
-    /** Taps the entry showing [entry], checks [title] heads the page it opened, then goes back to [under] (unless [keep]). */
-    private fun opensAndGoesBack(entry: String, title: Int, under: Int, keep: Boolean = false) {
-        compose.onAllNodes(hasText(entry, substring = true) and hasClickAction()).onFirst().performScrollTo().performClick()
+    /**
+     * Taps the entry showing [entry] (by its click action: a floating button may cover the row), checks [title] heads the
+     * page it opened, then goes back to [under], when it is a heading (unless [keep]).
+     */
+    private fun opensAndGoesBack(entry: String, title: Int, under: Int?, keep: Boolean = false) {
+        compose.onAllNodes(hasText(entry, substring = true) and hasClickAction()).onFirst().performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         heading(title)
         if (keep) return
         compose.onNodeWithContentDescription(rvText(R.string.ui_back)).performClick()
         compose.waitForIdle()
-        heading(under)
+        under?.let(::heading)
     }
 
     private fun heading(id: Int) = compose.onAllNodes(hasText(rvText(id)) and isHeading()).assertCountEquals(1)
