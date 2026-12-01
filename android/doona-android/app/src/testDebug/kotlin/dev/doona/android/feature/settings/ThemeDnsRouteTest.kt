@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -245,7 +244,7 @@ class ThemeDnsRouteTest {
         val vm = SettingsViewModel(FakeEngine(), NativeSettings(SettingsHonk.running()), FakeSettingsStore(), io = Dispatchers.Unconfined)
         val nav = SettingsNav({}, {}, {}, {}, {}, {}, {}, {}, {}, interval = { opened++ }, {}, config = {}, diagnostics = {})
         compose.rvContent(dark = false) { SettingsPage(vm, NoSystem, nav, "0.1.0", onTab = {}) }
-        compose.onNode(isNotEnabled() and hasAnyDescendant(hasText(UPDATE_INTERVAL)) and hasAnyDescendant(hasText(RV_NO_VALUE))).performScrollTo().assert(hasClickAction().not())
+        compose.onNode(isNotEnabled() and hasText(UPDATE_INTERVAL) and hasText(RV_NO_VALUE)).performScrollTo().assert(hasClickAction().not())
         compose.onNodeWithText(UPDATE_INTERVAL).performClick()
         assertEquals(0, opened)
     }
