@@ -139,18 +139,6 @@ internal object RvMotion {
     const val MENU_FROM = 0.8f
 
     /**
-     * Predictive back (Material 3's full-screen preview): while the finger moves, the page on top shrinks toward
-     * [BACK_SCALE] and moves away from the edge the swipe started at by 1/[BACK_SHIFT_PARTS] of its width less [backMargin], the
-     * page under it already in place; it fades only in the last [BACK_FADE] of the gesture's travel. [BACK_MS] is the
-     * whole move's length, which the finger seeks; once the system commits, the rest runs on, and a cancel runs it back.
-     */
-    const val BACK_MS = 300
-    const val BACK_SCALE = 0.9f
-    const val BACK_FADE = 0.35f
-    const val BACK_SHIFT_PARTS = 20
-    val backMargin = 8.dp
-
-    /**
      * A row coming or going (an import, a delete, 查看全部) grows or shrinks in [ITEM_MS], [STAGGER_MS] apart ([STAGGER_ROWS]
      * at most); a leaving row's words are gone in [ITEM_OUT_MS], before an arriving row's fade in over [FADE_MS] (RvItems).
      */
