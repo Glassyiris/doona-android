@@ -7,9 +7,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 /**
  * The host's shared-element scopes: the [layout] over every page and the [page]'s own coming and going; a push or pop
@@ -17,13 +24,38 @@ import androidx.compose.ui.Modifier
  */
 internal class RvShared(val layout: SharedTransitionScope, val page: AnimatedVisibilityScope, val pushMs: Int)
 
-internal val LocalRvShared = compositionLocalOf<RvShared?> { null }
+internal val LocalRvShared = compositionLocalOf<() -> RvShared?> { { null } }
 
 /**
  * Whether a page is kept composed out of sight under the one on top (the stack hosts' `RvUnder`): it shows nothing, so
  * it is not the page shown and takes no part in shared elements.
  */
-internal val LocalRvUnder = compositionLocalOf { false }
+internal val LocalRvUnder = compositionLocalOf<() -> Boolean> { { false } }
+
+/**
+ * [content] under the same composition locals wherever a stack host moves it, between the page shown and the pages kept
+ * under it: [LocalRvUnder], [LocalRvShared] and the lifecycle owner stay the same objects, what they give follows the
+ * place. Compose composes a movable content again in full when it lands under other locals, not only what reads them;
+ * the 策略 home did so in each push and pop, 17 to 25 ms of composition on the phone (mo-jank trace 2026-12-01).
+ */
+@Composable
+internal fun RvSteadyLocals(content: @Composable () -> Unit) {
+    val under = rememberUpdatedState(LocalRvUnder.current)
+    val shared = rememberUpdatedState(LocalRvShared.current)
+    val parent = LocalLifecycleOwner.current
+    val owner = remember { object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) } }
+    DisposableEffect(parent) {
+        val follow = LifecycleEventObserver { _, _ -> owner.lifecycle.currentState = parent.lifecycle.currentState }
+        parent.lifecycle.addObserver(follow)
+        onDispose { parent.lifecycle.removeObserver(follow) }
+    }
+    CompositionLocalProvider(
+        LocalRvUnder provides remember { { under.value() } },
+        LocalRvShared provides remember { { shared.value() } },
+        LocalLifecycleOwner provides owner,
+        content = content,
+    )
+}
 
 /**
  * Makes the search pill and the search page's field one element (brief rv-gestures G7): with the push it moves and
@@ -32,7 +64,7 @@ internal val LocalRvUnder = compositionLocalOf { false }
  */
 @Composable
 internal fun Modifier.rvSharedSearch(): Modifier {
-    val shared = LocalRvShared.current ?: return this
+    val shared = LocalRvShared.current() ?: return this
     val motion = Rv.motion
     return with(shared.layout) {
         this@rvSharedSearch.sharedBounds(
@@ -58,7 +90,7 @@ private const val SEARCH_KEY = "search"
  */
 @Composable
 internal fun Modifier.rvSharedFlag(node: String): Modifier {
-    val shared = LocalRvShared.current ?: return this
+    val shared = LocalRvShared.current() ?: return this
     val motion = Rv.motion
     val shown = LocalRvShown.current
     // A flag in the picker composed ahead and hidden takes no part: a node page pushed from 活動 would fly it in from
@@ -87,6 +119,6 @@ private class RvShownConfig(private val shown: () -> Boolean) : SharedTransition
 /** Whether the page this is in has finished coming in (at once outside the host). */
 @Composable
 internal fun rvPageArrived(): () -> Boolean {
-    val page = LocalRvShared.current?.page ?: return { true }
+    val page = LocalRvShared.current()?.page ?: return { true }
     return { page.transition.currentState == EnterExitState.Visible && page.transition.targetState == EnterExitState.Visible }
 }

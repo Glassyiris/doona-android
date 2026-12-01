@@ -207,7 +207,7 @@ private fun RvStacked(under: List<NavEntry<NavKey>>, content: @Composable () -> 
 internal fun <K : Any> RvUnder(pages: List<K>, page: @Composable (K) -> Unit) {
     val owner = rememberLifecycleOwner(Lifecycle.State.CREATED)
     Layout(content = {
-        CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalRvUnder provides true, LocalRvShared provides null) {
+        CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalRvUnder provides { true }, LocalRvShared provides { null }) {
             pages.forEach { key(it) { Box(Modifier.clearAndSetSemantics {}, propagateMinConstraints = true) { page(it) } } }
         }
     }) { measurables, constraints ->
@@ -292,6 +292,7 @@ internal fun <K : Any> RvKept(
         onWarm()
     }
     val pill = { slots.pillAt(at.value, order, now) }
+    val shared = LocalRvShared.current
     Layout(content = {
         drawn.forEach { k ->
             key(k) {
@@ -302,8 +303,8 @@ internal fun <K : Any> RvKept(
                     CompositionLocalProvider(
                         LocalLifecycleOwner provides owner,
                         LocalRvTabSlide provides slide,
-                        LocalRvUnder provides !seen,
-                        LocalRvShared provides LocalRvShared.current.takeIf { seen },
+                        LocalRvUnder provides { !seen },
+                        LocalRvShared provides if (seen) shared else ({ null }),
                     ) { page(k) }
                 }
             }
@@ -510,12 +511,12 @@ private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) =
     val shared = remember(scope) { RvShared(layout, scope, RvMotion.TAB_MS) }
     val key = rvKeyOf(entry)
     val move = scope.transition
-    val under = LocalRvUnder.current
+    val under = LocalRvUnder.current()
     if (key != null && key == moves.top && !under && move.currentState == EnterExitState.Visible && move.targetState == EnterExitState.Visible) {
         SideEffect { moves.show(key) }
     }
     if (key != null) DisposableEffect(key) { onDispose { moves.left(key) } }
-    CompositionLocalProvider(LocalRvShared provides shared.takeUnless { under }) {
+    CompositionLocalProvider(LocalRvShared provides { shared.takeUnless { under } }) {
         // A page on its way out, popped or covered, takes no touch while it is still drawn.
         Box(Modifier.background(Rv.colors.page).rvNoTouch(move.targetState == EnterExitState.PostExit), propagateMinConstraints = true) { entry.Content() }
     }
