@@ -20,6 +20,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
@@ -170,7 +171,11 @@ internal fun RvNavEnd(mark: (@Composable () -> Unit)? = null, value: String? = n
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when (part) {
                     NAV_MARK -> lastMark?.invoke()
-                    NAV_BUSY -> RvBusy(Modifier.width(RvSize.busy))
+                    // The bar keeps a line's room, as the value it gives way to, so the swap moves no height.
+                    NAV_BUSY -> Box(contentAlignment = Alignment.Center) {
+                        RvText(" ", Rv.type.rowSub, Modifier.alpha(0f))
+                        RvBusy(Modifier.width(RvSize.busy))
+                    }
                     else -> RvText(part as String, Rv.type.rowSub, color = Rv.colors.textSecondary)
                 }
                 Spacer(Modifier.width(RvSpace.trailingGap))

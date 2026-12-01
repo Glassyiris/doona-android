@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -264,8 +265,8 @@ internal fun RvAction(
         val disc = Modifier.rvDiscPress(Modifier.size(RvSize.actionDisc).clip(CircleShape).background(Rv.colors.discOnHeader), onClick, enabled)
             .semantics { hideFromAccessibility() }
         Box(disc, contentAlignment = Alignment.Center) {
-            // While [busy] (connecting) the disc shows a busy bar instead of its glyph, the one fading through the other.
-            RvFadeThrough(busy, "busy") { working ->
+            // While [busy] (connecting) the disc shows a busy bar instead of its glyph, fading through in the whole disc.
+            RvFadeThrough(busy, "busy", Modifier.fillMaxSize()) { working ->
                 if (working) RvBusy(Modifier.width(RvSize.busy)) else RvGlyph(icon, RvSize.actionGlyph, Rv.colors.text)
             }
         }
