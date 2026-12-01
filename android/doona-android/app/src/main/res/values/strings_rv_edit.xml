@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="rv_list_remove">Delete %1$s</string>
-    <string name="rv_member_remove">Remove %1$s from the group</string>
     <string name="rv_list_delete_failed_title">Couldn’t delete %1$s</string>
     <string name="rv_list_delete_failed_storage">The phone is out of storage. Nothing changed.</string>
     <string name="rv_group_edit_title">Edit group</string>
@@ -15,12 +14,8 @@
     <string name="rv_group_edit_exit">Exit node</string>
     <string name="rv_group_edit_unset">Not set</string>
     <string name="rv_group_member_node">Node</string>
-    <string name="rv_group_member_group">Group: %1$s</string>
     <string name="rv_group_edit_member_group">Group</string>
     <string name="rv_group_edit_in_source">Use Edit source to change the group name or members.</string>
-    <string name="rv_group_member_remove_title">Remove %1$s?</string>
-    <string name="rv_group_member_remove_body">Its traffic goes to the group’s other members.</string>
-    <string name="rv_group_member_remove_confirm">Remove</string>
     <string name="rv_group_members_replace_title">Replace the member list?</string>
     <string name="rv_group_members_replace_body">The configuration then lists exactly these members, in place of the rules that picked them by name or subscription.</string>
     <string name="rv_group_new">Create group</string>

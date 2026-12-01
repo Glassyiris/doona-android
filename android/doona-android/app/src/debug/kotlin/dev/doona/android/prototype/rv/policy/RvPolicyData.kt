@@ -123,31 +123,10 @@ internal object RvPolicyData {
         )
     }
 
-    /** The quick rule's sample: a connection the last rule sent through the main node. */
-    val connection = RvConnection(SAMPLE_HOST, HTTPS, SAMPLE_APP, rules.last())
-
     private fun fastest(id: String, @StringRes name: Int, members: List<RvNode>) = RvPolicyGroup(id, RvLabel.Res(name), RvGroupKind.Auto, members, members.fastest(1).first().id)
 
     private fun List<RvNode>.inPlaces(places: Set<RvPlace>) = filter { it.place in places }
 }
-
-/** What the quick rule matches on, and the part of the host each choice keeps. */
-internal enum class RvMatchBy(@StringRes val label: Int, @StringRes val line: Int) {
-    Full(R.string.rv_policy_match_full, R.string.rv_policy_match_full_line),
-    Suffix(R.string.rv_policy_match_suffix, R.string.rv_rule_raw_suffix_line),
-    Keyword(R.string.rv_policy_match_keyword, R.string.rv_policy_match_keyword_line),
-    ;
-
-    fun of(host: String): String = when (this) {
-        Full -> host
-        Suffix -> host.split('.').takeLast(2).joinToString(".")
-        Keyword -> host.substringBefore('.')
-    }
-}
-
-/** The quick rule being written: how it matches and where it sends; [targetId] is a group's id or [RV_DIRECT]. */
-@Immutable
-internal data class RvQuickRule(val matchBy: RvMatchBy = RvMatchBy.Full, val targetId: String = AI)
 
 private const val MAIN = "main"
 private const val AUTO = "auto"

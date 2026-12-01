@@ -69,14 +69,6 @@ class RvPolicyDataTest {
     }
 
     @Test
-    fun eachWayOfMatchingKeepsItsPartOfTheHost() {
-        val host = RvPolicyData.connection.host
-        assertEquals("gemini.google.com", RvMatchBy.Full.of(host))
-        assertEquals("google.com", RvMatchBy.Suffix.of(host))
-        assertEquals("gemini", RvMatchBy.Keyword.of(host))
-    }
-
-    @Test
     fun choosingANodeChangesOnlyThatGroup() {
         val state = RvPolicyState().choose(RvPolicyData.streaming.id, "hk-01")
         assertEquals("hk-01", state.group(RvPolicyData.streaming).selectedId)

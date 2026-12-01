@@ -50,36 +50,6 @@ internal object RvNativeSample {
     /** Every group of the config a rule can send to, in file order: 海外, 日本 and the 東京 it nests, 美國, 影音. */
     val targets: List<RvPolicyGroup> = listOf(overseasGroup, japanGroup, tokyoGroup, usGroup, streamingGroup)
 
-    /** 海外, a Fallback group: two nodes, the nested 日本 (which nests 東京) and 美國, then `direct` last. */
-    val overseas = RvGroupDraft(
-        name = OVERSEAS,
-        policy = RvHonkPolicy.Fallback,
-        members = listOf(
-            RvMemberRef.Node("n-sg1", "Singapore 01", "sg"),
-            RvMemberRef.Node("n-hk2", "Hong Kong 02 IPLC", "hk"),
-            RvMemberRef.Group("g-日本", JAPAN, RvHonkPolicy.UrlTest),
-            RvMemberRef.Group("g-美國", US, RvHonkPolicy.LoadBalance),
-            RvMemberRef.Direct,
-        ),
-        defaultId = "g-日本",
-        finalId = RvMemberRef.Direct.id,
-    )
-
-    /** 新增群組 as it opens: no name, honk's first policy, no member yet. */
-    val newGroup = RvGroupDraft(name = "", policy = RvHonkPolicy.Selector, members = emptyList())
-
-    /** A new 串流 group being filled in: Score over the nested 日本 and 美國, a node, and `direct` last. */
-    val newStreaming = RvGroupDraft(
-        name = NEW_GROUP,
-        policy = RvHonkPolicy.Score,
-        members = listOf(
-            RvMemberRef.Group("g-日本", JAPAN, RvHonkPolicy.UrlTest),
-            RvMemberRef.Group("g-美國", US, RvHonkPolicy.LoadBalance),
-            RvMemberRef.Node("n-hk2", "Hong Kong 02 IPLC", "hk"),
-            RvMemberRef.Direct,
-        ),
-    )
-
     /** 路由測試 as it opens: no destination yet, port 443 over TCP. */
     val traceEmpty = RvTraceQuery("", "443")
 
@@ -193,7 +163,6 @@ internal object RvNativeSample {
     const val US = "美國"
     const val STREAMING = "影音"
     const val TOKYO = "東京"
-    const val NEW_GROUP = "串流"
     private const val TRACE_RULE_LINE = 23
     private const val TRACE_BLOCK_LINE = 27
     private const val TRACE_FALLBACK_LINE = 29

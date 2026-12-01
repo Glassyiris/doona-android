@@ -35,10 +35,8 @@ import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.designsystem.rv.RvSettingsRow
 import dev.doona.android.designsystem.rv.RvSize
 import dev.doona.android.designsystem.rv.RvTheme
-import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.rvReadsWell
 import dev.doona.android.engine.Mode
-import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.feature.model.RvNodeSort
 import dev.doona.android.feature.model.RvPolicyState
 import dev.doona.android.feature.model.RvRouteMode
@@ -49,9 +47,7 @@ import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.nodes.RvNodePickerPageSample
 import dev.doona.android.prototype.rv.nodes.RvNodePickerSample
 import dev.doona.android.prototype.rv.policy.RvPolicyData
-import dev.doona.android.prototype.rv.policy.RvPolicyRulePage
 import dev.doona.android.prototype.rv.policy.RvPolicyScreenSample
-import dev.doona.android.prototype.rv.policy.RvQuickRule
 import dev.doona.android.prototype.rv.samples.RvGroupFullPage
 import dev.doona.android.prototype.rv.samples.RvGroupFullSample
 import org.junit.After
@@ -81,17 +77,6 @@ class RvLargeTextTest {
 
     @After
     fun restoreScale() = rvAnimatorScale(1f)
-
-    /** 新增規則's facts (X1): every label kept, the target's host:port and the route's group and node whole. */
-    @Test
-    fun ruleFactsAreWhole() {
-        val connection = RvPolicyData.connection
-        val group = connection.rule.group ?: RvPolicyData.main
-        large { RvPolicyRulePage(connection, RvQuickRule(), onChange = {}, onBack = {}, onApply = {}) }
-        val labels = listOf(R.string.rv_policy_target, R.string.rv_policy_app, R.string.rv_policy_matched, R.string.rv_policy_via).map(::rvText)
-        val values = listOf(connection.host + ":" + connection.port, connection.app, rvText((group.name as RvLabel.Res).id) + SEPARATOR + group.selected?.name)
-        (labels + values).forEach(::assertWhole)
-    }
 
     /** 活動's main node (X3): its whole name beside its latency. */
     @Test
@@ -149,14 +134,6 @@ class RvLargeTextTest {
     fun directLineIsWhole() {
         large { RvActivityScreenSample(rvSampleActivity().copy(mode = Mode.Direct), onAction = {}, onConnect = {}) }
         assertWhole(rvText(R.string.rv_direct_note))
-    }
-
-    /** 新增規則's line under its match (X1): the domain it covers whole. */
-    @Test
-    fun matchLineIsWhole() {
-        val connection = RvPolicyData.connection
-        large { RvPolicyRulePage(connection, RvQuickRule(), onChange = {}, onBack = {}, onApply = {}) }
-        assertWhole(RuntimeEnvironment.getApplication().getString(R.string.rv_policy_match_full_line, connection.host))
     }
 
     /** 流量's range chips (B3, X7): one label size for the row, each label whole and inside its pill. */
@@ -412,12 +389,10 @@ class RvLargeTextTest {
 
     /** Runs [check] on each page the r12 panels flagged, at 2.0, one after another in one composition. */
     private fun largePages(testing: () -> Boolean = { false }, check: (Int) -> Unit) {
-        val connection = RvPolicyData.connection
         val pages: List<@Composable () -> Unit> = listOf(
             { RvActivityScreenSample(rvSampleActivity(), onAction = {}, onConnect = {}) },
             { RvActivityScreenSample(rvSampleActivity().copy(mode = Mode.Direct), onAction = {}, onConnect = {}) },
             { RvPolicyScreenSample(RvPolicyState(mode = RvRouteMode.Rule), onChange = {}) },
-            { RvPolicyRulePage(connection, RvQuickRule(), onChange = {}, onBack = {}, onApply = {}) },
             { RvGroupFullPage(RvGroupFullSample.two, apart = false) },
             { RvNodePickerSample(RvData.nodes, RvData.subscriptions, RvData.CURRENT_ID, onPick = {}, onDetail = {}, onClose = {}) },
             { RvNodePickerPageSample(RvData.nodes, RvData.subscriptions, RvData.CURRENT_ID, RvNodeSort.Region, onSort = {}, onPick = {}, onBack = {}, onTest = {}, onSearch = {}) },
@@ -468,6 +443,6 @@ class RvLargeTextTest {
         const val ZERO_WIDTH_SPACE = "\u200B"
 
         /** [largePages]' 活動 (both modes) and pull-down picker. */
-        val ONE_END_PAGES = setOf(0, 1, 5)
+        val ONE_END_PAGES = setOf(0, 1, 4)
     }
 }

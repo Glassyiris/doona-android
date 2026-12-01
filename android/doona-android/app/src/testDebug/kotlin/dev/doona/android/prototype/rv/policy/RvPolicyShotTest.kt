@@ -43,9 +43,8 @@ import org.robolectric.annotation.GraphicsMode
  * The 策略 tab and the pages it pushes, light and dark, each in one capture of the whole page: 策略 in 規則
  * (`proto-rv-policy-*`), in 全域 (`proto-rv-policy-global-*`, the node picker under the mode, in the phone's window, and
  * `proto-rv-policy-global-scrolled-*`, scrolled to the second subscription) and in 直連 (`proto-rv-policy-direct-*`, the
- * mode alone) and the quick rule opened from a connection (`proto-rv-policy-flow-*`); a group's page is
- * AppRvGroupShotTest's, the main node's picker RvNodeListShotTest's. 策略 at font scale 1.15 and 2.0 (`proto-rv-policy-fs115`, `-fs200`) and the quick rule at
- * 2.0 (`proto-rv-policy-flow-fs200`) are in the phone's window, for their sliders. A tap on a node in 全域 moves the check to it, and its order stays in the tab's state.
+ * mode alone); a group's page is AppRvGroupShotTest's, the main node's picker RvNodeListShotTest's. 策略 at font
+ * scale 1.15 and 2.0 (`proto-rv-policy-fs115`, `-fs200`) is in the phone's window, for its sliders. A tap on a node in 全域 moves the check to it, and its order stays in the tab's state.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -153,34 +152,18 @@ class RvPolicyShotTest {
     @Test
     fun ruleFs200() = compose.rvShot("policy", dark = false, fontScale = RV_FS200) { Policy(RvRouteMode.Rule) }
 
-    /** 新增規則's match slider at font scale 2.0, in the phone's window. */
-    @Test
-    fun flowFs200() = compose.rvShot("policy-flow", dark = false, fontScale = RV_FS200) { Flow() }
-
     @Test
     fun directLight() = compose.rvShot("policy-direct", dark = false, before = { assertWhole() }) { Policy(RvRouteMode.Direct) }
 
     @Test
     fun directDark() = compose.rvShot("policy-direct", dark = true, before = { assertWhole() }) { Policy(RvRouteMode.Direct) }
 
-    @Test
-    @Config(qualifiers = WHOLE_FLOW)
-    fun flowLight() = compose.rvShot("policy-flow", dark = false, before = { assertWhole() }) { Flow() }
-
-    @Test
-    @Config(qualifiers = WHOLE_FLOW)
-    fun flowDark() = compose.rvShot("policy-flow", dark = true, before = { assertWhole() }) { Flow() }
-
     @Composable
     private fun Policy(mode: RvRouteMode) = RvPolicyScreenSample(RvPolicyState(mode = mode), onChange = {})
-
-    @Composable
-    private fun Flow() = RvPolicyRulePage(RvPolicyData.connection, RvQuickRule(), onChange = {}, onBack = {}, onApply = {})
 
     private companion object {
         /** Windows as tall as each whole page, so one capture holds it to its end (the tab's last card 28 dp above the nav). */
         const val WHOLE_RULE = "+h2014dp"
-        const val WHOLE_FLOW = "+h1296dp"
 
         /** 全域 scrolled this far shows the second subscription's card under the bar (1048 with the in-list search pill, 56 taller). */
         const val GLOBAL_SCROLL = 992f

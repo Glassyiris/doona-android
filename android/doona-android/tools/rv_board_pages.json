@@ -470,11 +470,6 @@
   "screen": "policy-picker-testing"
  },
  {
-  "page": "連線的規則",
-  "state": "正常",
-  "screen": "policy-flow"
- },
- {
   "page": "規則",
   "state": "正常",
   "screen": "rules"

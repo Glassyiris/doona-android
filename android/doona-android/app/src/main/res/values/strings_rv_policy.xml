@@ -51,10 +51,6 @@
         <item quantity="one">View all %1$d</item>
         <item quantity="other">View all %1$d</item>
     </plurals>
-    <string name="rv_policy_target">Destination</string>
-    <string name="rv_policy_app">App</string>
-    <string name="rv_policy_matched">Matched rule</string>
-    <string name="rv_policy_via">Now through</string>
     <string name="rv_policy_match_by">Match by</string>
     <string name="rv_policy_match_full">Exact</string>
     <string name="rv_policy_match_suffix">Suffix</string>
@@ -69,8 +65,6 @@
         <item quantity="one">%1$d more group</item>
         <item quantity="other">%1$d more groups</item>
     </plurals>
-    <string name="rv_policy_position">Position</string>
-    <string name="rv_policy_position_value">Before “%1$s”</string>
     <string name="rv_policy_apply">Apply</string>
     <string name="rv_policy_match_cidr">IP range</string>
     <string name="rv_policy_match_geoip_cn" translatable="false">GEOIP CN</string>

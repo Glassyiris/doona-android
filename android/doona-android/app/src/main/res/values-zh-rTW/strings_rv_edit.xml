@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="rv_list_remove">刪除 %1$s</string>
-    <string name="rv_member_remove">從群組移除 %1$s</string>
     <string name="rv_list_delete_failed_title">無法刪除 %1$s</string>
     <string name="rv_list_delete_failed_storage">手機儲存空間不足，沒有任何變動。</string>
     <string name="rv_group_edit_title">編輯群組</string>
@@ -15,12 +14,8 @@
     <string name="rv_group_edit_exit">出口節點</string>
     <string name="rv_group_edit_unset">未設定</string>
     <string name="rv_group_member_node">節點</string>
-    <string name="rv_group_member_group">群組：%1$s</string>
     <string name="rv_group_edit_member_group">群組</string>
     <string name="rv_group_edit_in_source">請用「編輯原始碼」修改群組名稱或成員。</string>
-    <string name="rv_group_member_remove_title">移除 %1$s？</string>
-    <string name="rv_group_member_remove_body">它的流量改由群組的其他成員處理。</string>
-    <string name="rv_group_member_remove_confirm">移除</string>
     <string name="rv_group_members_replace_title">取代成員清單？</string>
     <string name="rv_group_members_replace_body">設定檔改為只列出這些成員，原本依名稱或訂閱挑選成員的寫法會被取代。</string>
     <string name="rv_group_new">新增群組</string>

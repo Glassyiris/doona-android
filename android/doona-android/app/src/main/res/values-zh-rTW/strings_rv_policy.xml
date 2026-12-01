@@ -42,10 +42,6 @@
     <plurals name="rv_policy_see_all_nodes">
         <item quantity="other">檢視全部 %1$d 個</item>
     </plurals>
-    <string name="rv_policy_target">目標</string>
-    <string name="rv_policy_app">App</string>
-    <string name="rv_policy_matched">命中規則</string>
-    <string name="rv_policy_via">目前經由</string>
     <string name="rv_policy_match_by">依據</string>
     <string name="rv_policy_match_full">完整網域</string>
     <string name="rv_policy_match_suffix">網域後綴</string>
@@ -59,8 +55,6 @@
     <plurals name="rv_policy_other_groups">
         <item quantity="other">其他 %1$d 個策略群組</item>
     </plurals>
-    <string name="rv_policy_position">位置</string>
-    <string name="rv_policy_position_value">「%1$s」之前</string>
     <string name="rv_policy_apply">套用</string>
     <string name="rv_policy_match_cidr">IP 範圍</string>
     <string name="rv_policy_rule_off">已停用</string>
