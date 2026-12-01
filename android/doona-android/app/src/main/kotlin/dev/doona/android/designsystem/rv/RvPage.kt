@@ -105,8 +105,8 @@ internal fun RvScrollPage(
             CompositionLocalProvider(LocalRvContentFloor provides floor.takeIf { bottomAction != null }) {
                 content(Modifier.onGloballyPositioned { titleBottom = it.boundsInWindow().bottom.roundToInt() })
             }
-            // The bottom action's room: body to actions' gap above it, then the action with its 16 dp over the inset.
-            if (bottomAction != null) Spacer(Modifier.height(RvSpace.chartGap + with(density) { actionHeight.toDp() })) else RvPageEndRoom(end, if (end is RvPageEnd.Inset) foot else insets)
+            // The bottom action's room: the gap above it, then the action with its 16 dp over the inset.
+            if (bottomAction != null) Spacer(Modifier.height(RvSpace.gutter + with(density) { actionHeight.toDp() })) else RvPageEndRoom(end, if (end is RvPageEnd.Inset) foot else insets)
         }
         RvBar(glass, insets, rvShade(scroll), Modifier.align(Alignment.TopStart), barTop) {
             when {
