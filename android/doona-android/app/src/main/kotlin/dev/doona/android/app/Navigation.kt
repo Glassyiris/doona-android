@@ -16,7 +16,7 @@ import dev.doona.android.icons.R as IconsR
 
 /**
  * A back stack key, one per page (plan §2.3). Keys are saved across process death under their class names, so they
- * carry ids only, never engine data: a page reads what it shows from the engine by the id. Sealed, so every key is
+ * carry ids (and a page's opening flag) only, never engine data: a page reads what it shows from the engine by the id. Sealed, so every key is
  * known to the serialization test; a new page adds its key here.
  */
 @Serializable
@@ -38,8 +38,9 @@ data object ConnectionsKey : AppKey
 @Serializable
 data class ConnectionKey(val connectionId: String) : AppKey
 
+/** 流量詳情, opened on 上傳 when [upload], on 下載 otherwise. */
 @Serializable
-data object TrafficKey : AppKey
+data class TrafficKey(val upload: Boolean = false) : AppKey
 
 @Serializable
 data object StatsKey : AppKey

@@ -293,12 +293,13 @@ internal object RvChartSize {
 
     /**
      * The one value pill (measured §10.1: 28 dp tall, 15 sp, a soft shadow; fully round, as every pill, revolut-ux3 §2),
-     * on a chart [pillInset] in from its edge, and [pillClear] off the line it labels.
+     * on a chart [pillInset] in from its edge, the page's gutter (owner, 2026-12-01: no pill past the side margin), and
+     * [pillClear] off the line it labels.
      */
     val pill = 28.dp
     val pillPadH = 8.dp
     val pillShadow = 2.dp
-    val pillInset = 8.dp
+    val pillInset = RvSpace.gutter
     val pillClear = 6.dp
 
     /**

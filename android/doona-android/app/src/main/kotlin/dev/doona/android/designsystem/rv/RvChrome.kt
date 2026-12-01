@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -311,14 +312,16 @@ private class SearchKey {
 
 /**
  * Lets go of the focus and runs [onClose] once the keyboard that has been up goes down, unless the search key
- * ([SearchKey.kept]) hid it: the system's first back ends the keyboard before the page sees it, so this makes that one back
- * end the search as well.
+ * ([SearchKey.kept]) hid it or another window took the focus: the system's first back ends the keyboard before the page
+ * sees it, so this makes that one back end the search as well, while a chip's menu, a focusable popup that also sends the
+ * keyboard down, leaves the page open.
  */
 @Composable
 private fun RvKeyboardBack(search: SearchKey, onClose: (() -> Unit)?) {
     val density = LocalDensity.current
     val ime = WindowInsets.ime
     val focus = LocalFocusManager.current
+    val window = LocalWindowInfo.current
     val close = rememberUpdatedState(onClose)
     LaunchedEffect(search) {
         var up = false
@@ -332,7 +335,7 @@ private fun RvKeyboardBack(search: SearchKey, onClose: (() -> Unit)?) {
                 up -> {
                     up = false
                     focus.clearFocus()
-                    if (!search.kept) close.value?.invoke()
+                    if (!search.kept && window.isWindowFocused) close.value?.invoke()
                 }
             }
         }

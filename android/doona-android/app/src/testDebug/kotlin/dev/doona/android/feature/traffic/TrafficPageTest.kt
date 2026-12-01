@@ -166,6 +166,13 @@ class TrafficPageTest {
         assertTrue("upload's rate now", shows(format.liveRate(300.0).number))
     }
 
+    /** 活動's 上傳 tile opens the page on 上傳. */
+    @Test
+    fun opensOnUploadWhenAsked() {
+        compose.rvContent(dark = false) { RvTrafficScreen(state, onRange = {}, onBack = {}, initialUpload = true) }
+        assertTrue("upload's peak", reads(format.rate(870_000.0).toString()))
+    }
+
     @Test
     fun talkBackReadsEachFigureWithItsDirection() {
         lateinit var view: View

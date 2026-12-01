@@ -34,7 +34,7 @@ import kotlin.coroutines.CoroutineContext
  * calls it and leaves the offer up.
  */
 internal class ActivityRoutes(
-    val traffic: () -> Unit,
+    val traffic: (upload: Boolean) -> Unit,
     val stats: () -> Unit,
     val search: () -> Unit,
     val nodes: () -> Unit,

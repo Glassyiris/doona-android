@@ -52,14 +52,15 @@ import dev.doona.android.honk.wide
  * direction and the range are kept across a rotation; the page reports the range with [onRange] and draws [state]'s
  * chart, which keeps the last one until the range's read arrives, and a new range or direction cross-fades the chart (G5). With no
  * chart read the chart's grid says 尚無資料, as 統計's empty charts do; with no session the card shows a dash for each
- * figure. [initialScrub] starts the page scrubbed to that point, as the scrubbed golden shows it.
+ * figure. [initialScrub] starts the page scrubbed to that point, as the scrubbed golden shows it; [initialUpload] opens it on 上傳,
+ * as 活動's 上傳 tile does.
  */
 @Composable
-internal fun RvTrafficScreen(state: RvTrafficState, onRange: (Int) -> Unit, onBack: () -> Unit, initialScrub: Int? = null) {
+internal fun RvTrafficScreen(state: RvTrafficState, onRange: (Int) -> Unit, onBack: () -> Unit, initialScrub: Int? = null, initialUpload: Boolean = false) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val format = rememberRvFormat()
     val rate: (Float) -> String = { format.rate(it.toDouble()).toString() }
-    var upload by rememberSaveable { mutableStateOf(false) }
+    var upload by rememberSaveable { mutableStateOf(initialUpload) }
     var range by rememberSaveable { mutableIntStateOf(RV_TRAFFIC_LIVE) }
     val report by rememberUpdatedState(onRange)
     LaunchedEffect(range) { report(range) }

@@ -96,6 +96,15 @@ class ActivityPageTest {
         assertEquals(listOf("checkUpdate", "traffic"), opened)
     }
 
+    /** 下載 opens 流量詳情 on 下載 and 上傳 on 上傳. */
+    @Test
+    fun eachTrafficTileOpensTheTrafficPageOnItsDirection() {
+        show(rvSampleEngine())
+        compose.onNodeWithText(rvText(R.string.ui_download)).performClick()
+        compose.onNodeWithText(rvText(R.string.ui_upload)).performClick()
+        assertEquals(listOf("traffic", "traffic:up"), opened)
+    }
+
     @Test
     fun eachFailedStartLeadsWhereItsCauseIsMendedAndOnlyARetryConnects() {
         val engine = rvSampleEngine()
@@ -223,7 +232,7 @@ internal fun activityTestRoutes(
 ): ActivityRoutes {
     fun to(name: String): () -> Unit = { opened += name }
     return ActivityRoutes(
-        traffic = to("traffic"),
+        traffic = { opened += if (it) "traffic:up" else "traffic" },
         stats = to("stats"),
         search = to("search"),
         nodes = to("nodes"),

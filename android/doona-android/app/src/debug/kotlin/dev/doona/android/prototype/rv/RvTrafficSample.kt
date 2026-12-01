@@ -27,10 +27,10 @@ import dev.doona.android.prototype.rv.data.RvSessionSeconds
  * [session]'s seconds ([RvSessionSeconds]) as the 5 分, 15 分 and 1 小時 windows ending at the session's now.
  */
 @Composable
-internal fun RvTrafficSample(activity: RvActivitySampleState, session: RvSession, onBack: () -> Unit, initialScrub: Int? = null) {
+internal fun RvTrafficSample(activity: RvActivitySampleState, session: RvSession, onBack: () -> Unit, initialScrub: Int? = null, upload: Boolean = false) {
     var range by remember { mutableIntStateOf(RV_TRAFFIC_LIVE) }
     val seconds = remember(session) { RvSessionSeconds(session) }
-    RvTrafficScreen(rvSampleTraffic(activity, session, seconds, range), onRange = { range = it }, onBack = onBack, initialScrub = initialScrub)
+    RvTrafficScreen(rvSampleTraffic(activity, session, seconds, range), onRange = { range = it }, onBack = onBack, initialScrub = initialScrub, initialUpload = upload)
 }
 
 /** The page's state for [range] (an index of [RV_TRAFFIC_RANGE_SECONDS]), from [activity], [session] and its [seconds]. */
