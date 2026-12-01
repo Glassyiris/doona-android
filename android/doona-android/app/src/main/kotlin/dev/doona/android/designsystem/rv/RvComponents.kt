@@ -260,8 +260,7 @@ internal fun RvAction(
         if (!enabled) disabled()
     }
     Column(button, horizontalAlignment = Alignment.CenterHorizontally) {
-        // The disc's own click node would be a second, nameless button: a screen reader does not see it, and finds the
-        // column above, which carries its action.
+        // The disc's own click node would be a second, nameless button: a screen reader finds the column, which acts.
         val disc = Modifier.rvDiscPress(Modifier.size(RvSize.actionDisc).clip(CircleShape).background(Rv.colors.discOnHeader), onClick, enabled)
             .semantics { hideFromAccessibility() }
         Box(disc, contentAlignment = Alignment.Center) {
