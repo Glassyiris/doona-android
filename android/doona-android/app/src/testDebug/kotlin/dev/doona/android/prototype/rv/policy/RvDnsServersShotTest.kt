@@ -18,14 +18,11 @@ import dev.doona.android.designsystem.rv.rvSystemScheme
 import dev.doona.android.feature.model.RvDnsServer
 import dev.doona.android.feature.settings.RvDnsServersPage
 import dev.doona.android.feature.settings.rvDeleteRefusedBanner
-import dev.doona.android.feature.settings.rvDnsAddressValid
 import dev.doona.android.prototype.rv.RV_FS200
 import dev.doona.android.prototype.rv.Utc
 import dev.doona.android.prototype.rv.assertWhole
 import dev.doona.android.prototype.rv.rvShot
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,8 +33,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * DNS 伺服器, the servers dns.dae declares (no prototype; sample only): `dns-servers` the list; `-edit` with the add
  * and remove controls, a remove control at each server's end and 新增伺服器 ending the card; `-confirm` the question for `google`, which no rule names; `-refused` `local`, which a query rule names;
- * `-add` the new server's sheet filled in, `-add-invalid` a taken name and an address without a scheme; `-empty` a
- * config with no server.
+ * `-add` the new server's sheet filled in with an IPv6 DNS-over-HTTPS URL, `-add-invalid` a taken name and an IPv6
+ * address with a zone id; `-empty` a config with no server.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -119,10 +116,11 @@ class RvDnsServersShotTest {
     }
 
     @Test
-    fun addressesFollowHonksSchemes() {
-        listOf("udp://223.5.5.5:53", "tcp+udp://1.1.1.1:53", "TLS://dns.google:853", "https://dns.example/dns-query", "h3://dns.example", "quic://dns.example:853")
-            .forEach { assertTrue(it, rvDnsAddressValid(it)) }
-        listOf("8.8.8.8", "dns.google", "doh://dns.example", "https://", "udp://1.1.1.1 :53").forEach { assertFalse(it, rvDnsAddressValid(it)) }
+    fun aBareAddressIsWrittenInHonksForm() {
+        val created = mutableListOf<RvDnsServer>()
+        compose.setContent { Themed { RvDnsServersPage(RvNativeSample.dnsServers, onBack = {}, edit = RvListEdit({}, {}), adding = RvDnsServer("v6", "2606:4700:4700::1111"), onCreate = { created += it }) } }
+        compose.onNodeWithText(CREATE).assertIsEnabled().performClick()
+        assertEquals(listOf(RvDnsServer("v6", "udp://[2606:4700:4700::1111]:53")), created)
     }
 
     private fun confirm(dark: Boolean) = compose.rvShot(
@@ -148,7 +146,7 @@ class RvDnsServersShotTest {
 
     private companion object {
         const val CREATE = "新增"
-        val ADD = RvDnsServer("alidns", "https://dns.alidns.com/dns-query")
-        val INVALID = RvDnsServer("local", "8.8.8.8")
+        val ADD = RvDnsServer("alidns-v6", "https://[2400:3200::1]/dns-query")
+        val INVALID = RvDnsServer("local", "udp://[fe80::1%wlan0]:53")
     }
 }

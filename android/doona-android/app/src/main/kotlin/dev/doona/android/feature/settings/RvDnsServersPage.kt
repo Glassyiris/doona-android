@@ -112,8 +112,9 @@ private fun ServersCard(servers: List<RvDnsServer>, onOpen: (RvDnsServer) -> Uni
 private const val SKELETON_ROWS = 2
 
 /**
- * 新增伺服器: the server's name, which DNS rules send to, and its address in honk's form. 新增 takes a name no server
- * has and an address with one of honk's DNS schemes (`DnsProtocol`); each field says what is wrong with it.
+ * 新增伺服器: the server's name, which DNS rules send to, and its address. 新增 takes a name no server has and an
+ * address 自訂 would take ([DnsViewModel.honkAddress]), and writes the address in that form; each field says what is
+ * wrong with it.
  */
 @Composable
 private fun AddServerSheet(servers: List<RvDnsServer>, adding: RvDnsServer?, onAdding: (RvDnsServer?) -> Unit, onCreate: (RvDnsServer) -> Unit) {
@@ -122,7 +123,8 @@ private fun AddServerSheet(servers: List<RvDnsServer>, adding: RvDnsServer?, onA
     val name = form?.name?.trim().orEmpty()
     val address = form?.address?.trim().orEmpty()
     val taken = servers.any { it.name == name }
-    val badAddress = address.isNotEmpty() && !rvDnsAddressValid(address)
+    val honkAddress = DnsViewModel.honkAddress(address)
+    val badAddress = address.isNotEmpty() && honkAddress == null
     RvConfirmSheet(
         visible = adding != null,
         title = stringResource(R.string.rv_dns_server_new),
@@ -131,11 +133,11 @@ private fun AddServerSheet(servers: List<RvDnsServer>, adding: RvDnsServer?, onA
         dismiss = stringResource(R.string.rv_cancel),
         // From the open form only: the one kept for the fall never acts.
         onConfirm = {
-            adding?.let { onCreate(RvDnsServer(it.name.trim(), it.address.trim())) }
+            adding?.let { draft -> DnsViewModel.honkAddress(draft.address.trim())?.let { onCreate(RvDnsServer(draft.name.trim(), it)) } }
             onAdding(null)
         },
         onDismiss = { onAdding(null) },
-        confirmEnabled = name.isNotEmpty() && !taken && address.isNotEmpty() && !badAddress,
+        confirmEnabled = name.isNotEmpty() && !taken && honkAddress != null,
     ) {
         form?.let { draft -> RvFieldStack { AddServerFields(draft, taken, badAddress, onAdding) } }
     }
@@ -156,15 +158,6 @@ private fun AddServerFields(draft: RvDnsServer, taken: Boolean, badAddress: Bool
         error = if (badAddress) stringResource(R.string.rv_dns_server_address_bad) else null,
     )
 }
-
-/** honk's DNS upstream schemes (`DnsProtocol`, and `tcp+udp`), each followed by a host. */
-internal fun rvDnsAddressValid(address: String): Boolean {
-    val scheme = address.substringBefore("://", missingDelimiterValue = "")
-    val rest = address.substringAfter("://", missingDelimiterValue = "")
-    return scheme.lowercase() in DNS_SCHEMES && rest.isNotEmpty() && rest.none { it.isWhitespace() }
-}
-
-private val DNS_SCHEMES = setOf("udp", "tcp", "tcp+udp", "tls", "https", "h3", "quic")
 
 /**
  * The banner of a group or DNS server the configuration would not lose, an error: [rules] rules still send traffic to

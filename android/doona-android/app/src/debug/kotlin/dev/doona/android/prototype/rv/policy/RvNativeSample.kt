@@ -121,8 +121,15 @@ internal object RvNativeSample {
         RvDnsServer("backup", "https://dns.example/dns-query"),
     )
 
-    /** The DNS 伺服器 list: dns.dae's three servers, each named by a rule, and `google`, which no rule names. */
-    val dnsServers: List<RvDnsServer> = upstreams + RvDnsServer("google", "tls://dns.google:853")
+    /**
+     * The DNS 伺服器 list: dns.dae's three servers, each named by a rule, and `google` and two IPv6 servers, which no
+     * rule names; `google-v6` is the longest address a server row wraps.
+     */
+    val dnsServers: List<RvDnsServer> = upstreams + listOf(
+        RvDnsServer("google", "tls://dns.google:853"),
+        RvDnsServer("cloudflare-v6", "udp://[2606:4700:4700::1111]:53"),
+        RvDnsServer("google-v6", "https://[2001:4860:4860::8888]/dns-query?tls_server_name=dns.google"),
+    )
 
     /** dns.dae's `qname(suffix: corp.example) -> local`, a query rule the form can represent. A DNS draft has no target. */
     val dnsQuery = RvDnsRuleDraft(RvDnsList.Query, RvRuleDraft(RvMatchKind.Suffix, "corp.example", ""), RvDnsAction.Upstream, "local")

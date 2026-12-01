@@ -121,7 +121,7 @@
     <string name="rv_rule_edit_need_domain">请输入域名</string>
     <string name="rv_rule_edit_need_cidr">请输入 IP 段</string>
     <string name="rv_rule_edit_bad_domain">只能使用英文字母、数字、连字符和句点</string>
-    <string name="rv_rule_edit_bad_cidr">IP 段的格式为 91.108.56.0/22</string>
+    <string name="rv_rule_edit_bad_cidr">IP 段的格式为 91.108.56.0/22 或 2001:db8::/32</string>
     <string name="rv_rule_edit_cidr_line">%1$s 内的地址</string>
     <string name="rv_rule_edit_geoip_line">GeoIP 数据中属于中国大陆的地址</string>
     <string name="rv_rule_edit_private_line">私有地址不经通道，此规则匹配不到连接</string>

@@ -121,7 +121,7 @@
     <string name="rv_rule_edit_need_domain">請輸入網域</string>
     <string name="rv_rule_edit_need_cidr">請輸入 IP 範圍</string>
     <string name="rv_rule_edit_bad_domain">只能使用英文字母、數字、連字號與句點</string>
-    <string name="rv_rule_edit_bad_cidr">IP 範圍的格式為 91.108.56.0/22</string>
+    <string name="rv_rule_edit_bad_cidr">IP 範圍的格式為 91.108.56.0/22 或 2001:db8::/32</string>
     <string name="rv_rule_edit_cidr_line">%1$s 內的位址</string>
     <string name="rv_rule_edit_geoip_line">GeoIP 資料中屬於中國大陸的位址</string>
     <string name="rv_rule_edit_private_line">私有位址不經通道，這條規則比對不到連線</string>

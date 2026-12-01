@@ -122,6 +122,49 @@ class DnsViewModelTest {
         assertNull(DnsViewModel.honkAddress("doh://dns.example"))
     }
 
+    @Test
+    fun `新增伺服器 and 自訂 take what honk's endpoint parser takes`() {
+        mapOf(
+            "8.8.8.8" to "udp://8.8.8.8:53",
+            "2606:4700:4700::1111" to "udp://[2606:4700:4700::1111]:53",
+            "[2606:4700:4700::1111]" to "udp://[2606:4700:4700::1111]:53",
+            "[2606:4700:4700::1111]:5353" to "udp://[2606:4700:4700::1111]:5353",
+            "::ffff:1.1.1.1" to "udp://[::ffff:1.1.1.1]:53",
+            "udp://[2606:4700:4700::1111]:53" to "udp://[2606:4700:4700::1111]:53",
+            "https://[2606:4700:4700::1111]/dns-query" to "https://[2606:4700:4700::1111]/dns-query",
+            "tls://[2001:4860:4860::8888]:853" to "tls://[2001:4860:4860::8888]:853",
+            "quic://[2606:4700:4700::1111]" to "quic://[2606:4700:4700::1111]",
+            "https://1.1.1.1/dns-query?tls_server_name=cloudflare-dns.com" to "https://1.1.1.1/dns-query?tls_server_name=cloudflare-dns.com",
+            "tcp+udp://1.1.1.1:53" to "tcp+udp://1.1.1.1:53",
+            "TLS://dns.google:853" to "TLS://dns.google:853",
+            "h3://dns.example" to "h3://dns.example",
+        ).forEach { (typed, written) -> assertEquals(typed, written, DnsViewModel.honkAddress(typed)) }
+        listOf(
+            "fe80::1%wlan0",
+            "[fe80::1%wlan0]:53",
+            "udp://[fe80::1%wlan0]:53",
+            "udp://[fe80::1]:53",
+            "fe80::1",
+            "169.254.1.1",
+            "https://[2606::1/dns-query",
+            "[2606::1",
+            "[2606::1]:",
+            "[1.1.1.1]:53",
+            "1::2::3",
+            "1:2:3:4:5:6:7:8:9",
+            "12345::1",
+            "300.1.1.1",
+            "https://300.1.1.1/dns-query",
+            "1.1.1.1:0",
+            "1.1.1.1:70000",
+            "udp://1.1.1.1:70000",
+            "dns.google",
+            "https://",
+            "udp://1.1.1.1 :53",
+            "doh://dns.example",
+        ).forEach { assertNull(it, DnsViewModel.honkAddress(it)) }
+    }
+
     private fun honkSha(): String = Json.parseToJsonElement(HonkFixtures.body("config/rv-sample")).jsonObject.getValue("sources").let {
         (it as kotlinx.serialization.json.JsonArray)[0].jsonObject.getValue("content_sha256").jsonPrimitive.content
     }
