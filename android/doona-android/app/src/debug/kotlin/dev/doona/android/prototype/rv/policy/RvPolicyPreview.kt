@@ -80,6 +80,11 @@ internal class RvPolicyPreviewState(pending: List<RvPolicyRule> = emptyList()) {
         rules = rules.filterIndexed { j, _ -> j != i }
     }
 
+    /** The edit mode's drag: rule [from] to [to]'s place; the page keeps the fallback out of reach. */
+    fun move(from: Int, to: Int) {
+        rules = rules.toMutableList().apply { add(to, removeAt(from)) }
+    }
+
     fun tick(service: String) {
         services = if (service in services) services - service else services + service
     }
@@ -177,6 +182,7 @@ internal fun RvPolicyPreview(
                 toggle = state::toggle,
                 delete = state::delete,
                 edit = { state.editing = it },
+                move = state::move,
                 newRule = { push(RvPolicyEditRoutes.RULE_HOLD) },
                 service = { push(r.SERVICES) },
                 apply = { state.pending = emptyList() },
