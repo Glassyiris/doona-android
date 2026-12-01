@@ -157,6 +157,7 @@ internal fun SubDetailRoute(
     val failure = state.readError?.let { changeBanner(stringResource(R.string.rv_sub_section), it, viewModel::retryRead) }
     // 更新 is felt when honk took it; the sheets' saves and the delete confirmed on their yes. Any refusal rejects.
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
     val update = remember(viewModel, haptic) { { viewModel.update { haptic.performHapticFeedback(HapticFeedbackType.Confirm) } } }
     RvRejectHaptic(state.sheet.failed)
     RvRejectHaptic(state.sheet.renameFailed)
@@ -173,5 +174,6 @@ internal fun SubDetailRoute(
         failure,
         state.updating,
         state.cleared,
+        onCopyLink = { viewModel.copyLink { context.copySensitive(it, haptic) } },
     )
 }

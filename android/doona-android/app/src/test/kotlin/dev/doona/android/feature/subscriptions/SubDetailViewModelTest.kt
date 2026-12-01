@@ -307,6 +307,17 @@ class SubDetailViewModelTest {
         assertEquals(1, refreshes())
     }
 
+    @Test
+    fun `連結 copies the link honk gives, which stays out of the page's state, and nothing for a provider with none`() = runTest {
+        val link = "https://sub.harbor-cloud.example/sub"
+        val copied = mutableListOf<String>()
+        val vm = detail()
+        vm.copyLink(copied::add)
+        detail("inline").copyLink(copied::add)
+        assertEquals(listOf(link), copied)
+        assertFalse(vm.uiState.value.toString().contains(link))
+    }
+
     private fun refreshes() = honk.calls.count { it.method == "POST" && it.path == "/api/v1/providers/s1/refresh" }
 
     /** Harbor Cloud on a LAN address, fetched by [route]. */
