@@ -43,11 +43,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.InfiniteAnimationPolicy
@@ -58,6 +60,8 @@ import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.lifecycle.Lifecycle
@@ -374,6 +378,61 @@ internal fun Modifier.rvMoves(animate: Boolean = true): Modifier {
 }
 
 /**
+ * The height of a fade between two contents of different heights ([transition], [RvFadeThrough], [RvValueFade],
+ * [RvSkeletonFade]) moving over [RvMotion.MOVE_MS] instead of jumping, so what follows below moves: taller, it grows as
+ * the swap starts; shorter, it shrinks once the old content has gone. The content stands at [alignment] in the height
+ * shown, cut where it is taller, so it never lies over what follows. Its width, a swap that keeps the height, and a
+ * change of height outside a swap pass at once, as at animator scale 0.
+ */
+@Composable
+internal fun Modifier.rvSwapHeight(transition: Transition<*>, alignment: Alignment): Modifier {
+    val motion = Rv.motion
+    val scope = rememberCoroutineScope()
+    val shown = remember { Animatable(0f) }
+    // The content's height and whether a swap was under way at the last placement, and where the content stood in the
+    // height shown: plain holders. Measure only reads them: a lookahead or intrinsic pass measures again and must not act.
+    val seen = remember { intArrayOf(-1) }
+    val swapped = remember { booleanArrayOf(false) }
+    val drawn = remember { intArrayOf(0, 0) }
+    return drawWithContent {
+        val top = drawn[1]
+        if (top >= 0 && top + drawn[0] <= size.height) return@drawWithContent drawContent()
+        // Cut only the side the content overflows: a card's shadow on the other side stays.
+        clipRect(-size.width, if (top < 0) 0f else -size.height, size.width * 2, if (top + drawn[0] > size.height) size.height else size.height * 2) { this@drawWithContent.drawContent() }
+    }.layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val swap = !motion.instant && !isLookingAhead && (transition.currentState != transition.targetState || swapped[0])
+        // Until the move starts the height last placed stands, so a new height never shows for a frame first.
+        val h = when {
+            isLookingAhead || motion.instant -> placeable.height
+            shown.isRunning -> constraints.constrainHeight(shown.value.roundToInt())
+            swap && seen[0] >= 0 -> constraints.constrainHeight(seen[0])
+            else -> placeable.height
+        }
+        layout(placeable.width, h) {
+            drawn[0] = placeable.height
+            drawn[1] = alignment.align(IntSize(0, placeable.height), IntSize(0, h), layoutDirection).y
+            placeable.place(0, drawn[1])
+        }
+    }.onPlaced { coordinates ->
+        val now = coordinates.size.height
+        val before = seen[0]
+        val swapping = transition.currentState != transition.targetState
+        val move = before >= 0 && before != now && (swapping || swapped[0]) && !motion.instant
+        swapped[0] = swapping
+        if (!move) {
+            seen[0] = now
+            return@onPlaced
+        }
+        scope.launch {
+            if (!shown.isRunning) shown.snapTo(before.toFloat())
+            seen[0] = now
+            shown.animateTo(now.toFloat(), motion.tween(RvMotion.MOVE_MS))
+        }
+    }
+}
+
+/**
  * [value] while [keep], else the last value kept: what a sheet, a fold or a row on its way out goes on drawing after the
  * state that showed it is gone. It may draw, never act: act on the live value.
  */
@@ -451,9 +510,9 @@ internal fun <T> RvLookFade(target: T, content: @Composable (T) -> Unit) {
 /**
  * Swaps [content] for [target]'s as Material's fade through does, so the old and the new are never seen at once: the old
  * fades out in the first [RvMotion.AXIS_FADE] of [RvMotion.FADE_MS] (accelerating away), then the new fades in
- * (decelerating), both at [alignment] in the room the larger takes; at animator scale 0 at once. For a state that turns
- * one thing into another in place (a glyph into a busy bar, a word into its opposite), where [androidx.compose.animation.Crossfade]
- * would lay the two over each other half seen. [keyOf] says what counts as a change, as [RvValueFade]'s does: a new
+ * (decelerating), both at [alignment] in the room the wider takes, its height moving to the new one ([rvSwapHeight]);
+ * at animator scale 0 at once. For a state that turns one thing into another in place (a glyph into a busy bar, a word
+ * into its opposite), where [androidx.compose.animation.Crossfade] would lay the two over each other half seen. [keyOf] says what counts as a change, as [RvValueFade]'s does: a new
  * target under the same key is drawn in place.
  */
 @Composable
@@ -469,7 +528,7 @@ internal fun <T> RvFadeThrough(
     val out = (RvMotion.FADE_MS * RvMotion.AXIS_FADE).roundToInt()
     RvLanding(target, label) { transition ->
         transition.AnimatedContent(
-            modifier,
+            modifier.rvSwapHeight(transition, alignment),
             transitionSpec = {
                 val enter = fadeIn(motion.tween(RvMotion.FADE_MS - out, RvMotion.Decelerate, delay = out))
                 ContentTransform(enter, fadeOut(motion.tween(out, RvMotion.Accelerate)), sizeTransform = null)

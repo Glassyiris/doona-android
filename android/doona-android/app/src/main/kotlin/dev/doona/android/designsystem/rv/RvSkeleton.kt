@@ -3,6 +3,7 @@ package dev.doona.android.designsystem.rv
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -172,9 +173,9 @@ internal val LocalRvShimmerAt = staticCompositionLocalOf<Float?> { null }
 /**
  * Shows [skeleton] while [loading], then [content] in its place: the content fades in as the skeleton fades out, over
  * [RvMotion.HERO_FADE_MS] (Revolut's grey placeholder turning into the hero art, revolut-UX §11), both at [alignment] in
- * the room the larger takes, so nothing under them moves while they cross; the skeleton's parts share one shimmer pass
- * ([RvShimmerPass]). At animator scale 0 at once. A place that has not waited yet draws its content alone, with no
- * fade's layer round it, so a page that never loads draws as before.
+ * the room the wider takes, its height moving to the content's ([rvSwapHeight]), so what follows moves instead of
+ * jumping; the skeleton's parts share one shimmer pass ([RvShimmerPass]). At animator scale 0 at once. A place that has
+ * not waited yet draws its content alone, with no fade's layer round it, so a page that never loads draws as before.
  */
 @Composable
 internal fun RvSkeletonFade(
@@ -191,15 +192,14 @@ internal fun RvSkeletonFade(
         Box(modifier, contentAlignment = alignment) { if (loading) RvShimmerPass(skeleton) else content() }
         return
     }
-    AnimatedContent(
-        loading,
-        modifier,
+    val transition = updateTransition(loading, "skeleton")
+    transition.AnimatedContent(
+        modifier.rvSwapHeight(transition, alignment),
         transitionSpec = {
             val fade = motion.tween<Float>(RvMotion.HERO_FADE_MS, LinearEasing)
             ContentTransform(fadeIn(fade), fadeOut(fade), sizeTransform = null)
         },
         contentAlignment = alignment,
-        label = "skeleton",
     ) { if (it) RvShimmerPass(skeleton) else content() }
 }
 
