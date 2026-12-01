@@ -101,11 +101,11 @@ class RvRulesShotTest {
 
     @Test
     @Config(qualifiers = WHOLE_EDIT_RULE)
-    fun ruleEditLight() = compose.rvShot("rule-edit", dark = false, before = { assertWhole() }) { Edit(RvRuleDraft.of(RvPolicyData.allRules[GITHUB])) }
+    fun ruleEditLight() = compose.rvShot("rule-edit", dark = false, before = { assertWhole() }) { Edit(sampleRuleDraft(RvPolicyData.allRules[GITHUB])) }
 
     @Test
     @Config(qualifiers = WHOLE_EDIT_RULE)
-    fun ruleEditDark() = compose.rvShot("rule-edit", dark = true, before = { assertWhole() }) { Edit(RvRuleDraft.of(RvPolicyData.allRules[GITHUB])) }
+    fun ruleEditDark() = compose.rvShot("rule-edit", dark = true, before = { assertWhole() }) { Edit(sampleRuleDraft(RvPolicyData.allRules[GITHUB])) }
 
     @Test
     @Config(qualifiers = WHOLE_ERROR_RULE)
@@ -117,14 +117,14 @@ class RvRulesShotTest {
 
     /** The kind slider at font scale 2.0 in the phone's window: a domain's three kinds, and an address's. */
     @Test
-    fun ruleFs200() = compose.rvShot("rule-edit", dark = false, fontScale = RV_FS200) { Edit(RvRuleDraft.of(RvPolicyData.allRules[GITHUB])) }
+    fun ruleFs200() = compose.rvShot("rule-edit", dark = false, fontScale = RV_FS200) { Edit(sampleRuleDraft(RvPolicyData.allRules[GITHUB])) }
 
     @Test
     fun ruleErrorFs200() = compose.rvShot("rule-edit-error", dark = false, fontScale = RV_FS200) { Edit(BAD_RANGE) }
 
     @Test
     fun aRulesKindIsTheSliderOverItsOwnSet() {
-        var draft = RvRuleDraft.of(RvPolicyData.allRules[GITHUB])
+        var draft = sampleRuleDraft(RvPolicyData.allRules[GITHUB])
         var address by mutableStateOf(false)
         compose.setContent {
             RvTheme(seedColorScheme(Seed.Cyan.argb, false), false) {

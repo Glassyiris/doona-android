@@ -34,7 +34,6 @@ data class ThemeAppearance(val mode: ThemeMode, val followWallpaper: Boolean, va
 /** App preferences only; the engine still owns the subscriptions and the platform owns app locales. */
 class AppSettings internal constructor(private val store: DataStore<Preferences>) : DropNoticeSettings {
     override val notifyOnDrop = preference { it[NOTIFY_ON_DROP] ?: true }
-    val themeMode = preference(::mode)
     val appearance = preference { prefs ->
         val name = prefs[ACCENT]
         val accent = ThemeAccent.entries.firstOrNull { it.name == name } ?: ThemeAccent.Default

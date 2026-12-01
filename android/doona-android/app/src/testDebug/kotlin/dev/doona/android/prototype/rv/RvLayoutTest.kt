@@ -25,7 +25,6 @@ import dev.doona.android.feature.nodes.RvNodePicker
 import dev.doona.android.feature.nodes.RvNodePickerPage
 import dev.doona.android.feature.nodes.RvNodesPage
 import dev.doona.android.feature.perapp.RvPerAppScreen
-import dev.doona.android.feature.policies.RvRuleDraft
 import dev.doona.android.feature.policies.RvRuleEditPage
 import dev.doona.android.feature.policies.RvRulesPage
 import dev.doona.android.feature.policies.RvTemplateImpactPage
@@ -56,6 +55,7 @@ import dev.doona.android.prototype.rv.policy.RvServiceRulesPage
 import dev.doona.android.prototype.rv.policy.RvTemplateData
 import dev.doona.android.prototype.rv.policy.RvTemplatePageSample
 import dev.doona.android.prototype.rv.policy.rvSampleTargets
+import dev.doona.android.prototype.rv.policy.sampleRuleDraft
 import dev.doona.android.prototype.rv.settings.RV_SAMPLE_THEME_PREVIEW
 import dev.doona.android.prototype.rv.settings.RvSettingsScreenSample
 import dev.doona.android.prototype.rv.settings.rvAboutRoutes
@@ -122,7 +122,7 @@ class RvLayoutTest {
     fun ruleFlow() = measure("policy-flow", Top.Title) { RvPolicyRulePage(RvPolicyData.connection, RvQuickRule(), onChange = {}, onBack = {}, onApply = {}) }
 
     @Test
-    fun ruleEdit() = measure("rule-edit", Top.Title) { RvRuleEditPage(RvRuleDraft.of(RvPolicyData.allRules[GITHUB]), onChange = {}, onBack = {}, onApply = {}, onDelete = {}, targets = rvSampleTargets) }
+    fun ruleEdit() = measure("rule-edit", Top.Title) { RvRuleEditPage(sampleRuleDraft(RvPolicyData.allRules[GITHUB]), onChange = {}, onBack = {}, onApply = {}, onDelete = {}, targets = rvSampleTargets) }
 
     @Test
     fun template() = measure("template", Top.Title) { RvTemplatePageSample(RvTemplateData.cnDirect, RvTemplateData.services, onSelect = {}, onBack = {}, onReview = {}) }

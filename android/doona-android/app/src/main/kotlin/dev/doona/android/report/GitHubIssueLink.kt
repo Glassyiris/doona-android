@@ -9,16 +9,6 @@ data class ReportFailure(val errorCode: ErrorCode, val command: String, val at: 
 
 /** Builds a GitHub draft URL, without making a request or attaching a file. */
 object GitHubIssueLink {
-    fun build(
-        errorCode: ErrorCode,
-        command: String,
-        at: Instant,
-        app: AppInfo,
-        coreVersion: String?,
-        events: List<AppEvent> = AppEvents.snapshot(),
-        options: RedactionOptions = RedactionOptions(),
-    ): String = build(ReportFailure(errorCode, command, at), app, coreVersion, events, ReportScrubber(options))
-
     internal fun build(
         failure: ReportFailure,
         app: AppInfo,

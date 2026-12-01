@@ -325,11 +325,6 @@ data class Group(
 
     /** Whether the selected members differ, regardless of which network is pinned. */
     val networksDiffer: Boolean get() = tcp.selectedId != udp.selectedId
-
-    fun withSharedSelection(selectedId: String?, pinned: Boolean): Group {
-        val selection = Selection(selectedId, pinned)
-        return copy(tcp = selection, udp = selection)
-    }
 }
 
 /**
