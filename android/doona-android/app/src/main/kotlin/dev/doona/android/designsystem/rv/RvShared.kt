@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 
@@ -36,7 +37,9 @@ internal fun Modifier.rvSharedSearch(): Modifier {
     val motion = Rv.motion
     return with(shared.layout) {
         this@rvSharedSearch.sharedBounds(
-            rememberSharedContentState(SEARCH_KEY),
+            // Afresh in each page's coming and going, as a page composed anew has it: a page kept under another and
+            // brought back keeps its composition, not the element's last move.
+            key(shared.page) { rememberSharedContentState(SEARCH_KEY) },
             shared.page,
             // The pill's and the field's own content cross-fade as the bounds move, in the same time.
             enter = fadeIn(motion.tween(RvMotion.SEARCH_MS)),
@@ -66,7 +69,7 @@ internal fun Modifier.rvSharedFlag(node: String): Modifier {
     val config = remember(shown) { RvShownConfig(shown) }
     return with(shared.layout) {
         this@rvSharedFlag.sharedBounds(
-            rememberSharedContentState(FLAG + node, config),
+            key(shared.page) { rememberSharedContentState(FLAG + node, config) },
             shared.page,
             enter = fadeIn(motion.tween(shared.pushMs)),
             exit = fadeOut(motion.tween(shared.pushMs)),
