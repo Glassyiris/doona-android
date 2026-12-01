@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,6 +43,7 @@ import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvGlassButton
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLatencyChange
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.designsystem.rv.RvNavEnd
@@ -407,12 +407,12 @@ private fun GroupsCard(
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     RvCard {
         RvCardHeader(stringResource(R.string.rv_policy_groups))
-        // The rows sit straight in the card's column, as dragging needs ([rvReorder]); a group added or removed jumps.
-        groups.forEachIndexed { index, group ->
-            key(group.id) {
-                val drag = if (editing?.onMove != null) Modifier.rvReorder(reorder, index) else Modifier
-                GroupRow(state.group(group), onOpen, editing?.let { RvRowRemove { deleting = group.id } }, drag)
-            }
+        // A group added or removed grows in or shrinks out where it stands; a long press drags one to a new place.
+        val drags = reorder.takeIf { editing?.onMove != null }
+        RvItems(groups, { it.id }, reorder = drags) { group ->
+            val index = groups.indexOfFirst { it.id == group.id }
+            val drag = if (drags != null && index >= 0) Modifier.rvReorder(drags, index) else Modifier
+            GroupRow(state.group(group), onOpen, editing?.let { RvRowRemove { deleting = group.id } }, drag)
         }
         if (editing != null) RvAddRow(stringResource(R.string.rv_group_new), editing.onAdd)
     }

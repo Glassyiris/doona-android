@@ -33,7 +33,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker1D
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -63,8 +62,8 @@ import kotlin.math.abs
  * frame. A touch on the list while it lands catches it. TalkBack has 上移 and 下移 on each row ([rvReorderMenu]).
  * At animator scale 0 every settling is instant; the haptics still fire. [RvFrames] times the whole as `reorder`.
  *
- * The rows must sit one after another in one parent (a card's rows do). [onMove] must reorder the page's list at once,
- * not later, or the rows show their old order for a frame.
+ * The rows must sit one after another, in one parent (a card's rows do) or each in its box of an [RvItems] given this
+ * state. [onMove] must reorder the page's list at once, not later, or the rows show their old order for a frame.
  */
 @Stable
 internal class RvReorderState(
@@ -136,9 +135,17 @@ internal class RvReorderState(
 
     fun place(index: Int, coordinates: LayoutCoordinates) {
         if (index >= tops.size) return
-        tops[index] = coordinates.positionInParent().y
         heights[index] = coordinates.size.height.toFloat()
         places[index] = coordinates
+    }
+
+    /**
+     * Each row's top as the rows stand now, from the moving row's: rows straight in one parent and rows each in a box of
+     * its own ([RvItems]) measure alike.
+     */
+    private fun measure() {
+        val at = places[from]?.takeIf { it.isAttached } ?: return
+        for (i in 0 until count) places[i]?.takeIf { it.isAttached }?.let { tops[i] = at.localPositionOf(it, Offset.Zero).y }
     }
 
     /** A long press on the row at [index], the finger at [y] in the row: it lifts. */
@@ -150,6 +157,7 @@ internal class RvReorderState(
         scroll0 = scroll.value
         from = index
         to = index
+        measure()
         raised = true
         phase = Phase.Held
         velocity.resetTracking()
@@ -199,6 +207,7 @@ internal class RvReorderState(
         scroll0 = scroll.value
         from = index
         to = target
+        measure()
         raised = false
         RvFrames.begin(GESTURE)
         shiftOthers()
@@ -424,5 +433,5 @@ private suspend fun AwaitPointerEventScope.follow(state: RvReorderState, index: 
     }
 }
 
-/** The held or landing row draws over its neighbours. */
-private const val LIFTED_Z = 1f
+/** The held or landing row draws over its neighbours ([RvItems] lifts its box by it too). */
+internal const val LIFTED_Z = 1f

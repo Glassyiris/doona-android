@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -42,16 +43,28 @@ import kotlin.math.roundToInt
  * leaving takes no touch ([rvNoTouch]), and is drawn with the item it last had. [empty], if
  * given, stands in for the rows while there are none, and comes and goes as a row does. The rows shown first stand at
  * rest, so a page opens and renders as it always did; at animator scale 0 every change is immediate.
+ *
+ * Rows the user drags into a new order ([reorder], each row's content taking [rvReorder]) take that order in the frame
+ * the dragged row lands, as [RvReorderState] needs, and do not move again: the drag has shown the move. The held row's
+ * box draws over the others.
  */
 @Composable
-internal fun <T> RvItems(items: List<T>, key: (T) -> Any, gap: Dp = RvSpace.none, empty: (@Composable () -> Unit)? = null, content: @Composable (T) -> Unit) {
+internal fun <T> RvItems(
+    items: List<T>,
+    key: (T) -> Any,
+    gap: Dp = RvSpace.none,
+    empty: (@Composable () -> Unit)? = null,
+    reorder: RvReorderState? = null,
+    content: @Composable (T) -> Unit,
+) {
     val motion = Rv.motion
     val list = remember { RvItemList(items, key, empty != null) }
     // Rows come and go after the frame that saw the change, never while composing; a row's own data is the latest.
     LaunchedEffect(items, empty != null) { list.see(items, key, empty != null) }
     val latest = items.associateBy(key)
-    val rows = list.rows
-    val reordered = list.reordered
+    val keys = if (reorder == null) emptyList() else items.map(key)
+    val rows = if (reorder == null) list.rows else list.rows.inOrderOf(keys)
+    val reordered = list.reordered && reorder == null
     Layout(
         content = {
             rows.forEach { row ->
@@ -69,7 +82,8 @@ internal fun <T> RvItems(items: List<T>, key: (T) -> Any, gap: Dp = RvSpace.none
                         fade.join()
                         if (!row.shown) list.drop(row)
                     }
-                    Box(Modifier.rvMoves(reordered).rvReveal({ row.progress.value }, { row.alpha.value }).rvNoTouch(!row.shown)) {
+                    val lifted = reorder != null && reorder.moving(keys.indexOf(row.key))
+                    Box(Modifier.zIndex(if (lifted) LIFTED_Z else 0f).rvMoves(reordered).rvReveal({ row.progress.value }, { row.alpha.value }).rvNoTouch(!row.shown)) {
                         if (row.key === RvItemList.EMPTY) {
                             empty?.invoke()
                         } else {
@@ -132,6 +146,12 @@ private fun MeasureScope.rvStack(measurables: List<Measurable>, constraints: Con
     }
     val width = maxOf(constraints.minWidth, placeables.maxOfOrNull { it.width } ?: 0)
     return layout(width, constraints.constrainHeight(y)) { placeables.forEachIndexed { i, it -> it.place(0, tops[i]) } }
+}
+
+/** These rows in the order of [keys] when that is only a new order of them, every one shown; else as they are. */
+private fun List<RvItemRow>.inOrderOf(keys: List<Any>): List<RvItemRow> {
+    val byKey = associateBy { it.key }
+    return if (size == keys.size && all { it.shown } && keys.all { it in byKey }) keys.map(byKey::getValue) else this
 }
 
 /**

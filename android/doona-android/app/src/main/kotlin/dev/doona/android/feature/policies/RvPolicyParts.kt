@@ -152,7 +152,7 @@ internal fun RvGroupRow(
         modifier,
         titleEnd = { RvRowEndName(node?.let { rvNodeTitle(it) } ?: RV_NO_VALUE) },
         subtitleEnd = { RvText(latencyText(latencyMs), Rv.type.rowSub, color = latencyColor(latencyMs), align = TextAlign.End) },
-        trailing = rvRemoveTrailing(remove, removeLabel) ?: trailing,
+        trailing = rvRemoveTrailing(remove, removeLabel, trailing),
         titleKeepWords = false,
     )
 }
