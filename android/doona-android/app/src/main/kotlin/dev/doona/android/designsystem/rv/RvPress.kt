@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -39,7 +40,6 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -203,7 +203,10 @@ internal suspend fun InteractionSource.rvFollowPress(to: suspend (Float) -> Unit
                 held++
                 rising = launch {
                     launch { to(1f) }
-                    delay(RvMotion.PRESS_HOLD_MS)
+                    // Held on frames, not a delay: the press is still work in progress while it lasts.
+                    val down = withFrameMillis { it }
+                    var now = down
+                    while (now - down < RvMotion.PRESS_HOLD_MS) now = withFrameMillis { it }
                 }
             }
 
