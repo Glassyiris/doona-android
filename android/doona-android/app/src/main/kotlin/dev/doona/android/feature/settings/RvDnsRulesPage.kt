@@ -20,8 +20,10 @@ import dev.doona.android.designsystem.rv.RvBannerSlot
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvConfirmSheet
+import dev.doona.android.designsystem.rv.RvEditPart
 import dev.doona.android.designsystem.rv.RvGlassButton
 import dev.doona.android.designsystem.rv.RvGutter
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageHeader
@@ -148,7 +150,8 @@ private fun Statements(list: RvDnsList, rows: List<RvDnsRow>, editing: RvListEdi
                 removeLabel = stringResource(R.string.rv_list_remove, title),
             )
         }
-        if (editing != null) RvSettingsAddRow(stringResource(R.string.rv_policy_new_rule), onAdd, disc = true)
+        // Entering 編輯 it grows in under the rows, and leaving it folds away, as a row does.
+        RvItems(listOfNotNull(RvEditPart.ADD.takeIf { editing != null }), { it }) { RvSettingsAddRow(stringResource(R.string.rv_policy_new_rule), onAdd, disc = true) }
     }
 }
 

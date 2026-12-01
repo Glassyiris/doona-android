@@ -236,15 +236,16 @@ private fun SubscriptionCard(sub: RvSubscription, actions: RvSubsActions, nowEpo
         RvLongPressMenu(menu, onClick = { actions.open(sub.id) }) { press ->
             Column(press) {
                 val removeLabel = stringResource(R.string.rv_list_remove, sub.name)
-                val removeControl = rvRemoveTrailing(remove, removeLabel)
+                // Entering or leaving 編輯, the chevron gives way to the remove control, or comes back, beside it.
+                val end = rvRemoveTrailing(remove, removeLabel) { SubscriptionEnd(updating) }
                 RvRow({ RvIconDisc(R.drawable.rv_sym_rss_feed) }, sub.name, rvNodesUpdated(sub), titleKeepWords = false) {
-                    if (removeControl == null) {
-                        SubscriptionEnd(updating)
+                    if (remove == null) {
+                        end?.invoke()
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             // The bar fades in and out before the remove control, as the chevron's does (RvNavEnd).
                             RvFadeThrough(updating, "busy", alignment = Alignment.CenterEnd) { if (it) RvBusy(Modifier.width(RvSize.busy)) }
-                            removeControl()
+                            end?.invoke()
                         }
                     }
                 }

@@ -13,6 +13,7 @@ import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvConfirmSheet
+import dev.doona.android.designsystem.rv.RvEditPart
 import dev.doona.android.designsystem.rv.RvFieldStack
 import dev.doona.android.designsystem.rv.RvGlassButton
 import dev.doona.android.designsystem.rv.RvGutter
@@ -104,7 +105,7 @@ private fun ServersCard(servers: List<RvDnsServer>, onOpen: (RvDnsServer) -> Uni
                 removeLabel = stringResource(R.string.rv_list_remove, server.name),
             )
         }
-        if (edit != null) RvSettingsAddRow(stringResource(R.string.rv_dns_server_new), { onAdding(RvDnsServer("", "")) }, disc = true)
+        RvItems(listOfNotNull(RvEditPart.ADD.takeIf { edit != null }), { it }) { RvSettingsAddRow(stringResource(R.string.rv_dns_server_new), { onAdding(RvDnsServer("", "")) }, disc = true) }
     }
 }
 

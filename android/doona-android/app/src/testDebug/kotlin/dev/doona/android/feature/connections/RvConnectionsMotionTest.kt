@@ -196,7 +196,7 @@ class RvConnectionsMotionTest {
 
     /**
      * A tap on the capsule (moaud row 連線 search pill ↔ field): at rest, held, then from the frame the finger lifts, as the
-     * pill gives way to the field in its place and the summary and chips fade through to the count. Frame strip
+     * pill gives way to the field in its place, the summary and chips fade out and the count in. Frame strip
      * `app-rv-connections-capsule-frames`.
      */
     @Test
@@ -256,8 +256,8 @@ class RvConnectionsMotionTest {
         const val CROP_DP = 640
 
         /**
-         * The capsule's frames after the finger lifts: the first, the header's fade half done and done, then the card on
-         * its way up to the shorter head until it lands.
+         * The capsule's frames after the finger lifts: the first, the summary gone and the count fading in, then the
+         * card on its one way up to the shorter head (the head item's placement) until it lands at [RvMotion.MOVE_MS].
          */
         val CAPSULE_AT = listOf(FRAME_MS, RvMotion.FADE_MS / 2L, RvMotion.FADE_MS.toLong(), 200L, 250L, RvMotion.FADE_MS * 2L, 400L, 600L)
         const val FRAME_MS = 16L
