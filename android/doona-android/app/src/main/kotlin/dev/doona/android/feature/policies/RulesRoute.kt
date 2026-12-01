@@ -24,7 +24,7 @@ import dev.doona.android.feature.settings.changeBanner
 /**
  * 全部規則 (查看全部 on 策略): builds the ViewModel on the app's [nativeApi] and draws the page from its state while the
  * screen is started, always editable. A rule opens its page ([onOpen] with honk's rule id), 新增's 規則 a new rule's
- * ([onNew]) and its 服務規則 新增服務規則 ([onService]); 刪除 and 停用 write honk's file here; the reorder mode is the page's own. Coming back to the page reads
+ * ([onNew]) and its 服務規則 新增服務規則 ([onService]); 刪除, 停用 and the reorder mode's drag write honk's file here. Coming back to the page reads
  * again, since a rule's page may have changed the rules; the new rules that page [held] join the rules held for one
  * 套用 in order, and [onHeld] tells the caller the first was taken. Files honk did not load show their banner with 範本 ([onTemplate]);
  * a failed read, with 重試.
@@ -79,6 +79,7 @@ internal fun RulesRoute(
             toggle = viewModel::toggle,
             delete = viewModel::remove,
             edit = { editing = it },
+            move = viewModel::move,
             newRule = onNew,
             service = onService,
             apply = {

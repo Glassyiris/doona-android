@@ -52,6 +52,27 @@ internal class HonkStatementAt(val source: HonkSource, val line: Int) {
             }
         }.joinToString("\n")
     }
+
+    /**
+     * The file with this statement moved past [other] (on another line of the same file): to just after it when it is
+     * below, or just before it when above. Each goes with the comment lines directly above it, up to a blank line or a
+     * line of [rules] (the 1-based lines of the file's rules, a paused rule's comment among them), as 策略's groups move.
+     */
+    fun movedPast(other: HonkStatementAt, rules: Set<Int>): Pair<HonkSource, String> {
+        if (other.source.id != source.id) throw EngineException(ErrorCode.InvalidArgument)
+        val block = withComments(rules)
+        val anchor = other.withComments(rules)
+        val rest = lines.filterIndexed { i, _ -> i !in block }
+        val insert = if (anchor.first > block.last) anchor.last + 1 - block.count() else anchor.first
+        return source to (rest.take(insert) + lines.slice(block) + rest.drop(insert)).joinToString("\n")
+    }
+
+    /** The statement's 0-based line with the comment lines directly above it, up to a blank line or a line of [rules]. */
+    private fun withComments(rules: Set<Int>): IntRange {
+        var first = line - 1
+        while (first > 0 && lines[first - 1].isNotBlank() && daeCode(lines[first - 1]).isEmpty() && first !in rules) first--
+        return first..line - 1
+    }
 }
 
 /**

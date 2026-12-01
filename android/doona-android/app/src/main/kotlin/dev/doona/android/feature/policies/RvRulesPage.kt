@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import dev.doona.android.designsystem.rv.RvMenuItem
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageHeader
 import dev.doona.android.designsystem.rv.RvPrimaryButton
+import dev.doona.android.designsystem.rv.RvReorderState
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvRowRemove
 import dev.doona.android.designsystem.rv.RvScrollPage
@@ -46,6 +48,9 @@ import dev.doona.android.designsystem.rv.RvSkeletonRow
 import dev.doona.android.designsystem.rv.RvSkeletonText
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
+import dev.doona.android.designsystem.rv.rememberRvReorderState
+import dev.doona.android.designsystem.rv.rvReorder
+import dev.doona.android.designsystem.rv.rvReorderViewport
 import dev.doona.android.designsystem.rv.rvRowPress
 import dev.doona.android.designsystem.rv.rvSkeletonRowsToFill
 import dev.doona.android.feature.model.RvPolicyRule
@@ -60,6 +65,7 @@ internal class RvRulesRoutes(
     val toggle: (Int) -> Unit = {},
     val delete: (Int) -> Unit = {},
     val edit: (Boolean) -> Unit = {},
+    val move: (from: Int, to: Int) -> Unit = { _, _ -> },
     val newRule: () -> Unit = {},
     val service: () -> Unit = {},
     val apply: () -> Unit = {},
@@ -95,10 +101,19 @@ internal fun RvRulesPage(
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_policy_rules)
     val reorder = stringResource(R.string.rv_rules_reorder)
+    val scroll = rememberScrollState()
+    // A drop shows the new order at once, until honk's next read replaces it, its write or its refusal; the fallback stays last.
+    var shown by remember(rules) { mutableStateOf(rules) }
+    val drags = rememberRvReorderState(scroll, (shown.size - 1).coerceAtLeast(0)) { from, to ->
+        routes.move(from, to)
+        shown = shown.toMutableList().apply { add(to, removeAt(from)) }
+    }
     RvScrollPage(
         title,
         insets,
+        Modifier.rvReorderViewport(drags),
         onBack = onBack,
+        scroll = scroll,
         actions = if (editing) {
             null
         } else {
@@ -137,7 +152,7 @@ internal fun RvRulesPage(
                         RvItems(listOfNotNull(pending.takeIf { it.isNotEmpty() && !editing }), { PENDING }) { held ->
                             Column(Modifier.padding(bottom = RvSpace.cardGap)) { PendingCard(held, routes.discard.takeUnless { applying }) }
                         }
-                        RulesCard(rules, editing, routes, removable)
+                        RulesCard(shown, routes, removable, drags.takeIf { editing })
                     }
                     if (!editing) {
                         CountsCard(rules)
@@ -191,17 +206,16 @@ private fun PendingCard(pending: List<RvPolicyRule>, onDiscard: (() -> Unit)?) {
 
 /**
  * Every rule in order. A tap opens a rule; a long press opens its menu (編輯, 停用 or 啟用, 刪除, which asks first). The
- * last rule only routes the rest, so it has no menu. In edit mode nothing opens and the rows keep their full width; a
- * long press is to lift a row and drag it (the gestures lane's `Modifier.rvReorder`, adopted here when that lane is
- * merged; the last rule stays last).
+ * last rule only routes the rest, so it has no menu. In edit mode ([drags]) nothing opens and the rows keep their full
+ * width; a long press lifts a row to drag it, as 策略's groups move (the last rule stays last).
  */
 @Composable
-private fun RulesCard(rules: List<RvPolicyRule>, editing: Boolean, routes: RvRulesRoutes, removable: Boolean) {
+private fun RulesCard(rules: List<RvPolicyRule>, routes: RvRulesRoutes, removable: Boolean, drags: RvReorderState?) {
     var deleting by rememberSaveable { mutableStateOf<Int?>(null) }
     // Rules have no identity of their own (two can read the same, and a row's place moves), so a rule added or removed swaps
     // the rows as a block; a rule changed in place, or its bytes, draws in place.
     RvCard {
-        RvFadeThrough(rules, "rules", alignment = Alignment.TopCenter, keyOf = { it.size }) { shown -> RuleRows(shown, editing, routes, removable) { deleting = it } }
+        RvFadeThrough(rules, "rules", alignment = Alignment.TopCenter, keyOf = { it.size }) { shown -> RuleRows(shown, routes, removable, drags) { deleting = it } }
     }
     val target = deleting?.let(rules::getOrNull)
     RvConfirmSheet(
@@ -221,14 +235,14 @@ private fun RulesCard(rules: List<RvPolicyRule>, editing: Boolean, routes: RvRul
 
 /** [RulesCard]'s rows, in order; [onDelete] asks for the rule at that index. */
 @Composable
-private fun RuleRows(rules: List<RvPolicyRule>, editing: Boolean, routes: RvRulesRoutes, removable: Boolean, onDelete: (Int) -> Unit) {
+private fun RuleRows(rules: List<RvPolicyRule>, routes: RvRulesRoutes, removable: Boolean, drags: RvReorderState?, onDelete: (Int) -> Unit) {
     Column {
         rules.forEachIndexed { i, rule ->
             val last = i == rules.lastIndex
             val remove = if (removable) RvRowRemove(if (last) null else ({ onDelete(i) })) else null
             val open = routes.open(i)
             when {
-                editing -> RvRuleRow(rule, remove = remove)
+                drags != null -> RvRuleRow(rule, if (last) Modifier else Modifier.rvReorder(drags, i), remove = remove)
 
                 last -> RvRuleRow(rule, if (open == null) Modifier else Modifier.rvRowPress(Role.Button, open), remove = remove)
 
