@@ -185,6 +185,7 @@ internal fun RvPolicyPreview(
                 delete = state::delete,
                 edit = { state.editing = it },
                 newRule = { push(r.RULE) },
+                service = { push(r.SERVICES) },
                 apply = { state.pending = emptyList() },
                 discard = { state.pending = emptyList() },
                 effective = { push(r.EFFECTIVE) },

@@ -1,9 +1,7 @@
 package dev.doona.android.prototype.rv
 
 import android.content.ClipData
-import android.content.Intent
 import android.os.SystemClock
-import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,7 +47,6 @@ import dev.doona.android.designsystem.rv.rvSystemScheme
 import dev.doona.android.designsystem.rv.rvSystemSchemes
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
-import dev.doona.android.feature.NOT_WIRED
 import dev.doona.android.feature.activity.ActivityAction
 import dev.doona.android.feature.activity.RvActivityNotice
 import dev.doona.android.feature.activity.RvActivityRoutes
@@ -72,7 +69,6 @@ import dev.doona.android.feature.settings.RvLanguageScreen
 import dev.doona.android.feature.settings.RvLicenseText
 import dev.doona.android.feature.settings.RvLicensesScreen
 import dev.doona.android.feature.settings.RvLogLevel
-import dev.doona.android.feature.settings.RvSettingsLoading
 import dev.doona.android.feature.settings.RvThemeScreen
 import dev.doona.android.feature.settings.isDark
 import dev.doona.android.feature.settings.rvLicenseEntries
@@ -91,15 +87,12 @@ import dev.doona.android.prototype.rv.policy.RvPolicyPreviewRoutes
 import dev.doona.android.prototype.rv.policy.RvPolicyPreviewState
 import dev.doona.android.prototype.rv.settings.RV_SAMPLE_THEME_PREVIEW
 import dev.doona.android.prototype.rv.settings.RvReportSample
+import dev.doona.android.prototype.rv.settings.RvSettingsPage
 import dev.doona.android.prototype.rv.settings.RvSettingsPreview
 import dev.doona.android.prototype.rv.settings.RvSettingsPreviewRoutes
-import dev.doona.android.prototype.rv.settings.RvSettingsScreenSample
 import dev.doona.android.prototype.rv.settings.rvPerAppActions
 import dev.doona.android.prototype.rv.settings.rvPerAppSample
-import dev.doona.android.prototype.rv.settings.rvQuickTile
 import dev.doona.android.prototype.rv.settings.rvSampleSettings
-import dev.doona.android.prototype.rv.settings.rvSettingsRoutes
-import dev.doona.android.prototype.rv.settings.rvUpdateSample
 import dev.doona.android.prototype.rv.settings.withApp
 import dev.doona.android.prototype.rv.settings.withPolicy
 import dev.doona.android.prototype.rv.states.RvPermission
@@ -225,7 +218,7 @@ private fun RvSamplePage(
     when (route.substringBefore(':')) {
         TRAFFIC -> RvTrafficSample(run.activity(), RvData.session, onBack = pages.pop)
 
-        STATS -> RvStatsScreenSample(rvStatsSample(), onBack = pages.pop)
+        STATS -> RvStatsScreenSample(rvStatsSample(), onBack = pages.pop, onExport = { pages.push(REPORT) })
 
         // The search page: the node picker, its field the search pill's; a picked node becomes the main one.
         SEARCH -> RvNodePickerSample(
@@ -249,7 +242,7 @@ private fun RvSamplePage(
             RvNodeDetail(node, current = node.id == run.currentId, RvData.testTimes, onBack = pages.pop, onUse = { run.currentId = node.id }, onTest = {})
         }
 
-        SETTINGS -> SettingsPage(settings, onSettings, pages, route.substringAfter(':', ""), level)
+        SETTINGS -> RvSettingsPage(settings, onSettings, pages.push, pages.tab, route.substringAfter(':', ""), level)
 
         THEME -> RvThemeScreen(settings.appearance, { onSettings(settings.copy(appearance = it)) }, rvSystemSchemes(), RV_SAMPLE_THEME_PREVIEW, onBack = pages.pop)
 
@@ -260,7 +253,7 @@ private fun RvSamplePage(
 
         RvSettingsPreviewRoutes.LANGUAGE -> RvLanguageScreen(settings.language, rvSystemLanguage(), { onSettings(settings.copy(language = it)) }, onBack = pages.pop)
 
-        in RvSettingsPreviewRoutes.all -> RvSettingsPreview(route, pages.push, pages.pop, level, selectLevel)
+        in RvSettingsPreviewRoutes.all -> RvSettingsPreview(route, settings, onSettings, pages.push, pages.pop, level, selectLevel)
 
         in RvPolicyPreviewRoutes.all -> RvPolicyPreview(route, policy, settings, pages.push, pages.pop, pages.tab, run.nodes, run.subscriptions)
 
@@ -289,29 +282,6 @@ private fun OtherPage(route: String, run: RvSampleRun, options: RvMotionOptions,
 
         else -> ActivityPage(route, run, options, pages, picking, policy)
     }
-}
-
-/** 設定: always-on opens the system's VPN settings, the tile row adds [rvQuickTile], 檢查更新 ends as [outcome] says. */
-@Composable
-private fun SettingsPage(settings: RvSettingsState, onSettings: (RvSettingsState) -> Unit, pages: RvSamplePages, outcome: String, level: RvLogLevel) {
-    val context = LocalContext.current
-    val tile = rvQuickTile(settings, onSettings)
-    val update = rvUpdateSample(outcome)
-    val routes = rvSettingsRoutes(
-        alwaysOn = { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) },
-        addTile = tile.add,
-        perApp = { pages.push(PERAPP) },
-        dns = { pages.push(DNS) },
-        effectiveConfig = { pages.push(RvPolicyPreviewRoutes.EFFECTIVE) },
-        report = { pages.push(REPORT) },
-        logLevel = { pages.push(RvSettingsPreviewRoutes.LOG_LEVEL) },
-        about = { pages.push(RvSettingsPreviewRoutes.ABOUT) },
-        checkUpdate = update.check,
-        language = { pages.push(RvSettingsPreviewRoutes.LANGUAGE) },
-    )
-    // Until the tile store answers only the page's background shows, so no row is inserted into a card already drawn.
-    val added = tile.added ?: return RvSettingsLoading()
-    RvSettingsScreenSample(settings.copy(tileAdded = added), onChange = onSettings, onOpenTheme = { pages.push(THEME) }, onTab = pages.tab, routes = routes, update = update.update, logLevel = level)
 }
 
 /** 設定's 依 App, and 授權條款 (其他元件 at `licenses:others`) with each licence's text (`license:<n>`). */
@@ -377,7 +347,7 @@ private fun ActivityPage(route: String, run: RvSampleRun, options: RvMotionOptio
         rules = toPolicy,
         test = run::test,
         subscriptions = { pages.push(RvSubsRoutes.LIST) },
-        more = NOT_WIRED,
+        more = { pages.tab(RV_NAV_SETTINGS) },
     )
     val name = route.substringBefore(':')
     val notice = RvActivityNotice.entries.firstOrNull { name == STATE && it.route == route.substringAfter(':') }
