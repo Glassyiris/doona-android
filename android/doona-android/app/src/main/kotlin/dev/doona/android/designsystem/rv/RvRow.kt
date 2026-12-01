@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.offset
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -168,13 +169,19 @@ internal fun RvRow(
         } else {
             RowTextBlock(titleText, subtitleText, titleOverflow, LineEnds(titleEnd, subtitleEnd, endBusy), minHeight, anchored, text, firstLine.takeIf { settings })
         }
-        if (!beside) {
-            end?.let {
-                Spacer(Modifier.width(RvSpace.trailingGap))
-                it()
-            }
-        }
+        if (!beside) end?.let { Row(Modifier.rvGapBefore(), verticalAlignment = Alignment.CenterVertically) { it() } }
     }
+}
+
+/**
+ * [RvSpace.trailingGap] before a row's end, no wider than the end: an end growing in from nothing (the remove control
+ * entering edit mode) brings its gap with it, and takes it away as it shrinks.
+ */
+private fun Modifier.rvGapBefore(): Modifier = layout { measurable, constraints ->
+    val gap = RvSpace.trailingGap.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = -gap))
+    val shown = min(gap, placeable.width)
+    layout(placeable.width + shown, placeable.height) { placeable.placeRelative(shown, 0) }
 }
 
 /**

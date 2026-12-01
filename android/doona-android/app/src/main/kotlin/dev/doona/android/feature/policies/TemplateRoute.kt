@@ -15,10 +15,12 @@ import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvSourceDiff
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.config.rvLineDiff
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvRuleSource
 import dev.doona.android.feature.readMessageRes
+import dev.doona.android.feature.rvAnswerHaptic
 
 /**
  * 範本 (the 策略 options row) on the app's [nativeApi]: doona's templates, the one honk's routing is marked, and 檢視變更
@@ -60,7 +62,15 @@ internal fun TemplateImpactRoute(templateId: String, onBack: () -> Unit, onAppli
 internal fun TemplateImpactRoute(viewModel: TemplateImpactViewModel, onBack: () -> Unit, onApplied: () -> Unit) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val impact = ui.impact
-    val apply = { viewModel.apply(onApplied) }
+    // 套用 is felt once honk took the template; a refused one rejects.
+    val answered = rvAnswerHaptic()
+    val apply = {
+        viewModel.apply {
+            answered(true)
+            onApplied()
+        }
+    }
+    RvRejectHaptic(ui.failure?.takeIf { impact != null })
     val banner = ui.failure?.let {
         val title = if (impact == null) R.string.rv_template_read_failed else R.string.rv_template_apply_failed
         RvNotice(RvNoticeKind.Error, stringResource(title), stringResource(if (impact == null) it.readMessageRes() else it.messageRes()), stringResource(R.string.rv_retry), if (impact == null) viewModel::load else apply)

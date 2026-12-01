@@ -22,16 +22,22 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RV_MENU
 import dev.doona.android.designsystem.rv.RvFadeThrough
+import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.designsystem.rv.RvValueFade
+import dev.doona.android.feature.model.RvLabel
+import dev.doona.android.feature.model.RvPolicyGroup
 import dev.doona.android.feature.model.RvPolicyState
 import dev.doona.android.feature.model.RvRouteMode
 import dev.doona.android.feature.nodes.ui.RvApplyTo
@@ -43,10 +49,12 @@ import dev.doona.android.feature.policies.RvApplyChoice
 import dev.doona.android.feature.policies.RvGroupActions
 import dev.doona.android.feature.policies.RvGroupContent
 import dev.doona.android.feature.policies.RvGroupPage
+import dev.doona.android.feature.policies.RvPolicyProfile
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.PolicyHonkFixtures
 import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.policy.RvPolicyScreenSample
+import dev.doona.android.prototype.rv.policy.rvSamplePolicyProfile
 import dev.doona.android.prototype.rv.samples.RvGroupFullSample
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -66,6 +74,8 @@ import org.robolectric.annotation.GraphicsMode
  * The policy pages' motion of lane mo-policy-pages, on a clock the test drives:
  * - `app-rv-policy-mode-frames-light`: 策略's mode switched from 規則 to 直連, the rule cards fading through to nothing
  *   under the mode card, which stays.
+ * - `app-rv-policy-group-add-frames-light`: a group added to 策略's groups card in edit mode growing in at the card's
+ *   end, 新增群組 moving down with it; one removed shrinks out the same way (fu2a).
  * - Behaviour: a group known by its id alone keeps its header and 測試群組 on one page through the read; picking a
  *   subscription chip folds the other sections away instead of dropping them, and opens the picked one; the group
  *   editor keeps its title through its first read (m-20).
@@ -107,6 +117,39 @@ class RvPolicyPagesMotionTest {
         assertFalse("the rule cards fade", rvSame(rest, frames[2].second))
         assertFalse("midway is neither end", rvSame(end, frames[2].second))
         rvStrip(frames, rest.height, dark = false).captureRoboImage("$SHOTS/app-rv-policy-mode-frames-light.png")
+    }
+
+    @Test
+    fun aGroupAddedGrowsInAndOneRemovedShrinksOut() {
+        var profile by mutableStateOf(rvSamplePolicyProfile)
+        compose.rvContent(dark = false, gesture = false) {
+            RvPolicyScreenSample(RvPolicyState(mode = RvRouteMode.Rule), onChange = {}, groupsEdit = EDIT, profile = profile)
+        }
+        compose.onNodeWithText(ADD_GROUP).performScrollTo()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        val clock = compose.mainClock
+        val rest = compose.rvCapture()
+        val before = addTop()
+        val frames = mutableListOf("靜止" to rest)
+        val last = profile.groups.last()
+        compose.rvChange { profile = profile.withGroups(profile.groups + RvPolicyGroup("g-new", RvLabel.Text(NEW_GROUP), last.kind, last.members, last.selectedId)) }
+        val start = clock.currentTime
+        val tops = GROWN_AT.map { at ->
+            clock.advanceTimeBy(start + at - clock.currentTime)
+            frames += "+${clock.currentTime - start} ms" to compose.rvCapture()
+            addTop()
+        }
+        val grown = tops.last()
+        assertTrue("新增群組 moves down as the group grows in: $before $tops", tops[MIDWAY] > before && tops[MIDWAY] < grown)
+        assertEquals("it has stopped", grown, tops[tops.lastIndex - 1], STILL_PX)
+        rvStrip(frames, rest.height, dark = false).captureRoboImage("$SHOTS/app-rv-policy-group-add-frames-light.png")
+
+        compose.rvChange { profile = profile.withGroups(profile.groups.drop(1)) }
+        clock.advanceTimeBy(RvMotion.ITEM_MS / 2L)
+        val shrinking = addTop()
+        clock.advanceTimeBy(RvMotion.ITEM_MS * 2L)
+        assertTrue("新增群組 moves up as a group shrinks out: $grown $shrinking ${addTop()}", shrinking < grown && shrinking > addTop())
     }
 
     /**
@@ -201,6 +244,12 @@ class RvPolicyPagesMotionTest {
         assertEquals("the picked section opens", 1, shown(sample.group.members[MERIDIAN_NODE].name))
     }
 
+    /** Where 新增群組 stands, under the groups card's rows. */
+    private fun addTop() = compose.onNodeWithText(ADD_GROUP).getUnclippedBoundsInRoot().top.value
+
+    /** This profile with [groups] as its other groups. */
+    private fun RvPolicyProfile.withGroups(groups: List<RvPolicyGroup>) = RvPolicyProfile(main, groups, rules, ruleCount, nodes, subscriptions, nowEpochMs, source)
+
     /** Whether a tap on [node] does anything: a click action, not disabled. */
     private fun taps(node: SemanticsNode) = SemanticsActions.OnClick in node.config && SemanticsProperties.Disabled !in node.config
 
@@ -213,6 +262,14 @@ class RvPolicyPagesMotionTest {
 
         /** After the switch: the cards going, gone, the room held, the end. */
         val AT = listOf(32L, 64L, 100L, 160L, 500L)
+
+        /** After a group is added: growing, about half grown, nearly, done, and still. */
+        val GROWN_AT = listOf(50L, 150L, 250L, 450L, 600L)
+        const val MIDWAY = 1
+        const val STILL_PX = 0.5f
+        val ADD_GROUP = rvText(R.string.rv_group_new)
+        const val NEW_GROUP = "新群組"
+        val EDIT = RvListEdit({}, {}, onMove = { _, _ -> })
         const val SWATCH = 48
         const val STREAMING = "g-Streaming"
         val TEST_GROUP = rvText(R.string.rv_policy_test_group)

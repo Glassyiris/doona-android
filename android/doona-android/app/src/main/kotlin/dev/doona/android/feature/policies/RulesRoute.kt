@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -15,6 +16,8 @@ import dev.doona.android.R
 import dev.doona.android.app.nativeApi
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
+import dev.doona.android.feature.RvActionHaptic
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.settings.changeBanner
 
@@ -61,6 +64,11 @@ internal fun RulesRoute(
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf(false) }
     RvReadOnReturn(viewModel::load)
+    // A removal confirmed on its sheet's yes; a write refused (a removal, a pause, 套用) rejects; 套用 confirms once the held
+    // rules it wrote have left the list.
+    val applied = remember { booleanArrayOf(false) }
+    RvRejectHaptic(ui.writeFailure)
+    RvActionHaptic(ui.pending.isEmpty()) { _, now -> HapticFeedbackType.Confirm.takeIf { now && applied[0] } }
     RvRulesPage(
         ui.rules,
         pending = ui.pending,
@@ -73,8 +81,14 @@ internal fun RulesRoute(
             edit = { editing = it },
             newRule = onNew,
             service = onService,
-            apply = viewModel::applyHeld,
-            discard = viewModel::discard,
+            apply = {
+                applied[0] = true
+                viewModel.applyHeld()
+            },
+            discard = {
+                applied[0] = false
+                viewModel.discard()
+            },
             effective = routes.effective,
         ),
         banner = ui.failure?.let { rulesBanner(it, onTemplate, viewModel::retry) }

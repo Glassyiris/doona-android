@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -15,6 +17,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.doona.android.R
 import dev.doona.android.app.localNetwork
 import dev.doona.android.app.nativeApi
+import dev.doona.android.feature.RvActionHaptic
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.model.text
 import dev.doona.android.feature.settings.changeBanner
 import dev.doona.android.feature.settings.readBanner
@@ -52,6 +56,10 @@ internal fun GroupEditRoute(
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.done) { ui.done?.let(onDone) }
+    // 儲存 is felt once honk took it (a group gone meanwhile leaves the same way, unfelt); a refused write rejects.
+    val applied = remember { booleanArrayOf(false) }
+    RvActionHaptic(ui.done) { _, now -> HapticFeedbackType.Confirm.takeIf { now != null && applied[0] } }
+    RvRejectHaptic(ui.writeFailure)
     val read = ui.read
     val draft = ui.draft
     val name = draft?.name?.trim().orEmpty()
@@ -64,7 +72,10 @@ internal fun GroupEditRoute(
         draft,
         viewModel::change,
         onBack = onBack,
-        onApply = viewModel::apply,
+        onApply = {
+            applied[0] = true
+            viewModel.apply()
+        },
         onOpenSource = { ui.source?.let(onOpenSource) },
         onPick = onPick,
         banner = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retryWrite) } ?: ui.readFailure?.let { readBanner(it, viewModel::retry) },

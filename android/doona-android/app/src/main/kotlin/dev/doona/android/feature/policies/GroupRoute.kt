@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -21,6 +23,7 @@ import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvPageHeader
 import dev.doona.android.designsystem.rv.RvScrollPage
+import dev.doona.android.feature.RvActionHaptic
 import dev.doona.android.feature.messageRes
 
 /**
@@ -56,6 +59,18 @@ internal fun GroupRoute(viewModel: GroupViewModel, groupId: String, onBack: () -
     val failure = ui.failure
     val seen = viewModel.seen
     val read = group != null && choice != null
+    // A pick is felt once honk has switched to it (a Score group picks its own; the switch ticks by itself); a refused action rejects.
+    val picked = remember { booleanArrayOf(false) }
+    RvActionHaptic(choice?.let { it.tcpId to it.udpId }) { _, _ -> HapticFeedbackType.Confirm.takeIf { picked[0] }.also { picked[0] = false } }
+    RvActionHaptic(failure?.takeIf { it.action != GroupAction.Read }) { _, now -> now?.let { HapticFeedbackType.Reject.also { picked[0] = false } } }
+    val pick = { id: String ->
+        picked[0] = !ui.isScore && choice?.let { id == it.tcpId && id == it.udpId } != true
+        viewModel.onTap(id)
+    }
+    val apart = { on: Boolean ->
+        picked[0] = false
+        viewModel.onApart(on)
+    }
     // The group as 策略's list read it, until honk answers: drawn by the same page as the read group, so its rows,
     // sections and scroll carry over and only what the read changed moves.
     val shown = when {
@@ -71,7 +86,7 @@ internal fun GroupRoute(viewModel: GroupViewModel, groupId: String, onBack: () -
             RvGroupPage(
                 shown,
                 if (read) {
-                    RvGroupActions(onBack, viewModel::onTap, onNodeDetail, viewModel::onApart, viewModel::onApply, viewModel::onTest, onEdit)
+                    RvGroupActions(onBack, pick, onNodeDetail, apart, viewModel::onApply, viewModel::onTest, onEdit)
                 } else {
                     RvGroupActions(onBack, tap = null, detail = onNodeDetail, apart = null, apply = null, test = null, edit = onEdit.takeUnless { headerOnly })
                 },
