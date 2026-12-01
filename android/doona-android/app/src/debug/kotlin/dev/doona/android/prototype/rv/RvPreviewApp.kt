@@ -1,10 +1,14 @@
 package dev.doona.android.prototype.rv
 
 import android.content.ClipData
+import android.graphics.Color
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -133,13 +137,16 @@ internal fun RvPreviewApp(options: RvMotionOptions = RvMotionOptions(), start: R
     // 設定's 語言 row names the app's language as the phone has it (none chosen: the system's), not the sample's.
     val context = LocalContext.current
     var settings by remember { mutableStateOf(rvSampleSettings().copy(language = RvLanguage.of(LanguageSettings.languageTags(context)))) }
-    val systemDark = isSystemInDarkTheme()
+    val dark = settings.appearance.isDark(isSystemInDarkTheme())
+    // The system bars' icons follow the chosen theme, as the app's do (AppTheme).
+    val activity = LocalActivity.current as? ComponentActivity
+    LaunchedEffect(activity, dark) { SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }.let { activity?.enableEdgeToEdge(it, it) } }
     // Every layer that moves votes for the display's high rate while it moves: with no vote, an adaptive-rate panel
     // (API 35 and later) runs the app at its normal rate, 60 Hz. Ambient loops vote normal where they run (RvBusy, the
     // map's pulse); a frame where nothing moves votes nothing.
     Box(Modifier.fillMaxSize().preferredFrameRate(FrameRateCategory.High), propagateMinConstraints = true) {
-        RvLookFade(settings.appearance.isDark(systemDark) to settings.appearance) { (dark, appearance) ->
-            RvTheme(rvSystemScheme(dark).accented(appearance.shownAccent, dark), dark) {
+        RvLookFade(dark to settings.appearance) { (lookDark, appearance) ->
+            RvTheme(rvSystemScheme(lookDark).accented(appearance.shownAccent, lookDark), lookDark) {
                 RvSample(options, start, settings) { settings = it }
             }
         }
