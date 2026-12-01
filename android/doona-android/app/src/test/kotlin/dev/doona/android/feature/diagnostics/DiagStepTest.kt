@@ -128,9 +128,10 @@ class DiagStepTest {
         start(ActivityKey, LOG)
         await("a.example")
         compose.onNodeWithText(context.getString(R.string.rv_diag_load_older_records)).performScrollTo().performClick()
-        // The cursor expired: 重試 reads the list again from the newest, which now fails.
+        // The cursor expired: 重試 reads the list again from the newest, which now fails for a reason that does not
+        // pass (a passing one, such as 503, keeps the list under its notice: diagAnswer).
         await(context.getString(R.string.rv_retry))
-        honk.on("GET", FIRST, 503, """{"error":{"code":"unavailable","message":"m"}}""")
+        honk.on("GET", FIRST, 400, """{"error":{"code":"invalid_request","message":"m"}}""")
         compose.onNodeWithText(context.getString(R.string.rv_retry)).performClick()
         compose.waitUntil(TIMEOUT_MS) { shown("a.example") == 0 }
         assertEquals("the same page, with its notice and 重試", listOf(ActivityKey, LOG), stack.toList())
