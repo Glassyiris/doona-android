@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +45,7 @@ import dev.doona.android.feature.activity.ConnectRefusals
 import dev.doona.android.feature.connections.ConnectionRoute
 import dev.doona.android.feature.connections.ConnectionsRoute
 import dev.doona.android.feature.connections.ConnectionsViewModel
+import dev.doona.android.feature.model.RvMatchKind
 import dev.doona.android.feature.nodes.MainNodeRoute
 import dev.doona.android.feature.nodes.NodeRoute
 import dev.doona.android.feature.nodes.NodeSearchRoute
@@ -130,8 +132,8 @@ internal fun DoonaApp(
         backStack.push(SubscriptionsKey)
     }
     // The rules 全部規則's 新增 holds, in order, on their way from the rule's page back to the list (owner, q-rule-draft
-    // 2026-11-29): a second can come back before the list's first read lands.
-    var heldRules by remember { mutableStateOf(emptyList<RvRuleDraft>()) }
+    // 2026-11-29): a second can come back before the list's first read lands. Saved, since the draft has left its page.
+    var heldRules by rememberSaveable(stateSaver = HeldRulesSaver) { mutableStateOf(emptyList<RvRuleDraft>()) }
     // A group as 策略 read it, on its way to the group's page, which draws it until its own read (owner, q-group-cold
     // 2026-11-29); only in memory, never in the GroupKey, which is restored with an id alone.
     var seenGroup by remember { mutableStateOf<RvGroupContent?>(null) }
@@ -241,7 +243,7 @@ internal fun DoonaApp(
             entry<TemplateKey> { key -> TemplateRoute(onBack = { backStack.pop(key) }, onReview = { backStack.push(TemplateImpactKey(it)) }) }
             entry<ServiceRulesKey> { key -> ServiceRulesRoute(onBack = { backStack.pop(key) }) }
             entry<TemplateImpactKey> { key ->
-                TemplateImpactRoute(key.templateId, onBack = { backStack.pop(key) }, onApplied = { backStack.push(PoliciesKey) })
+                TemplateImpactRoute(key.templateId, onBack = { backStack.pop(key) }, onApplied = { backStack.selectTab(Tab.Policies) })
             }
             entry<EffectiveConfigKey> { key ->
                 EffectiveConfigRoute(engine, onBack = { backStack.pop(key) }, onRules = { backStack.push(RulesKey) }, onTrace = { backStack.push(RouteTraceKey) })
@@ -305,6 +307,11 @@ internal fun DoonaApp(
         }
     }
 }
+
+private val HeldRulesSaver = listSaver<List<RvRuleDraft>, Any>(
+    save = { drafts -> drafts.flatMap { listOf(it.kind.name, it.value, it.targetId, it.enabled, it.must) } },
+    restore = { saved -> saved.chunked(5).map { RvRuleDraft(RvMatchKind.valueOf(it[0] as String), it[1] as String, it[2] as String, it[3] as Boolean, it[4] as Boolean) } },
+)
 
 /** The system settings pages the app opens; the activity starts each by its intent. */
 enum class SystemSettings { Vpn, Network, Notifications }

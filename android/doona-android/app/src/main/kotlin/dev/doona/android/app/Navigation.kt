@@ -229,7 +229,7 @@ data object OtherLicensesKey : AppKey
 
 /** One licence's text, by its place in 授權's list. */
 @Serializable
-data class LicenseTextKey(val index: String) : AppKey
+data class LicenseTextKey(val index: Int) : AppKey
 
 /**
  * The tabs of the floating nav, each with its root key and its id in the RV library's bar ([navId], an `RV_NAV_*`

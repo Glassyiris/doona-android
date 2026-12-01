@@ -28,8 +28,9 @@ internal fun EntryProviderScope<NavKey>.configEntries(backStack: MutableList<Nav
     entry<ConfigSkippedKey> { key -> ConfigSkippedRoute(nativeApi(), onBack = { backStack.pop(key) }) { path, line -> backStack.push(ConfigSourceKey(path, line)) } }
     entry<ConfigSourceKey> { key ->
         ConfigSourceRoute(nativeApi(), key.path, key.line, onBack = { backStack.pop(key) }, onDiff = { backStack.push(ConfigDiffKey(key.path, key.line)) }, onFile = { path ->
-            val target = ConfigSourceKey(path)
             if (path != key.path) {
+                // The file's editor already in the stack, at whatever line it opened, so its draft is the one shown.
+                val target = backStack.lastOrNull { it is ConfigSourceKey && it.path == path } ?: ConfigSourceKey(path)
                 backStack.remove(target)
                 backStack.add(target)
             }
