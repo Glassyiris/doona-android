@@ -108,7 +108,7 @@ internal fun RvRuleEditPage(
     adding: Boolean = false,
     holds: Boolean = false,
 ) {
-    val title = stringResource(R.string.rv_rule_edit_title)
+    val title = stringResource(if (adding) R.string.rv_policy_new_rule else R.string.rv_rule_edit_title)
     val must = adding || native != null
     val form = draft?.let { RvRuleForm(title, it, onChange, native, must = must, apply = if (holds) R.string.rv_rule_edit_hold else R.string.rv_policy_apply) }
     RvRuleFormPage(form, onBack, onApply, onDelete, onMove, onOpenSource, banner, title) { toggles ->
@@ -272,14 +272,21 @@ private fun MatchFields(form: RvRuleForm) {
     }
 }
 
-/** The value field of a kind that takes one; the kind slider right above names what it holds, so it has no label of its own (Addendum 3). */
+/**
+ * The value field of a kind that takes one; the kind slider right above names what it holds, so it has no label of its
+ * own (Addendum 3). An empty field says what it misses only once the user has typed in it.
+ */
 @Composable
 private fun ValueField(form: RvRuleForm, problem: String?) {
     val draft = form.draft
     val onChange = form.onChange
+    var typed by rememberSaveable { mutableStateOf(draft.value.isNotEmpty()) }
     RvTextField(
         draft.value,
-        { onChange(draft.copy(value = it.trim())) },
+        {
+            typed = true
+            onChange(draft.copy(value = it.trim()))
+        },
         label = null,
         name = stringResource(
             when (draft.kind) {
@@ -290,7 +297,7 @@ private fun ValueField(form: RvRuleForm, problem: String?) {
         ),
         placeholder = stringResource(if (draft.kind == RvMatchKind.Cidr) R.string.rv_rule_edit_cidr_hint else R.string.rv_rule_edit_domain_hint),
         supporting = if (problem == null) draft.covers(form) else null,
-        error = problem,
+        error = problem?.takeIf { typed },
     )
 }
 

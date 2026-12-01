@@ -127,6 +127,24 @@ class RulesPausedViewModelTest {
     }
 
     @Test
+    fun `a rule dragged down goes after the rule it passed last, with its comment line`() = runTest {
+        RulesViewModel(honk, io = io).move(0, 3)
+
+        // Line 64's comment goes with line 65's rule; line 62, a paused rule, keeps line 63's from climbing.
+        assertEquals(before.take(59) + before.slice(listOf(61, 62, 63, 64, 59, 60)) + before.drop(65), written())
+    }
+
+    @Test
+    fun `a rule dragged up goes before a paused rule, which takes no comment from the rule above it`() = runTest {
+        val vm = RulesViewModel(honk, io = io)
+        vm.move(3, 6)
+        assertEquals(0, honk.calls.count { it.method == "PUT" })
+
+        vm.move(3, 1)
+        assertEquals(before.take(61) + before.slice(listOf(63, 64, 61, 62)) + before.drop(65), written())
+    }
+
+    @Test
     fun `新增 holds rules until one 套用 writes them all before the fallback`() = runTest {
         val vm = RulesViewModel(honk, io = io)
         honk.on("PUT", "/api/v1/config/sources/source-main", 503, HonkFixtures.body("errors/snapshot-unavailable"))

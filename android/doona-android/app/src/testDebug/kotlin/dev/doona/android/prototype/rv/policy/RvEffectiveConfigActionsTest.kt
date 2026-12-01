@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasNoClickAction
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -45,7 +44,8 @@ class RvEffectiveConfigActionsTest {
         compose.onNodeWithText(rvText(R.string.rv_effective_open)).performScrollTo().performClick()
         compose.onNodeWithText(rvText(R.string.rv_effective_dns_via)).assertExists()
         for (label in listOf(R.string.rv_effective_copy, R.string.rv_effective_export)) {
-            compose.onNode(isNotEnabled() and hasAnyDescendant(hasText(rvText(label)))).performScrollTo().assertHasNoClickAction()
+            // One node, the row merged with its label, so TalkBack reads it as disabled.
+            compose.onNode(isNotEnabled() and hasText(rvText(label))).performScrollTo().assertHasNoClickAction()
         }
     }
 

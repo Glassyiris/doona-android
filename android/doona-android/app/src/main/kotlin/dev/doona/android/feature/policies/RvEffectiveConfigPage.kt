@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.disabled
@@ -17,6 +18,7 @@ import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
+import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvBannerSlot
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
@@ -111,8 +113,8 @@ internal fun RvEffectiveConfigPage(
                     Section(R.string.rv_effective_source) {
                         SourceCard(config)
                         RvCard {
-                            RvRow({ RvIconDisc(R.drawable.rv_sym_content_copy) }, stringResource(R.string.rv_effective_copy), null, if (onCopy == null) Modifier.semantics { disabled() } else Modifier, onClick = onCopy)
-                            RvRow({ RvIconDisc(R.drawable.rv_sym_ios_share) }, stringResource(R.string.rv_effective_export), null, if (onExport == null) Modifier.semantics { disabled() } else Modifier, onClick = onExport)
+                            RvRow({ RvIconDisc(R.drawable.rv_sym_content_copy) }, stringResource(R.string.rv_effective_copy), null, off(onCopy), onClick = onCopy)
+                            RvRow({ RvIconDisc(R.drawable.rv_sym_ios_share) }, stringResource(R.string.rv_effective_export), null, off(onExport), onClick = onExport)
                         }
                     }
                 }
@@ -235,3 +237,9 @@ internal data class RvEffectiveConfig private constructor(
 }
 
 private const val MEMBERS_SHOWN = 2
+
+/**
+ * A row with no [action] (honk gives no credential-free text yet, honk-gap effective-export) is faded as a disabled
+ * choice row is, and says so to TalkBack, which a bare disabled() on a row that does not merge never reaches.
+ */
+private fun off(action: (() -> Unit)?): Modifier = if (action == null) Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }.semantics(mergeDescendants = true) { disabled() } else Modifier

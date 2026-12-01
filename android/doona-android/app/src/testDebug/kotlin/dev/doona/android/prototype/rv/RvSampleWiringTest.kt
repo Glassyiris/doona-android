@@ -60,7 +60,7 @@ class RvSampleWiringTest {
     fun policyOpensANewRuleAndTheConfiguration() {
         app(RvPolicyPreviewRoutes.POLICY)
         // The tab's title is no heading: back on the tab, its 新增規則 row shows again.
-        opensAndGoesBack(rvText(R.string.rv_policy_new_rule), R.string.rv_rule_edit_title, null)
+        opensAndGoesBack(rvText(R.string.rv_policy_new_rule), R.string.rv_policy_new_rule, null)
         compose.onAllNodes(hasText(rvText(R.string.rv_policy_new_rule))).assertCountEquals(1)
         opensAndGoesBack(rvText(R.string.rv_config_title), R.string.rv_config_title, null)
     }

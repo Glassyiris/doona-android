@@ -109,6 +109,20 @@ internal class RulesViewModel(
     /** Pauses the rule at [index], or turns a paused one on again (its long-press menu's 停用 and 啟用). */
     fun toggle(index: Int) = write(index) { it.toggled() }
 
+    /**
+     * The edit mode's drag: the rule at [from] to [to]'s place, past the rules between; the fallback stays last. Its line
+     * moves in its file with its comment lines ([HonkStatementAt.movedPast]); a move between files is refused.
+     */
+    fun move(from: Int, to: Int) {
+        val (generation, rows) = entries ?: return
+        if (from == to || maxOf(from, to) >= rows.lastIndex) return
+        write(generation) { config ->
+            val moved = statement(config, rows[from]).at
+            val rules = rows.mapNotNull { it.at?.takeIf { at -> at.sourceId == moved.source.id }?.line }.toSet()
+            moved.movedPast(statement(config, rows[to]).at, rules)
+        }
+    }
+
     /** Holds [draft], a new rule, for the next 套用: its line goes after the rules held before it. False before a read. */
     fun hold(draft: RvRuleDraft): Boolean {
         val (read, groups) = seen ?: return false
@@ -143,14 +157,12 @@ internal class RulesViewModel(
     private fun write(index: Int, edit: (Statement) -> Pair<HonkSource, String>) {
         val (generation, rows) = entries ?: return
         val entry = rows.getOrNull(index)?.takeUnless { it is HonkRuleEntry.Loaded && it.rule.isFallback } ?: return
-        write(generation) { config ->
-            edit(
-                when (entry) {
-                    is HonkRuleEntry.Loaded -> Statement(statementAt(config, entry.rule.source, entry.rule.expression), null)
-                    is HonkRuleEntry.Paused -> Statement(pausedAt(config, entry.rule), entry.rule.expression)
-                },
-            )
-        }
+        write(generation) { config -> edit(statement(config, entry)) }
+    }
+
+    private fun statement(config: dev.doona.android.honk.HonkConfig, entry: HonkRuleEntry) = when (entry) {
+        is HonkRuleEntry.Loaded -> Statement(statementAt(config, entry.rule.source, entry.rule.expression), null)
+        is HonkRuleEntry.Paused -> Statement(pausedAt(config, entry.rule), entry.rule.expression)
     }
 
     private fun write(generation: String, prepared: Pair<HonkSource, String>? = null, landed: () -> Unit = {}, candidate: (dev.doona.android.honk.HonkConfig) -> Pair<HonkSource, String>) {

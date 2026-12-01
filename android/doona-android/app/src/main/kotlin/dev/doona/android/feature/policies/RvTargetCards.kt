@@ -3,6 +3,7 @@ package dev.doona.android.feature.policies
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
@@ -24,20 +25,22 @@ import dev.doona.android.feature.nodes.ui.rvNodeTitle
 
 /**
  * The 送往 list of the quick rule and the rule page: the [groups] a rule can send to, then 直連, and with [block] 拒絕
- * (a native honk rule's `block`): the first [TARGETS] groups, then the rest in place. A group is drawn by
- * where its traffic ends, as on 活動 and in the rules card.
+ * (a native honk rule's `block`): the first [TARGETS] groups, then the rest in place, all of them from the start when
+ * [targetId] is among the rest. A group is drawn by where its traffic ends, as on 活動 and in the rules card.
  */
 @Composable
 internal fun RvTargetCard(groups: List<RvPolicyGroup>, targetId: String, block: Boolean = false, onTarget: (String) -> Unit) {
     var all by rememberSaveable { mutableStateOf(false) }
-    val shown = if (all) groups else groups.take(TARGETS)
+    // A rule that sends past the first groups opens with all of them, so its choice shows.
+    val open = all || remember(groups) { groups.indexOfFirst { it.id == targetId } >= TARGETS }
+    val shown = if (open) groups else groups.take(TARGETS)
     val more = groups.size - shown.size
     // 其他 N 個策略組 opens the rest in place, each row growing in as the row gives way, as 節點's region cards do.
     RvCard {
         RvItems(shown, { it.id }) { Target(it, targetId == it.id) { onTarget(it.id) } }
         Target(null, targetId == RV_DIRECT) { onTarget(RV_DIRECT) }
         if (block) Block(targetId == RV_BLOCK) { onTarget(RV_BLOCK) }
-        RvSeeAll(pluralStringResource(R.plurals.rv_policy_other_groups, more, more), shown = !all && more > 0) { all = true }
+        RvSeeAll(pluralStringResource(R.plurals.rv_policy_other_groups, more, more), shown = !open && more > 0) { all = true }
     }
 }
 
