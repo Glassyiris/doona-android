@@ -60,13 +60,16 @@ class NodesViewModel internal constructor(
     /** The node of the last one-node test (null: every group's). */
     private var lastTest: String? = null
 
-    /** The last copy of a share link, which [retry] makes again after it failed. */
-    private var lastShare: (() -> Unit)? = null
+    /** The node of the last copy of a share link, which [retry] makes again after it failed. */
+    private var lastShare: String? = null
 
-    /** The last pick that has not succeeded yet, with what to do once it does; [retry] makes it again after it failed. */
+    /**
+     * The last pick that has not succeeded yet; [retry] makes it again after it failed. Ids alone: a page's callbacks hold
+     * its activity, which this outlives, so they come with each call and are not kept.
+     */
     private var lastPick: Pick? = null
 
-    private class Pick(val nodeId: String, val network: SelectionNetwork, val onPicked: () -> Unit)
+    private class Pick(val nodeId: String, val network: SelectionNetwork)
 
     /** One read: the pages' state and every group and node, for [test]. */
     private class Read(val state: NodesState, val groups: List<Group>, val nodes: List<Node>, val score: RvScoreMarks? = null)
@@ -122,12 +125,11 @@ class NodesViewModel internal constructor(
         val main = shown.state.main?.id ?: return
         val groups = shown.groups.associateBy { it.id }
         val member = groups[main]?.let { memberFor(it, nodeId, groups) } ?: nodeId
-        val pick = Pick(nodeId, network, onPicked).also { lastPick = it }
+        val pick = Pick(nodeId, network).also { lastPick = it }
         viewModelScope.launch {
             val done = attempt(NodesAction.Select) { withContext(io) { catalog.select(main, member, network) } }
             // A pick a later one superseded does not close the page while the later one is still switching.
             if (!done || lastPick !== pick) return@launch
-            // Done: the page's callback is not kept past its pick.
             lastPick = null
             load()
             onPicked()
@@ -189,20 +191,23 @@ class NodesViewModel internal constructor(
      * the link is kept nowhere else.
      */
     fun copyLink(id: String, put: (String) -> Unit) {
-        lastShare = { copyLink(id, put) }
+        lastShare = id
         viewModelScope.launch { attempt(NodesAction.Share) { put(withContext(io) { catalog.shareLink(id) }) } }
     }
 
-    /** Runs the failed action again: the last pick, test, read, update, deletion or copy. */
-    fun retry() {
+    /**
+     * Runs the failed action again: the last pick, test, read, update, deletion or copy. The page that asks gives what a
+     * pick does once honk has switched ([onPicked]) and where a link goes ([put]), as for the first attempt.
+     */
+    fun retry(onPicked: () -> Unit = {}, put: (String) -> Unit = {}) {
         val failed = failure.value ?: return
         when (failed.action) {
-            NodesAction.Select -> lastPick?.let { pick(it.nodeId, it.network, it.onPicked) }
+            NodesAction.Select -> lastPick?.let { pick(it.nodeId, it.network, onPicked) }
             NodesAction.Test -> probe(lastTest)
             NodesAction.Read -> load()
             NodesAction.Update -> failed.providerId?.let(::update)
             NodesAction.Remove -> failed.providerId?.let(::remove)
-            NodesAction.Share -> lastShare?.invoke()
+            NodesAction.Share -> lastShare?.let { copyLink(it, put) }
         }
     }
 

@@ -128,7 +128,8 @@ internal fun RvActivityScreen(
                             OutboundCard(steady, mode, routes, nodes, rules, cards)
                             TrafficTiles(state, routes.traffic)
                             RvUsageCard(cards.today, cards.nowHour, cards.yesterdayByNow)
-                            RvSubscriptionsCard(subscriptions, cards.nowEpochMs, routes.subscriptions)
+                            // Nodes with no subscription (組態內 or a file's) leave no card to sum: no 「0 B 剩餘」 over nothing.
+                            if (subscriptions.isNotEmpty()) RvSubscriptionsCard(subscriptions, cards.nowEpochMs, routes.subscriptions)
                             RvFastestCard(fastest, steady.node?.id ?: cards.mainNodeId, routes.nodes)
                         }
                     }

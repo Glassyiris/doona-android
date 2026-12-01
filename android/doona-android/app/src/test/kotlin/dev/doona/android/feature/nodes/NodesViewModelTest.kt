@@ -157,7 +157,7 @@ class NodesViewModelTest {
         assertEquals(NodesFailure(NodesAction.Select, ErrorCode.Busy), vm.ui.value.failure)
         assertEquals(0, picked)
         api.on("PUT", "/api/v1/groups/g-Proxy/selection", 200, HonkFixtures.SELECTED)
-        vm.retry()
+        vm.retry(onPicked = { picked++ })
         assertNull(vm.ui.value.failure)
         assertEquals(1, picked)
         assertEquals(NOW, vm.ui.value.nowEpochMs)

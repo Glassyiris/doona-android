@@ -217,7 +217,7 @@ internal fun HeroActions(state: RvActivityState, onAction: (ActivityAction) -> U
             // A disconnect under way takes no second one: the tap would only start it again.
             RvAction(R.drawable.rv_sym_power, labels[0], toggle, Modifier.weight(1f), busy = state.status.busy, labelStyle = style, enabled = state.status != Status.Stopping)
             RvAction(R.drawable.rv_sym_directions, labels[1], switchMode ?: {}, Modifier.weight(1f), labelStyle = style, enabled = switchMode != null, description = modeName)
-            RvAction(R.drawable.rv_sym_speed, labels[2], routes.test, Modifier.weight(1f), labelStyle = style, description = testName)
+            RvAction(R.drawable.rv_sym_speed, labels[2], routes.test, Modifier.weight(1f), busy = state.testing, labelStyle = style, enabled = !state.testing, description = testName)
             RvAction(R.drawable.rv_sym_more_horiz, labels[3], routes.more, Modifier.weight(1f), labelStyle = style)
         }
     }

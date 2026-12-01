@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +43,7 @@ import dev.doona.android.feature.nodes.ui.RvRowActions
 import dev.doona.android.feature.policies.MemberGroupsCard
 import dev.doona.android.feature.policies.RvApplyChoice
 import dev.doona.android.honk.SelectionNetwork
+import kotlinx.coroutines.flow.filter
 
 /*
  * The 節點 pages on the one [NodesViewModel] that 活動's entry holds (plan 2.2): the routing builds it there with
@@ -54,6 +56,7 @@ import dev.doona.android.honk.SelectionNetwork
 internal fun NodesRoute(viewModel: NodesViewModel, onBack: () -> Unit, onOpen: (String) -> Unit, onAllNodes: () -> Unit, onAdd: () -> Unit, onAddNode: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val page = remember(ui.state) { RvNodesPageState(ui.state.nodes, ui.state.current, ui.state.subscriptions) }
+    val haptic = LocalHapticFeedback.current
     NodesLocals(viewModel, ui) {
         RvNodesPage(
             page,
@@ -64,7 +67,7 @@ internal fun NodesRoute(viewModel: NodesViewModel, onBack: () -> Unit, onOpen: (
             onAddNode = onAddNode,
             score = ui.score,
             caption = mainCaption(ui),
-            banner = ui.failure?.let { nodesBanner(it, viewModel::retry) },
+            banner = ui.failure?.let { nodesBanner(it, viewModel) { haptic.performHapticFeedback(HapticFeedbackType.Confirm) } },
             loading = !ui.loaded,
         )
     }
@@ -90,7 +93,7 @@ internal fun NodeRoute(viewModel: NodesViewModel, nodeId: String, onBack: () -> 
             onBack = onBack,
             onUse = { viewModel.pick(nodeId) { haptic.performHapticFeedback(HapticFeedbackType.Confirm) } },
             onTest = { viewModel.testNode(nodeId) },
-            banner = failure?.let { nodesBanner(it, viewModel::retry) },
+            banner = failure?.let { nodesBanner(it, viewModel) { haptic.performHapticFeedback(HapticFeedbackType.Confirm) } },
             score = ui.score,
             canUse = nodeId in ui.state.carried,
             reason = if (ui.state.main == null) stringResource(R.string.rv_main_node_none) else null,
@@ -117,7 +120,7 @@ internal fun NodeSearchRoute(viewModel: NodesViewModel, onClose: () -> Unit, onD
             onDetail = onDetail,
             onClose = onClose,
             searchPage = true,
-            banner = ui.failure?.let { nodesBanner(it, viewModel::retry) },
+            banner = ui.failure?.let { nodesBanner(it, viewModel, onClose) },
             caption = mainCaption(ui),
             alsoCurrent = ui.state.current,
             score = ui.score,
@@ -156,7 +159,7 @@ internal fun MainNodeRoute(viewModel: NodesViewModel, onBack: () -> Unit, onSear
             onAdd = onAdd,
             onAddNode = onAddNode,
             caption = mainCaption(ui),
-            banner = ui.failure?.let { nodesBanner(it, viewModel::retry) },
+            banner = ui.failure?.let { nodesBanner(it, viewModel) },
             alsoCurrent = ui.state.current,
             score = ui.score,
             apply = apply,
@@ -182,6 +185,8 @@ internal fun NodesPull(
     onAddNode: () -> Unit,
     activity: @Composable (RvPullLook) -> Unit,
 ) {
+    // 活動 can test the nodes while the picker is away: it reads them again as it comes out.
+    LaunchedEffect(viewModel, state) { snapshotFlow { state.drawn }.filter { it }.collect { viewModel.load() } }
     RvPullDown(state, activity) { motion ->
         val ui by viewModel.ui.collectAsStateWithLifecycle()
         var applyTo by rememberSaveable { mutableStateOf(RvApplyTo.Both) }
@@ -196,7 +201,7 @@ internal fun NodesPull(
                 onDetail = onDetail,
                 onClose = motion.close,
                 stretch = motion.stretch,
-                banner = ui.failure?.let { nodesBanner(it, viewModel::retry) },
+                banner = ui.failure?.let { nodesBanner(it, viewModel, motion.close) },
                 caption = mainCaption(ui),
                 alsoCurrent = ui.state.current,
                 score = ui.score,
@@ -237,15 +242,15 @@ private fun memberGroups(state: NodesState, onPick: (String) -> Unit): (@Composa
 @Composable
 private fun NodesLocals(viewModel: NodesViewModel, ui: NodesUi, shown: Boolean = true, content: @Composable () -> Unit) {
     val carried = ui.state.carried
-    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val actions = remember(viewModel, carried, context, haptic) {
+    val copy = rememberCopy()
+    val actions = remember(viewModel, carried, copy, haptic) {
         RvRowActions(
             useNode = { viewModel.pick(it) { haptic.performHapticFeedback(HapticFeedbackType.Confirm) } },
             testNode = viewModel::testNode,
             updateSubscription = viewModel::update,
             deleteSubscription = viewModel::remove,
-            copyLink = { id -> viewModel.copyLink(id) { context.copySensitive(it, haptic) } },
+            copyLink = { id -> viewModel.copyLink(id, copy) },
             carried = carried,
         )
     }
@@ -272,24 +277,38 @@ private fun mainCaption(ui: NodesUi): String = stringResource(
     },
 )
 
-/** The banner of a failed action: what failed over the engine's reason, and 重試 ([onRetry]), as the group page's (pv-d M8). */
+/**
+ * The banner of a failed action: what failed over the engine's reason, and 重試 on [viewModel], as the group page's (pv-d
+ * M8); a pick retried runs [onPicked] once honk has switched, as the page's own pick does.
+ */
 @Composable
-private fun nodesBanner(failure: NodesFailure, onRetry: () -> Unit) = RvNotice(
-    RvNoticeKind.Error,
-    if (failure.action == NodesAction.Update) {
-        stringResource(R.string.rv_sub_failed_title, failure.subject.orEmpty())
-    } else {
-        stringResource(failure.action.title)
-    },
-    stringResource(if (failure.action == NodesAction.Share) shareReason(failure.code) else failure.code.messageRes()),
-    stringResource(R.string.rv_retry),
-    onRetry,
-)
+private fun nodesBanner(failure: NodesFailure, viewModel: NodesViewModel, onPicked: () -> Unit = {}): RvNotice {
+    val copy = rememberCopy()
+    return RvNotice(
+        RvNoticeKind.Error,
+        if (failure.action == NodesAction.Update) {
+            stringResource(R.string.rv_sub_failed_title, failure.subject.orEmpty())
+        } else {
+            stringResource(failure.action.title)
+        },
+        stringResource(if (failure.action == NodesAction.Share) shareReason(failure.code) else failure.code.messageRes()),
+        stringResource(R.string.rv_retry),
+        { viewModel.retry(onPicked, copy) },
+    )
+}
 
 /** Why a share link could not be copied: one fixed reason where honk cannot write the node as a link (422, 403). */
 @StringRes
 internal fun shareReason(code: ErrorCode): Int =
     if (code == ErrorCode.InvalidArgument || code == ErrorCode.SecretInContent) R.string.rv_reason_no_share_link else code.messageRes()
+
+/** Where this page puts a share link: [copySensitive] through its own context and haptics, given with each copy and not kept. */
+@Composable
+private fun rememberCopy(): (String) -> Unit {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    return remember(context, haptic) { { link -> context.copySensitive(link, haptic) } }
+}
 
 /**
  * [link] on the clipboard, marked sensitive: Android masks it in its copy preview and keeps it out of suggestions. The
