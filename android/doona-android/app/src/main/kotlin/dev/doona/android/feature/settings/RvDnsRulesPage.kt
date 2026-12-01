@@ -96,7 +96,7 @@ internal fun RvDnsRulesPage(
         title = stringResource(R.string.rv_rule_delete_title),
         body = stringResource(R.string.rv_rule_delete_body, target?.source.orEmpty()),
         confirm = stringResource(R.string.rv_rule_delete_confirm),
-        dismiss = stringResource(R.string.rv_rule_delete_cancel),
+        dismiss = stringResource(R.string.rv_cancel),
         onConfirm = {
             deleting?.let { (list, i) -> edit?.onRemove("${list.name}:$i") }
             deleting = null

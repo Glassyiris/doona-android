@@ -142,7 +142,7 @@ internal fun RvPerAppPolicyCard(state: RvPerAppState, actions: RvPerAppActions) 
 @Composable
 private fun failure(state: RvPerAppState, actions: RvPerAppActions): RvNotice? = when {
     state.save == RvSave.Saving -> null
-    state.save == RvSave.Failed -> notice(R.string.rv_perapp_save_failed, R.string.perapp_save_failed_reason, R.string.rv_retry, actions.save)
+    state.save == RvSave.Failed -> notice(R.string.rv_save_failed, R.string.perapp_save_failed_reason, R.string.rv_retry, actions.save)
     state.rebuildFailed -> notice(R.string.rv_perapp_rebuild_failed, state.rebuildReason, state.rebuildFix.label, actions.fix(state.rebuildFix))
     state.readFailed -> notice(R.string.perapp_read_failed, null, R.string.rv_retry, actions.reload)
     else -> null

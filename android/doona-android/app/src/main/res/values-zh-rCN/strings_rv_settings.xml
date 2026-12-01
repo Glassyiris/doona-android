@@ -82,7 +82,7 @@
     <string name="rv_perapp_loading">正在加载应用…</string>
     <string name="rv_perapp_needs_app">请至少勾选一个应用</string>
     <string name="rv_perapp_rebuild_failed">已保存，但 VPN 无法重新连接</string>
-    <string name="rv_perapp_save_failed">无法保存</string>
+    <string name="rv_save_failed">无法保存</string>
     <string name="rv_perapp_saving">正在保存…</string>
     <plurals name="rv_settings_per_app_except">
         <item quantity="other">不代理 %1$d 个应用</item>

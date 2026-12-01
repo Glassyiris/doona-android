@@ -93,7 +93,7 @@ internal fun DnsRoute(api: NativeApi, onBack: () -> Unit, onServers: () -> Unit,
     // A preset ticked as its row was picked; 自訂's 儲存 confirmed on the tap. Either felt again only when honk refuses.
     RvRejectHaptic(state?.presetFailure)
     RvRejectHaptic(state?.customError)
-    val banner = state?.presetFailure?.let { (choice, code) -> changeBanner(stringResource(R.string.rv_perapp_save_failed), code) { viewModel.select(choice) } }
+    val banner = state?.presetFailure?.let { (choice, code) -> changeBanner(stringResource(R.string.rv_save_failed), code) { viewModel.select(choice) } }
     RvDnsScreen(rvDnsUpstream(state?.servers?.firstOrNull()), viewModel::select, onBack, onCustom = viewModel::openCustom, onServers = onServers, onRules = onRules, banner = banner, loading = state == null)
     if (state != null) RvDnsCustomSheet(state, viewModel::editCustom, viewModel::saveCustom, viewModel::dismissCustom)
 }

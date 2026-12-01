@@ -100,7 +100,7 @@ internal fun SettingsPage(viewModel: SettingsViewModel, system: SettingsSystem, 
         dnsLoaded = state.dnsLoaded,
         update = state.update,
         logLevel = state.logLevel,
-        saveFailure = failedNotification?.let { changeBanner(stringResource(R.string.rv_perapp_save_failed), ErrorCode.WriteFailed) { viewModel.setNotification(it) } },
+        saveFailure = failedNotification?.let { changeBanner(stringResource(R.string.rv_save_failed), ErrorCode.WriteFailed) { viewModel.setNotification(it) } },
     )
 }
 
@@ -145,7 +145,7 @@ internal fun GeoIntervalRoute(honk: NativeSettings, onBack: () -> Unit) =
 internal fun GeoIntervalPage(viewModel: GeoIntervalViewModel, onBack: () -> Unit) {
     val state = viewModel.state.collectAsStateWithLifecycle().value ?: return RvSettingsLoading()
     RvRejectHaptic(state.failure)
-    val banner = state.failure?.let { (choice, code) -> changeBanner(stringResource(R.string.rv_perapp_save_failed), code) { if (code.rereads) viewModel.load() else viewModel.select(choice) } }
+    val banner = state.failure?.let { (choice, code) -> changeBanner(stringResource(R.string.rv_save_failed), code) { if (code.rereads) viewModel.load() else viewModel.select(choice) } }
         ?: state.readFailure?.let { readBanner(it, viewModel::load) }
     RvGeoIntervalScreen(state.selected, viewModel::select, onBack, banner)
 }
@@ -170,6 +170,6 @@ internal fun LabRoute(store: SettingsStore, onBack: () -> Unit, onRestart: () ->
     val state = viewModel.uiState.collectAsStateWithLifecycle().value ?: return RvSettingsLoading()
     val failed = viewModel.failed.collectAsStateWithLifecycle().value
     RvRejectHaptic(failed)
-    val banner = failed?.let { changeBanner(stringResource(R.string.rv_perapp_save_failed), ErrorCode.WriteFailed) { viewModel.setPerformance(it) } }
+    val banner = failed?.let { changeBanner(stringResource(R.string.rv_save_failed), ErrorCode.WriteFailed) { viewModel.setPerformance(it) } }
     RvLabScreen(state.performance, viewModel::setPerformance, onBack, restart = onRestart.takeIf { state.restartPending }, saveFailure = banner)
 }

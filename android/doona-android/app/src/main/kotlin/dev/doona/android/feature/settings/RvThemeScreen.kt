@@ -146,7 +146,7 @@ internal fun ThemeRoute(store: SettingsStore, schemes: RvSchemes, previewPage: R
     val appearance = viewModel.appearance.collectAsStateWithLifecycle().value ?: return RvSettingsLoading()
     val failed = viewModel.failed.collectAsStateWithLifecycle().value
     RvRejectHaptic(failed)
-    val banner = failed?.let { changeBanner(stringResource(R.string.rv_perapp_save_failed), ErrorCode.WriteFailed) { viewModel.set(it) } }
+    val banner = failed?.let { changeBanner(stringResource(R.string.rv_save_failed), ErrorCode.WriteFailed) { viewModel.set(it) } }
     RvThemeScreen(appearance, { viewModel.set(appearance, it) }, schemes, previewPage, onBack, banner)
 }
 

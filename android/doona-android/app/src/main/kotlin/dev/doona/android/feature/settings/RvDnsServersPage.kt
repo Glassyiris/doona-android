@@ -77,7 +77,7 @@ internal fun RvDnsServersPage(
         title = stringResource(R.string.rv_list_delete_title, asked.orEmpty()),
         body = stringResource(R.string.rv_dns_server_delete_body),
         confirm = stringResource(R.string.rv_rule_delete_confirm),
-        dismiss = stringResource(R.string.rv_rule_delete_cancel),
+        dismiss = stringResource(R.string.rv_cancel),
         onConfirm = {
             deleting?.let { edit?.onRemove(it) }
             deleting = null
