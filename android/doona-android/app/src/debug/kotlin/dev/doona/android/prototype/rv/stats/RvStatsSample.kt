@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.tooling.preview.Preview
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.rvSystemScheme
@@ -29,7 +30,6 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
-import java.util.Locale
 
 /**
  * The 統計 page as [RvData] has it at 10:24: today so far, both subscriptions, every node, the current one selected; or
@@ -85,7 +85,7 @@ private fun rvStatsPeriod(range: RvStatsRange, firstDay: DayOfWeek): RvStatsPeri
 internal fun RvStatsSampleRoute(run: RvSampleRun, onBack: () -> Unit, onExport: () -> Unit) {
     var range by rememberSaveable { mutableStateOf(RvStatsRange.Today) }
     var subscription by rememberSaveable { mutableStateOf<String?>(null) }
-    val firstDay = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    val firstDay = WeekFields.of(LocalLocale.current.platformLocale).firstDayOfWeek
     val state = rvStatsSample(range = range, subscriptionId = subscription, nodes = run.nodes, subscriptions = run.subscriptions, firstDay = firstDay)
     RvStatsScreen(
         state,
