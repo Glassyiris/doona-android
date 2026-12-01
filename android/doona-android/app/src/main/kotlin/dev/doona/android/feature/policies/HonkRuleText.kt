@@ -1,5 +1,7 @@
 package dev.doona.android.feature.policies
 
+import dev.doona.android.feature.model.RV_BLOCK
+import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvMatchKind
 import dev.doona.android.feature.model.RvPolicyGroup
 import dev.doona.android.feature.model.RvPolicyRule
@@ -22,8 +24,8 @@ internal fun rvPolicyRule(rule: HonkPausedRule, groups: Map<String, RvPolicyGrou
 
 private fun rvPolicyRule(match: RvRuleMatch, outbound: String, groups: Map<String, RvPolicyGroup>, bytes: Long?, state: RvRuleState = RvRuleState.On): RvPolicyRule =
     when (outbound) {
-        DIRECT -> RvPolicyRule(match, null, bytes, state)
-        BLOCK -> RvPolicyRule(match, null, bytes, state, RvRuleEnd.Reject)
+        RV_DIRECT -> RvPolicyRule(match, null, bytes, state)
+        RV_BLOCK -> RvPolicyRule(match, null, bytes, state, RvRuleEnd.Reject)
         else -> groups[outbound]?.let { RvPolicyRule(match, it, bytes, state) } ?: RvPolicyRule(match, null, bytes, state, RvRuleEnd.Missing)
     }
 
@@ -69,7 +71,7 @@ internal fun formMatch(condition: String, domain: String = "domain", address: St
         address -> when {
             single.key == "geoip" && single.value.equals("cn", ignoreCase = true) -> RvMatchKind.GeoIpCn to ""
             single.key == "geoip" && single.value.equals(PRIVATE, ignoreCase = true) -> RvMatchKind.Private to ""
-            single.key == null && RvRuleDraft(RvMatchKind.Cidr, single.value, DIRECT).problem == null -> RvMatchKind.Cidr to single.value
+            single.key == null && RvRuleDraft(RvMatchKind.Cidr, single.value, RV_DIRECT).problem == null -> RvMatchKind.Cidr to single.value
             else -> null
         }
 
@@ -136,8 +138,6 @@ internal fun topLevel(text: String, separator: String, limit: Int = 0): List<Str
     return parts
 }
 
-private const val DIRECT = "direct"
-private const val BLOCK = "block"
 private const val AND = "&&"
 private const val PRIVATE = "private"
 private const val QUOTES = "'\""

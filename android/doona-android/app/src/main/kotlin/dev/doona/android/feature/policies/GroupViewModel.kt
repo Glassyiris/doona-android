@@ -118,7 +118,7 @@ internal class GroupViewModel(
             val selection = group.runtime.selection
             val score = group.policy.kind == PolicyKind.Score
             val tcp = selection.tcp?.memberId
-            val clear = on && score && (selection.tcp?.source == OVERRIDE || selection.udp?.source == OVERRIDE)
+            val clear = on && score && (selection.tcp?.pinned == true || selection.udp?.pinned == true)
             val next = withContext(io) {
                 if (clear) {
                     catalog.clearSelection(groupId, SelectionNetwork.Both)
@@ -257,9 +257,6 @@ internal class GroupViewModel(
     )
 
     companion object {
-        /** A selection's source when a pin chose it. */
-        private const val OVERRIDE = "override"
-
         fun factory(api: NativeApi, groupId: String, seen: RvGroupContent?): ViewModelProvider.Factory = viewModelFactory {
             initializer { GroupViewModel(api, groupId, seen = seen) }
         }

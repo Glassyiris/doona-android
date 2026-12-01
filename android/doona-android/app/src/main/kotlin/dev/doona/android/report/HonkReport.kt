@@ -148,9 +148,9 @@ private fun JsonObjectBuilder.group(at: Int, group: Group, groups: Map<String, I
     put("members", group.members.size)
     put("nodes", group.members.count { it.kind == MemberKind.Node })
     put("tcpSelected", selected(group.runtime.selection.tcp?.memberId, group, groups, nodes))
-    put("tcpPinned", group.runtime.selection.tcp?.source == OVERRIDE)
+    put("tcpPinned", group.runtime.selection.tcp?.pinned == true)
     put("udpSelected", selected(group.runtime.selection.udp?.memberId, group, groups, nodes))
-    put("udpPinned", group.runtime.selection.udp?.source == OVERRIDE)
+    put("udpPinned", group.runtime.selection.udp?.pinned == true)
 }
 
 /** A selected member by its place in honk's lists: `group:<i>` or `node:<i>`. */
@@ -180,9 +180,6 @@ private fun JsonObjectBuilder.copyNumber(source: JsonObject?, key: String) {
     val value = source?.get(key) as? JsonPrimitive ?: return
     (value.longOrNull ?: value.content.toLongOrNull())?.let { put(key, it) }
 }
-
-/** A selection's source when the user pinned the member. */
-private const val OVERRIDE = "override"
 
 private val ENGINE_NAME = Regex("[a-z][a-z0-9-]{0,31}")
 private val ENGINE_VERSION = Regex("""\d{1,9}(?:\.\d{1,9}){0,3}(?:-[0-9A-Za-z.]{1,32})?""")

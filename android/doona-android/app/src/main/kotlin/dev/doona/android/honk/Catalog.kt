@@ -222,7 +222,10 @@ internal class GroupSelection(
     @SerialName("member_id") val memberId: String,
     @SerialName("resolved_leaf_node_id") val resolvedLeafNodeId: String? = null,
     val source: String,
-)
+) {
+    /** Whether a pin chose the member. */
+    val pinned: Boolean get() = source == "override"
+}
 
 @Serializable
 internal class GroupHealthObservation(

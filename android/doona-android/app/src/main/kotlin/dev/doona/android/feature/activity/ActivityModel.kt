@@ -7,6 +7,7 @@ import dev.doona.android.engine.Status
 import dev.doona.android.feature.FailureFix
 import dev.doona.android.feature.failureWords
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvDay
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvRouteMode
@@ -234,7 +235,7 @@ private fun ruleRows(profile: HonkProfile, rules: List<HonkRule>): List<RvActivi
     return rules.groupBy { it.outbound }.mapValues { (_, sent) -> sent.sumOf { it.bytes } }
         .filter { (outbound, bytes) -> bytes > 0 && outbound != profile.mainGroup }
         .entries.sortedByDescending { it.value }
-        .mapNotNull { (outbound, bytes) -> if (outbound == DIRECT) RvActivityRule(null, null, null, bytes, null) else groups[outbound]?.let { groupRule(it, bytes) } }
+        .mapNotNull { (outbound, bytes) -> if (outbound == RV_DIRECT) RvActivityRule(null, null, null, bytes, null) else groups[outbound]?.let { groupRule(it, bytes) } }
 }
 
 /**
@@ -271,5 +272,3 @@ private fun groupRule(group: Group, bytes: Long): RvActivityRule {
 
 /** Whether honk found [this] unavailable at its last probe over TCP (or over any network when it has no TCP one). */
 private fun Node.unavailable(): Boolean = latestProbe?.state == HealthState.Unavailable
-
-private const val DIRECT = "direct"

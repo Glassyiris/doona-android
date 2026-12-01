@@ -37,6 +37,8 @@ import dev.doona.android.designsystem.rv.RvSize
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvTextField
 import dev.doona.android.designsystem.rv.rvRowSelect
+import dev.doona.android.feature.model.RV_BLOCK
+import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.honk.HonkGroupConfig
 import dev.doona.android.honk.HonkGroupPolicy
 
@@ -176,7 +178,7 @@ internal fun RvGroupOptionPage(
     // 預設 names a member by id, 全部不可用時 and 出口節點 an outbound by name.
     val choices: List<Pair<String?, String>> = listOf(null to stringResource(R.string.rv_group_edit_unset)) + when (option) {
         RvGroupOption.Default -> members.map { it.id to it.name }
-        RvGroupOption.Final -> (listOf(DIRECT to stringResource(R.string.mode_direct), BLOCK to stringResource(R.string.rv_policy_reject)) + outbounds.map { it to it }).distinctBy { it.first }
+        RvGroupOption.Final -> (listOf(RV_DIRECT to stringResource(R.string.mode_direct), RV_BLOCK to stringResource(R.string.rv_policy_reject)) + outbounds.map { it to it }).distinctBy { it.first }
         RvGroupOption.Exit -> outbounds.distinct().map { it to it }
     }
     RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
@@ -242,8 +244,8 @@ private fun ChoiceMark(value: String?, members: List<RvGroupMember>) {
     val member = members.firstOrNull { it.id == value || it.name == value }
     when {
         member != null -> MemberMark(member)
-        value == DIRECT -> RvIconDisc(R.drawable.rv_sym_arrow_right_alt)
-        value == BLOCK -> RvIconDisc(R.drawable.rv_sym_block)
+        value == RV_DIRECT -> RvIconDisc(R.drawable.rv_sym_arrow_right_alt)
+        value == RV_BLOCK -> RvIconDisc(R.drawable.rv_sym_block)
         else -> RvIconDisc(R.drawable.rv_sym_check)
     }
 }
@@ -252,14 +254,11 @@ private fun ChoiceMark(value: String?, members: List<RvGroupMember>) {
 @Composable
 private fun outboundName(value: String?): String = when (value) {
     null -> stringResource(R.string.rv_group_edit_unset)
-    DIRECT -> stringResource(R.string.mode_direct)
-    BLOCK -> stringResource(R.string.rv_policy_reject)
+    RV_DIRECT -> stringResource(R.string.mode_direct)
+    RV_BLOCK -> stringResource(R.string.rv_policy_reject)
     else -> value
 }
 
 /** [kind] as honk's policy: the one read keeps the word its file writes; another is written as honk names it. */
 private fun policy(read: HonkGroupConfig, kind: RvGroupPolicyKind): HonkGroupPolicy =
     if (read.policy.kind == kind.kind) read.policy else HonkGroupPolicy(kind.kind, kind.kind)
-
-private const val DIRECT = "direct"
-private const val BLOCK = "block"
