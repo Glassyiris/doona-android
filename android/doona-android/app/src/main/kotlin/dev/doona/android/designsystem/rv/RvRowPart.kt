@@ -63,4 +63,7 @@ internal object RvRowPart {
 internal enum class RvWhole(val id: String) {
     /** A configuration revision's own name, the user's text (owner, 2026-11-25 18:55). */
     RevisionName("q-s1125c-vname"),
+
+    /** A honk statement's text, which the user looks for in their configuration (rev-pc 10, 2026-12-02). */
+    HonkText("rev-pc-10"),
 }
