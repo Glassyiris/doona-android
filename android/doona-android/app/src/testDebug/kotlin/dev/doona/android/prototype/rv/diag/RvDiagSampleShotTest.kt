@@ -77,7 +77,7 @@ class RvDiagSampleShotTest {
     fun flowEn() = compose.rvShot("diag-flow", dark = false, english = true, before = { assertWhole() }) { RvFlowDetailSample() }
 
     @Test
-    @Config(qualifiers = "+h3251dp")
+    @Config(qualifiers = "+h3285dp")
     fun flowFs200() = compose.rvShot("diag-flow", dark = false, fontScale = RV_FS200, before = { assertWhole() }) { RvFlowDetailSample() }
 
     @Test
@@ -129,11 +129,11 @@ class RvDiagSampleShotTest {
     fun dnsCacheFs200() = compose.rvShot("diag-dns-cache", dark = false, fontScale = RV_FS200, before = { assertWhole() }) { RvDnsCacheSample() }
 
     @Test
-    @Config(qualifiers = "+h1099dp")
+    @Config(qualifiers = "+h1115dp")
     fun dnsLogLight() = compose.rvShot("diag-dns-log", dark = false, before = { assertWhole() }) { RvDnsLogSample() }
 
     @Test
-    @Config(qualifiers = "+h1099dp")
+    @Config(qualifiers = "+h1115dp")
     fun dnsLogDark() = compose.rvShot("diag-dns-log", dark = true, before = { assertWhole() }) { RvDnsLogSample() }
 
     @Test
@@ -146,7 +146,7 @@ class RvDiagSampleShotTest {
         compose.rvShot("diag-dns-log-read-failed", dark = false) { RvDnsLogSample(banner = failureNotice(R.string.rv_diag_read_failed, ErrorCode.Busy, {})) }
 
     @Test
-    @Config(qualifiers = "+h2012dp")
+    @Config(qualifiers = "+h2047dp")
     fun dnsLogFs200() = compose.rvShot("diag-dns-log", dark = false, fontScale = RV_FS200, before = { assertWhole() }) { RvDnsLogSample() }
 
     @Test
