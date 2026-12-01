@@ -252,7 +252,7 @@ internal fun RvSegmented(options: List<String>, selected: Int, onSelect: (Int) -
             val w by animateIntAsState(slot.width, motion.tween(RvMotion.SLIDE_MS), label = "segment width")
             Box(Modifier.align(Alignment.TopStart).offset { IntOffset(x, slot.top) }.exactSize(w, slot.height).rvRaised(CircleShape))
         }
-        Row(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().selectableGroup()) {
             options.forEachIndexed { i, label ->
                 val source = remember { MutableInteractionSource() }
                 val shade = (if (i == selected) colors.text else colors.textSecondary).let { if (enabled && i != disabledIndex) it else it.copy(alpha = RvAlpha.DISABLED) }
@@ -352,7 +352,7 @@ internal fun RvPrimaryButton(
 ) {
     val colors = Rv.colors
     val size = RvControlSize
-    val fill = if (colors.dark) Color.White else colors.text
+    val fill = colors.primaryFill
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val press = rvPressLevel(source)
     // Disabled, the pill is opaque in the colour its faded fill gives over the page, so a list scrolling under a floating

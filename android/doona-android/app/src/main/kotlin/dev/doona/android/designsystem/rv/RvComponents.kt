@@ -122,10 +122,6 @@ internal fun Modifier.rvPressSelect(shape: Shape, selected: Boolean, onClick: ()
     return rvPressScale(source).clip(shape).selectable(selected, interactionSource = source, indication = rvPressIndication(shape), enabled = enabled, role = Role.RadioButton, onClick = onClick)
 }
 
-/** One of a set of page dots or tabs that picks its page, with no press layer of its own, only the focus outline. */
-@Composable
-internal fun Modifier.rvTabSelect(selected: Boolean, onClick: () -> Unit): Modifier = selectable(selected, interactionSource = null, indication = rvFocusIndication(CircleShape), role = Role.Tab, onClick = onClick)
-
 private fun Modifier.rvClick(source: MutableInteractionSource?, indication: Indication, role: Role, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
     if (onLongClick == null) {
         clickable(interactionSource = source, indication = indication, role = role, onClick = onClick)
@@ -490,7 +486,7 @@ private val SEE_ALL = listOf(Unit)
 @Composable
 internal fun RvStatRow(label: String, value: String, valueKeepWords: Boolean = true, spoken: String? = null, fades: Boolean = false) {
     // Laid out once more when the value moves under the label, as RvText's cut is: its lines then start on the edge.
-    var stacked by remember(label, value) { mutableStateOf(false) }
+    var stacked by remember { mutableStateOf(false) }
     Layout(
         {
             RvText(label, Rv.type.statLabel, color = Rv.colors.textSecondary, maxLines = RV_ROW_TITLE_LINES)

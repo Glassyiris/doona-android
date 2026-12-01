@@ -18,8 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import dev.doona.android.R
 
 /**
  * A meter's track, Revolut's analyst bar (web `MeterTrack`): an 8 dp pill track with [fraction] of it filled by a
@@ -36,7 +38,7 @@ internal fun RvMeterTrack(fraction: Float, color: Color, modifier: Modifier = Mo
 
 /**
  * A quantity in a known range (web `Meter`): [RvMeterTrack] with [fraction] filled in [color], then `[valueLabel]
- * [label]` after it, or the [label] alone and a bare track when the value is not [known]. The row grows past its height
+ * [label]` after it, or a bare track and 「—」 in the value's place when the value is not [known]. The row grows past its height
  * when large text needs it, so the label is never cut. 分流比例 and the 評分 card show two each. Meters stacked with
  * longer labels pass one [labelWidth]: each label then takes that width, wrapping onto more lines when it needs them,
  * so their tracks stay the same length.
@@ -54,7 +56,7 @@ internal fun RvMeter(
     Row(modifier.heightIn(min = RvStatsSize.ratingRow), verticalAlignment = Alignment.CenterVertically) {
         RvMeterTrack(if (known) fraction else 0f, color, Modifier.weight(1f))
         Spacer(Modifier.width(RvSpace.trailingGap))
-        val text = if (known) "$valueLabel $label" else label
+        val text = stringResource(R.string.rv_meter_value, if (known) valueLabel else RV_NO_VALUE, label)
         if (labelWidth == null) {
             RvText(text, Rv.type.rowSub, Modifier.widthIn(min = RvStatsSize.ratingLabel), align = TextAlign.End)
         } else {

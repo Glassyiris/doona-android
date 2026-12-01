@@ -46,6 +46,9 @@ internal class RvColors(s: ColorScheme, val dark: Boolean) {
     /** The round action's disc on the page's header, and the chart's tool discs on the page (measured §1: #ebebf0). */
     val discOnHeader = if (dark) s.surfaceContainerHighest else s.surfaceContainerHigh
     val text = s.onSurface
+
+    /** The primary button's pill: the text colour in light, white in dark. */
+    val primaryFill = if (dark) Color.White else text
     val positive = s.primary
 
     /** Selection: what is in use or ranked best (節點 detail's 使用中 and Score chips); the accent (owner q-item4 2026-11-26). */
