@@ -229,7 +229,7 @@ class RvPerAppShotTest {
         var reconnects = 0
         val actions = rvPerAppActions(save = { saves++ }, reconnect = { reconnects++ })
         compose.setContent { Themed { RvPerAppScreen(rvPerAppSample("save-failed"), actions, onBack = {}) } }
-        compose.onNodeWithText(rvText(R.string.rv_perapp_save_failed)).assertExists()
+        compose.onNodeWithText(rvText(R.string.rv_save_failed)).assertExists()
         compose.onNodeWithText(rvText(R.string.rv_retry)).performClick()
         assertEquals(1, saves)
         assertEquals(0, reconnects)

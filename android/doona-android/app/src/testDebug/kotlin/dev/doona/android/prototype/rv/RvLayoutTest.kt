@@ -176,7 +176,7 @@ class RvLayoutTest {
     }
 
     @Test
-    fun dns() = measure("settings-dns", Top.Title) { RvDnsScreen(RvDnsUpstream.Cloudflare, onSelect = {}, onBack = {}, onCustom = {}, onServers = {}) }
+    fun dns() = measure("settings-dns", Top.Title) { RvDnsScreen(RvDnsUpstream.Cloudflare, onSelect = {}, onBack = {}, onCustom = {}, onServers = {}, onRules = {}) }
 
     @Test
     fun connections() = measure("connections", Top.Tab) { RvConnectionsPage(RvPolicyData.connections) }

@@ -85,7 +85,7 @@
     <string name="rv_perapp_needs_app">請至少勾選一個 App</string>
     <string name="rv_perapp_loading">正在載入 App…</string>
     <string name="rv_perapp_saving">正在儲存…</string>
-    <string name="rv_perapp_save_failed">無法儲存</string>
+    <string name="rv_save_failed">無法儲存</string>
     <string name="rv_perapp_rebuild_failed">已儲存，但 VPN 無法重新連線</string>
     <string name="rv_lab_restart_hint">重開 App 後生效</string>
     <string name="rv_lab_restart">重開 App</string>

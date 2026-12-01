@@ -153,7 +153,8 @@ internal fun RvSubDetail(
         },
         onDismiss = {
             close()
-            onUserAgent(null)
+            // Already the default: nothing to write, and a write could drop the nodes.
+            if (sub.userAgent != null) onUserAgent(null)
         },
         confirmEnabled = rvAgentOf(state.userAgent) != null && rvAgentValid(state.userAgent),
         onDismissRequest = close,

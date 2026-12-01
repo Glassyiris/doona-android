@@ -27,6 +27,7 @@ import dev.doona.android.designsystem.rv.RvSettingsNavRow
 import dev.doona.android.designsystem.rv.RvSettingsSpace
 import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvText
+import dev.doona.android.feature.nodes.rememberRowsComposed
 import org.json.JSONObject
 import java.io.DataInputStream
 
@@ -101,8 +102,13 @@ internal object RvLicenses {
     /** 其他元件: every component no curated row covers, by name, its versions in one row (owner, q-licenses-rest 2026-11-29). */
     fun rest(assets: AssetManager): List<RvLicense> = rows(assets).second
 
+    /** The index read once a process: the licences page, 其他元件 and each text ask again for it. */
+    @Volatile private var read: Pair<List<RvLicense>, List<RvLicense>>? = null
+
     /** The curated rows ([all]) and 其他元件's ([rest]) from one read of the index. */
-    fun rows(assets: AssetManager): Pair<List<RvLicense>, List<RvLicense>> {
+    fun rows(assets: AssetManager): Pair<List<RvLicense>, List<RvLicense>> = read ?: parse(assets).also { read = it }
+
+    private fun parse(assets: AssetManager): Pair<List<RvLicense>, List<RvLicense>> {
         val index = JSONObject(assets.open("licenses/index.json").bufferedReader().use { it.readText() })
         val components = index.getJSONArray("components")
         val entries = List(components.length(), components::getJSONObject)
@@ -167,9 +173,11 @@ internal fun RvLicensesScreen(onOpen: (Int) -> Unit, onBack: () -> Unit, onOther
             val entries = rvLicenseEntries()
             val brand = RvLicenses.curatedCount
             val row: @Composable (Int) -> Unit = { i -> RvSettingsNavRow(entries[i].name, null, { onOpen(i) }, entries[i].license, titleKeepWords = false, subtitleKeepWords = false) }
+            // 其他元件 holds 188 rows: those that fill the window first, the rest one a frame after.
+            val composed = rememberRowsComposed(if (others) entries.size - brand - 1 else 0)
             RvSettingsCard {
                 if (others) {
-                    for (i in brand + 1 until entries.size) row(i)
+                    for (i in brand + 1 until minOf(entries.size, brand + 1 + composed())) row(i)
                 } else {
                     for (i in 0 until brand) row(i)
                     val count = entries.size - brand - 1
@@ -188,10 +196,12 @@ internal fun RvLicenseText(license: RvLicense, onBack: () -> Unit) {
     val assets = LocalContext.current.assets
     val notice = license.notice?.let { stringResource(it) }
     val paragraphs = remember(license, notice) { rvParagraphs(notice ?: license.text(assets)) }
+    // honk's text is 228 paragraphs: those that fill the window come in the page's first frame, the rest one a frame after.
+    val composed = rememberRowsComposed(paragraphs.size)
     RvScrollPage(license.name, insets, onBack = onBack) { titleBlock ->
         RvLargeTitle(license.name, titleBlock, insets)
         Column(Modifier.fillMaxWidth().padding(horizontal = RvSpace.gutter), verticalArrangement = Arrangement.spacedBy(RvSpace.controlStack)) {
-            paragraphs.forEach { RvText(it, Rv.type.rowSub, maxLines = Int.MAX_VALUE) }
+            paragraphs.take(composed()).forEach { RvText(it, Rv.type.rowSub, maxLines = Int.MAX_VALUE) }
         }
     }
 }

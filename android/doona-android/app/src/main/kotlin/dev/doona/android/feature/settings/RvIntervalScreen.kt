@@ -1,6 +1,5 @@
 package dev.doona.android.feature.settings
 
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
@@ -10,11 +9,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RvChevron
-import dev.doona.android.designsystem.rv.RvInputContent
 import dev.doona.android.designsystem.rv.RvLargeTitle
 import dev.doona.android.designsystem.rv.RvPageEnd
 import dev.doona.android.designsystem.rv.RvRadioRow
@@ -49,32 +46,3 @@ internal fun RvIntervalScreen(selected: Int?, choices: List<Int>, onSelect: ((In
         }
     }
 }
-
-/** Contents of the custom interval sheet. */
-@Composable
-internal fun ColumnScope.RvIntervalCustomContent(state: IntervalUiState, range: IntRange, onText: (String) -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
-    val (title, hint, error) = customWords(state, range)
-    RvInputContent(title, state.customText, onText, onSave, onDismiss, PLACEHOLDER, hint, error, KeyboardType.Number)
-}
-
-/** 自訂's title, hint and, once a save found no count in [range], why. */
-@Composable
-private fun customWords(state: IntervalUiState, range: IntRange): Triple<String, String, String?> = Triple(
-    stringResource(R.string.rv_settings_interval_custom_title),
-    stringResource(R.string.rv_settings_interval_custom_hint, range.first, range.last),
-    if (state.customInvalid) stringResource(R.string.rv_settings_interval_custom_invalid, range.first, range.last) else null,
-)
-
-/** 自訂's placeholder: a count no preset has. */
-private const val PLACEHOLDER = "48"
-
-/**
- * 更新間隔's 自訂 sheet as the samples draw it: the interval in hours ([selected]), the sheet while [customOpen], with the [customText]
- * typed in it and whether a save found it no count in range ([customInvalid]).
- */
-internal data class IntervalUiState(
-    val selected: Int,
-    val customOpen: Boolean = false,
-    val customText: String = "",
-    val customInvalid: Boolean = false,
-)

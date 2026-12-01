@@ -93,15 +93,14 @@ internal class RvSubsActions(
  * with 重試; a failed delete, the latest thing the user asked for, takes the place.
  * Each subscription is a card: its row (name, node count and last update, chevron to its page), then what it has used
  * of its quota and when it ends over the progress bar. A long press on a card opens 更新, 編輯 and 刪除; 刪除 asks in
- * the confirm sheet. 新增訂閱 floats at the bottom. With no subscription there is nothing to update or to float over: the
- * bar's 更新所有訂閱 and the floating 新增訂閱 give way to the empty state, which carries the one 新增訂閱. While [loading]
+ * the confirm sheet. 新增 floats at the bottom, a menu of 新增訂閱 and, with [addNode], 新增節點 (owner, 2026-11-26 21:58).
+ * With no subscription there is nothing to update: the bar's 更新所有訂閱 gives way, and the empty state shows. While [loading]
  * (before the engine is ready) the cards are skeletons of subscription cards ([SubsSkeleton]), and the cards fade in
  * over them in place; the title and the bar's actions are there from the start. [extra] (the 組態內 card) follows the
  * subscription cards once they are loaded, as the list's last row while [extraShown] (leaving, it draws what it last
  * showed); [extraKeepsPage] keeps the page for it when there is no subscription (nodes
- * added by hand), with nothing to update. [addNode] puts 新增節點 beside the empty state's 新增訂閱, the only way to add a
- * node before there is one (owner, q-p5d-empty 2026-11-26). [banner] (what the last add or node delete did) takes the banner's place first.
- * With [removable] each subscription's row ends with the remove control, which asks in the same sheet; 新增訂閱 stays
+ * added by hand), with nothing to update. [banner] (what the last add or node delete did) takes the banner's place first.
+ * With [removable] each subscription's row ends with the remove control, which asks in the same sheet; 新增 stays
  * the bottom button (owner, q-add-primary 2026-11-26).
  */
 @Composable
@@ -118,8 +117,7 @@ internal fun RvSubsPage(
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_subscriptions)
-    val empty = !loading && state.subscriptions.isEmpty() && !extraKeepsPage
-    val updateAll: (@Composable (RvGlass) -> Unit)? = if (empty || state.subscriptions.isEmpty()) {
+    val updateAll: (@Composable (RvGlass) -> Unit)? = if (state.subscriptions.isEmpty()) {
         null
     } else {
         { glass -> RvGlassButton(glass, R.drawable.rv_stats_ic_sync, stringResource(R.string.rv_stats_update_all), actions.updateAll) }
@@ -293,7 +291,7 @@ private fun Usage(sub: RvSubscription, nowEpochMs: Long) {
             Spacer(Modifier.width(RvSpace.trailingGap))
             RvText(ends, Rv.type.rowSub, color = Rv.colors.textSecondary, align = TextAlign.End)
         }
-        if (sub.usedBytes != null && sub.totalBytes != null) {
+        if (sub.usedBytes != null && sub.totalBytes != null && sub.totalBytes.signum() > 0) {
             Spacer(Modifier.height(RvSpace.barGap))
             RvProgress(sub.usedBytes.toFloat() / sub.totalBytes.toFloat())
         }

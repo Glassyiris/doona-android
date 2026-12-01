@@ -15,9 +15,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.input.KeyboardType
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
 import dev.doona.android.app.APP_THEME_PREVIEW
+import dev.doona.android.designsystem.rv.RvInputContent
 import dev.doona.android.designsystem.rv.RvSheetLayout
 import dev.doona.android.engine.AppPolicy
 import dev.doona.android.engine.Engine
@@ -227,31 +229,40 @@ class SettingsAppShotTest {
     @Composable
     private fun DnsCustom(state: DnsUiState) {
         Box(Modifier.fillMaxSize()) {
-            RvDnsScreen(rvDnsUpstream(state.servers.firstOrNull()), onSelect = {}, onBack = {}, onCustom = {}, onServers = {})
-            RvSheetLayout({ 1f }, {}, stringResource(R.string.rv_settings_dns_custom_title)) { RvDnsCustomContent(state, onText = {}, onSave = {}, onDismiss = {}) }
+            RvDnsScreen(rvDnsUpstream(state.servers.firstOrNull()), onSelect = {}, onBack = {}, onCustom = {}, onServers = {}, onRules = {})
+            RvSheetLayout({ 1f }, {}, stringResource(R.string.rv_settings_dns_custom_title)) {
+                val (title, hint, error) = dnsCustomWords(state)
+                RvInputContent(title, state.customText, {}, {}, {}, DNS_PLACEHOLDER, hint, error, KeyboardType.Uri)
+            }
         }
     }
 
     /** 更新間隔's 自訂 open on a typed count, over the page. */
-    @Test fun intervalCustomLight() = compose.app("settings-interval-custom", dark = false) { IntervalCustom(IntervalUiState(RvData.UPDATE_HOURS, true, "36")) }
+    @Test fun intervalCustomLight() = compose.app("settings-interval-custom", dark = false) { IntervalCustom("36") }
 
-    @Test fun intervalCustomDark() = compose.app("settings-interval-custom", dark = true) { IntervalCustom(IntervalUiState(RvData.UPDATE_HOURS, true, "36")) }
+    @Test fun intervalCustomDark() = compose.app("settings-interval-custom", dark = true) { IntervalCustom("36") }
 
     /** A count past a week: the sheet stays open and says the range. */
     @Test
-    fun intervalCustomInvalidLight() = compose.app("settings-interval-custom-invalid", dark = false) { IntervalCustom(IntervalUiState(RvData.UPDATE_HOURS, true, "200", true)) }
+    fun intervalCustomInvalidLight() = compose.app("settings-interval-custom-invalid", dark = false) { IntervalCustom("200", invalid = true) }
 
     @Test
     fun intervalCustomInvalidFs200() =
-        compose.app("settings-interval-custom-invalid", fontScale = RV_FS200) { IntervalCustom(IntervalUiState(RvData.UPDATE_HOURS, true, "200", true)) }
+        compose.app("settings-interval-custom-invalid", fontScale = RV_FS200) { IntervalCustom("200", invalid = true) }
 
-    /** The 更新間隔 page under 自訂's sheet, drawn open in the page's window as DNS's is. */
+    /**
+     * The 更新間隔 page under 自訂's sheet with [text] typed, drawn open in the page's window as DNS's is: the approved
+     * sample (s1126b) of a sheet the app gets when honk sends an interval; a count past a week is [invalid].
+     */
     @Composable
-    private fun IntervalCustom(state: IntervalUiState) {
+    private fun IntervalCustom(text: String, invalid: Boolean = false) {
         Box(Modifier.fillMaxSize()) {
-            RvIntervalScreen(state.selected, RvData.UPDATE_INTERVALS, onSelect = {}, onBack = {}, onCustom = {})
-            RvSheetLayout({ 1f }, {}, stringResource(R.string.rv_settings_interval_custom_title)) {
-                RvIntervalCustomContent(state, 1..168, onText = {}, onSave = {}, onDismiss = {})
+            RvIntervalScreen(RvData.UPDATE_HOURS, RvData.UPDATE_INTERVALS, onSelect = {}, onBack = {}, onCustom = {})
+            val title = stringResource(R.string.rv_settings_interval_custom_title)
+            RvSheetLayout({ 1f }, {}, title) {
+                val hint = stringResource(R.string.rv_settings_interval_custom_hint, 1, WEEK_HOURS)
+                val error = if (invalid) stringResource(R.string.rv_settings_interval_custom_invalid, 1, WEEK_HOURS) else null
+                RvInputContent(title, text, {}, {}, {}, "48", hint, error, KeyboardType.Number)
             }
         }
     }
@@ -428,6 +439,10 @@ private const val THEME_PAGE_FS200 = "+h1072dp"
 
 /** The core's servers in [FakeEngine], and 自訂 as it opens on them. */
 private val SERVERS = listOf("1.1.1.1:53", "8.8.8.8:53")
+
+/** 更新間隔's 自訂 takes up to a week, in hours. */
+private const val WEEK_HOURS = 168
+
 private const val TYPED = "1.1.1.1"
 private const val LONG_PAGE_FS115 = "+h2272dp"
 private const val LONG_PAGE_FS200 = "+h2796dp"

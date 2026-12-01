@@ -95,7 +95,7 @@
     <string name="rv_perapp_needs_app">Check at least one app</string>
     <string name="rv_perapp_loading">Loading apps…</string>
     <string name="rv_perapp_saving">Saving…</string>
-    <string name="rv_perapp_save_failed">Could not save</string>
+    <string name="rv_save_failed">Could not save</string>
     <string name="rv_perapp_rebuild_failed">Saved, but the VPN could not reconnect</string>
     <string name="rv_lab_restart_hint">Takes effect after the app restarts</string>
     <string name="rv_lab_restart">Restart the app</string>
