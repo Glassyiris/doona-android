@@ -46,4 +46,3 @@ internal fun RvIntervalScreen(selected: Int?, choices: List<Int>, onSelect: ((In
         }
     }
 }
-
