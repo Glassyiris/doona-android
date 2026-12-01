@@ -12,6 +12,7 @@ import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvNodeSort
+import dev.doona.android.feature.model.RvPolicyGroup
 import dev.doona.android.feature.model.RvPolicyRule
 import dev.doona.android.feature.model.RvPolicyState
 import dev.doona.android.feature.model.RvRuleState
@@ -130,22 +131,7 @@ internal fun RvPolicyPreview(
     val choice = RvApplyChoice(group.selectedId, saved?.udpId?.takeIf { group.nodeOf(it) != null } ?: group.selectedId, saved?.apart == true)
     val pickBoth: (String) -> Unit = { state.choices[group.id] = choice.tapped(it, RvApplyTo.Both) }
     when (route.substringBefore(':')) {
-        r.GROUP -> {
-            var apply by remember(group.id) { mutableStateOf(RvApplyTo.Tcp) }
-            val testNode = LocalRvRowActions.current.testNode
-            RvGroupPage(
-                RvGroupContent(group, subscriptions, choice, apply, false, RvData.nowEpochMs),
-                RvGroupActions(
-                    back = pop,
-                    tap = if (group.kind == RvGroupKind.Select) ({ state.choices[group.id] = choice.tapped(it, apply) }) else null,
-                    detail = { push("$NODE:$it") },
-                    apart = { state.choices[group.id] = choice.apart(it) },
-                    apply = { apply = it },
-                    test = { group.members.forEach { testNode?.invoke(it.id) } },
-                    edit = { push("${RvPolicyEditRoutes.GROUP_EDIT}:${group.id}") },
-                ),
-            )
-        }
+        r.GROUP -> GroupPage(group, choice, subscriptions, state, push, pop)
 
         r.PICKER -> {
             RvNodePickerPageSample(
@@ -219,23 +205,55 @@ internal fun RvPolicyPreview(
 
         in RvPolicyEditRoutes.all -> RvPolicyEditPreview(route, state, push, pop, nodes)
 
-        else -> {
-            val routes = RvPolicyRoutes(
-                group = { push("${r.GROUP}:$it") },
-                mainNode = { push(r.PICKER) },
-                rules = { push(r.RULES) },
-                template = { push(r.TEMPLATE) },
-                newRule = { push(r.RULE) },
-                tab = onTab,
-                search = { push(SEARCH) },
-                config = { push(RvConfigPreviewRoutes.OVERVIEW) },
-            )
-            val sample = rvSamplePolicyProfile
-            val profile = RvPolicyProfile(groups.first(), groups.drop(1).filterNot { it.id in state.removedGroups }, sample.rules, sample.ruleCount, nodes, subscriptions, sample.nowEpochMs, sample.source)
-            RvPolicyScreenSample(state.policy, { next ->
-                next.choices[group.id]?.let(pickBoth)
-                state.policy = next.copy(choices = emptyMap())
-            }, routes, profile = profile, groupsEdit = RvListEdit({ push(RvPolicyEditRoutes.GROUP_NEW) }, { state.removedGroups += it }))
-        }
+        else -> PolicyHome(state, groups, nodes, subscriptions, push, onTab) { next -> next.choices[group.id]?.let(pickBoth) }
     }
+}
+
+/** A group's page: a tap picks for the network shown, 測試群組 tests its members, 編輯 opens its editor. */
+@Composable
+private fun GroupPage(group: RvPolicyGroup, choice: RvApplyChoice, subscriptions: List<RvSubscription>, state: RvPolicyPreviewState, push: (String) -> Unit, pop: () -> Unit) {
+    var apply by remember(group.id) { mutableStateOf(RvApplyTo.Tcp) }
+    val testNode = LocalRvRowActions.current.testNode
+    RvGroupPage(
+        RvGroupContent(group, subscriptions, choice, apply, false, RvData.nowEpochMs),
+        RvGroupActions(
+            back = pop,
+            tap = if (group.kind == RvGroupKind.Select) ({ state.choices[group.id] = choice.tapped(it, apply) }) else null,
+            detail = { push("$NODE:$it") },
+            apart = { state.choices[group.id] = choice.apart(it) },
+            apply = { apply = it },
+            test = { group.members.forEach { testNode?.invoke(it.id) } },
+            edit = { push("${RvPolicyEditRoutes.GROUP_EDIT}:${group.id}") },
+        ),
+    )
+}
+
+/** The 策略 tab on [groups] (the main group first): its rows push their pages; [onChoice] takes a choice made in 全域. */
+@Composable
+private fun PolicyHome(
+    state: RvPolicyPreviewState,
+    groups: List<RvPolicyGroup>,
+    nodes: List<RvNode>,
+    subscriptions: List<RvSubscription>,
+    push: (String) -> Unit,
+    onTab: (Int) -> Unit,
+    onChoice: (RvPolicyState) -> Unit,
+) {
+    val r = RvPolicyPreviewRoutes
+    val routes = RvPolicyRoutes(
+        group = { push("${r.GROUP}:$it") },
+        mainNode = { push(r.PICKER) },
+        rules = { push(r.RULES) },
+        template = { push(r.TEMPLATE) },
+        newRule = { push(r.RULE) },
+        tab = onTab,
+        search = { push(SEARCH) },
+        config = { push(RvConfigPreviewRoutes.OVERVIEW) },
+    )
+    val sample = rvSamplePolicyProfile
+    val profile = RvPolicyProfile(groups.first(), groups.drop(1).filterNot { it.id in state.removedGroups }, sample.rules, sample.ruleCount, nodes, subscriptions, sample.nowEpochMs, sample.source)
+    RvPolicyScreenSample(state.policy, { next ->
+        onChoice(next)
+        state.policy = next.copy(choices = emptyMap())
+    }, routes, profile = profile, groupsEdit = RvListEdit({ push(RvPolicyEditRoutes.GROUP_NEW) }, { state.removedGroups += it }))
 }

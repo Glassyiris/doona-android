@@ -20,7 +20,9 @@ internal fun RvNewRulePreview(route: String, pop: () -> Unit) {
     val destination = when (route.substringBefore(':')) {
         // A connection with no name gives its address, which a rule matches as a range, as 連線's 新增規則 does.
         RvPolicyPreviewRoutes.RULE -> arg.toIntOrNull()?.let(RvPolicyData.connections::get)?.let { if (it.hasDomain) it.host else "${it.host}/32" }
+
         RvPolicyEditRoutes.RULE_TO -> arg
+
         else -> null
     }
     // The kind the app starts from: a range for an address with a prefix, the whole name for a destination, else a suffix.
