@@ -3,7 +3,6 @@ package dev.doona.android.honk
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
-import java.time.Instant
 
 // honk's catalog resources as its native API sends them (native_api_openapi.yaml, components/schemas): providers,
 // nodes, groups and the operations that create, refresh or delete them. Names follow honk's schemas; fields the app
@@ -96,7 +95,7 @@ internal class Node(
     val hops: List<String>? = null,
 ) {
     /** The probe the pages show: the latest over TCP, else the latest over any network. */
-    val latestProbe: HealthObservation? get() = health.maxWithOrNull(compareBy({ it.transport == Transport.Tcp }, { Instant.parse(it.observedAt) }))
+    val latestProbe: HealthObservation? get() = health.maxWithOrNull(compareBy({ it.transport == Transport.Tcp }, { epochMs(it.observedAt) }))
 }
 
 @Serializable

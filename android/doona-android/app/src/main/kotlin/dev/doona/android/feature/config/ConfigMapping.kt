@@ -7,7 +7,7 @@ import dev.doona.android.honk.HonkConfig
 import dev.doona.android.honk.HonkDnsRules
 import dev.doona.android.honk.HonkRevision
 import dev.doona.android.honk.HonkRevisionFile
-import java.time.Instant
+import dev.doona.android.honk.epochMs
 
 /** The text of the UTF-8 bytes `[start, end)` of [text]. */
 internal fun rvSpanText(text: String, start: Int, end: Int): String = text.encodeToByteArray().decodeToString(start, end)
@@ -25,7 +25,7 @@ internal fun rvConfigFiles(config: HonkConfig): List<RvConfigFile> {
  */
 internal fun rvConfigState(config: HonkConfig, policies: HonkPolicyRead, dns: HonkDnsRules, nowEpochMs: Long): RvConfigState = RvConfigState(
     rev = config.revision,
-    appliedAtEpochMs = Instant.parse(config.main.loadedAt).toEpochMilli(),
+    appliedAtEpochMs = epochMs(config.main.loadedAt),
     files = rvConfigFiles(config),
     summary = RvConfigSummary(
         subscriptions = policies.subscriptions.size,
@@ -65,7 +65,7 @@ private val GROUP_FILTER_IGNORED = setOf(
 /** A revision of honk's configuration db: `import`, `activate` (a restore) or `write` (an edit), and its name. */
 internal fun rvRevision(revision: HonkRevision): RvRevision = RvRevision(
     rev = revision.revision,
-    appliedAtEpochMs = Instant.parse(revision.createdAt).toEpochMilli(),
+    appliedAtEpochMs = epochMs(revision.createdAt),
     origin = when (revision.origin) {
         "import" -> RvRevisionOrigin.Import
         "activate" -> RvRevisionOrigin.Restore

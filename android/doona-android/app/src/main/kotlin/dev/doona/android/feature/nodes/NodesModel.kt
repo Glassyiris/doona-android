@@ -16,7 +16,7 @@ import dev.doona.android.honk.HonkRules
 import dev.doona.android.honk.Node
 import dev.doona.android.honk.Provider
 import dev.doona.android.honk.ProviderKind
-import java.time.OffsetDateTime
+import dev.doona.android.honk.epochMs
 
 /**
  * What the D30 picker, 節點, a node's page and search show, mapped once per catalog revision: every node once in the
@@ -102,7 +102,7 @@ internal fun nodesState(
         // honk always lists its inline provider; its nodes are 組態內, not a subscription.
         subscriptions = providers.filter { it.kind != ProviderKind.Inline }.map { rvSubscription(it) },
         currentId = tcpId,
-        testedAt = nodes.zip(rows).associate { (node, row) -> node.id to if (row.history.isEmpty()) emptyList() else listOfNotNull((tested[node.id] ?: node.latestProbe)?.epochMs()) },
+        testedAt = nodes.zip(rows).associate { (node, row) -> node.id to if (row.history.isEmpty()) emptyList() else listOfNotNull((tested[node.id] ?: node.latestProbe)?.observedAt?.let(::epochMs)) },
         split = tcp?.memberId != udp?.memberId || tcpId != udpId,
         udpId = udpId,
         main = main?.let { rvPolicyGroup(it, groups, rows.associateBy(RvNode::id)) },
@@ -118,5 +118,3 @@ internal fun mainGroup(groups: List<Group>, rules: HonkRules): Group? = groups.f
 
 /** The node a selection ends on: honk's resolved leaf, else the member itself. */
 private fun GroupSelection.leaf(): String = resolvedLeafNodeId ?: memberId
-
-private fun HealthObservation.epochMs(): Long = OffsetDateTime.parse(observedAt).toInstant().toEpochMilli()
