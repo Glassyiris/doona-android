@@ -70,6 +70,7 @@ Component code uses only these through tokens (`RvSpace`, `RvSettingsSpace`, a c
 | Chart and body to actions | `chartGap`, `controlGap` | S5 |
 | Tile gap | `tileGap` | S4 |
 | Search to first content, tab block gap, actions to card | `searchGap`, `tabBlockGap`, `actionsToCard` | S4 |
+| A tab home's head (連線): chips under the search, then the caption as the list's header over its card (owner, 2026-12-01, variant B) | `searchGap`; chips to caption `sectionAbove`, caption to card `sectionBelow`; chips with no caption to card `tabBlockGap` | S4; S5, S3; S4 |
 | Tight gaps | `tight`, `captionGap`, `headerInset` | S1 |
 
 Exceptions (token, value, source), also listed in `tools/check-scale.sh`:

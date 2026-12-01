@@ -302,21 +302,23 @@ internal fun RvControlRow(control: @Composable () -> Unit) {
 /**
  * The head of a tab home (策略, 連線), which has no large title, as Revolut's tabs have none (revolut-ux3 §5): the
  * bar's room ([RvChrome.tabBarTop]), then [RvSpace.searchGap] from its search capsule to the first content. An optional
- * [caption] ([RvCaption] lines) and [control] row follow, and the first card after them, each [RvSpace.tabBlockGap] under
- * the one above.
+ * [control] row (the tab's chips) comes first, a control of the whole tab; then an optional [caption] ([RvCaption]
+ * lines, what the list holds) as the list's own header, [RvSpace.sectionAbove] under the chips and [RvSpace.sectionBelow]
+ * over the card it counts, as a section title sits (owner, 2026-12-01, variant B). Chips with no caption sit
+ * [RvSpace.tabBlockGap] over the card.
  */
 @Composable
 internal fun RvTabHeader(insets: WindowInsets, caption: (@Composable ColumnScope.() -> Unit)? = null, control: (@Composable () -> Unit)? = null) {
     RvBarSpacer(insets, RvChrome.tabBarTop)
     Spacer(Modifier.height(RvSpace.searchGap))
+    control?.let {
+        Box(Modifier.padding(horizontal = RvSpace.gutter).testTag(RvPart.CONTROL)) { it() }
+        Spacer(Modifier.height(if (caption != null) RvSpace.sectionAbove else RvSpace.tabBlockGap))
+    }
     caption?.let {
         Column(Modifier.padding(horizontal = RvSpace.gutter).testTag(RvPart.CAPTION), verticalArrangement = Arrangement.spacedBy(RvSpace.tight), content = it)
+        Spacer(Modifier.height(RvSpace.sectionBelow))
     }
-    control?.let {
-        if (caption != null) Spacer(Modifier.height(RvSpace.tabBlockGap))
-        Box(Modifier.padding(horizontal = RvSpace.gutter).testTag(RvPart.CONTROL)) { it() }
-    }
-    if (caption != null || control != null) Spacer(Modifier.height(RvSpace.tabBlockGap))
 }
 
 /**

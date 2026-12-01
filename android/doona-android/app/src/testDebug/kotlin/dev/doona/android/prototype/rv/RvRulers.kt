@@ -254,12 +254,13 @@ internal class RvMeasure(private val parts: Map<String, List<Rect>>, private val
         )
 
         /**
-         * On a tab home every block of its head sits one gap from the next, its control row too (rv-fix-4e); a control row
-         * between two cards keeps [GAPS]' control gap.
+         * On a tab home the chips sit one block gap over the card (rv-fix-4e), and a caption under them is the list's
+         * header, a section title's gaps above and below (owner, 2026-12-01, variant B); a control row between two cards
+         * keeps [GAPS]' control gap.
          */
         val TAB_GAPS: Map<Pair<String, String>, Dp> = mapOf(
-            (RvPart.CAPTION to RvPart.CONTROL) to RvSpace.tabBlockGap,
-            (RvPart.CAPTION to RvPart.CARD) to RvSpace.tabBlockGap,
+            (RvPart.CONTROL to RvPart.CAPTION) to RvSpace.sectionAbove,
+            (RvPart.CAPTION to RvPart.CARD) to RvSpace.sectionBelow,
             (RvPart.CONTROL to RvPart.CARD) to RvSpace.tabBlockGap,
         )
     }
