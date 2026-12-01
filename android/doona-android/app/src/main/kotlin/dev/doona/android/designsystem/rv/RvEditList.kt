@@ -122,7 +122,7 @@ internal class RvRowRemove(val onRemove: (() -> Unit)?)
 @Composable
 internal fun RvAddRow(label: String, onClick: (() -> Unit)?, subtitle: String? = null) {
     val modifier = Modifier.testTag(RvEditPart.ADD)
-    RvRow({ RvIconDisc(R.drawable.rv_sym_add) }, label, subtitle, if (onClick == null) modifier.semantics { disabled() } else modifier, onClick = onClick) {
+    RvRow({ RvIconDisc(R.drawable.rv_sym_add) }, label, subtitle, modifier, onClick = onClick, enabled = onClick != null) {
         if (onClick != null) RvChevron()
     }
 }

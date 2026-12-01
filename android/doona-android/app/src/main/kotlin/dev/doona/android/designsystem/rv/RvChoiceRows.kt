@@ -3,7 +3,6 @@ package dev.doona.android.designsystem.rv
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 
 // The rows whose whole width sets a control: the switch row and the radio row, both on RvRow.
 
@@ -26,8 +25,7 @@ internal fun RvSwitchRow(
     subtitleKeepWords: Boolean = true,
     onChange: ((Boolean) -> Unit)?,
 ) {
-    val fade = if (onChange != null) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }
-    RvRow(leading, title, subtitle, fade.rvRowToggle(checked, onChange), titleKeepWords = titleKeepWords, subtitleKeepWords = subtitleKeepWords, endFirstLine = true) { RvSwitch(checked) }
+    RvRow(leading, title, subtitle, Modifier.rvRowToggle(checked, onChange), enabled = onChange != null, titleKeepWords = titleKeepWords, subtitleKeepWords = subtitleKeepWords, endFirstLine = true) { RvSwitch(checked) }
 }
 
 /** A card row whose whole width picks it: [icon]'s disc, [title] over an optional [subtitle], the radio at the end. */
@@ -59,7 +57,5 @@ internal fun RvRadioRow(
     subtitleKeepWords: Boolean = true,
     onSelect: () -> Unit,
 ) {
-    val fade = if (enabled) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }
-    val pick = fade.rvRowSelect(selected, onSelect, enabled = enabled)
-    RvRow(leading, title, subtitle, pick, titleKeepWords = titleKeepWords, subtitleKeepWords = subtitleKeepWords, endFirstLine = true) { RvRadio(selected) }
+    RvRow(leading, title, subtitle, Modifier.rvRowSelect(selected, onSelect, enabled = enabled), enabled = enabled, titleKeepWords = titleKeepWords, subtitleKeepWords = subtitleKeepWords, endFirstLine = true) { RvRadio(selected) }
 }

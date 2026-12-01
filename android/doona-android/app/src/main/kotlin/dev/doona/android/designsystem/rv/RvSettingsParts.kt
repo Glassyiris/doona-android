@@ -99,6 +99,7 @@ internal fun RvSettingsRow(
     subtitleWhole: RvWhole? = null,
     remove: RvRowRemove? = null,
     removeLabel: String = title,
+    enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     RvRow(
@@ -106,6 +107,7 @@ internal fun RvSettingsRow(
         title = title,
         subtitle = subtitle,
         modifier = modifier,
+        enabled = enabled,
         titleLines = titleLines,
         titleKeepWords = titleKeepWords,
         subtitleKeepWords = subtitleKeepWords,

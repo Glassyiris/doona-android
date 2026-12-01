@@ -93,7 +93,8 @@ import kotlin.math.roundToInt
  * 40 dp as the disc) takes the end's place there: with a subtitle its top is on the title's top, as the disc's, so the
  * two 40 dp ends share one rule; without one it is centred on the first line. A title that is honk text is [titleCode],
  * highlighted as all honk text is ([RvCodeText]) in the code view's own line boxes. A subtitle that says an action
- * failed is [subtitleError].
+ * failed is [subtitleError]. A row that cannot be used now is not [enabled] ([rvDisabled]): faded, no press, and read
+ * disabled; its caller drops the chevron when nothing opens.
  */
 @Composable
 internal fun RvRow(
@@ -103,6 +104,7 @@ internal fun RvRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
     titleEnd: (@Composable () -> Unit)? = null,
     subtitleEnd: (@Composable () -> Unit)? = null,
     titleLines: Int = RV_ROW_TITLE_LINES,
@@ -124,7 +126,7 @@ internal fun RvRow(
     rvRequireWhole(subtitleWhole, subtitleLines)
     require(action == null || trailing == null) { "a row ends in an action or in a trailing part, not both" }
     // The card clips the layer of its first and last row to its corners.
-    val press = onClick?.let { Modifier.rvRowPress(Role.Button, it, onLongClick) } ?: Modifier
+    val press = onClick?.takeIf { enabled }?.let { Modifier.rvRowPress(Role.Button, it, onLongClick) } ?: Modifier
     val lineWise = titleEnd != null || subtitleEnd != null
     val end = trailing ?: action
     val beside = end != null && !lineWise
@@ -142,7 +144,9 @@ internal fun RvRow(
     val anchored = top || settings
     val linePx = firstLine?.let { with(LocalDensity.current) { it.roundToPx() } } ?: 0
     Row(
-        modifier
+        Modifier
+            .rvDisabled(!enabled)
+            .then(modifier)
             .fillMaxWidth()
             .testTag(RvPart.ROW)
             .then(press)
