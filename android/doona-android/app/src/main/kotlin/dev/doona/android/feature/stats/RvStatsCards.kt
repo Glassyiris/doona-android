@@ -50,6 +50,7 @@ import dev.doona.android.designsystem.rv.RvWorldMap
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.figure
 import dev.doona.android.designsystem.rv.rememberRvFormat
+import dev.doona.android.feature.config.rvConfigWhen
 import dev.doona.android.feature.model.RvSplit
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.model.rvMedian
@@ -277,10 +278,9 @@ internal fun RvSplitCard(split: RvSplit?, scope: List<String> = emptyList()) {
  */
 @Composable
 internal fun RvToolsCard(state: RvStatsState, onTestAll: (() -> Unit)?, onUpdateAll: (() -> Unit)?, onExport: () -> Unit) {
-    val format = rememberRvFormat()
     val nodes = pluralStringResource(R.plurals.rv_stats_node_count, state.nodes.size, state.nodes.size)
     val subscriptions = pluralStringResource(R.plurals.rv_stats_subscriptions, state.subscriptions.size, state.subscriptions.size)
-    val refreshed = state.subscriptions.mapNotNull { it.updatedAtEpochMs }.maxOrNull()?.let { stringResource(R.string.rv_updated, format.time(it)) }
+    val refreshed = state.subscriptions.mapNotNull { it.updatedAtEpochMs }.maxOrNull()?.let { stringResource(R.string.rv_updated, rvConfigWhen(it, state.nowEpochMs)) }
     RvCard {
         RvCardHeader(stringResource(R.string.rv_stats_tools))
         RvRow({ RvIconDisc(R.drawable.rv_sym_speed) }, stringResource(R.string.rv_stats_test_all), nodes, onClick = onTestAll) { ToolEnd(onTestAll == null) }
