@@ -49,6 +49,7 @@ import dev.doona.android.feature.model.RvRuleSource
 import dev.doona.android.feature.model.RvRuleState
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.model.text
+import dev.doona.android.feature.nodes.ui.rememberRvNodeTitles
 
 /**
  * 檢視生效設定 (rule-mode R3's `effectiveConfig`, read-only), from 全部規則 and from 設定 → 進階, in node detail's grammar:
@@ -157,13 +158,14 @@ private fun ModeCard(policy: RvPolicyState, main: RvPolicyGroup?) {
     }
 }
 
-/** Each group: its kind's glyph (how it picks), its name over its first members and their count, and the node it uses. */
+/** Each group: its kind's glyph (how it picks), its name over its first members (their rows' titles) and their count, and the node it uses. */
 @Composable
 private fun GroupsCard(policy: RvPolicyState, groups: List<RvPolicyGroup>) {
+    val titles = rememberRvNodeTitles()
     RvCard {
         groups.forEach {
             val group = policy.group(it)
-            val shown = group.members.take(MEMBERS_SHOWN).joinToString(stringResource(R.string.rv_effective_list_separator)) { node -> node.short }
+            val shown = group.members.take(MEMBERS_SHOWN).joinToString(stringResource(R.string.rv_effective_list_separator), transform = titles)
             val members = if (group.members.size > MEMBERS_SHOWN) stringResource(R.string.rv_effective_members_more, shown, group.members.size) else shown
             RvRow(
                 { RvIconDisc(group.kind.glyph) },
