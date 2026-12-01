@@ -20,14 +20,21 @@ import dev.doona.android.feature.model.RvSubscription
 @Composable
 internal fun RvSubscriptionRow(sub: RvSubscription, nowEpochMs: Long) {
     val format = rememberRvFormat()
-    val total = format.bytes(sub.totalBytes)
-    val used = if (sub.usedBytes == null && sub.totalBytes == null) RV_NO_VALUE else stringResource(R.string.rv_subs_used, format.usedOf(sub.usedBytes, total), total.unbroken())
     RvRow(
         { RvIconDisc(R.drawable.rv_sym_rss_feed) },
         sub.name,
-        stringResource(R.string.rv_subscription_usage, used, sub.expiresAtEpochMs?.let { format.expiry(it, nowEpochMs) } ?: RV_NO_VALUE),
+        rvSubscriptionUsage(sub, nowEpochMs),
         titleKeepWords = false,
     ) { RvText(format.bytes(sub.leftBytes).toString(), Rv.type.rowValue, align = TextAlign.End) }
+}
+
+/** A subscription row's second line: its use against its quota, then its end date as of [nowEpochMs]; a dash for each unknown. */
+@Composable
+internal fun rvSubscriptionUsage(sub: RvSubscription, nowEpochMs: Long): String {
+    val format = rememberRvFormat()
+    val total = format.bytes(sub.totalBytes)
+    val used = if (sub.usedBytes == null && sub.totalBytes == null) RV_NO_VALUE else stringResource(R.string.rv_subs_used, format.usedOf(sub.usedBytes, total), total.unbroken())
+    return stringResource(R.string.rv_subscription_usage, used, sub.expiresAtEpochMs?.let { format.expiry(it, nowEpochMs) } ?: RV_NO_VALUE)
 }
 
 /** The 組態內 card's head row, laid out as a subscription's: the link disc, 組態內, and how many nodes were added by hand. */

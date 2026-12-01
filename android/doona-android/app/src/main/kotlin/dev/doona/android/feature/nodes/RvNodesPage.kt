@@ -126,7 +126,7 @@ internal fun RvNodesPage(
     RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
         // The pull-down from 活動 picks the main node; groups with their own choice open from 活動's rule rows (item 24).
         val empty = !loading && state.nodes.isEmpty()
-        val chips: (@Composable () -> Unit)? = if (empty || (loading && banner != null)) {
+        val chips: (@Composable () -> Unit)? = if (rvNoChips(empty, loading, banner)) {
             null
         } else {
             {
@@ -307,7 +307,7 @@ private fun RegionCard(region: RvRegion, nodes: List<RvNode>, current: Set<Strin
     RvCard {
         RvCardHeader(stringResource(region.label))
         val shown = if (all) nodes else nodes.take(REGION_ROWS)
-        RvItems(shown, { it.id }) { node -> RegionRow(node, node.id in current, shown.indexOf(node), onOpen, score) }
+        RvItems(shown.withIndex().toList(), { it.value.id }) { (order, node) -> RegionRow(node, node.id in current, order, onOpen, score) }
         RvSeeAll(pluralStringResource(R.plurals.rv_nodes_see_all, nodes.size, nodes.size), shown = !all && nodes.size > REGION_ROWS) { all = true }
     }
 }

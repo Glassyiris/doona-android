@@ -20,6 +20,8 @@
     <string name="rv_stats_quota">Subscription quota</string>
     <string name="rv_stats_quota_total">%1$s total / %2$s</string>
     <string name="rv_stats_quota_left">%1$s left</string>
+    <string name="rv_stats_quota_used">%1$s, %2$s/%3$s</string>
+    <string name="rv_stats_current_chip">In use / %1$s / %2$s</string>
     <string name="rv_stats_no_quota">No subscription reports its quota</string>
     <string name="rv_stats_nodes">Node locations</string>
     <string name="rv_stats_latency">Latency spread</string>

@@ -67,6 +67,7 @@ import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvRouteMode
+import dev.doona.android.feature.nodes.ui.rvLatencyFigure
 import dev.doona.android.feature.nodes.ui.rvNodeTitle
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collectLatest
@@ -172,9 +173,8 @@ private fun MainNodeFigure(state: RvActivityState, mode: RvRouteMode?, nodes: Li
             RvText(stringResource(R.string.rv_main_node) + SEPARATOR + (listed?.let { stringResource(it.place.label) } ?: RV_NO_VALUE), Rv.type.caption)
             Spacer(Modifier.height(RvSpace.tight))
             RvValueFade(node?.latencyMs?.takeUnless { node.failed }, Alignment.Center) { latency ->
-                val figure = latency?.let { stringResource(R.string.latency_ms, it) }
-                val whole = latency?.toString()?.takeIf { figure.orEmpty().startsWith(it) } ?: figure ?: RV_NO_VALUE
-                RvHero(whole, figure?.removePrefix(whole).orEmpty())
+                val figure = rvLatencyFigure(latency)
+                RvHero(figure.whole, figure.unit)
             }
             Spacer(Modifier.height(RvSpace.subGap))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RvSpace.tight)) {

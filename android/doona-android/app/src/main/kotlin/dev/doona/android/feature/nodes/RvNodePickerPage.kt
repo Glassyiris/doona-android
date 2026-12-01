@@ -86,7 +86,7 @@ internal fun RvNodePickerPage(
     RvScrollPage(title, insets, onBack = onBack, actions = { glass -> RvGlassButton(glass, R.drawable.rv_sym_speed, test, onTest) }) { titleBlock ->
         // Before the catalog is read the controls stand (their labels are known) over the list's skeleton.
         val empty = !loading && nodes.isEmpty()
-        val controls: (@Composable () -> Unit)? = if (empty || (loading && banner != null)) {
+        val controls: (@Composable () -> Unit)? = if (rvNoChips(empty, loading, banner)) {
             null
         } else {
             {
@@ -103,20 +103,29 @@ internal fun RvNodePickerPage(
                 if (empty) {
                     RvGutter { RvNoSubscription(onAdd, onAddNode) }
                 } else if (!loading) {
-                    if (apply != null) {
-                        RvGutter { RvApplyCard(apply, onApply) }
-                        Spacer(Modifier.height(RvSpace.cardGap))
-                    }
-                    if (memberGroups != null) {
-                        RvGutter { memberGroups() }
-                        Spacer(Modifier.height(RvSpace.cardGap))
-                    }
+                    RvMainChoices(apply, onApply, memberGroups)
                     RvNodeGroups(groups, currentId, sort, nowEpochMs, alsoCurrent, score, onPick)
                 }
             }
         }
     }
 }
+
+/** Over a main node list: the 套用到 card while TCP and UDP differ ([apply]), then the main group's member groups, each with its gap. */
+@Composable
+internal fun RvMainChoices(apply: RvApplyTo?, onApply: (RvApplyTo) -> Unit, memberGroups: (@Composable () -> Unit)?) {
+    if (apply != null) {
+        RvGutter { RvApplyCard(apply, onApply) }
+        Spacer(Modifier.height(RvSpace.cardGap))
+    }
+    if (memberGroups != null) {
+        RvGutter { memberGroups() }
+        Spacer(Modifier.height(RvSpace.cardGap))
+    }
+}
+
+/** Whether a node page hides its chips: with no node, or over a first read that failed, there is nothing to pick or order. */
+internal fun rvNoChips(empty: Boolean, loading: Boolean, banner: RvNotice?): Boolean = empty || (loading && banner != null)
 
 /** The node lists' empty state: no subscription yet, and 新增訂閱 ([onAdd]). One for the main node's page and the pickers. */
 @Composable

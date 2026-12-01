@@ -19,6 +19,8 @@
     <string name="rv_stats_quota">订阅额度</string>
     <string name="rv_stats_quota_total">共 %1$s / %2$s</string>
     <string name="rv_stats_quota_left">剩余 %1$s</string>
+    <string name="rv_stats_quota_used">%1$s，%2$s/%3$s</string>
+    <string name="rv_stats_current_chip">使用中 / %1$s / %2$s</string>
     <string name="rv_stats_no_quota">没有订阅提供流量额度</string>
     <string name="rv_stats_nodes">节点分布</string>
     <string name="rv_stats_latency">延迟分布</string>

@@ -234,7 +234,8 @@ private fun Summary(connections: List<RvConnection>, truncatedTotal: Long?) {
     }
     val down = format.bytes(total(RvConnection::downBytes)).toString()
     val up = format.bytes(total(RvConnection::upBytes)).toString()
-    RvCaption(pluralStringResource(R.plurals.rv_conn_summary, connections.size, truncatedTotal ?: connections.size.toLong(), down, up))
+    val count = truncatedTotal ?: connections.size.toLong()
+    RvCaption(pluralStringResource(R.plurals.rv_conn_summary, count.toInt(), count, down, up))
 }
 
 /** The app and order chips, the header's control row: one at each end of the gutter. With no app known, the app chip has no menu. */

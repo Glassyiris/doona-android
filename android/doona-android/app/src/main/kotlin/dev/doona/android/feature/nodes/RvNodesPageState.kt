@@ -33,9 +33,6 @@ internal class RvNodesPageState(
     /** The eight fastest nodes by their last test, or the eight steadiest over all tests. */
     fun top(steadiest: Boolean): List<RvNode> = if (steadiest) nodes.steadiest(TOP) else nodes.fastest(TOP)
 
-    /** The nodes by part of the world, fastest first in each ([byRegion] by latency, which reads no title). */
-    fun byRegion(): List<Pair<RvRegion, List<RvNode>>> = byRegion(RvNodeSort.Latency) { it.name }
-
     /**
      * The nodes by part of the world, the part with the fastest node first; in each, the 排序 chip's [order] (fastest
      * first by default), 依名稱 by the rows' [title]s.

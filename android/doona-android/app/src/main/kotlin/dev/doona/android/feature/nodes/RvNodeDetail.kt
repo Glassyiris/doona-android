@@ -30,7 +30,6 @@ import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCardHeader
-import dev.doona.android.designsystem.rv.RvFigure
 import dev.doona.android.designsystem.rv.RvFigureText
 import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvFootnote
@@ -65,6 +64,7 @@ import dev.doona.android.designsystem.rv.rvMoves
 import dev.doona.android.designsystem.rv.rvSharedFlag
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.nodes.ui.NODE_SEPARATOR
+import dev.doona.android.feature.nodes.ui.rvLatencyFigure
 import dev.doona.android.feature.nodes.ui.rvNodeLine
 
 /**
@@ -188,7 +188,7 @@ private fun DetailSkeleton(insets: WindowInsets) {
  */
 @Composable
 private fun Header(node: RvNode, current: Boolean, titleBlock: Modifier, insets: WindowInsets, scoreMark: String?) {
-    val high = latencyColor(node.latencyMs).let { it == Rv.colors.fair || it == Rv.colors.slow }
+    val high = latencyTone(node.latencyMs).let { it == Tone.Warn || it == Tone.Err }
     val chips = NodeChips(current, scoreMark, high)
     RvPageHeader(
         node.name,
@@ -243,7 +243,7 @@ private fun HistoryCard(node: RvNode, times: List<String>, picked: Int, onPick: 
     RvCard {
         RvCardHeader(stringResource(R.string.rv_nodes_history))
         Column(Modifier.padding(horizontal = RvSpace.rowPadding)) {
-            Figure(latencyText(node.history.getOrNull(picked)))
+            RvFigureText(rvLatencyFigure(node.history.getOrNull(picked)), Rv.type.cardValue, Rv.type.cardUnit)
             // honk-gap:node-history
             val median = stringResource(R.string.rv_nodes_median, latencyText(node.medianMs))
             RvText(rvNodeLine(times.getOrNull(picked), median), Rv.type.tileCaption, color = Rv.colors.textSecondary)
@@ -254,12 +254,6 @@ private fun HistoryCard(node: RvNode, times: List<String>, picked: Int, onPick: 
     }
 }
 
-/** A latency as a card's figure: the number large, the unit after it small, on one baseline, shrunk to fit, never cut. */
-@Composable
-private fun Figure(text: String) {
-    val cut = text.indexOf(' ').takeIf { it > 0 } ?: text.length
-    RvFigureText(RvFigure(text.substring(0, cut), text.substring(cut)), Rv.type.cardValue, Rv.type.cardUnit)
-}
 
 /**
  * Key stats: the node's protocol, endpoint and transport, a chain's hops from entry to exit, the subscription it came from
