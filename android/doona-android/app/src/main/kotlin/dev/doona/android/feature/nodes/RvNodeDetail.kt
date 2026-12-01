@@ -248,7 +248,7 @@ private fun HistoryCard(node: RvNode, times: List<String>, picked: Int, onPick: 
             val median = stringResource(R.string.rv_nodes_median, latencyText(node.medianMs))
             RvText(rvNodeLine(times.getOrNull(picked), median), Rv.type.tileCaption, color = Rv.colors.textSecondary)
             Spacer(Modifier.height(RvSpace.barGap))
-            RvLatencyDots(node.history, node.medianMs, times, picked, onPick)
+            RvLatencyDots(node.history, node.medianMs, times, picked, onPick, rvNodeLine(latencyText(node.history.getOrNull(picked)), times.getOrNull(picked)))
         }
         Spacer(Modifier.height(RvSpace.rowPadding))
     }

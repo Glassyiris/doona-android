@@ -53,7 +53,7 @@ class ConnectionsViewModel internal constructor(
 
     internal val ui: StateFlow<RvConnectionsUi> = state.asStateFlow()
 
-    internal fun watch(session: Long?, id: String? = null) = viewModelScope.launch {
+    internal fun watch(session: Long?) = viewModelScope.launch {
         if (state.value.session != session) {
             closeNotices.clear()
             state.value = RvConnectionsUi(session = session)
@@ -73,7 +73,7 @@ class ConnectionsViewModel internal constructor(
             }.onSuccess { next ->
                 if (state.value.session != session) return@launch
                 if (next.truncatedTotal == null) closeNotices.keys.removeAll { closed -> next.connections.none { it.id == closed } }
-                if (id == null || next.truncatedTotal == null || next.connections.any { it.id == id } || !state.value.loaded) state.value = next
+                state.value = next
             }.onFailure { if (state.value.session == session) state.value = state.value.copy(error = it.errorCode()) }
             withTimeoutOrNull(MS_PER_SECOND) { refresh.receive() }
         }

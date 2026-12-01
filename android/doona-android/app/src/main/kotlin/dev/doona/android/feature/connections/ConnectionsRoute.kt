@@ -46,14 +46,15 @@ internal fun ConnectionsRoute(model: ConnectionsViewModel, session: Long?, onOpe
 @Composable
 internal fun ConnectionRoute(model: ConnectionsViewModel, id: String, session: Long?, onBack: () -> Unit, onNewRule: (String) -> Unit) {
     LifecycleResumeEffect(model, session, id) {
-        val job = model.watch(session, id)
+        val job = model.watch(session)
         onPauseOrDispose { job.cancel() }
     }
     val ui by model.ui.collectAsStateWithLifecycle()
     val snapshot = ui.takeIf { it.session == session }
     val notice = snapshot?.let { model.closeNotices[id] }
     val connection = snapshot?.connections?.firstOrNull { it.id == id }
-    if (session == null || notice == CloseResult.Closed || (connection == null && snapshot?.loaded == true && snapshot.truncatedTotal == null)) {
+    // A connection past the first 1,000 of a cut list cannot be followed either: the page leaves rather than wait on it.
+    if (session == null || notice == CloseResult.Closed || (connection == null && snapshot?.loaded == true)) {
         LaunchedEffect(session, id) { onBack() }
         return
     }
