@@ -81,19 +81,19 @@ class RvDiagSampleShotTest {
     fun flowFs200() = compose.rvShot("diag-flow", dark = false, fontScale = RV_FS200, before = { assertWhole() }) { RvFlowDetailSample() }
 
     @Test
-    @Config(qualifiers = "+h1701dp")
+    @Config(qualifiers = "+h1749dp")
     fun flowsMapLight() = compose.rvShot("diag-flows-map", dark = false, before = { assertWhole() }) { RvFlowMapSample() }
 
     @Test
-    @Config(qualifiers = "+h1701dp")
+    @Config(qualifiers = "+h1749dp")
     fun flowsMapDark() = compose.rvShot("diag-flows-map", dark = true, before = { assertWhole() }) { RvFlowMapSample() }
 
     @Test
-    @Config(qualifiers = "en-w412dp-h1745dp-notnight-xhdpi")
+    @Config(qualifiers = "en-w412dp-h1793dp-notnight-xhdpi")
     fun flowsMapEn() = compose.rvShot("diag-flows-map", dark = false, english = true, before = { assertWhole() }) { RvFlowMapSample() }
 
     @Test
-    @Config(qualifiers = "+h2521dp")
+    @Config(qualifiers = "+h2544dp")
     fun flowsMapFs200() = compose.rvShot("diag-flows-map", dark = false, fontScale = RV_FS200, before = { assertWhole() }) { RvFlowMapSample() }
 
     @Test

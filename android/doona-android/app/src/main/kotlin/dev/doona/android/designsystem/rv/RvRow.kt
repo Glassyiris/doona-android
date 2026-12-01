@@ -193,9 +193,12 @@ private val LocalRvCardRows = staticCompositionLocalOf<RvCardRows?> { null }
 @Composable
 internal fun RvCardRowsScope(content: @Composable () -> Unit) = CompositionLocalProvider(LocalRvCardRows provides remember { RvCardRows() }, content = content)
 
-/** Registers a row that is [tall] with its card, and gives it the card's height: the two-line one while any row has it. */
+/**
+ * Registers a row that is [tall] with its card, and gives it the card's height: the two-line one while any row has it.
+ * A skeleton row ([RvSkeletonRow]) takes it too, so it stands as tall as the row it waits for.
+ */
 @Composable
-private fun rvCardRow(tall: Boolean): Modifier {
+internal fun rvCardRow(tall: Boolean): Modifier {
     val card = LocalRvCardRows.current ?: return Modifier
     val key = remember { Any() }
     DisposableEffect(card, tall) {

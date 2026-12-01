@@ -60,7 +60,7 @@ class RvConfigFilesEditShotTest {
     fun editFs200() = compose.rvShot("config-files-edit", false, before = { assertWhole() }, fontScale = RV_FS200) { Page() }
 
     @Test
-    @Config(qualifiers = "en-w412dp-h1875dp-notnight-xhdpi")
+    @Config(qualifiers = "en-w412dp-h1903dp-notnight-xhdpi")
     fun editEnLight() = compose.rvShot("config-files-edit", false, before = { assertWhole() }, english = true) { Page() }
 
     @Test fun confirmLight() = confirm(false)
@@ -153,9 +153,9 @@ class RvConfigFilesEditShotTest {
         )
 
         /** Windows as tall as each whole page. */
-        const val WHOLE_EDIT = "+h1874dp"
+        const val WHOLE_EDIT = "+h1902dp"
         const val WHOLE_EDIT_FS200 = "+h2403dp"
-        const val WHOLE_FAILED = "+h2031dp"
-        const val WHOLE_EMPTY = "+h1464dp"
+        const val WHOLE_FAILED = "+h2059dp"
+        const val WHOLE_EMPTY = "+h1492dp"
     }
 }

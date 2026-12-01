@@ -197,7 +197,7 @@ class ActivityRvShotTest {
         const val PERCENT = 100
 
         /** Screens as tall as the whole 活動 page, as the prototype's `activity-full` captures use. */
-        const val FULL_PAGE = "+h1976dp"
+        const val FULL_PAGE = "+h2000dp"
         const val FULL_PAGE_FS200 = "+h3118dp"
 
         /** [RV_EN] as tall as the English page, whose longer words wrap to more lines than the Chinese ones. */

@@ -271,7 +271,7 @@ class RvReportShotTest {
         const val READY = "+h1177dp"
         const val READY_FS115 = "+h1213dp"
         const val READY_FS200 = "+h1820dp"
-        const val BUILDING = "+h1259dp"
+        const val BUILDING = "+h1282dp"
         const val BUILDING_FS115 = "+h1295dp"
         const val BUILDING_FS200 = "+h1959dp"
         const val FAILED = "+h1335dp"
