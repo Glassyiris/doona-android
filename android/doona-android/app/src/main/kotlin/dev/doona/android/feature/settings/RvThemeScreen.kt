@@ -57,12 +57,13 @@ import kotlinx.coroutines.flow.stateIn
  * its label and radio; and 強調色, the wallpaper switch and five colour discs. The first disc is the scheme's own primary;
  * the page itself wears the chosen accent, so its radio, switch and preview agree with the ringed disc (S8-10, S07).
  * [schemes] are the light and dark schemes the page and the preview wear; the discs are dimmed and inert while the
- * wallpaper's colour is followed, since the accent then comes from it. [previewPage] is the page 預覽 draws.
+ * wallpaper's colour is followed, since the accent then comes from it. [previewPage] is the page 預覽 draws. [onChange]
+ * takes the change a tap makes, not the page's whole choice, so a second tap before the first shows keeps the first.
  */
 @Composable
 internal fun RvThemeScreen(
     appearance: RvAppearance,
-    onChange: (RvAppearance) -> Unit,
+    onChange: ((RvAppearance) -> RvAppearance) -> Unit,
     schemes: RvSchemes,
     previewPage: RvThemePreviewPage,
     onBack: () -> Unit,
@@ -90,14 +91,14 @@ internal fun RvThemeScreen(
 
 /** The three modes side by side: each a picture of the page in that mode, its name and its radio; the whole column picks it. */
 @Composable
-private fun ModeCard(appearance: RvAppearance, schemes: RvSchemes, onChange: (RvAppearance) -> Unit) {
+private fun ModeCard(appearance: RvAppearance, schemes: RvSchemes, onChange: ((RvAppearance) -> RvAppearance) -> Unit) {
     val lightColors = remember(schemes) { schemes.colors(dark = false) }
     val darkColors = remember(schemes) { schemes.colors(dark = true) }
     RvSettingsCard {
         Row(Modifier.fillMaxWidth().padding(horizontal = RvSpace.tight)) {
             RvThemeMode.entries.forEach { mode ->
                 val selected = appearance.mode == mode
-                RvPictureChoice(stringResource(mode.label), selected, { onChange(appearance.copy(mode = mode)) }, Modifier.weight(1f)) {
+                RvPictureChoice(stringResource(mode.label), selected, { onChange { it.copy(mode = mode) } }, Modifier.weight(1f)) {
                     ModeThumb(mode, lightColors, darkColors)
                 }
             }
@@ -116,9 +117,9 @@ private fun ModeThumb(mode: RvThemeMode, light: RvColors, dark: RvColors) {
 }
 
 @Composable
-private fun AccentCard(appearance: RvAppearance, own: Color, onChange: (RvAppearance) -> Unit) {
+private fun AccentCard(appearance: RvAppearance, own: Color, onChange: ((RvAppearance) -> RvAppearance) -> Unit) {
     RvSettingsCard {
-        RvSwitchRow(R.drawable.rv_sym_image, stringResource(R.string.rv_settings_follow_wallpaper), appearance.followWallpaper, onChange = { onChange(appearance.copy(followWallpaper = it)) })
+        RvSwitchRow(R.drawable.rv_sym_image, stringResource(R.string.rv_settings_follow_wallpaper), appearance.followWallpaper, onChange = { on -> onChange { it.copy(followWallpaper = on) } })
         val enabled = !appearance.followWallpaper
         Row(
             Modifier
@@ -129,7 +130,7 @@ private fun AccentCard(appearance: RvAppearance, own: Color, onChange: (RvAppear
         ) {
             val colours = listOf(R.string.rv_settings_accent_current to own) + RV_ACCENTS.map { it.name to it.primary(Rv.colors.dark) }
             colours.forEachIndexed { i, (name, colour) ->
-                RvColorChoice(colour, stringResource(name), i == appearance.shownAccent, enabled, { onChange(appearance.copy(accent = i)) })
+                RvColorChoice(colour, stringResource(name), i == appearance.shownAccent, enabled, { onChange { it.copy(accent = i) } })
             }
         }
     }
@@ -147,7 +148,7 @@ internal fun ThemeRoute(store: SettingsStore, schemes: RvSchemes, previewPage: R
     val failed = viewModel.failed.collectAsStateWithLifecycle().value
     RvRejectHaptic(failed)
     val banner = failed?.let { changeBanner(stringResource(R.string.rv_save_failed), ErrorCode.WriteFailed) { viewModel.set(it) } }
-    RvThemeScreen(appearance, { viewModel.set(appearance, it) }, schemes, previewPage, onBack, banner)
+    RvThemeScreen(appearance, viewModel::change, schemes, previewPage, onBack, banner)
 }
 
 /** 主題's choices as the store has them, null until it answers; the store writes a choice in its own scope, so leaving the page at once still keeps it. */
@@ -158,19 +159,9 @@ internal class ThemeViewModel(private val store: SettingsStore) : ViewModel() {
     /** The last choice sent; the store re-emits it a moment later, and the page draws it only then. */
     private var sent: RvAppearance? = null
 
-    /**
-     * The field the user changed on the page [drawn] goes onto the last choice sent, so a second tap the page sends before
-     * it shows the first does not write the first back (as 設定's onChange). After a failed write the page's [drawn] counts.
-     */
-    fun set(drawn: RvAppearance, changed: RvAppearance) {
-        val last = sent.takeIf { failed.value == null } ?: drawn
-        set(
-            RvAppearance(
-                if (changed.mode != drawn.mode) changed.mode else last.mode,
-                if (changed.followWallpaper != drawn.followWallpaper) changed.followWallpaper else last.followWallpaper,
-                if (changed.accent != drawn.accent) changed.accent else last.accent,
-            ),
-        )
+    /** Applies a tap's [change] to the last choice sent, or, after a failed write, to the store's. */
+    fun change(change: (RvAppearance) -> RvAppearance) {
+        set(change(sent.takeIf { failed.value == null } ?: appearance.value ?: return))
     }
 
     fun set(appearance: RvAppearance) {
