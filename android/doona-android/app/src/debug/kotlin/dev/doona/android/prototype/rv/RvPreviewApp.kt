@@ -223,7 +223,7 @@ private fun RvSamplePage(
     selectLevel: (RvLogLevel) -> Unit,
 ) {
     when (route.substringBefore(':')) {
-        TRAFFIC -> RvTrafficSample(run.activity(), RvData.session, onBack = pages.pop)
+        TRAFFIC -> RvTrafficSample(run.activity(), RvData.session, onBack = pages.pop, upload = route.endsWith(":up"))
 
         STATS -> RvStatsSampleRoute(run, onBack = pages.pop, onExport = { pages.push(REPORT) })
 
@@ -345,7 +345,7 @@ private fun ActivityPage(route: String, run: RvSampleRun, options: RvMotionOptio
     val toPolicy = { pages.tab(RV_NAV_POLICY) }
     val add = { pages.push(RvSubsRoutes.ADD) }
     val routes = RvActivityRoutes(
-        traffic = { pages.push(TRAFFIC) },
+        traffic = { upload -> pages.push(if (upload) "$TRAFFIC:up" else TRAFFIC) },
         stats = { pages.push(STATS) },
         search = { pages.push(SEARCH) },
         nodes = { pages.push(NODES) },

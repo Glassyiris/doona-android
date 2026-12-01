@@ -55,10 +55,9 @@ import dev.doona.android.prototype.rv.data.RV_NOW
 import dev.doona.android.prototype.rv.policy.RvConnection
 import dev.doona.android.prototype.rv.policy.RvPolicyData
 
-/** Where the 連線 tab leads: a connection's page, the two filters, the search ([query] null ends it), and the other tabs. */
+/** Where the 連線 tab leads: a connection's page, the search ([query] null ends it), and the other tabs. */
 internal class RvConnectionsRoutes(
     val open: (Int) -> Unit = {},
-    val filter: () -> Unit = {},
     val query: (String?) -> Unit = {},
     val tab: (Int) -> Unit = {},
 )
