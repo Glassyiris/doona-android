@@ -210,7 +210,7 @@ class RvDiagSampleShotTest {
     fun dnsStatisticsUseTheLoadedRecords() {
         compose.rvContent(dark = false) { RvDnsStatsSample() }
         compose.onNodeWithText("已載入 8 筆，共 8 筆 / 未命中快取 6 筆 / 上游查詢 6 筆", useUnmergedTree = true).assertExists()
-        compose.onNode(hasText("P95") and hasText("5,000 ms")).assertExists()
+        compose.onNode(hasText("P95") and hasText("5,000 毫秒")).assertExists()
     }
 
     @Test
@@ -241,9 +241,9 @@ class RvDiagSampleShotTest {
         compose.rvContent(dark = false) { RvFlowDetailSample(flow) }
         compose.onNodeWithText("已觀測", useUnmergedTree = true).assertExists()
         compose.onNode(hasText("節點") and hasText("—")).assertExists()
-        compose.onNodeWithText("00:00:00 / 48,306 μs", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("00:00:00 / 48,306 微秒", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("00:00:00 / —", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("— / 0 μs", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("— / 0 微秒", useUnmergedTree = true).assertExists()
     }
 
     @Test

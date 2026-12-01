@@ -48,5 +48,5 @@ feature/diagnostics/RvDiagParts.kt	RvText(text, Rv.type.rowSub, color = Rv.color
 feature/diagnostics/RvDnsScreens.kt	RvCaption(record.type + SEPARATOR + clock)	a DNS record page header's caption
 feature/diagnostics/RvDnsStatsScreen.kt	RvText( stringResource(R.string.rv_diag_caches_positive_answers_negative_answers), Rv.type.rowSub, Modifier.padding(top 	DNS 統計's cache coverage inside the cache card, between its bar and 檢視快取
 feature/diagnostics/RvDnsStatsScreen.kt	RvText(stringResource(R.string.rv_diag_from_the_cache), Rv.type.rowSub, color = Rv.colors.textSecondary)	回應結果's figure caption under the share, inside the card, as 分流比例's 經由代理
-feature/diagnostics/RvFlowsScreens.kt	RvCaption(flow.app + SEPARATOR + if (flow.udp) RV_UDP else RV_TCP)	a flow page header's caption
+feature/diagnostics/RvFlowsScreens.kt	RvCaption(flow.app + SEPARATOR + stringResource(if (flow.udp) R.string.ui_udp else R.string.ui_tcp))	a flow page header's caption
 feature/diagnostics/RvFlowsScreens.kt	RvCaption(pluralStringResource(R.plurals.rv_diag_n_flows, total, total))	流量路徑's page header caption

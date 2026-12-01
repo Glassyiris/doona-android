@@ -41,6 +41,7 @@ import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.feature.model.text
+import dev.doona.android.feature.nodes.rememberRowsComposed
 
 /**
  * 流量記錄 (doona web's 分流 › 記錄): what honk recorded of the flows it routed, newest first. The caption counts the
@@ -76,7 +77,9 @@ internal fun RvFlowsScreen(
                     onClick = onMap,
                 )
             }
-            RvCard { flows.forEach { FlowLine(it) { onFlow(it) } } }
+            // The rows that fill the window in the page's first frame, the rest one a frame after, as the node picker's.
+            val composed = rememberRowsComposed(flows.size)
+            RvCard { flows.take(composed()).forEach { FlowLine(it) { onFlow(it) } } }
         }
         RvDiagSection(stringResource(R.string.rv_diag_observation_coverage))
         RvGutter {
@@ -95,10 +98,10 @@ private fun FlowLine(flow: RvFlow, onClick: () -> Unit) {
     RvRow(
         { RvAppDisc(flow.packageName) },
         (flow.target ?: flow.id) + flow.port?.let { PORT + it }.orEmpty(),
-        recomputed + (flow.rule ?: "—") + (flow.out?.let { ARROW + outText(it) } ?: ""),
+        recomputed + (flow.rule ?: RV_NO_VALUE) + (flow.out?.let { ARROW + outText(it) } ?: ""),
         onClick = onClick,
         titleEnd = { RvEndValue(stringResource(flow.state.label), flow.state.trouble) },
-        subtitleEnd = { RvEndSub((if (flow.udp) RV_UDP else RV_TCP) + SEPARATOR + clock) },
+        subtitleEnd = { RvEndSub(stringResource(if (flow.udp) R.string.ui_udp else R.string.ui_tcp) + SEPARATOR + clock) },
         titleLines = 1,
         titleOverflow = TextOverflow.MiddleEllipsis,
         subtitleKeepWords = false,
@@ -127,7 +130,7 @@ internal fun RvFlowDetailScreen(flow: RvFlow, onBack: () -> Unit, onConnection: 
             titleBlock,
             insets,
             mark = { RvAppDisc(flow.packageName, size = RvSize.headerDisc) },
-            caption = { RvCaption(flow.app + SEPARATOR + if (flow.udp) RV_UDP else RV_TCP) },
+            caption = { RvCaption(flow.app + SEPARATOR + stringResource(if (flow.udp) R.string.ui_udp else R.string.ui_tcp)) },
             control = {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(RvSpace.tight * 2), verticalArrangement = Arrangement.spacedBy(RvSpace.tight * 2)) {
                     if (flow.complete) {
@@ -141,10 +144,10 @@ internal fun RvFlowDetailScreen(flow: RvFlow, onBack: () -> Unit, onConnection: 
         )
         RvGutter {
             RvCard {
-                RvStatRow(stringResource(R.string.rv_service_outbound), flow.out?.group?.text() ?: "—")
-                if (flow.out == null || flow.out.node != null) RvStatRow(stringResource(R.string.rv_subs_add_node), flow.out?.node ?: "—", valueKeepWords = false)
+                RvStatRow(stringResource(R.string.rv_service_outbound), flow.out?.group?.text() ?: RV_NO_VALUE)
+                if (flow.out == null || flow.out.node != null) RvStatRow(stringResource(R.string.rv_subs_add_node), flow.out?.node ?: RV_NO_VALUE, valueKeepWords = false)
                 RvStatRow(stringResource(R.string.rv_diag_state), stringResource(flow.state.label))
-                RvStatRow(stringResource(R.string.mode_rule), flow.rule ?: "—", valueKeepWords = false)
+                RvStatRow(stringResource(R.string.mode_rule), flow.rule ?: RV_NO_VALUE, valueKeepWords = false)
                 if (flow.recomputed) RvStatRow(stringResource(R.string.rv_diag_rule_source), stringResource(R.string.rv_diag_re_evaluated))
                 if (flow.missing.isNotEmpty()) RvStatRow(stringResource(R.string.rv_diag_why_incomplete), flow.missing.map { it.text() }.joinToString(SEPARATOR))
                 RvStatRow(stringResource(R.string.rv_diag_started), flow.startedAtEpochMs?.let(format::clock) ?: RV_NO_VALUE)
@@ -162,8 +165,8 @@ internal fun RvFlowDetailScreen(flow: RvFlow, onBack: () -> Unit, onConnection: 
             RvGutter {
                 flow.steps.forEach { step ->
                     RvCard {
-                        val clock = step.atEpochMs?.let(format::clock) ?: "—"
-                        val elapsed = step.elapsedUs?.let { rvCount(it) + MICROSECONDS } ?: "—"
+                        val clock = step.atEpochMs?.let(format::clock) ?: RV_NO_VALUE
+                        val elapsed = step.elapsedUs?.let { stringResource(R.string.rv_diag_microseconds, rvCount(it)) } ?: RV_NO_VALUE
                         RvCardHeader(step.stage.text(), tag = clock + SEPARATOR + elapsed)
                         step.facts.forEach { RvStatRow(it.label.text(), it.value.text(), valueKeepWords = false) }
                     }
@@ -176,8 +179,8 @@ internal fun RvFlowDetailScreen(flow: RvFlow, onBack: () -> Unit, onConnection: 
 /**
  * 流量路徑 (doona web's 分流 › 總覽, the topology): the flows honk keeps, grouped by the rule that decided them (or by
  * the device that sent them), the outbound each rule sends to, and the node each group picked, each with its count of
- * flows. A rule's line names its outbound, an outbound's its policy and its node, a node's the groups that reach it and
- * its latency; 直連 and 拒絕 end the path.
+ * flows. A rule's line names its outbound, an outbound's its node, a node's the outbounds that reach it; 直連 and 拒絕
+ * end the path.
  */
 @Composable
 internal fun RvFlowMapScreen(map: RvFlowMap, total: Int, byDevice: Boolean, onByDevice: (Boolean) -> Unit, onBack: () -> Unit) {
@@ -218,4 +221,3 @@ private fun Tile(tile: RvMapTile, leading: @Composable () -> Unit) {
 private const val PORT = ":"
 private const val ARROW = " → "
 private const val NODE = " › "
-private const val MICROSECONDS = " μs"

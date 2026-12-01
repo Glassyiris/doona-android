@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
+import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvCaption
@@ -78,8 +81,9 @@ internal fun RvEndSub(text: String) {
 /** A count with the thousands grouped, as both of the samples' languages write it. */
 internal fun rvCount(n: Long): String = String.format(java.util.Locale.ROOT, "%,d", n)
 
-internal const val RV_TCP = "TCP"
-internal const val RV_UDP = "UDP"
+/** A time in milliseconds, its thousands grouped; 「—」 without one. */
+@Composable
+internal fun rvMs(n: Int?): String = n?.let { stringResource(R.string.rv_diag_ms, rvCount(it.toLong())) } ?: RV_NO_VALUE
 
 /** The bar's search capsule of a diagnostic page, faded: doona does not search honk's records yet. */
 @Composable

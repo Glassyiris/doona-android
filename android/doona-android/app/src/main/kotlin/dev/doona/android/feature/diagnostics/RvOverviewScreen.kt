@@ -96,7 +96,7 @@ private fun StatusCards(o: RvOverview) {
     RvCard {
         RvCardHeader(stringResource(R.string.rv_diag_engine), tag = o.profile?.text())
         RvStatRow(stringResource(R.string.rv_diag_engine), o.engine ?: RV_NO_VALUE)
-        RvStatRow("API", o.api?.let { stringResource(R.string.rv_diag_api_value, it.name, it.major, it.status) } ?: RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_diag_api), o.api?.let { stringResource(R.string.rv_diag_api_value, it.name, it.major, it.status) } ?: RV_NO_VALUE)
         RvStatRow(stringResource(R.string.rv_diag_build), o.build ?: RV_NO_VALUE)
         RvStatRow(stringResource(R.string.rv_diag_target), o.target ?: RV_NO_VALUE)
         RvStatRow(stringResource(R.string.rv_diag_instance), o.instance ?: RV_NO_VALUE, valueKeepWords = false)
