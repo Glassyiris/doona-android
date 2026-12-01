@@ -20,6 +20,16 @@ import dev.doona.android.designsystem.theme.DoonaTheme
 import dev.doona.android.feature.settings.isDark
 import dev.doona.android.feature.settings.shownAccent
 
+/** The system bars' icons dark or light as [dark] says, over a window drawn edge to edge; the sample's bars follow it too. */
+@Composable
+internal fun RvSystemBars(dark: Boolean) {
+    val context = LocalContext.current
+    LaunchedEffect(context, dark) {
+        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+        (context as? ComponentActivity)?.enableEdgeToEdge(style, style)
+    }
+}
+
 /**
  * The app's theme from 主題's stored choices: dark as the mode says (the system's for 跟隨系統), the wallpaper's scheme
  * with the chosen accent, as the theme page's preview wears it, and the system bars' icons to match; a change fades the
@@ -32,10 +42,7 @@ internal fun AppTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val appearance = stored?.let(::rvAppearance) ?: return
     val dark = appearance.isDark(isSystemInDarkTheme())
     val context = LocalContext.current
-    LaunchedEffect(context, dark) {
-        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
-        (context as? ComponentActivity)?.enableEdgeToEdge(style, style)
-    }
+    RvSystemBars(dark)
     // One fade over the whole app, so both theme layers change together and every page keeps its state.
     RvLookFade(appearance to dark) { (look, lookDark) ->
         val scheme = remember(context, look, lookDark) { rvSystemScheme(context, lookDark).accented(look.shownAccent, lookDark) }
