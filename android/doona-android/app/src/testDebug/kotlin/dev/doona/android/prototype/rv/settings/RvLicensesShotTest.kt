@@ -106,6 +106,21 @@ class RvLicensesShotTest {
         }
     }
 
+    /**
+     * AndroidX's text names each component once, a component listed twice in the index (androidx.core:core) included,
+     * leaves Compose to its own row, and gives each licence text once, not a pointer to it after every component.
+     */
+    @Test
+    fun aRowSaysEachComponentAndEachLicenceTextOnce() {
+        val assets = RuntimeEnvironment.getApplication().assets
+        val paragraphs = RvLicenses.all(assets).first { it.name == "AndroidX" }.text(assets).split("\n\n")
+        val named = paragraphs.filter { it.startsWith("androidx.") }
+        assertEquals(named.distinct(), named)
+        assertTrue(named.none { it.startsWith("androidx.compose.") })
+        assertEquals(1, paragraphs.count { it == "androidx.core:core: Apache-2.0" })
+        assertEquals(1, paragraphs.count { it == "Apache-2.0" })
+    }
+
     /** 其他元件 opens the components no curated row covers: with the curated ones, every component of the index. */
     @Test
     @Config(qualifiers = LONG_PAGE)
