@@ -65,7 +65,7 @@ internal fun ConnectionRoute(model: ConnectionsViewModel, id: String, session: L
         onBack = onBack,
         closeNotice = closeNotice(notice),
         onClose = if (model.canClose(id)) ({ model.close(session, id) }) else null,
-        onNewRule = { connection?.let { onNewRule(if (it.hasDomain) it.host else it.host + if (':' in it.host) "/128" else "/32") } },
+        onNewRule = { connection?.let { onNewRule(rvRuleTarget(it.host)) } },
         nowEpochMs = ui.nowEpochMs,
         pending = snapshot?.error?.let { stringResource(it.readMessageRes()) } ?: stringResource(R.string.rv_nav_connections),
     )

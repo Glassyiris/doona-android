@@ -23,6 +23,7 @@ import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.InstalledApps
+import dev.doona.android.feature.connections.rvRuleTarget
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.passing
@@ -85,16 +86,7 @@ internal fun DiagPageRoute(api: NativeApi, page: RvDiagPageKind, nav: DiagNav, o
 internal fun DiagFlowRoute(api: NativeApi, apps: InstalledApps, id: String, nav: DiagNav, onBack: () -> Unit) {
     DiagRead(stringResource(R.string.rv_diag_flows), onBack, diagRead { api.flow(id, apps) }) { flow, _, _ ->
         // A flow with no domain gives its address, which a rule matches as a CIDR (as 連線 does).
-        val target = flow.target?.let {
-            if (':' in it) {
-                "$it/128"
-            } else if (it.all { c -> c.isDigit() || c == '.' }) {
-                "$it/32"
-            } else {
-                it
-            }
-        }
-        RvFlowDetailScreen(flow, onBack, nav.onConnection, onAddRule = { nav.onAddRule(target) })
+        RvFlowDetailScreen(flow, onBack, nav.onConnection, onAddRule = { nav.onAddRule(flow.target?.let(::rvRuleTarget)) })
     }
 }
 

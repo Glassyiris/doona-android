@@ -54,6 +54,13 @@ internal class RvConnection(
     val totalBytes get() = if (downBytes == null || upBytes == null) null else downBytes.wide() + upBytes.wide()
 }
 
+/** What a rule for [host] matches, as 新增規則 prefills it: a domain as it is, an address as its one-address range. */
+internal fun rvRuleTarget(host: String): String = when {
+    ':' in host -> "$host/128"
+    host.all { it.isDigit() || it == '.' } -> "$host/32"
+    else -> host
+}
+
 /** The group a connection went through: its name as the profile gives it and how it picks. */
 internal data class RvConnectionGroup(val name: String, val kind: RvGroupKind)
 

@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.doona.android.feature.connections.rvRuleTarget
 import dev.doona.android.feature.model.RvMatchKind
 import dev.doona.android.feature.policies.RvRuleDraft
 import dev.doona.android.feature.policies.RvRuleEditPage
@@ -19,7 +20,7 @@ internal fun RvNewRulePreview(route: String, pop: () -> Unit) {
     val arg = route.substringAfter(':', "")
     val destination = when (route.substringBefore(':')) {
         // A connection with no name gives its address, which a rule matches as a range, as 連線's 新增規則 does.
-        RvPolicyPreviewRoutes.RULE -> arg.toIntOrNull()?.let(RvPolicyData.connections::get)?.let { if (it.hasDomain) it.host else "${it.host}/32" }
+        RvPolicyPreviewRoutes.RULE -> arg.toIntOrNull()?.let(RvPolicyData.connections::get)?.let { rvRuleTarget(it.host) }
 
         RvPolicyEditRoutes.RULE_TO -> arg
 
