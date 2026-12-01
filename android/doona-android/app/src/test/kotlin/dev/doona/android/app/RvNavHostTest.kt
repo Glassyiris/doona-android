@@ -446,21 +446,21 @@ class RvNavHostTest {
     }
 
     @Test
-    fun aPushFadesTheOldPageOutMovingLeftAndThePopRunsBack() {
+    fun aPushSlidesTheNewPageInOverTheOldOneAndThePopRunsBack() {
         start(ActivityKey, PoliciesKey)
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { stack.push(GroupKey("g")) }
-        frames(PIPELINE_FRAMES + 1)
+        frames(PIPELINE_FRAMES + 2)
         assertTrue("the old page moves left", leftOf("policies") < 0f)
-        assertEquals("the new one comes in in place", 0f, leftOf("group g"))
+        assertTrue("the new one comes in from the right: ${leftOf("group g")}", leftOf("group g") > 0f)
         val push = framesTogether("policies", "group g")
         assertTrue("both show for the push's $PUSH_FRAMES frames: $push", push >= PUSH_FRAMES - PIPELINE_FRAMES)
         frames(SETTLE_FRAMES)
 
         compose.runOnIdle { back.onBackPressed() }
-        frames(PIPELINE_FRAMES + 1)
+        frames(PIPELINE_FRAMES + 2)
         assertTrue("the page under comes back from the left", leftOf("policies") < 0f)
-        assertEquals("the page popped leaves in place", 0f, leftOf("group g"))
+        assertTrue("the page popped goes out to the right", leftOf("group g") > 0f)
     }
 
     @Test
@@ -470,11 +470,12 @@ class RvNavHostTest {
         compose.mainClock.autoAdvance = false
         frames(SETTLE_FRAMES)
         compose.runOnIdle { stack.push(GroupKey("g")) }
-        val push = framesTogether("search", "group g")
-        assertTrue("the push runs S1's $PUSH_FRAMES frames, not the search's $SEARCH_FRAMES: $push", push in PUSH_FRAMES until SEARCH_FRAMES)
+        frames(PIPELINE_FRAMES + 2)
+        assertTrue("the detail slides in from the right, not rising in place: ${leftOf("group g")}", leftOf("group g") > 0f)
+        frames(SETTLE_FRAMES)
         compose.runOnIdle { back.onBackPressed() }
-        val pop = framesTogether("group g", "search")
-        assertTrue("the pop back to search runs S1's frames too: $pop", pop in PUSH_FRAMES until SEARCH_FRAMES)
+        frames(PIPELINE_FRAMES + 2)
+        assertTrue("the pop back to search slides it out to the right too: ${leftOf("group g")}", leftOf("group g") > 0f)
     }
 
     /**
@@ -584,13 +585,12 @@ private class Probe(val name: String, private val cleared: MutableList<String>) 
  */
 private const val PIPELINE_FRAMES = 3
 
-/** The frames of a push ([RvMotion.PUSH_MS], 80 ms) at 16 ms a frame, less one for rounding. */
-private const val PUSH_FRAMES = (RvMotion.PUSH_MS / 16) - 1
+/** The frames of a push, the tab switch's spring within 1 % of its way ([RvMotion.TAB_MS]), less one for rounding. */
+private const val PUSH_FRAMES = (RvMotion.TAB_MS / 16) - 1
 private const val SECOND_FRAMES = 60
-private const val SEARCH_FRAMES = (RvMotion.SEARCH_MS / 16) - 1
 
-/** Long enough for any pop, or a cancelled one running back, to finish. */
-private const val SETTLE_FRAMES = 30
+/** Long enough for any pop (its spring at rest within a pixel), or a cancelled one running back, to finish. */
+private const val SETTLE_FRAMES = 40
 private const val SAVED = "saved state of "
 private val TALL = 3000.dp
 private const val SCROLLED = 600

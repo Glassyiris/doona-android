@@ -122,17 +122,17 @@ class RvMenuTest {
         compose.onAllNodesWithText(last.name).assertCountIs(0, "the last subscription is gone")
         compose.onNode(hasTestTag(dev.doona.android.designsystem.rv.RvEditPart.ADD) and hasAnyDescendant(hasText(rvText(R.string.rv_addnode))) and hasAnyAncestor(hasTestTag(RV_PICKER))).assertIsNotEnabled()
         inPicker(rvText(R.string.rv_add_subscription)).performClick()
-        compose.mainClock.advanceTimeBy(RvMotion.PUSH_MS * 2L)
+        compose.mainClock.advanceTimeBy(RvMotion.TAB_MS * 2L)
         compose.onNodeWithText(rvText(R.string.rv_add_clipboard)).performClick()
         compose.onNodeWithText(rvText(R.string.rv_add_import)).performClick()
         compose.mainClock.advanceTimeBy(2_000)
         compose.onNodeWithText(rvText(R.string.rv_done)).performClick()
-        compose.mainClock.advanceTimeBy(RvMotion.PUSH_MS * 2L)
+        compose.mainClock.advanceTimeBy(RvMotion.TAB_MS * 2L)
         val imported = RvData.nodes.first { it.subscriptionId == last.id }
         inPicker(imported.name).assertExists()
         longPress(imported.name)
         compose.onNodeWithText(rvText(R.string.rv_menu_details)).performClick()
-        compose.mainClock.advanceTimeBy(RvMotion.PUSH_MS * 2L)
+        compose.mainClock.advanceTimeBy(RvMotion.TAB_MS * 2L)
         compose.onNodeWithText(checkNotNull(imported.host), useUnmergedTree = true).assertExists()
     }
 

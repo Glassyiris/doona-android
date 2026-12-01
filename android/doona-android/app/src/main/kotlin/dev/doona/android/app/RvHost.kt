@@ -7,6 +7,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -86,9 +87,8 @@ import kotlin.math.roundToInt
  * sideways inside that scene and builds nothing. A page pushed on a root has a scene of its own; the roots leave
  * composition with their scene, and back to a root composes that root alone.
  *
- * Back pops the top page; while a predictive back gesture runs the page shrinks and moves with the finger
- * ([rvSceneBack]), and a cancelled gesture runs the
- * page back and pops nothing, a committed one pops once: a second back while the popped page still leaves pops
+ * Back pops the top page; while a predictive back gesture runs the pop follows the finger ([rvSceneBack]), and a
+ * cancelled gesture runs the page back and pops nothing, a committed one pops once: a second back while the popped page still leaves pops
  * nothing, whether that page had been shown or was still coming in, as it is the one back would pop
  * ([RvTabMoves.shown]); a page pushed while it leaves is popped. On a tab root back goes to 活動, which is always
  * underneath, as a tab switch does: the roots slide with the gesture ([RvKept]). On 活動 back is left to the system,
@@ -102,8 +102,6 @@ import kotlin.math.roundToInt
 internal fun RvNavHost(backStack: MutableList<NavKey>, modifier: Modifier = Modifier, entries: EntryProviderScope<NavKey>.() -> Unit) {
     val motion = Rv.motion
     val rise = with(LocalDensity.current) { RvMotion.axisShift.roundToPx() }
-    val push = with(LocalDensity.current) { RvMotion.pushShift.roundToPx() }
-    val margin = with(LocalDensity.current) { RvMotion.backMargin.roundToPx() }
     val provider = entryProvider(fallback = ::rvUnrouted, builder = entries)
     val routed: (NavKey) -> Boolean = { key -> RV_UNROUTED !in provider(key).metadata }
     // Checked once per stack, when it is created or restored; a key pushed later without an entry still fails.
@@ -138,9 +136,9 @@ internal fun RvNavHost(backStack: MutableList<NavKey>, modifier: Modifier = Modi
                 sceneStrategies = listOf(RvScenes(roots.size, shown, warm, backs) { backStack.selectTab(it) }),
                 sharedTransitionScope = this,
                 onBack = { backStack.popShown(moves) },
-                transitionSpec = { rvSceneMove(motion, rise, push, forward = true) },
-                popTransitionSpec = { rvSceneMove(motion, rise, push, forward = false) },
-                predictivePopTransitionSpec = { edge -> rvSceneBack(motion, rise, push, margin, edge) },
+                transitionSpec = { rvSceneMove(motion, rise, forward = true) },
+                popTransitionSpec = { rvSceneMove(motion, rise, forward = false) },
+                predictivePopTransitionSpec = { rvSceneBack(motion, rise) },
             )
         }
     }
@@ -455,12 +453,13 @@ private fun rvKeyed(key: NavKey, entry: NavEntry<NavKey>, tab: Tab): NavEntry<Na
 private const val RV_NAV_TAB = "dev.doona.android.app.tab"
 
 /**
- * Gives each page the shared-element scopes of [layout] and its own coming and going. A page leaving takes no touch.
+ * Gives each page the shared-element scopes of [layout] and its own coming and going, on the page's background, so a page
+ * sliding over another hides it. A page leaving takes no touch.
  * Only the page on top is taken as shown: the roots kept out of sight under it are not.
  */
 private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) = NavEntryDecorator<NavKey> { entry ->
     val scope = LocalNavAnimatedContentScope.current
-    val shared = remember(scope) { RvShared(layout, scope, RvMotion.PUSH_MS) }
+    val shared = remember(scope) { RvShared(layout, scope, RvMotion.TAB_MS) }
     val key = rvKeyOf(entry)
     val move = scope.transition
     if (key != null && key == moves.top && move.currentState == EnterExitState.Visible && move.targetState == EnterExitState.Visible) {
@@ -469,7 +468,7 @@ private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) =
     if (key != null) DisposableEffect(key) { onDispose { moves.left(key) } }
     CompositionLocalProvider(LocalRvShared provides shared) {
         // A page on its way out, popped or covered, takes no touch while it is still drawn.
-        Box(Modifier.rvNoTouch(move.targetState == EnterExitState.PostExit), propagateMinConstraints = true) { entry.Content() }
+        Box(Modifier.background(Rv.colors.page).rvNoTouch(move.targetState == EnterExitState.PostExit), propagateMinConstraints = true) { entry.Content() }
     }
 }
 

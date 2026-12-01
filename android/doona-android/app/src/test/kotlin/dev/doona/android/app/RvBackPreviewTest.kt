@@ -27,12 +27,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.math.abs
 
 /**
- * The predictive back's preview ([rvSceneBack], [rvBackPreview]) as [RvNavHost] plays it: the page on top shrinks toward
- * [RvMotion.BACK_SCALE] and moves away from the swipe's edge, the commit goes on from there without a jump, and at
- * animator scale 0 nothing moves.
+ * The predictive back ([rvSceneBack]) as [RvNavHost] plays it: from either edge the finger scrubs the pop, the page on top
+ * going right by the gesture's share of the width and the page under it coming back from a quarter of the width to the
+ * left in step; the commit goes on from there without a jump, and at animator scale 0 nothing moves.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -56,7 +55,7 @@ class RvBackPreviewTest {
         }
     }
 
-    /** A page filling the screen, [name] at its top left, so the page's scale and shift show in where the name is. */
+    /** A page filling the screen, [name] at its top left, so the page's shift shows in where the name is. */
     @Composable
     private fun Page(name: String) = Box(Modifier.fillMaxSize()) { BasicText(name) }
 
@@ -76,29 +75,26 @@ class RvBackPreviewTest {
     }
 
     @Test
-    fun aSwipeFromTheLeftShrinksThePageAndMovesItRight() = preview(BackEventCompat.EDGE_LEFT, away = 1)
+    fun aSwipeFromTheLeftScrubsThePop() = scrub(BackEventCompat.EDGE_LEFT)
 
     @Test
-    fun aSwipeFromTheRightShrinksThePageAndMovesItLeft() = preview(BackEventCompat.EDGE_RIGHT, away = -1)
+    fun aSwipeFromTheRightScrubsThePopToo() = scrub(BackEventCompat.EDGE_RIGHT)
 
-    private fun preview(edge: Int, away: Int) {
+    private fun scrub(edge: Int) {
         start()
         val rest = page()
         swipe(edge)
         val now = page()
-        val scale = now.width / rest.width
-        assertTrue("the page shrinks well past S1's 96 %: $scale", scale < 0.95f && scale >= RvMotion.BACK_SCALE - 0.001f)
-        // The shrink and the shift are seeked on the same curve: a share of the shrink is as large a share of the shift.
-        val share = (1f - scale) / (1f - RvMotion.BACK_SCALE)
-        val shift = away * share * (width().toInt() / RvMotion.BACK_SHIFT_PARTS - margin())
-        val expected = width() / 2 * (1f - scale) + shift
-        assertTrue("the page moved $away to $expected: ${now.left}", abs(now.left - expected) <= SLACK_PX)
+        assertEquals("the page keeps its size", rest.width, now.width, SLACK_PX)
+        assertEquals("the page goes right by the gesture's share of the width", width() * HALF, now.left, SLACK_PX)
+        val under = compose.onAllNodesWithText("policies").fetchSemanticsNodes().single().boundsInRoot.left
+        assertEquals("the page under comes back in step from a quarter to the left", -width() * (1f - HALF) / RvMotion.PUSH_UNDER_PARTS, under, SLACK_PX)
     }
 
     /**
      * NavDisplay (Navigation 3 1.2.2) finishes a committed predictive back on the preview's own transition, whatever
-     * popTransitionSpec says (measured: a pop spec sliding both pages half a screen changed no frame). This holds it
-     * there across an upgrade: a commit that switched to the plain pop's zoom would grow the page back toward 96 %.
+     * popTransitionSpec says (measured: a pop spec sliding both pages half a screen changed no frame): the page goes on
+     * right from where the finger left it, never back toward the edge.
      */
     @Test
     fun aCommittedSwipeGoesOnFromThePreview() {
@@ -111,7 +107,6 @@ class RvBackPreviewTest {
             frames(1)
             if (shown("group g") == 0) return@repeat
             val now = page()
-            assertTrue("the page grew back: ${last.width} to ${now.width}", now.width <= last.width + 1f)
             assertTrue("the page slid back toward the edge: ${last.left} to ${now.left}", now.left >= last.left - 1f)
             last = now
         }
@@ -139,8 +134,6 @@ class RvBackPreviewTest {
 
     private fun width(): Float = compose.onRoot().fetchSemanticsNode().size.width.toFloat()
 
-    private fun margin(): Float = with(compose.density) { RvMotion.backMargin.roundToPx().toFloat() }
-
     private fun frames(n: Int) = repeat(n) {
         compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
@@ -153,7 +146,7 @@ class RvBackPreviewTest {
         const val EDGE_Y = 800f
         const val HALF = 0.5f
 
-        /** Rounding, and the shift applied inside or outside the page's scale. */
+        /** Rounding, and a frame's step of the seek. */
         const val SLACK_PX = 4f
     }
 }
