@@ -85,7 +85,7 @@ internal class EffectiveConfigViewModel(
     private fun load() {
         reading?.cancel()
         reading = viewModelScope.launch {
-            mode.value = withContext(io) { runCatching { NativeRuntime(api).mode().engineMode.let(::rvRouteMode) }.getOrNull() }
+            mode.value = withContext(io) { runCatching { NativeRuntime(api).mode().engineMode?.let(::rvRouteMode) }.getOrNull() }
             try {
                 read.value = withContext(io) {
                     rvEffectiveConfig(HonkPolicyRead.read(api), NativeConfig(api).config(), NativeRouting(api).dnsRules(), places)
