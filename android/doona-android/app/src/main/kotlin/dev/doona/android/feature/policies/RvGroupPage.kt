@@ -64,6 +64,7 @@ import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.model.rvScorePick
 import dev.doona.android.feature.model.rvSectionOrder
 import dev.doona.android.feature.model.text
+import dev.doona.android.feature.nodes.rememberRowsComposed
 import dev.doona.android.feature.nodes.ui.NODE_SEPARATOR
 import dev.doona.android.feature.nodes.ui.RvApplyCard
 import dev.doona.android.feature.nodes.ui.RvApplyTo
@@ -249,18 +250,22 @@ private fun GroupNodes(content: RvGroupContent, actions: RvGroupActions, sources
     // Score chooses the nodes, so a tap on one opens its detail rather than choose it.
     val pickNode = if (content.score) actions.detail else actions.tap
     val subs = content.subscriptions.associateBy { it.id }
+    // The rows that fill the window in the page's first frame, the rest one a frame after, as the node picker's.
+    val composed = rememberRowsComposed(sources.size + group.members.size)
+    var first = 0
     sources.forEach { source ->
+        val members = rvSectionOrder(group.members.filter { it.subscriptionId == source }, sorted, titles)
         key(source, pick.takeIf { it == source }) {
             RvNodeSection(
                 subs[source],
-                rvSectionOrder(group.members.filter { it.subscriptionId == source }, sorted, titles),
+                members,
                 matching,
                 labels,
                 choice.tcpId,
                 searching = typed.isNotBlank(),
                 onPick = pickNode ?: actions.detail,
                 onDetail = actions.detail,
-                rows = RvRowsComposed(0) { Int.MAX_VALUE },
+                rows = RvRowsComposed(first, composed),
                 nowEpochMs = content.nowEpochMs,
                 modifier = Modifier,
                 initiallyOpen = open || pick == source || source in holders,
@@ -269,6 +274,7 @@ private fun GroupNodes(content: RvGroupContent, actions: RvGroupActions, sources
                 },
             )
         }
+        if (members.any { it.id in matching }) first += 1 + members.size
     }
     // The card comes and goes with its last row; a new test or order moves the rows, a search folds the rows it leaves out.
     val builtins = scoped.filter { it.subscriptionId == null && it.id in matching }

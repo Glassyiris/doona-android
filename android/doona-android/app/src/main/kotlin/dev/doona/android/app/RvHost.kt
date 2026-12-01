@@ -84,8 +84,9 @@ import kotlin.math.roundToInt
  * NavDisplay holds every tab root the app routes, whichever tab is current, so no root is ever popped: each keeps its
  * saved state and ViewModels. The roots share one scene ([RvScenes]), which keeps each root it has shown composed
  * ([RvKept]), and after the app's first frames the others too: a tab switch between roots then slides the two roots
- * sideways inside that scene and builds nothing. A page pushed on a root has a scene of its own; the roots leave
- * composition with their scene, and back to a root composes that root alone.
+ * sideways inside that scene and builds nothing. A page pushed on a root has a scene of its own, which keeps the pages
+ * under it and its tab's root composed out of sight once it is shown ([RvStacked]); the other roots leave composition
+ * with their scene, and back to a root brings that root back as it was, alone.
  *
  * Back pops the top page; while a predictive back gesture runs the pop follows the finger ([rvSceneBack]), and a
  * cancelled gesture runs the page back and pops nothing, a committed one pops once: a second back while the popped page still leaves pops
@@ -158,7 +159,9 @@ private data class RvScenes(val roots: Int, val shown: () -> Tab, val warm: Muta
             val top = entries.last()
             val key = rvKeyOf(top)
             val tab = top.metadata[RV_NAV_TAB] as? Tab
-            return RvScene(top.contentKey, { tab }, { key }, listOf(top), entries.dropLast(1)) { top.Content() }
+            // The pages under it and its tab's root, which back brings back.
+            val under = entries.dropLast(1).filterIndexed { i, it -> i >= roots || rvKeyOf(it) == tab?.key }
+            return RvScene(top.contentKey, { tab }, { key }, listOf(top), entries.dropLast(1)) { RvStacked(under) { top.Content() } }
         }
         val keys = entries.map { it.contentKey }
         // A scene still leaving after a root became a page may not hold the tab shown now: it draws its first root.
@@ -168,10 +171,45 @@ private data class RvScenes(val roots: Int, val shown: () -> Tab, val warm: Muta
         val order = tabs.mapValues { (_, tab) -> APP_NAV.indexOfFirst { it.id == tab?.navId } }
         val home = tabs.entries.firstOrNull { it.value == Tab.Activity }?.key
         return RvScene(RV_ROOTS, shown, { rvKeyOf(root()) }, entries, emptyList()) {
-            RvKept(keys, root().contentKey, warm.value, { warm.value = false }, { order[it] ?: -1 }, home.takeIf { backs() }, { key -> tabs[key]?.let(pick) }) { key ->
-                entries.first { it.contentKey == key }.Content()
+            RvStacked(emptyList()) {
+                RvKept(keys, root().contentKey, warm.value, { warm.value = false }, { order[it] ?: -1 }, home.takeIf { backs() }, { key -> tabs[key]?.let(pick) }) { key ->
+                    entries.first { it.contentKey == key }.Content()
+                }
             }
         }
+    }
+}
+
+/**
+ * A scene's [content] and, once the scene is shown on its own, the entries [under] it kept composed out of sight
+ * ([RvUnder]), so that back moves each back into its scene as it was instead of composing it again. A scene that has
+ * left draws nothing, in the frame the scene over it takes its entries. A pop from a page over a page composes the
+ * entries under the page it lands on again, out of sight, once it has landed.
+ */
+@Composable
+private fun RvStacked(under: List<NavEntry<NavKey>>, content: @Composable () -> Unit) {
+    val move = LocalNavAnimatedContentScope.current.transition
+    val settled = move.currentState == move.targetState
+    if (settled && move.currentState == EnterExitState.PostExit) return
+    if (settled && under.isNotEmpty()) RvUnder(under.map { it.contentKey }) { key -> under.first { it.contentKey == key }.Content() }
+    content()
+}
+
+/**
+ * [pages] kept composed out of sight: measured, so their lists stay composed, and not placed, so they draw nothing and
+ * take no touch; no semantics, and their lifecycle stops at CREATED, which stops what they collect while STARTED and
+ * their back handlers. Each keeps its composition while it moves between here and where it is shown, as long as both
+ * change in one frame. Memory: each page under the top one keeps its whole composition and layout, as the tab roots
+ * kept by [RvKept] do; none of it draws.
+ */
+@Composable
+internal fun <K : Any> RvUnder(pages: List<K>, page: @Composable (K) -> Unit) {
+    val owner = rememberLifecycleOwner(Lifecycle.State.CREATED)
+    Layout(content = {
+        CompositionLocalProvider(LocalLifecycleOwner provides owner) { pages.forEach { key(it) { page(it) } } }
+    }, Modifier.clearAndSetSemantics {}) { measurables, constraints ->
+        measurables.forEach { it.measure(constraints) }
+        layout(0, 0) {}
     }
 }
 
