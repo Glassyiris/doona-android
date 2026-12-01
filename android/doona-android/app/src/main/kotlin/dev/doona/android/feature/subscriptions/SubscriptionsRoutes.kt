@@ -100,7 +100,7 @@ internal fun SubscriptionsRoute(
     RvRejectHaptic(inline.added?.failed)
     RvActionHaptic(inline.sheet) { before, now -> HapticFeedbackType.Reject.takeIf { before?.adding == true && now?.adding == false } }
     val readError = state.readError ?: inline.readError
-    val banner = readError?.let { changeBanner(stringResource(if (state.readError != null) R.string.rv_subscriptions else R.string.rv_failed_read_nodes), it, if (state.readError != null) viewModel::load else nodes::load) }
+    val banner = readError?.let { changeBanner(stringResource(if (state.readError != null) R.string.rv_sub_failed_read else R.string.rv_failed_read_nodes), it, if (state.readError != null) viewModel::load else nodes::load) }
         ?: inline.deleteFailed?.let { rvNodeDeleteFailedBanner(it, { nodes.confirmDelete(it.id) }, onViewGroups) }
         ?: inline.copyFailed?.let { RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_failed_copy_link), stringResource(shareReason(it)), stringResource(R.string.rv_retry), nodes::retryCopy) }
         ?: inline.added?.let { rvAddedBanner(it, if (it.unconfirmed.isEmpty()) onViewGroups else nodes::confirmGroups) }
@@ -154,7 +154,7 @@ internal fun SubDetailRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     if (state.gone) LaunchedEffect(Unit) { onBack() }
-    val failure = state.readError?.let { changeBanner(stringResource(R.string.rv_sub_section), it, viewModel::retryRead) }
+    val failure = state.readError?.let { changeBanner(stringResource(R.string.rv_sub_failed_read), it, viewModel::retryRead) }
     // 更新 is felt when honk took it; the sheets' saves and the delete confirmed on their yes. Any refusal rejects.
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current

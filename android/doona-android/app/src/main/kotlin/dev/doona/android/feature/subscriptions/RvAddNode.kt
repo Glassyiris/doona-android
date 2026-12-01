@@ -111,6 +111,7 @@ internal fun RvAddNodeSheet(sheet: RvAddNodeSheet?, actions: RvInlineActions, re
             if (chain) {
                 ChainHops(form, hopNodes, actions)
                 SheetBanner(readFailure)
+                SheetBanner(groupsError)
                 if (form.chainReady && form.groups.isNotEmpty()) GroupPicks(form, actions.pick)
                 return@RvConfirmSheet
             }
@@ -312,7 +313,7 @@ internal fun rvNodeDeleteFailedBanner(failed: RvNodeDeleteFailed, onRetry: () ->
     return RvNotice(
         RvNoticeKind.Error,
         stringResource(R.string.rv_sub_delete_failed_title, failed.name),
-        if (failed.users.isEmpty()) stringResource(failed.code.messageRes()) else stringResource(R.string.rv_reason_in_use_by, failed.users.joinToString(" / ")),
+        if (failed.users.isEmpty()) stringResource(failed.code.messageRes()) else stringResource(R.string.rv_reason_in_use_by, listed(failed.users)),
         stringResource(if (inUse) R.string.rv_addnode_view_groups else R.string.rv_retry),
         if (inUse) onViewGroups else onRetry,
         titleKeepWords = false,

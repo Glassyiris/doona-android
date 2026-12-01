@@ -25,10 +25,10 @@
     <string name="rv_sub_interval_off">Off</string>
     <string name="rv_sub_interval_failed_title">Could not save the update interval</string>
     <string name="rv_sub_interval_failed_reason">The update interval is unchanged.</string>
+    <string name="rv_sub_failed_read">Could not read the subscriptions</string>
     <string name="rv_sub_cleared_title">Nodes cleared</string>
     <string name="rv_sub_cleared_reason">honk dropped the nodes fetched with the old User-Agent. Update now to fetch them again.</string>
     <string name="rv_sub_name_invalid">Up to 64 characters on one line</string>
-    <!-- The User-Agent doona sends while a subscription keeps the default; %1$s is the app version. -->
     <string name="rv_sub_section">Subscription</string>
     <string name="rv_sub_name">Name</string>
     <string name="rv_sub_link">Link</string>
