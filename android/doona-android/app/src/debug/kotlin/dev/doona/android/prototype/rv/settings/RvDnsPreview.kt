@@ -81,11 +81,11 @@ private fun RulesPage(push: (String) -> Unit, pop: () -> Unit) {
             if (row.source != null) push("${RvDnsPreviewRoutes.RULE}:${list.name}:${rows(all, list).indexOf(row)}")
         },
         onAdd = { push("${RvDnsPreviewRoutes.RULE}:${it.name}") },
-        edit = RvListEdit({}) { at ->
+        edit = RvListEdit({}, onRemove = { at ->
             val list = RvDnsList.valueOf(at.substringBefore(':'))
             val gone = rows(lists, list).filterIndexed { i, _ -> i != at.substringAfter(':').toInt() }
             lists = if (list == RvDnsList.Query) lists.copy(query = gone) else lists.copy(response = gone)
-        },
+        }),
     )
 }
 
@@ -97,7 +97,7 @@ private fun ServersPage(pop: () -> Unit) {
     RvDnsServersPage(
         servers,
         pop,
-        edit = RvListEdit({ adding = RvDnsServer("", "") }) { name -> servers = servers.filterNot { it.name == name } },
+        edit = RvListEdit({ adding = RvDnsServer("", "") }, onRemove = { name -> servers = servers.filterNot { it.name == name } }),
         adding = adding,
         onAdding = { adding = it },
         onCreate = {

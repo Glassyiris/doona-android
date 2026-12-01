@@ -107,7 +107,7 @@ private fun OverviewPage(push: (String) -> Unit, pop: () -> Unit) {
         onEffective = { push(RvPolicyPreviewRoutes.EFFECTIVE) },
         onHistory = { push(r.HISTORY) },
         onImport = { picker.launch(arrayOf("*/*")) },
-        edit = RvListEdit({ newPath = "" }) { removed = removed + it + state.includedUnder(it) },
+        edit = RvListEdit({ newPath = "" }, onRemove = { removed = removed + it + state.includedUnder(it) }),
         // The sample's honk cannot create a file, as the app's says through `canCreate`.
         addFile = newPath?.let { RvConfigAddFile(it, { path -> newPath = path }, null) },
         banner = if (imported) importDone { imported = false } else null,
