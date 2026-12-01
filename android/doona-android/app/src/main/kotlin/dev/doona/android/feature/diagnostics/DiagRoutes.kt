@@ -235,7 +235,7 @@ private const val STATS_PAGES = 5
 private fun <T> diagRead(read: () -> T): DiagReadModel<T> {
     val model: DiagReadModel<T> = viewModel(factory = DiagReadModel.factory(read))
     // A page kept out of sight under another does not show the read: it shows it again as it comes back.
-    if (!LocalRvUnder.current) {
+    if (!LocalRvUnder.current()) {
         DisposableEffect(model) {
             model.shown()
             onDispose { model.hidden() }

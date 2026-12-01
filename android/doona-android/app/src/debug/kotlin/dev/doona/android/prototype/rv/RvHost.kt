@@ -46,6 +46,7 @@ import dev.doona.android.designsystem.rv.RvHeroSwipe
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvMotionScale
 import dev.doona.android.designsystem.rv.RvShared
+import dev.doona.android.designsystem.rv.RvSteadyLocals
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -134,14 +135,14 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, modifier: Modi
         kept.getOrPut(moved.last()) {
             movableContentOf { shown: List<String> ->
                 if (shown != HOMES) seen += shown.last()
-                StackPage(shown, now, transition, holder, warm, tabs, draw)
+                RvSteadyLocals { StackPage(shown, now, transition, holder, warm, tabs, draw) }
             }
         }
     }
     SharedTransitionLayout(modifier) {
         transition.AnimatedContent(transitionSpec = { move(motion, rise, stack.first(), if (backing) motion.rvBackSpec() else motion.rvPushSpring()) }, contentKey = { it.last() }) { shown ->
             val shared = remember(this) { RvShared(this@SharedTransitionLayout, this, RvMotion.TAB_MS) }
-            CompositionLocalProvider(LocalRvShared provides shared) {
+            CompositionLocalProvider(LocalRvShared provides { shared }) {
                 val from = transition.currentState
                 val to = transition.targetState
                 // The page the move goes to keeps the pages under it composed, but for the one the move leaves, which
