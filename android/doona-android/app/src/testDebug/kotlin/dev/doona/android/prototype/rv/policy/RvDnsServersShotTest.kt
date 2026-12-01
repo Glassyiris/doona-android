@@ -63,7 +63,7 @@ class RvDnsServersShotTest {
     @Test fun editDark() = shot("dns-servers-edit", true) { Page() }
 
     @Test
-    @Config(qualifiers = "+h1302dp")
+    @Config(qualifiers = "+h1314dp")
     fun editFs200() = compose.rvShot("dns-servers-edit", false, before = { assertWhole() }, fontScale = RV_FS200) { Page() }
 
     @Test
@@ -75,11 +75,11 @@ class RvDnsServersShotTest {
     @Test fun confirmDark() = confirm(true)
 
     @Test
-    @Config(qualifiers = "+h1014dp")
+    @Config(qualifiers = "+h1038dp")
     fun refusedLight() = shot("dns-servers-refused", false) { Page(banner = refused()) }
 
     @Test
-    @Config(qualifiers = "+h1014dp")
+    @Config(qualifiers = "+h1038dp")
     fun refusedDark() = shot("dns-servers-refused", true) { Page(banner = refused()) }
 
     @Test fun addLight() = compose.rvShot("dns-servers-add", false, windows = true) { Page(adding = ADD) }

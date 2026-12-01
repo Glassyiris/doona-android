@@ -61,8 +61,9 @@ internal object RvSettingsSize {
     val previewScreen = DpSize(412.dp, 915.dp)
     val previewStatus = 24.dp
 
-    // It ends in the gap between the round actions and the first card, so no sliver of the card shows (L-15).
-    val previewHeight = 436.dp
+    // It ends in the gap between the round actions' labels (to 444) and the first card (from 462), so the labels show
+    // whole and no sliver of the card shows (L-15).
+    val previewHeight = 452.dp
     val modeThumb = DpSize(64.dp, 96.dp)
 }
 

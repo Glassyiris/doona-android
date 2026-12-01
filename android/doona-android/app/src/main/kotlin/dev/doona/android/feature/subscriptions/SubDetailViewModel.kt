@@ -80,6 +80,9 @@ internal class SubDetailViewModel(
     private val updating = MutableStateFlow(false)
     private var reading: Job? = null
 
+    /** The link honk gave with the last read, kept for [copyLink] alone: never in the page's state, never logged. */
+    private var link: String? = null
+
     val uiState: StateFlow<SubDetailUiState> =
         combine(read, sheet, updating) { read, sheet, updating -> SubDetailUiState(read.sub, sheet, read.gone, read.error, updating, read.editable, read.cleared) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), SubDetailUiState(null))
@@ -105,8 +108,14 @@ internal class SubDetailViewModel(
             // Unknown, the page keeps to rewriting the entry, which works wherever it is declared.
             val editable = withCatalog { canEditProviders() && inMainFile(provider.name) }.getOrDefault(false)
             id = provider.id
+            link = provider.urlRedacted
             read.value = SubRead(rvSubscription(provider), editable = editable)
         }
+    }
+
+    /** Hands the subscription's link to [copy] (the clipboard), when honk gave one. */
+    fun copyLink(copy: (String) -> Unit) {
+        link?.let(copy)
     }
 
     fun change(state: RvSubDetailState) = sheet.update { state }
@@ -177,6 +186,7 @@ internal class SubDetailViewModel(
     private suspend fun patch(fields: JsonObject): Result<Unit> = withCatalog { editProvider(id, fields) }.map { edit ->
         reading?.cancel()
         id = edit.provider.id
+        link = edit.provider.urlRedacted
         read.value = SubRead(rvSubscription(edit.provider), editable = true, cleared = edit.nodesCleared)
     }
 

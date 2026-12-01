@@ -81,7 +81,7 @@ internal enum class RvSubSheet { Rename, UserAgent, Interval, Delete }
  * User-Agent opens a sheet with an empty field, the current one its placeholder: 儲存 saves what was typed through
  * [onUserAgent], and 恢復預設 sends null, back to honk's default. [cleared] says honk dropped the nodes after an edit,
  * with 立即更新. 訂閱 with the name
- * (重新命名 in a sheet with a field) and the link's host; then 刪除訂閱 alone in its card, its glyph in the error hue,
+ * (重新命名 in a sheet with a field) and the link's host, which copies the link through [onCopyLink] when set; then 刪除訂閱 alone in its card, its glyph in the error hue,
  * asking in the confirm sheet. 立即更新 floats at the bottom, busy where it stands while [updating] (decision 2026-11-30), so no second update is sent. A saved name goes to [onRename], a confirmed delete to [onDelete].
  * Before [sub] is read the page is its title over a stat row's skeleton, and the page fades in over it; a failed read
  * shows [readFailure] alone.
@@ -100,6 +100,7 @@ internal fun RvSubDetail(
     readFailure: RvNotice? = null,
     updating: Boolean = false,
     cleared: Boolean = false,
+    onCopyLink: (() -> Unit)? = null,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val waiting = stringResource(R.string.rv_sub_section)
@@ -118,7 +119,7 @@ internal fun RvSubDetail(
                 if (sub == null) {
                     RvGutter(banner = readFailure) {}
                 } else {
-                    SubDetailBody(sub, state, onChange, readFailure, cleared, onUpdate, onUserAgent, onInterval, onDelete)
+                    SubDetailBody(sub, state, onChange, readFailure, cleared, onUpdate, onUserAgent, onInterval, onDelete, onCopyLink)
                 }
             }
         }
@@ -193,7 +194,18 @@ internal fun RvSubDetail(
 
 /** A read subscription's page under its title: the key stats under the page's banner, then 更新's card and 訂閱's. */
 @Composable
-private fun SubDetailBody(sub: RvSubscription, state: RvSubDetailState, onChange: (RvSubDetailState) -> Unit, readFailure: RvNotice?, cleared: Boolean, onUpdate: () -> Unit, onUserAgent: (String?) -> Unit, onInterval: ((Int) -> Unit)?, onDelete: () -> Unit) {
+private fun SubDetailBody(
+    sub: RvSubscription,
+    state: RvSubDetailState,
+    onChange: (RvSubDetailState) -> Unit,
+    readFailure: RvNotice?,
+    cleared: Boolean,
+    onUpdate: () -> Unit,
+    onUserAgent: (String?) -> Unit,
+    onInterval: ((Int) -> Unit)?,
+    onDelete: () -> Unit,
+    onCopyLink: (() -> Unit)?,
+) {
     // honk's published nodes stay said when the read after them failed.
     val degraded = (state.failed as? RvSubDetailFailure.Update)?.takeIf { it.code == ErrorCode.PublicationDegraded }
     val banner = degraded?.let { rvFailedBanner(sub, it.code, onUpdate) } ?: readFailure ?: state.failed?.let { rvSubDetailBanner(sub, it, onUpdate, onUserAgent, onInterval, onDelete) }
@@ -209,7 +221,8 @@ private fun SubDetailBody(sub: RvSubscription, state: RvSubDetailState, onChange
     RvGutter {
         RvCard {
             RvRow({ RvIconDisc(R.drawable.rv_sym_edit) }, stringResource(R.string.rv_sub_name), sub.name, onClick = { onChange(state.copy(sheet = RvSubSheet.Rename, name = sub.name)) }, subtitleKeepWords = false) { RvChevron() }
-            RvRow({ RvIconDisc(R.drawable.rv_sym_link) }, stringResource(R.string.rv_sub_link), sub.host, subtitleKeepWords = false)
+            // A link to copy, or none: no chevron either way, since nothing opens.
+            RvRow({ RvIconDisc(R.drawable.rv_sym_link) }, stringResource(R.string.rv_sub_link), sub.host, onClick = onCopyLink?.takeIf { sub.host.isNotEmpty() }, subtitleKeepWords = false)
         }
         RvCard {
             RvRow({ RvIconDisc(R.drawable.rv_sym_delete, destructive = true) }, stringResource(R.string.rv_sub_delete), null, onClick = { onChange(state.copy(sheet = RvSubSheet.Delete)) })

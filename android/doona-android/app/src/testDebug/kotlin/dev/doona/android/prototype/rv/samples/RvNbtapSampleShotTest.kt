@@ -31,19 +31,19 @@ class RvNbtapSampleShotTest {
     private val apart = RvApplyChoice(group.selectedId, group.byLatency.first { it.place == RvPlace.HK }.id, apart = true)
 
     @Test
-    @Config(qualifiers = "+h1354dp")
+    @Config(qualifiers = "+h1378dp")
     fun tapApprovedLight() = compose.rvShot("samples-nbtap-approved", dark = false, before = { assertWhole() }) { Tap(false) }
 
     @Test
-    @Config(qualifiers = "+h1478dp")
+    @Config(qualifiers = "+h1502dp")
     fun tapSampleLight() = compose.rvShot("samples-nbtap-sample", dark = false, before = { assertWhole() }) { Tap(true) }
 
     @Test
-    @Config(qualifiers = "+h1354dp")
+    @Config(qualifiers = "+h1378dp")
     fun tapApprovedDark() = compose.rvShot("samples-nbtap-approved", dark = true, before = { assertWhole() }) { Tap(false) }
 
     @Test
-    @Config(qualifiers = "+h1478dp")
+    @Config(qualifiers = "+h1502dp")
     fun tapSampleDark() = compose.rvShot("samples-nbtap-sample", dark = true, before = { assertWhole() }) { Tap(true) }
 
     @Test

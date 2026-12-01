@@ -63,7 +63,7 @@ class RvPolicyEditShotTest {
     fun nativeFs200() = compose.rvShot("policy-edit-native", false, before = { assertWhole() }, fontScale = RV_FS200) { Page(RvNativeSample.profile) }
 
     @Test
-    @Config(qualifiers = "en-w412dp-h1741dp-notnight-xhdpi")
+    @Config(qualifiers = "en-w412dp-h1765dp-notnight-xhdpi")
     fun nativeEnLight() = compose.rvShot("policy-edit-native", false, before = { assertWhole() }, english = true) { Page(RvNativeSample.profile) }
 
     @Test fun confirmLight() = confirm(false)
@@ -134,10 +134,10 @@ class RvPolicyEditShotTest {
         val RULE = RvPolicyState(mode = RvRouteMode.Rule)
 
         /** Windows as tall as each whole page (the approved 策略 and its pencil are +h1990dp). */
-        const val WHOLE = "+h2072dp"
-        const val WHOLE_NATIVE = "+h1702dp"
-        const val WHOLE_REFUSED = "+h1876dp"
+        const val WHOLE = "+h2096dp"
+        const val WHOLE_NATIVE = "+h1726dp"
+        const val WHOLE_REFUSED = "+h1900dp"
         const val WHOLE_EMPTY = "+h1208dp"
-        const val WHOLE_NATIVE_FS200 = "+h2541dp"
+        const val WHOLE_NATIVE_FS200 = "+h2553dp"
     }
 }

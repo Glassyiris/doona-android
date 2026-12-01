@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
@@ -126,7 +128,9 @@ internal fun RvRow(
     val lineWise = titleEnd != null || subtitleEnd != null
     val end = trailing ?: action
     val beside = end != null && !lineWise
-    val minHeight = if (subtitle == null) RvSize.rowOneLine else RvSize.rowTwoLine
+    // A settings row is the two-line height with or without a subtitle, so a card's rows stand even (owner, 2026-12-01).
+    val minHeight = if (subtitle == null && !settings) RvSize.rowOneLine else RvSize.rowTwoLine
+    val card = rvCardRow(minHeight == RvSize.rowTwoLine)
     val titleText = rememberRowText(title, Rv.type.rowTitle, titleLines, titleKeepWords, titleWhole, Rv.colors.text, titleCode)
     // A subtitle that says an action failed is in the error hue, as a field's error message (RvFieldMessage).
     val hue = if (subtitleError) Rv.colors.error else Rv.colors.textSecondary
@@ -141,8 +145,9 @@ internal fun RvRow(
         modifier
             .fillMaxWidth()
             .testTag(RvPart.ROW)
-            .heightIn(min = minHeight)
             .then(press)
+            .then(card)
+            .heightIn(min = minHeight)
             .padding(horizontal = RvSpace.rowPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -170,6 +175,42 @@ internal fun RvRow(
             RowTextBlock(titleText, subtitleText, titleOverflow, LineEnds(titleEnd, subtitleEnd, endBusy), minHeight, anchored, text, firstLine.takeIf { settings })
         }
         if (!beside) end?.let { Row(Modifier.rvGapBefore(), verticalAlignment = Alignment.CenterVertically) { it() } }
+    }
+}
+
+/**
+ * The rows of one [RvCard] that stand at the two-line height: while any does, every row of the card does, its content
+ * centred in it, so one card never mixes the two heights (owner, 2026-12-01: 「就是改成統一不要混在一起」).
+ */
+internal class RvCardRows {
+    val tall = mutableStateSetOf<Any>()
+}
+
+/** The card the rows composed in it belong to; none outside a card. */
+private val LocalRvCardRows = staticCompositionLocalOf<RvCardRows?> { null }
+
+/** Gives the rows composed in [content] one card's [RvCardRows]. */
+@Composable
+internal fun RvCardRowsScope(content: @Composable () -> Unit) = CompositionLocalProvider(LocalRvCardRows provides remember { RvCardRows() }, content = content)
+
+/**
+ * Registers a row that is [tall] with its card, and gives it the card's height: the two-line one while any row has it.
+ * A skeleton row ([RvSkeletonRow]) takes it too, so it stands as tall as the row it waits for.
+ */
+@Composable
+internal fun rvCardRow(tall: Boolean): Modifier {
+    val card = LocalRvCardRows.current ?: return Modifier
+    val key = remember { Any() }
+    DisposableEffect(card, tall) {
+        if (tall) card.tall.add(key) else card.tall.remove(key)
+        onDispose { card.tall.remove(key) }
+    }
+    // Read while measuring, so a row that comes or goes moves its card's other rows in the same frame.
+    return Modifier.layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val least = if (card.tall.isEmpty()) 0 else RvSize.rowTwoLine.roundToPx()
+        val height = max(placeable.height, least).coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
     }
 }
 

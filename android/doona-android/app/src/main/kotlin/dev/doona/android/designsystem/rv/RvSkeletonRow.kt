@@ -87,6 +87,7 @@ internal fun RvSkeletonRow(
             .fillMaxWidth()
             .testTag(RvPart.ROW)
             .rvAboveFloor()
+            .then(rvCardRow(subtitle != null))
             .heightIn(min = minHeight)
             .padding(horizontal = RvSpace.rowPadding),
         verticalAlignment = Alignment.CenterVertically,

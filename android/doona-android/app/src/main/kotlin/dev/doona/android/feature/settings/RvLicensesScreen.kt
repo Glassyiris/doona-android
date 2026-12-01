@@ -39,24 +39,29 @@ internal data class RvLicense(
     private val ranges: JSONObject? = null,
     @StringRes val notice: Int? = null,
 ) {
+    /**
+     * Each component once (an entry repeated in the index, or a version written alike, is not said again) with its
+     * licence, attribution and notice, then each licence text once under the name of the first file that holds it.
+     */
     fun text(assets: AssetManager): String {
-        val paragraphs = mutableListOf<String>()
+        val components = LinkedHashSet<String>()
         val texts = mutableMapOf<String, String>()
         for (entry in entries) {
             val id = entry.getString("name")
-            paragraphs.add("$id: ${entry.getString("license")}")
+            val lines = mutableListOf("$id: ${entry.getString("license")}")
             val attribution = entry.getJSONArray("attribution")
-            for (j in 0 until attribution.length()) paragraphs.add(attribution.getString(j))
-            entry.getString("notice").takeIf(String::isNotBlank)?.let(paragraphs::add)
+            for (j in 0 until attribution.length()) lines.add(attribution.getString(j))
+            entry.getString("notice").takeIf(String::isNotBlank)?.let(lines::add)
+            components.add(lines.joinToString("\n\n"))
             val bodies = entry.getJSONArray("bodies")
-            for (j in 0 until bodies.length()) texts[bodies.getString(j)] = bodies.getString(j)
+            for (j in 0 until bodies.length()) texts.getOrPut(bodies.getString(j)) { bodies.getString(j) }
             val extras = entry.getJSONArray("extras")
             for (j in 0 until extras.length()) {
                 val extra = extras.getJSONObject(j)
-                val label = texts.getOrPut(extra.getString("text")) { "$id: ${extra.getString("file")}" }
-                paragraphs.add(label)
+                texts.getOrPut(extra.getString("text")) { "$id: ${extra.getString("file")}" }
             }
         }
+        val paragraphs = components.toMutableList()
         val spans = texts.map { (key, label) -> label to checkNotNull(ranges).getJSONArray(key) }.sortedBy { it.second.getInt(0) }
         DataInputStream(assets.open("licenses/notices.txt")).use { input ->
             var position = 0
@@ -102,8 +107,8 @@ internal object RvLicenses {
         val components = index.getJSONArray("components")
         val entries = List(components.length(), components::getJSONObject)
         val ranges = index.getJSONObject("ranges")
-        val curated = CURATED.map { (name, pattern) -> license(name, entries.filter { covers(pattern, it.getString("name")) }, ranges) }
-        val rest = entries.filter { entry -> CURATED.values.none { covers(it, entry.getString("name")) } }
+        val curated = CURATED.map { (name, pattern) -> license(name, entries.filter { row(it.getString("name")) == pattern }, ranges) }
+        val rest = entries.filter { entry -> row(entry.getString("name")) == null }
             .groupBy { it.getString("name") }
             .toSortedMap(String.CASE_INSENSITIVE_ORDER)
             .map { (name, matches) -> license(name, matches, ranges) }
@@ -114,6 +119,9 @@ internal object RvLicenses {
     val curatedCount: Int get() = CURATED.size
 
     private fun covers(pattern: String, id: String) = if (pattern.endsWith('*')) id.startsWith(pattern.dropLast(1)) else id == pattern
+
+    /** The one curated row that lists [id]: the narrowest pattern covering it (Compose under Jetpack Compose, not AndroidX). */
+    private fun row(id: String) = CURATED.values.filter { covers(it, id) }.maxByOrNull { it.length }
 
     private fun license(name: String, entries: List<JSONObject>, ranges: JSONObject) =
         RvLicense(name, entries.map { it.getString("license") }.distinct().joinToString(" / "), entries, ranges)

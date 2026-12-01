@@ -30,28 +30,28 @@ class RvLabShotTest {
     val utc = Utc()
 
     @Test
-    @Config(qualifiers = "+h2106dp")
+    @Config(qualifiers = "+h2250dp")
     fun settingsApprovedLight() = compose.rvShot("samples-lab-settings-approved", dark = false, before = { assertWhole() }) { Settings() }
 
     @Test
     fun pageLight() = compose.rvShot("samples-lab-page", dark = false, before = { assertWhole() }) { RvLabScreen(false, {}, {}) }
 
     @Test
-    @Config(qualifiers = "+h2106dp")
+    @Config(qualifiers = "+h2250dp")
     fun settingsApprovedDark() = compose.rvShot("samples-lab-settings-approved", dark = true, before = { assertWhole() }) { Settings() }
 
     @Test
     fun pageDark() = compose.rvShot("samples-lab-page", dark = true, before = { assertWhole() }) { RvLabScreen(true, {}, {}) }
 
     @Test
-    @Config(qualifiers = "+h2696dp")
+    @Config(qualifiers = "+h2796dp")
     fun settingsApprovedFs200() = compose.rvShot("samples-lab-settings-approved", dark = false, before = { assertWhole() }, fontScale = RV_FS200) { Settings() }
 
     @Test
     fun pageFs200() = compose.rvShot("samples-lab-page", dark = false, before = { assertWhole() }, fontScale = RV_FS200) { RvLabScreen(false, {}, {}) }
 
     @Test
-    @Config(qualifiers = "en-w412dp-h2132dp-notnight-xhdpi")
+    @Config(qualifiers = "en-w412dp-h2253dp-notnight-xhdpi")
     fun settingsApprovedEn() = compose.rvShot("samples-lab-settings-approved-en", dark = false, before = { assertWhole() }) { Settings() }
 
     @Test

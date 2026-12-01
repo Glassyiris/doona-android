@@ -24,12 +24,14 @@ import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvPart
 import dev.doona.android.designsystem.rv.RvRow
+import dev.doona.android.designsystem.rv.RvSize
 import dev.doona.android.designsystem.rv.RvSkeletonCard
 import dev.doona.android.designsystem.rv.RvSkeletonEnd
 import dev.doona.android.designsystem.rv.RvSkeletonRow
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.prototype.rv.gallery.RvGallerySkeleton
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -197,6 +199,27 @@ class RvSkeletonTest {
         val drift = mutableListOf<String>()
         real.zip(skeleton).forEachIndexed { i, (row, bars) -> same(drift, "row $i's height", bars.height, row.height) }
         assertTrue("at $fontScale a skeleton row is not as tall as its row:\n" + drift.joinToString("\n"), drift.isEmpty())
+    }
+
+    /** A card that holds a two-line row stands its one-line rows at that height too; a card of one-line rows keeps theirs. */
+    @Test
+    fun aCardStandsItsRowsAtOneHeight() {
+        compose.rvContent(dark = false) {
+            Column {
+                RvCard {
+                    RvRow({ RvIconDisc(R.drawable.rv_sym_rule) }, HAN_TITLE, HAN_SUBTITLE)
+                    RvRow({ RvIconDisc(R.drawable.rv_sym_rule) }, HAN_TITLE, null)
+                }
+                RvCard {
+                    RvRow({ RvIconDisc(R.drawable.rv_sym_rule) }, HAN_TITLE, null)
+                    RvRow({ RvIconDisc(R.drawable.rv_sym_rule) }, HAN_TITLE, null)
+                }
+            }
+        }
+        compose.waitForIdle()
+        val two = RvSize.rowTwoLine.value.roundToInt()
+        val one = RvSize.rowOneLine.value.roundToInt()
+        assertEquals(listOf(two, two, one, one), compose.parts().getValue(RvPart.ROW).map { it.height.roundToInt() })
     }
 
     private fun same(drift: MutableList<String>, what: String, actual: Float, expected: Float) {

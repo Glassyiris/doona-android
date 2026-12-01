@@ -9,7 +9,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -24,6 +29,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import dev.doona.android.R
 import dev.doona.android.app.rvAppearance
 import dev.doona.android.app.themeAppearance
+import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.engine.fake.FakeEngine
 import dev.doona.android.feature.model.RvAppearance
 import dev.doona.android.feature.model.RvGeoInterval
@@ -232,6 +238,18 @@ class ThemeDnsRouteTest {
         assertEquals(1, opened)
     }
 
+    /** 更新間隔 has no interval from honk to show (GOLIVE-OWNER-1130 sub-interval): disabled, 「—」, and it opens nothing. */
+    @Test
+    fun theUpdateIntervalRowIsDisabledWhileHonkSendsNone() {
+        var opened = 0
+        val vm = SettingsViewModel(FakeEngine(), NativeSettings(SettingsHonk.running()), FakeSettingsStore(), io = Dispatchers.Unconfined)
+        val nav = SettingsNav({}, {}, {}, {}, {}, {}, {}, {}, {}, interval = { opened++ }, {}, config = {}, diagnostics = {})
+        compose.rvContent(dark = false) { SettingsPage(vm, NoSystem, nav, "0.1.0", onTab = {}) }
+        compose.onNode(isNotEnabled() and hasAnyDescendant(hasText(UPDATE_INTERVAL)) and hasAnyDescendant(hasText(RV_NO_VALUE))).performScrollTo().assert(hasClickAction().not())
+        compose.onNodeWithText(UPDATE_INTERVAL).performClick()
+        assertEquals(0, opened)
+    }
+
     /** Decision 148 (2026-11-23 21:35): the app downloads nothing; a newer release's banner opens the releases page. */
     @Test
     fun aNewerReleaseOpensTheReleasesPage() {
@@ -340,6 +358,7 @@ class ThemeDnsRouteTest {
         const val CHECK = "檢查更新"
         const val VIEW = "在 GitHub 檢視"
         const val LOG_LEVEL = "日誌等級"
+        const val UPDATE_INTERVAL = "更新間隔"
         const val OFF = "關閉"
         const val DAILY = "每天"
         const val WEEKLY = "每週"

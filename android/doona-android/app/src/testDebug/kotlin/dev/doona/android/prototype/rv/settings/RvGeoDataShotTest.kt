@@ -319,15 +319,15 @@ class RvGeoDataShotTest {
          * 設定's whole page at each font size ([RvSettingsShotTest]'s frames, the row is on it by default), a whole dp,
          * rounded up. At fs200 the title wraps beside 更新, and the second line too where a state follows the date.
          */
-        const val WHOLE = "+h2106dp"
-        const val WHOLE_FS115 = "+h2128dp"
-        const val FS200_IDLE = "+h2696dp"
-        const val FS200_UPDATING = "+h2693dp"
-        const val FS200_WRAPPED = "+h2737dp"
+        const val WHOLE = "+h2250dp"
+        const val WHOLE_FS115 = "+h2272dp"
+        const val FS200_IDLE = "+h2796dp"
+        const val FS200_UPDATING = "+h2793dp"
+        const val FS200_WRAPPED = "+h2837dp"
 
         /** The failure and offline labels take a second line beside 重試 at fs1, a third at fs200. */
-        const val FAILED_WAITING_WHOLE = "+h2125dp"
-        const val FAILED_WAITING_FS200 = "+h2778dp"
+        const val FAILED_WAITING_WHOLE = "+h2269dp"
+        const val FAILED_WAITING_FS200 = "+h2878dp"
 
         const val HALF_DP = 0.5f
 

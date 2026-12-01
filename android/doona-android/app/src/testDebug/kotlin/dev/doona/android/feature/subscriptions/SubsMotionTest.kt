@@ -4,12 +4,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.prototype.rv.Utc
 import dev.doona.android.prototype.rv.data.RvData
@@ -27,7 +30,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * 訂閱's transitions on a clock the test drives (motion lane mo-misc-b): 新增節點's sheet keeps either form while it falls
  * (m-13); the 組態內 card keeps its last node while it leaves (m-30); 新增訂閱 is busy while it imports and keeps one
- * download card whatever it has reached (m-32); 立即更新 is busy while it updates (m-33).
+ * download card whatever it has reached (m-32); 立即更新 is busy while it updates (m-33). And 連結, which copies the
+ * link where the page has one to copy, and takes no press where it has none.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -108,6 +112,18 @@ class SubsMotionTest {
         assertEquals("no second update", 0, updates)
     }
 
+    @Test
+    fun theLinkRowCopiesOnlyWhereThereIsALink() {
+        var copies = 0
+        var copy: (() -> Unit)? by mutableStateOf(null)
+        compose.rvContent(dark = false) { RvSubDetail(RvData.subscriptions.first(), RvSubDetailState(), {}, {}, {}, onCopyLink = copy) }
+        compose.onNode(hasText(LINK_ROW)).assert(hasClickAction().not())
+        copy = { copies++ }
+        // The row stands under the floating 立即更新 at this height, so the click goes to it as an action, not a touch.
+        compose.onNode(hasText(LINK_ROW) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(1, copies)
+    }
+
     /** Runs [write] on a paused clock and lets two frames go: the sheet or card has started to leave. */
     private fun fall(write: () -> Unit) {
         compose.mainClock.autoAdvance = false
@@ -129,5 +145,6 @@ class SubsMotionTest {
         const val IMPORT = "新增"
         const val IMPORTING = "正在新增…"
         const val UPDATE_NOW = "立即更新"
+        const val LINK_ROW = "連結"
     }
 }

@@ -237,17 +237,19 @@ private fun List<RvNode>.ink(i: Int): Rect {
 /** The rules every row of [rows] breaks, in the rows' order, then the card columns' (R7) and the line boxes' (R13). */
 internal fun rvRowBreaks(rows: List<RvRowRead>): List<RvRowBreak> {
     val sorted = rows.sortedWith(compareBy({ it.row.top }, { it.row.left }))
-    return sorted.flatMap { it.breaks() } + rvColumnBreaks(sorted) + rvLineBoxBreaks(sorted)
+    // A card with a two-line row (one with a subtitle, or a settings row) stands every row at that height.
+    val tall = sorted.filter { it.subtitles.isNotEmpty() || it.kind == RvRowKind.Settings }.mapNotNull { it.card }.toSet()
+    return sorted.flatMap { it.breaks(it.card in tall) } + rvColumnBreaks(sorted) + rvLineBoxBreaks(sorted)
 }
 
-private fun RvRowRead.breaks(): List<RvRowBreak> =
+private fun RvRowRead.breaks(tallCard: Boolean): List<RvRowBreak> =
     when (kind) {
         RvRowKind.Menu -> listOfNotNull(leadY())
 
         // A notice's row is its disc and text inside the card's padding: no row height, padding or trailing part of its own.
         RvRowKind.Notice -> listOfNotNull(leadKind(), textX(), leadY(), subtitleGap(), lines())
 
-        else -> listOfNotNull(leadKind(), leadX(), textX(), leadY(), endY(), endX(), textToEnd(), subtitleGap(), lines(), padding(), height())
+        else -> listOfNotNull(leadKind(), leadX(), textX(), leadY(), endY(), endX(), textToEnd(), subtitleGap(), lines(), padding(), height(tallCard))
     }
 
 /** R4: a row's leading visual is the 40 dp disc, flag or app disc (owner, iconstyle). */
@@ -363,10 +365,14 @@ private fun RvRowRead.padding(): RvRowBreak? {
     }
 }
 
-/** R1: a row is as tall as its text and padding need, and not less than 58 dp (one line) or 82 dp (with a subtitle) at 1.0. */
-private fun RvRowRead.height(): RvRowBreak? {
+/**
+ * R1: a row is as tall as its text and padding need, and not less than 58 dp (one line) or 82 dp (with a subtitle) at
+ * 1.0; a settings row, and any row of a card that holds a two-line row ([tallCard]), not less than 82 dp either way
+ * (owner, 2026-12-01).
+ */
+private fun RvRowRead.height(tallCard: Boolean): RvRowBreak? {
     if (cut) return null
-    val least = if (subtitles.isEmpty()) ONE_LINE else TWO_LINE
+    val least = if (subtitles.isEmpty() && kind != RvRowKind.Settings && !tallCard) ONE_LINE else TWO_LINE
     val below = endBox?.takeIf { it.top >= title.box.bottom - TOLERANCE }?.bottom ?: blockBottom
     val need = maxOf(maxOf(blockBottom, below) - textTop + 2 * INSET, end?.height ?: 0f)
     return when {
