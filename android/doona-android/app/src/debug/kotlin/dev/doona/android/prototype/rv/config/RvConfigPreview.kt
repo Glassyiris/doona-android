@@ -208,7 +208,7 @@ private fun HistoryPage(push: (String) -> Unit, pop: () -> Unit) {
     var rename by remember { mutableStateOf<RvRevisionRename?>(null) }
     var asking by rememberSaveable { mutableStateOf(false) }
     var kind by rememberSaveable { mutableStateOf(ExportKind.Portable) }
-    val revisions = RvConfigHistoryData.named.map { if (it.rev in names) it.named(names[it.rev]) else it }
+    val revisions = RvConfigHistoryData.named.map { if (it.rev in names) it.copy(name = names[it.rev]) else it }
     RvConfigHistoryPage(
         revisions,
         RvConfigHistoryData.HEAD,
@@ -242,7 +242,7 @@ private fun RevisionPage(rev: Long, pop: () -> Unit) {
         rename = rename,
         onRename = { rename = it },
         onSaveName = { _, name ->
-            revision = revision.named(name)
+            revision = revision.copy(name = name)
             rename = null
         },
     )

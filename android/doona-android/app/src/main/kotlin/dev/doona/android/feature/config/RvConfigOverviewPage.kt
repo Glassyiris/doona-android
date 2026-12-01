@@ -277,5 +277,5 @@ internal fun rvConfigWhen(epochMs: Long, nowEpochMs: Long): String {
     val format = rememberRvFormat()
     val zone = ZoneId.systemDefault()
     val today = Instant.ofEpochMilli(epochMs).atZone(zone).toLocalDate() == Instant.ofEpochMilli(nowEpochMs).atZone(zone).toLocalDate()
-    return if (today) format.time(epochMs) else format.date(epochMs) + " " + format.time(epochMs)
+    return if (today) format.time(epochMs) else stringResource(R.string.rv_config_date_time, format.date(epochMs), format.time(epochMs))
 }
