@@ -24,7 +24,8 @@ import kotlinx.coroutines.delay
 
 /**
  * A connection's page on the sample. 關閉連線 closes it as the app's does on honk, at the sample's pace: for [RV_TEST_MS]
- * the row says it is busy and takes no tap, then the connection is closed and the page goes ([onClose]).
+ * the row says it is busy and takes no tap, then the connection is closed and the page goes ([onClose]). The page is read
+ * at [nowEpochMs]: the connection keeps its age at [RV_NOW], so on the phone it started that long before the phone's clock.
  */
 @Composable
 internal fun RvConnectionDetail(
@@ -42,7 +43,7 @@ internal fun RvConnectionDetail(
     }
     val detail = with(connection) {
         dev.doona.android.feature.connections.RvConnection(
-            host, host, port, hasDomain, app, packageName, udp, downBytes.toULong(), upBytes.toULong(), startedAtEpochMs,
+            host, host, port, hasDomain, app, packageName, udp, downBytes.toULong(), upBytes.toULong(), startedAtEpochMs + nowEpochMs - RV_NOW,
             rule.match, RvPolicyData.allRules.indexOf(rule) + 1,
             group?.let { RvConnectionGroup(it.name.text(), it.kind) },
             node?.let { RvConnectionNode(it.name, it.protocol, it.place) }, rule.end.takeIf { group == null },

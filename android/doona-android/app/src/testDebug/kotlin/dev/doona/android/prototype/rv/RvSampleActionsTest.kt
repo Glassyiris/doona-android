@@ -196,19 +196,12 @@ class RvSampleActionsTest {
         assertEquals("全域 now", 1, row(R.string.mode_global))
     }
 
-    /** 活動's 更多 opens 設定, as the app's does, from a touch on its disc. */
+    /** 活動's 更多 opens 設定, as the app's does, from a touch on its disc (its label takes no touch, in the app's too). */
     @Test
-    fun activitysMoreOpensSettingsFromItsDisc() = moreOpensSettings(onLabel = false)
-
-    /** 活動's 更多 opens 設定 from a touch on its label too. */
-    @Test
-    fun activitysMoreOpensSettingsFromItsLabel() = moreOpensSettings(onLabel = true)
-
-    private fun moreOpensSettings(onLabel: Boolean) {
+    fun activitysMoreOpensSettings() {
         app(ACTIVITY, still = false)
         val label = compose.onAllNodesWithText(rvText(R.string.rv_more), useUnmergedTree = true).onFirst()
-        val target = if (onLabel) label else label.onParent().onParent().onChildren().filterToOne(hasClickAction())
-        target.performTouchInput { click() }
+        label.onParent().onParent().onChildren().filterToOne(hasClickAction()).performTouchInput { click() }
         compose.waitForIdle()
         compose.onNode(hasText(rvText(R.string.hub_settings)) and isHeading()).assertIsDisplayed()
     }

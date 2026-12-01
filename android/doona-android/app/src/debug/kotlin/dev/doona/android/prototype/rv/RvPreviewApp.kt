@@ -279,7 +279,8 @@ private fun OtherPage(route: String, run: RvSampleRun, options: RvMotionOptions,
 
         CONNECTION -> {
             val i = route.substringAfter(':').toInt()
-            RvConnectionDetail(RvPolicyData.connections[i], onBack = pages.pop, onClose = pages.pop, onNewRule = { pages.push("${RvPolicyPreviewRoutes.RULE}:$i") })
+            val now = remember { System.currentTimeMillis() }
+            RvConnectionDetail(RvPolicyData.connections[i], onBack = pages.pop, onClose = pages.pop, onNewRule = { pages.push("${RvPolicyPreviewRoutes.RULE}:$i") }, nowEpochMs = now)
         }
 
         REPORT -> RvReportSample(failed = route.substringAfter(':', "") == REPORT_FAILED, pages.pop)

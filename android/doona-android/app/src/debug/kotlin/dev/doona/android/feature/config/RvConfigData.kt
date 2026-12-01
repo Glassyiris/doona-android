@@ -1,6 +1,8 @@
 package dev.doona.android.feature.config
 
 import dev.doona.android.prototype.rv.data.RV_NOW
+import dev.doona.android.prototype.rv.data.RvData
+import dev.doona.android.prototype.rv.policy.RvPolicyData
 
 /**
  * The configuration pages' sample tree: an entry with
@@ -24,7 +26,16 @@ internal object RvConfigData {
         RvConfigFile("dns.dae", ENTRY, 17),
     )
 
-    val summary = RvConfigSummary(subscriptions = 2, nodes = 48, groups = 4, trafficRules = 23, dnsUpstreams = 3, dnsRequestRules = 4, dnsResponseRules = 1)
+    /** What 策略 shows: its subscriptions, nodes, groups (the main one with the others) and rules. */
+    val summary = RvConfigSummary(
+        subscriptions = RvData.subscriptions.size,
+        nodes = RvData.nodes.size,
+        groups = 1 + RvPolicyData.groups.size,
+        trafficRules = RvPolicyData.RULES,
+        dnsUpstreams = 3,
+        dnsRequestRules = 4,
+        dnsResponseRules = 1,
+    )
 
     /** The entry's `global` block asks for Linux's transparent proxy, which a VPN does not use. */
     val linuxOnly = listOf(
