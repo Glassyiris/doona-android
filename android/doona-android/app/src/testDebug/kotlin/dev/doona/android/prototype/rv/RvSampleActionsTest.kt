@@ -11,11 +11,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import dev.doona.android.R
@@ -112,6 +114,20 @@ class RvSampleActionsTest {
         afterTheDelay()
         assertEquals("each row is done", 0, busy())
         assertEquals("each was updated now", RvData.subscriptions.size, updatedNow())
+    }
+
+    /** 新增節點's 匯入 adds as the app's does: the sheet stays with 匯入 taking no tap, then closes once the node is in. */
+    @Test
+    fun addNodeAddsThenClosesTheSheet() {
+        app("${RvSubsRoutes.LIST}:${RvSubsRoutes.ADD_NODE}")
+        tap(rvText(R.string.rv_add_clipboard))
+        // The sheet's 匯入, in the sheet's own window, the last; 訂閱 has a button of that name too.
+        val import = { compose.onAllNodes(hasText(rvText(R.string.rv_add_import)) and hasClickAction()).onLast() }
+        tap(import())
+        compose.onAllNodes(hasText(rvText(R.string.rv_addnode))).onFirst().assertExists()
+        import().assertIsNotEnabled()
+        afterTheDelay()
+        assertEquals("the sheet has closed", 0, compose.onAllNodes(hasText(rvText(R.string.rv_addnode))).fetchSemanticsNodes().size)
     }
 
     /** 統計's tools: each row's busy bar while it runs, and 更新所有訂閱's line then says when. */

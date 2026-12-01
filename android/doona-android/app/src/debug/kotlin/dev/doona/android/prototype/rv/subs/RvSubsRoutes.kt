@@ -22,6 +22,7 @@ import dev.doona.android.feature.subscriptions.addNodeCheck
 import dev.doona.android.feature.subscriptions.addNodeLines
 import dev.doona.android.feature.subscriptions.addNodeUnread
 import dev.doona.android.feature.subscriptions.rvAgentOf
+import dev.doona.android.prototype.rv.RV_TEST_MS
 import dev.doona.android.prototype.rv.RvSampleRun
 import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.gallery.RV_SAMPLE_LINK
@@ -74,6 +75,11 @@ internal fun RvSubsRoute(route: String, run: RvSampleRun, push: (String) -> Unit
                 },
             )
             var sheet by remember { mutableStateOf(if (arg == RvSubsRoutes.ADD_NODE) RvAddNodeSheet(clipboard = true) else null) }
+            LaunchedEffect(sheet?.adding) {
+                if (sheet?.adding != true) return@LaunchedEffect
+                delay(RV_TEST_MS)
+                sheet = null
+            }
             val inline = addNodeActions(run.nodes.map { it.name }.toSet(), { sheet }) { sheet = it }
             RvSubsPage(state.copy(subscriptions = run.subscriptions), actions, addNode = inline.add)
             RvAddNodeSheet(sheet, inline, hopNodes = run.nodes)
@@ -123,11 +129,12 @@ internal fun RvSubsRoute(route: String, run: RvSampleRun, push: (String) -> Unit
 
 /**
  * 新增節點's sheet answered as the app's AddNodeViewModel answers it, on the sample's node [names]: the clipboard's row
- * pastes a 東京 03 link, the field says what it holds, and 新增 closes the sheet as an add that went through.
+ * pastes a 東京 03 link, the field says what it holds, and 新增 adds for [RV_TEST_MS], the sheet taking no change, then
+ * closes it as an add that went through.
  */
 private fun addNodeActions(names: Set<String>, sheet: () -> RvAddNodeSheet?, set: (RvAddNodeSheet?) -> Unit): RvInlineActions {
     fun change(change: (RvAddNodeSheet) -> RvAddNodeSheet) {
-        sheet()?.let { set(change(it)) }
+        sheet()?.takeIf { !it.adding }?.let { set(change(it)) }
     }
 
     fun write(text: String) = change { it.copy(text = text, clipboard = false, check = addNodeCheck(addNodeLines(text), names, addNodeUnread(text))) }
@@ -136,7 +143,7 @@ private fun addNodeActions(names: Set<String>, sheet: () -> RvAddNodeSheet?, set
         close = { set(null) },
         edit = ::write,
         paste = { write(NODE_LINK) },
-        confirmAdd = { set(null) },
+        confirmAdd = { change { it.copy(adding = true) } },
         tab = { chain -> change { it.copy(chain = chain) } },
         nameChain = { name -> change { it.copy(name = name, nameTaken = name.trim() in names) } },
         hop = { id -> change { it.copy(hops = if (id in it.hops) it.hops - id else (it.hops + id).takeIf { hops -> hops.size <= CHAIN_HOPS.last } ?: it.hops) } },
