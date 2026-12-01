@@ -4,6 +4,8 @@ import android.view.View
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -97,14 +99,18 @@ class RvSearchTest {
         rvAnimatorScale(0f)
         var closed = 0
         lateinit var host: View
+        lateinit var window: WindowInfo
         compose.rvContent(dark = false) {
             host = LocalView.current
+            window = LocalWindowInfo.current
             RvNodePickerSample(RvData.nodes, RvData.subscriptions, RvData.CURRENT_ID, onPick = {}, onDetail = {}, onClose = { closed++ }, searchPage = true)
         }
         val all = rvText(R.string.rv_nodes_all_subscriptions)
         compose.showKeyboard(host, KEYBOARD)
-        compose.onNodeWithText(all).performClick()
+        // The menu's popup window takes the focus, then the keyboard goes down.
         compose.runOnUiThread { host.dispatchWindowFocusChanged(false) }
+        assertEquals("the window has lost the focus", false, window.isWindowFocused)
+        compose.onNodeWithText(all).performClick()
         compose.showKeyboard(host, 0.dp)
         assertEquals("the menu's keyboard-down leaves the page open", 0, closed)
         compose.onAllNodes(hasText(all)).assertCountIs(2, "the chip and its menu's first item")
