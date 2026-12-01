@@ -42,12 +42,8 @@ import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvSwitchRow
 import dev.doona.android.designsystem.rv.RvTextField
 import dev.doona.android.designsystem.rv.rvInkStart
-import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvMatchKind
 import dev.doona.android.feature.model.RvPolicyGroup
-import dev.doona.android.feature.model.RvPolicyRule
-import dev.doona.android.feature.model.RvRuleMatch
-import dev.doona.android.feature.model.RvRuleState
 import java.net.InetAddress
 
 /** A rule being edited: how it matches, the value it matches (none for GEOIP CN and private ranges), where, if on. */
@@ -64,24 +60,6 @@ internal data class RvRuleDraft(val kind: RvMatchKind, val value: String, val ta
             kind != RvMatchKind.Cidr && !DOMAIN.matches(value) -> R.string.rv_rule_edit_bad_domain
             else -> null
         }
-
-    companion object {
-        /**
-         * The draft of a rule: its kind, value, target and whether it is on. A domain set opens as a suffix on its first
-         * domain; the last rule has no match to edit (its page is the main node's group page).
-         */
-        fun of(rule: RvPolicyRule): RvRuleDraft {
-            val (kind, value) = when (val match = rule.match) {
-                is RvRuleMatch.Value -> requireNotNull(match.kind) to match.value
-                is RvRuleMatch.Domains -> RvMatchKind.Suffix to match.first
-                is RvRuleMatch.GeoIp -> RvMatchKind.GeoIpCn to ""
-                is RvRuleMatch.GeoSite -> RvMatchKind.Suffix to match.category
-                RvRuleMatch.Lan -> RvMatchKind.Private to ""
-                RvRuleMatch.Rest -> error("the last rule has no match to edit")
-            }
-            return RvRuleDraft(kind, value, rule.group?.id ?: RV_DIRECT, rule.state != RvRuleState.Off)
-        }
-    }
 }
 
 /**

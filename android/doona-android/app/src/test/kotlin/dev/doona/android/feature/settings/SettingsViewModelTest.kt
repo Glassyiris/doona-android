@@ -335,7 +335,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `a schedule honk did not confirm shows what honk reads then, or no choice, with the failure`() = runTest {
+    fun `a schedule honk did not confirm shows what honk reads then, or the one shown when that read fails, with the failure`() = runTest {
         val honk = SettingsHonk.running().now("PATCH", "/api/v1/runtime/settings", 503, UNCONFIRMED)
         val vm = GeoIntervalViewModel(NativeSettings(honk), UnconfinedTestDispatcher(testScheduler))
         honk.now("GET", "/api/v1/runtime/settings", 200, SettingsHonk.runtimeSettings(hours = 168))
@@ -344,7 +344,24 @@ class SettingsViewModelTest {
 
         honk.now("GET", "/api/v1/runtime/settings", 503, "{}")
         vm.select(RvGeoInterval.Daily)
-        assertEquals(GeoIntervalState(null, RvGeoInterval.Daily to ErrorCode.Unconfirmed), vm.state.value)
+        assertEquals(GeoIntervalState(RvGeoInterval.Weekly, RvGeoInterval.Daily to ErrorCode.Unconfirmed, ErrorCode.Busy), vm.state.value)
+    }
+
+    @Test
+    fun `自動更新 read again keeps the schedule shown over a passing failure and shows no choice over any other`() = runTest {
+        val honk = SettingsHonk.running()
+        val vm = GeoIntervalViewModel(NativeSettings(honk), UnconfinedTestDispatcher(testScheduler))
+        honk.now("GET", "/api/v1/runtime/settings", 503, "{}")
+        vm.load()
+        assertEquals(GeoIntervalState(RvGeoInterval.Daily, readFailure = ErrorCode.Busy), vm.state.value)
+
+        honk.now("GET", "/api/v1/runtime/settings", 200, SettingsHonk.runtimeSettings(hours = 168))
+        vm.load()
+        assertEquals(GeoIntervalState(RvGeoInterval.Weekly), vm.state.value)
+
+        honk.now("GET", "/api/v1/runtime/settings", 404, """{"error":{"code":"resource_not_found","message":"m","details":null},"request_id":"r1"}""")
+        vm.load()
+        assertEquals(GeoIntervalState(null), vm.state.value)
     }
 
     @Test

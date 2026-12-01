@@ -27,6 +27,7 @@ import dev.doona.android.feature.model.RV_BLOCK
 import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvMatchKind
 import dev.doona.android.feature.model.RvPolicyGroup
+import dev.doona.android.feature.passing
 import dev.doona.android.feature.settings.changeBanner
 import dev.doona.android.feature.settings.readBanner
 import dev.doona.android.honk.HonkConfig
@@ -192,8 +193,10 @@ internal class RuleEditViewModel(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            val code = error.errorCode()
+            if (code.passing && state.value.draft != null) return state.update { it.copy(writeFailure = null, readFailure = code) }
             read = null
-            state.update { it.copy(draft = null, at = null, writeFailure = null, readFailure = error.errorCode()) }
+            state.update { it.copy(draft = null, at = null, writeFailure = null, readFailure = code) }
         }
     }
 
@@ -211,8 +214,7 @@ private fun ruleDraft(rule: HonkRule, read: HonkPolicyRead): RvRuleDraft {
     val condition = ruleCondition(rule.expression)
     val (kind, value) = formMatch(condition) ?: (RvMatchKind.Suffix to condition)
     val target = when (rule.outbound) {
-        DIRECT -> RV_DIRECT
-        BLOCK -> RV_BLOCK
+        RV_DIRECT, RV_BLOCK -> rule.outbound
         else -> read.groups.firstOrNull { it.name == rule.outbound }?.id ?: rule.outbound
     }
     return RvRuleDraft(kind, value, target, enabled = true, must = rule.must)
@@ -239,8 +241,7 @@ private fun ruleAt(rule: HonkRule, read: HonkPolicyRead, config: HonkConfig?): R
 /** The rule's text: [condition] (a statement's own, or the form's match), the arrow, its target with `(must)` when set. */
 internal fun ruleText(draft: RvRuleDraft, condition: String?, read: HonkPolicyRead): String {
     val outbound = when (draft.targetId) {
-        RV_DIRECT -> DIRECT
-        RV_BLOCK -> BLOCK
+        RV_DIRECT, RV_BLOCK -> draft.targetId
         else -> read.groups.firstOrNull { it.id == draft.targetId }?.name ?: draft.targetId
     }
     return "${condition ?: matchText(draft.kind, draft.value)} -> $outbound${if (draft.must) "(must)" else ""}"
@@ -277,6 +278,3 @@ internal fun RuleEditRoute(ruleId: String?, onBack: () -> Unit, onOpenSource: (S
         banner = failed ?: ui.readFailure?.let { readBanner(it, viewModel::retry) },
     )
 }
-
-private const val DIRECT = "direct"
-private const val BLOCK = "block"

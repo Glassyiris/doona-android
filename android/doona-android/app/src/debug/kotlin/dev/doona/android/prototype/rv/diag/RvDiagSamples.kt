@@ -1,6 +1,7 @@
 package dev.doona.android.prototype.rv.diag
 
 import androidx.compose.runtime.Composable
+import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.feature.diagnostics.RvDnsCacheScreen
 import dev.doona.android.feature.diagnostics.RvDnsCacheUsage
 import dev.doona.android.feature.diagnostics.RvDnsLogRecord
@@ -40,8 +41,8 @@ internal fun RvDnsQuerySample(results: List<RvDnsResult> = RvDiagData.query) =
 internal fun RvDnsCacheSample() = RvDnsCacheScreen(RvDiagData.cache, RvDiagData.CACHE_ENTRIES.toLong(), banner = null, clearing = false, onClear = {}, onBack = {})
 
 @Composable
-internal fun RvDnsLogSample(records: List<RvDnsLogRecord> = RvDiagData.dnsLog) =
-    RvDnsLogScreen(listOf(records), RvDiagData.LOG_RETAINED, banner = null, onOlder = {}, onRecord = {}, onBack = {})
+internal fun RvDnsLogSample(records: List<RvDnsLogRecord> = RvDiagData.dnsLog, banner: RvNotice? = null) =
+    RvDnsLogScreen(listOf(records), RvDiagData.LOG_RETAINED, banner = banner, onOlder = {}, onRecord = {}, onBack = {})
 
 @Composable
 internal fun RvDnsRecordSample(record: RvDnsLogRecord = RvDiagData.dnsLog.first()) = RvDnsRecordScreen(record, onBack = {}, onAddRule = {})

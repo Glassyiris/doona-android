@@ -2,6 +2,7 @@ package dev.doona.android.feature.policies
 
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.honk.HonkConfig
 import dev.doona.android.honk.HonkRule
 import dev.doona.android.honk.HonkSourceAt
@@ -15,7 +16,7 @@ internal class HonkPausedRule(val source: HonkSourceAt, val expression: String) 
     val outbound: String
         get() {
             val target = topLevel(daeCode(expression), "->", limit = 2).getOrNull(1).orEmpty()
-            return if (target.substringBefore('(').trimEnd() == "direct") "direct" else target.removeSuffix("(must)").trimEnd()
+            return if (target.substringBefore('(').trimEnd() == RV_DIRECT) RV_DIRECT else target.removeSuffix("(must)").trimEnd()
         }
 }
 

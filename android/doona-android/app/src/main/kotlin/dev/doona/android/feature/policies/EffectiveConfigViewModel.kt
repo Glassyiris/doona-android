@@ -12,6 +12,7 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.feature.model.RvPerApp
 import dev.doona.android.feature.model.RvRouteMode
@@ -85,7 +86,7 @@ internal class EffectiveConfigViewModel(
     private fun load() {
         reading?.cancel()
         reading = viewModelScope.launch {
-            mode.value = withContext(io) { runCatching { NativeRuntime(api).mode().engineMode.let(::rvRouteMode) }.getOrNull() }
+            mode.value = withContext(io) { runCatching { NativeRuntime(api).mode().engineMode?.let(::rvRouteMode) }.getOrNull() }
             try {
                 read.value = withContext(io) {
                     rvEffectiveConfig(HonkPolicyRead.read(api), NativeConfig(api).config(), NativeRouting(api).dnsRules(), places)
@@ -125,11 +126,9 @@ private fun rvEffectiveConfig(policies: HonkPolicyRead, config: HonkConfig, dns:
         subscriptions = policies.subscriptions.map { rvSubscription(it) },
         dns = upstreams.map { dnsShown(it.address) },
         dnsVia = when (via) {
-            null, DIRECT -> RvLabel.Res(R.string.mode_direct)
+            null, RV_DIRECT -> RvLabel.Res(R.string.mode_direct)
             mainName -> RvLabel.Res(R.string.rv_main_node)
             else -> RvLabel.Text(via)
         },
     )
 }
-
-private const val DIRECT = "direct"

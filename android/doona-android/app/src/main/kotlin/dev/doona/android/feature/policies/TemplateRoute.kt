@@ -18,6 +18,7 @@ import dev.doona.android.designsystem.rv.RvSourceDiff
 import dev.doona.android.feature.config.rvLineDiff
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvRuleSource
+import dev.doona.android.feature.readMessageRes
 
 /**
  * 範本 (the 策略 options row) on the app's [nativeApi]: doona's templates, the one honk's routing is marked, and 檢視變更
@@ -39,7 +40,7 @@ internal fun TemplateRoute(viewModel: TemplateViewModel, onBack: () -> Unit, onR
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = templates?.firstOrNull { it.id == picked } ?: current ?: templates?.firstOrNull { it.unsupported == null }
     val banner = ui.failure?.let {
-        RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_template_read_failed), stringResource(it.messageRes()), stringResource(R.string.rv_retry), viewModel::retry)
+        RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_template_read_failed), stringResource(it.readMessageRes()), stringResource(R.string.rv_retry), viewModel::retry)
     }
     RvTemplatePage(current, selected, { picked = it.id }, onBack, { selected?.let { onReview(it.id) } }, templates, banner)
 }
@@ -62,7 +63,7 @@ internal fun TemplateImpactRoute(viewModel: TemplateImpactViewModel, onBack: () 
     val apply = { viewModel.apply(onApplied) }
     val banner = ui.failure?.let {
         val title = if (impact == null) R.string.rv_template_read_failed else R.string.rv_template_apply_failed
-        RvNotice(RvNoticeKind.Error, stringResource(title), stringResource(it.messageRes()), stringResource(R.string.rv_retry), if (impact == null) viewModel::load else apply)
+        RvNotice(RvNoticeKind.Error, stringResource(title), stringResource(if (impact == null) it.readMessageRes() else it.messageRes()), stringResource(R.string.rv_retry), if (impact == null) viewModel::load else apply)
     }
     RvTemplateImpactPage(impact, onBack, apply.takeIf { ui.edit?.first?.writable == true }, banner) {
         ui.edit?.let { (source, candidate) ->

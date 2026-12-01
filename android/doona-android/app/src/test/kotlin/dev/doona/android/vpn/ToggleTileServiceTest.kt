@@ -6,6 +6,7 @@ import dev.doona.android.R
 import dev.doona.android.app.FakeEngineApplication
 import dev.doona.android.data.settings.LanguageSettings
 import dev.doona.android.engine.FailureReason
+import dev.doona.android.engine.Group
 import dev.doona.android.engine.Status
 import dev.doona.android.engine.fake.FakeEngine
 import kotlinx.coroutines.test.runTest
@@ -79,7 +80,7 @@ class ToggleTileServiceTest {
     fun runningWithoutASelectedNodeShowsTheRunningStatus() {
         engine.status.value = Status.Running(0)
         engine.groups.value = engine.groups.value.map {
-            if (it.id == "g-Proxy") it.copy(members = emptyList()).withSharedSelection(selectedId = null, pinned = false) else it
+            if (it.id == "g-Proxy") it.copy(members = emptyList(), tcp = Group.Selection(null, false), udp = Group.Selection(null, false)) else it
         }
 
         withListening { assertSubtitle(service.getString(R.string.vpn_status_running)) }

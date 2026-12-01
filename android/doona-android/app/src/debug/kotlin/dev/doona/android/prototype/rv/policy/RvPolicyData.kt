@@ -14,6 +14,7 @@ import dev.doona.android.feature.model.RvPolicyRule
 import dev.doona.android.feature.model.RvRuleMatch
 import dev.doona.android.feature.model.RvRuleState
 import dev.doona.android.feature.model.fastest
+import dev.doona.android.feature.policies.RvRuleDraft
 import dev.doona.android.prototype.rv.data.RV_NOW
 import dev.doona.android.prototype.rv.data.RvData
 
@@ -170,3 +171,19 @@ private const val SAMPLE_HOST = "gemini.google.com"
 private const val SAMPLE_APP = "Chrome"
 private const val HTTPS = 443
 private const val IMAPS = 993
+
+/**
+ * The draft the samples open [rule] as: its kind, value, target and whether it is on. A domain set opens as a suffix on
+ * its first domain; the last rule has no match to edit (its page is the main node's group page).
+ */
+internal fun sampleRuleDraft(rule: RvPolicyRule): RvRuleDraft {
+    val (kind, value) = when (val match = rule.match) {
+        is RvRuleMatch.Value -> requireNotNull(match.kind) to match.value
+        is RvRuleMatch.Domains -> RvMatchKind.Suffix to match.first
+        is RvRuleMatch.GeoIp -> RvMatchKind.GeoIpCn to ""
+        is RvRuleMatch.GeoSite -> RvMatchKind.Suffix to match.category
+        RvRuleMatch.Lan -> RvMatchKind.Private to ""
+        RvRuleMatch.Rest -> error("the last rule has no match to edit")
+    }
+    return RvRuleDraft(kind, value, rule.group?.id ?: RV_DIRECT, rule.state != RvRuleState.Off)
+}

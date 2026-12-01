@@ -23,8 +23,14 @@ internal class HonkStatementAt(val source: HonkSource, val line: Int) {
     /** The statement as written, its comment dropped. */
     val code: String get() = daeCode(lines[line - 1])
 
-    /** The file with [text] in place of the statement. */
-    fun replaced(text: String): Pair<HonkSource, String> = source to lines.mapIndexed { i, it -> if (i == line - 1) indent + text + ending else it }.joinToString("\n")
+    /** The line after its indent, its comment included. */
+    private val body: String get() = text.removeSuffix("\r").drop(indent.length)
+
+    /** The file with [text] in place of the statement, the line's comment kept after it. */
+    fun replaced(text: String): Pair<HonkSource, String> {
+        val comment = if (code.isEmpty()) "" else body.drop(code.length)
+        return source to lines.mapIndexed { i, it -> if (i == line - 1) indent + text + comment + ending else it }.joinToString("\n")
+    }
 
     /** The file without the statement's line. */
     fun removed(): Pair<HonkSource, String> = source to lines.filterIndexed { i, _ -> i != line - 1 }.joinToString("\n")
@@ -32,16 +38,16 @@ internal class HonkStatementAt(val source: HonkSource, val line: Int) {
     /** The file with each of [texts] on a line of its own before the statement, in order. */
     fun before(texts: List<String>): Pair<HonkSource, String> = source to (lines.take(line - 1) + texts.map { indent + it + ending } + lines.drop(line - 1)).joinToString("\n")
 
-    /** The file with the statement paused: its line kept as a comment, which honk does not load. */
-    fun paused(): Pair<HonkSource, String> = replaced("# $code")
-
-    /** The file with this statement and [other] (on another line of the same file) in each other's place. */
+    /**
+     * The file with this statement and [other] (on another line of the same file) in each other's place, each with its
+     * comment: a comment describes its statement.
+     */
     fun swapped(other: HonkStatementAt): Pair<HonkSource, String> {
         if (other.source.id != source.id) throw EngineException(ErrorCode.InvalidArgument)
         return source to lines.mapIndexed { i, it ->
             when (i) {
-                line - 1 -> indent + other.code + ending
-                other.line - 1 -> other.indent + code + other.ending
+                line - 1 -> indent + other.body + ending
+                other.line - 1 -> other.indent + body + other.ending
                 else -> it
             }
         }.joinToString("\n")

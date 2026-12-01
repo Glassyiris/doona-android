@@ -50,16 +50,17 @@ import kotlin.math.abs
 
 /**
  * Drag to reorder (brief rv-gestures G4) for a keyed `Column` of [RvRow]s inside an [RvCard] on a `verticalScroll` page.
- * Its intended users are 策略's rule rows and group rows: rules are matched in order and the first match wins, so the
- * order is the user's to set. That page lives on another branch, so this is the hook it adopts; nothing here uses it yet.
+ * 策略's groups card uses it; its rule rows are the other intended user: rules are matched in order and the first match
+ * wins, so the order is the user's to set.
  *
  * A long press ([RvMotion.LONG_PRESS_MS], or the user's longer delay) lifts the row with a haptic tick: it draws above
  * its neighbours on the raised fill under the long-press menu's shadow and follows the finger 1:1 (a layer's
  * translation, so a frame lays nothing out and allocates nothing). The other rows give way as it passes their midpoint,
- * each settling in [RvMotion.MOVE_MS]. Near the viewport's top or bottom the page scrolls under it ([RvMotion.reorderEdge],
- * [RvMotion.reorderScroll]) and the row stays under the finger. Letting go ticks again and the row springs into its slot
- * with the finger's velocity; once it is there [onMove] reports the move, once, and the page reorders its list in the
- * same frame. A touch on the list while it lands catches it. TalkBack has 上移 and 下移 on each row ([rvReorderMenu]).
+ * each settling in [RvMotion.MOVE_MS], and each change of its slot ticks. Near the viewport's top or bottom the page
+ * scrolls under it ([RvMotion.reorderEdge], [RvMotion.reorderScroll]) and the row stays under the finger. Letting go
+ * confirms a new place with a haptic (or ends the gesture where it was lifted) and the row springs into its slot with
+ * the finger's velocity; once it is there [onMove] reports the move, once, and the page reorders its list in the same
+ * frame. A touch on the list while it lands catches it. TalkBack has 上移 and 下移 on each row ([rvReorderMenu]).
  * At animator scale 0 every settling is instant; the haptics still fire. [RvFrames] times the whole as `reorder`.
  *
  * The rows must sit one after another in one parent (a card's rows do). [onMove] must reorder the page's list at once,
@@ -185,7 +186,7 @@ internal class RvReorderState(
     /** The finger let go: the row lands. True when it lands where it was lifted, having barely moved (a long press). */
     fun release(slop: Float): Boolean {
         if (phase != Phase.Held) return false
-        haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+        haptic.performHapticFeedback(if (to != from) HapticFeedbackType.Confirm else HapticFeedbackType.GestureEnd)
         val still = to == from && abs(travel) <= slop
         land(travel + (scroll.value - scroll0), velocity.calculateVelocity())
         return still
@@ -240,6 +241,7 @@ internal class RvReorderState(
         if (at == from) while (at > 0 && centre < middle(at - 1)) at--
         if (at == to) return
         to = at
+        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
         shiftOthers()
     }
 

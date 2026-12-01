@@ -24,6 +24,24 @@ internal object PolicyHonkFixtures {
         on("GET", "/api/v1/dns/rules", 200, HonkFixtures.body("dns-rules/rv-sample"))
     }
 
+    /**
+     * `GET /config` of [rvSample] with its file's groups named as its `GET /groups` names them (proxy as Proxy, media as
+     * Streaming, …; sg and kr, which honk does not list, keep their names), then [edit]ed; with [include], a second file,
+     * `extra.dae`, holding that text. The pages that rewrite a group's block find it by that name.
+     */
+    fun namedGroups(edit: (String) -> String = { it }, include: String? = null): String {
+        val config = Json.parseToJsonElement(HonkFixtures.body("config/rv-sample")).jsonObject
+        val main = config.getValue("sources").jsonArray.single().jsonObject
+        val names = mapOf("proxy" to "Proxy", "auto" to "Auto", "media" to "Streaming", "ai" to "AI", "hk" to "HK", "tw" to "TW", "jp" to "JP", "us" to "US")
+        val named = Regex("""(?m)^ {4}(\w+) \{$""").replace(main.getValue("content").jsonPrimitive.content) { "    ${names[it.groupValues[1]] ?: it.groupValues[1]} {" }
+        val entry = JsonObject(main + ("content" to JsonPrimitive(edit(named))))
+        val extra = include?.let {
+            val fields = mapOf("id" to "source-extra", "path" to "extra.dae", "kind" to "include", "parent_source_id" to "source-main", "content" to it)
+            JsonObject(main + fields.mapValues { (_, value) -> JsonPrimitive(value) })
+        }
+        return JsonObject(config + ("sources" to JsonArray(listOfNotNull(entry, extra)))).toString()
+    }
+
     /** [rvSample] with the routing of its file edited by hand (a rule of the user's own), so it is no template. */
     fun handWritten(): FakeHonk = rvSample().apply {
         on("GET", "/api/v1/config", 200, HonkFixtures.body("config/rv-sample-hand"))

@@ -100,4 +100,26 @@ class GroupEditViewModelTest {
         assertEquals(listOf(patches[0].body, patches[0].body), patches.map { it.body })
         assertEquals("group-proxy", vm.uiState.value.done)
     }
+
+    @Test
+    fun `a passing re-read failure keeps what the user changed, 重試 keeps it over the read, and NotFound leaves the failure page`() = runTest {
+        val path = "/api/v1/groups/group-proxy"
+        val vm = GroupEditViewModel(honk, "group-proxy", io = io)
+        val shown = vm.uiState.value
+        val edited = checkNotNull(shown.draft).let { it.copy(config = it.config.copy(finalOutbound = "block")) }
+        vm.change(edited)
+        honk.on("GET", path, 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(shown.copy(draft = edited, readFailure = ErrorCode.Busy), vm.uiState.value)
+        honk.on("GET", path, 200, HonkFixtures.body("groups/group-proxy"))
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(edited.config, vm.uiState.value.draft?.config)
+        assertEquals(null, vm.uiState.value.readFailure)
+        honk.on("GET", path, 404, HonkFixtures.body("errors/group-not-found"))
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(GroupEditUiState(readFailure = ErrorCode.NotFound), vm.uiState.value)
+    }
 }

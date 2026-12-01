@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.doona.android.designsystem.rv.RvTheme
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.prototype.rv.RV_FS115
 import dev.doona.android.prototype.rv.RV_FS200
 import dev.doona.android.prototype.rv.Seed
@@ -80,6 +81,11 @@ class RvConfigOverviewShotTest {
     @Test
     @Config(qualifiers = WHOLE_UNSUPPORTED_FS200)
     fun unsupportedFs200() = compose.rvShot("config-unsupported", dark = false, before = { assertWhole() }, fontScale = RV_FS200) { Skipped() }
+
+    /** 已略過 read again while honk is busy: the records read before stay under the read's failure and 重試 (first screen). */
+    @Test
+    fun unsupportedReadFailedLight() =
+        compose.rvShot("config-unsupported-read-failed", dark = false) { RvConfigSkippedPage(RvConfigData.skippedInclude, onBack = {}, banner = readFailed(ErrorCode.Busy) {}) }
 
     @Test
     fun aFileRowOpensThatFile() {

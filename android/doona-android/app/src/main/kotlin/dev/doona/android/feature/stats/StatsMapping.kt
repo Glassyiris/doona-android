@@ -4,6 +4,7 @@ import dev.doona.android.feature.activity.HonkProfile
 import dev.doona.android.feature.activity.honkActivityNodes
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvDay
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvScorePick
@@ -79,7 +80,7 @@ internal fun rvStatsState(input: StatsInput, places: NodePlaces = CoreNodePlaces
  * any byte, so the card shows its empty state.
  */
 private fun rvSplit(outbounds: List<OutboundTraffic>): RvSplit? {
-    val direct = outbounds.filter { it.kind == OutboundKind.Builtin && it.name == DIRECT }.sumOf { it.total }
+    val direct = outbounds.filter { it.kind == OutboundKind.Builtin && it.name == RV_DIRECT }.sumOf { it.total }
     val proxy = outbounds.filter { it.kind != OutboundKind.Builtin }.sumOf { it.total }
     return if (direct.signum() == 0 && proxy.signum() == 0) null else RvSplit(proxy, direct)
 }
@@ -139,8 +140,6 @@ private fun scorePick(group: Group, transport: Transport): RvScorePick {
         challengers = emptyList(),
     )
 }
-
-private const val DIRECT = "direct"
 
 internal const val DAYS_PER_WEEK = 7
 private const val SECONDS_PER_DAY = 86_400

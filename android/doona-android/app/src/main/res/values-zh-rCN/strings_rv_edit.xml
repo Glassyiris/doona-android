@@ -31,6 +31,9 @@
         <item quantity="other">还有 %1$d 条规则发往它，没有任何变动。请先修改这些规则。</item>
     </plurals>
     <string name="rv_list_delete_refused_action">查看规则</string>
+    <string name="rv_group_shared_line">这个组和其他配置写在同一行，没有任何变动。请在配置文件中修改。</string>
+    <string name="rv_group_other_file">这两个组在不同的配置文件，没有任何变动。组只能在所在的配置文件内移动。</string>
+    <string name="rv_config_open">打开配置文件</string>
     <string name="rv_config_file_new">新建文件</string>
     <string name="rv_config_file_new_body">新文件内容为空，只有现有文件已引入这个路径时才会加载。</string>
     <string name="rv_list_create">新建</string>

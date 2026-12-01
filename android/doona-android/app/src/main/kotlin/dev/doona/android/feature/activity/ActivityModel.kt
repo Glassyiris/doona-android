@@ -4,7 +4,10 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Mode
 import dev.doona.android.engine.Status
+import dev.doona.android.feature.FailureFix
+import dev.doona.android.feature.failureWords
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvDay
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvRouteMode
@@ -206,14 +209,19 @@ internal fun activityNotice(
     else -> null
 }
 
+/** A tunnel that stopped while running has a notice of its own; a failed start's is the action [failureWords] picks. */
 private fun failureNotice(status: Status.Failed): RvActivityNotice = when (status.reason) {
-    FailureReason.NoAllowedApps -> RvActivityNotice.StartNoApps
-    FailureReason.IncompatibleCore -> RvActivityNotice.StartIncompatible
-    FailureReason.StartFailed -> if (status.code == ErrorCode.NoNodes) RvActivityNotice.StartNoNodes else RvActivityNotice.StartFailed
-    FailureReason.VpnNotEstablished -> RvActivityNotice.StartFailed
-    FailureReason.LockdownEnabled -> RvActivityNotice.Lockdown
     FailureReason.CoreStopped -> RvActivityNotice.CoreStopped
+
     FailureReason.Revoked -> RvActivityNotice.VpnTaken
+
+    else -> when (failureWords(status.reason, status.code).fix) {
+        FailureFix.Retry -> RvActivityNotice.StartFailed
+        FailureFix.AddSubscription -> RvActivityNotice.StartNoNodes
+        FailureFix.EditList -> RvActivityNotice.StartNoApps
+        FailureFix.CheckUpdate -> RvActivityNotice.StartIncompatible
+        FailureFix.VpnSettings -> RvActivityNotice.Lockdown
+    }
 }
 
 /**
@@ -227,7 +235,7 @@ private fun ruleRows(profile: HonkProfile, rules: List<HonkRule>): List<RvActivi
     return rules.groupBy { it.outbound }.mapValues { (_, sent) -> sent.sumOf { it.bytes } }
         .filter { (outbound, bytes) -> bytes > 0 && outbound != profile.mainGroup }
         .entries.sortedByDescending { it.value }
-        .mapNotNull { (outbound, bytes) -> if (outbound == DIRECT) RvActivityRule(null, null, null, bytes, null) else groups[outbound]?.let { groupRule(it, bytes) } }
+        .mapNotNull { (outbound, bytes) -> if (outbound == RV_DIRECT) RvActivityRule(null, null, null, bytes, null) else groups[outbound]?.let { groupRule(it, bytes) } }
 }
 
 /**
@@ -264,5 +272,3 @@ private fun groupRule(group: Group, bytes: Long): RvActivityRule {
 
 /** Whether honk found [this] unavailable at its last probe over TCP (or over any network when it has no TCP one). */
 private fun Node.unavailable(): Boolean = latestProbe?.state == HealthState.Unavailable
-
-private const val DIRECT = "direct"

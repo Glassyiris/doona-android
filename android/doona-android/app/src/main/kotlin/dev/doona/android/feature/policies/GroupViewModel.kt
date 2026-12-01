@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.attempt
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
@@ -24,7 +25,6 @@ import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeProbes
 import dev.doona.android.honk.PolicyKind
 import dev.doona.android.honk.SelectionNetwork
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -118,7 +118,7 @@ internal class GroupViewModel(
             val selection = group.runtime.selection
             val score = group.policy.kind == PolicyKind.Score
             val tcp = selection.tcp?.memberId
-            val clear = on && score && (selection.tcp?.source == OVERRIDE || selection.udp?.source == OVERRIDE)
+            val clear = on && score && (selection.tcp?.pinned == true || selection.udp?.pinned == true)
             val next = withContext(io) {
                 if (clear) {
                     catalog.clearSelection(groupId, SelectionNetwork.Both)
@@ -158,7 +158,7 @@ internal class GroupViewModel(
     private fun perform(action: GroupAction, call: suspend () -> Unit) {
         viewModelScope.launch {
             changes.withLock {
-                val error = attempt { call() }
+                val error = attempt { call() }.exceptionOrNull()
                 retry = error?.let { { perform(action, call) } }
                 failure.value = error?.let { GroupFailure(action, it.errorCode()) }
                 if (error == null && action != GroupAction.Apart) load()
@@ -169,7 +169,7 @@ internal class GroupViewModel(
     private suspend fun load() {
         val results = tested
         tested = emptyMap()
-        val error = attempt { shown(withContext(io) { readGroup(results) }) }
+        val error = attempt { shown(withContext(io) { readGroup(results) }) }.exceptionOrNull()
         if (error != null) {
             retry = ::onResume
             failure.value = GroupFailure(GroupAction.Read, error.errorCode())
@@ -257,23 +257,10 @@ internal class GroupViewModel(
     )
 
     companion object {
-        /** A selection's source when a pin chose it. */
-        private const val OVERRIDE = "override"
-
         fun factory(api: NativeApi, groupId: String, seen: RvGroupContent?): ViewModelProvider.Factory = viewModelFactory {
             initializer { GroupViewModel(api, groupId, seen = seen) }
         }
     }
-}
-
-/** Runs [call]; its failure, or null. */
-private suspend fun attempt(call: suspend () -> Unit): Exception? = try {
-    call()
-    null
-} catch (cancelled: CancellationException) {
-    throw cancelled
-} catch (error: Exception) {
-    error
 }
 
 /** Whether TCP and UDP use different members. */

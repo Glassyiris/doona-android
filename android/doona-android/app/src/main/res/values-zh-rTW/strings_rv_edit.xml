@@ -31,6 +31,9 @@
         <item quantity="other">還有 %1$d 條規則送往它，沒有任何變動。請先修改這些規則。</item>
     </plurals>
     <string name="rv_list_delete_refused_action">檢視規則</string>
+    <string name="rv_group_shared_line">這個群組和其他設定寫在同一行，沒有任何變動。請在設定檔中修改。</string>
+    <string name="rv_group_other_file">這兩個群組在不同的設定檔，沒有任何變動。群組只能在自己的設定檔內移動。</string>
+    <string name="rv_config_open">開啟設定檔</string>
     <string name="rv_config_file_new">新增檔案</string>
     <string name="rv_config_file_new_body">新檔案內容為空，只有既有檔案已引入這個路徑時才會載入。</string>
     <string name="rv_list_create">新增</string>

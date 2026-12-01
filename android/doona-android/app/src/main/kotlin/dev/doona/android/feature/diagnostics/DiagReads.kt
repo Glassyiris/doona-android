@@ -7,6 +7,7 @@ import dev.doona.android.engine.InstalledApp
 import dev.doona.android.engine.InstalledApps
 import dev.doona.android.feature.model.RvLabel
 import dev.doona.android.honk.NativeApi
+import dev.doona.android.honk.capabilities
 import dev.doona.android.honk.epochMs
 import dev.doona.android.honk.expect
 import dev.doona.android.honk.expectOk
@@ -48,7 +49,7 @@ internal fun NativeApi.flowRecording(): RvLabel? = read("GET", "/api/v1/runtime/
 
 /** `GET /flows/{id}`: one flow with its trace, and its app when [apps] knows the one that owns it. */
 internal fun NativeApi.flow(id: String, apps: InstalledApps): RvFlow {
-    val dto = read("GET", "/api/v1/flows/${encode(id)}", FlowDto.serializer())
+    val dto = read("GET", "/api/v1/flows/$id", FlowDto.serializer())
     return dto.toFlow(dto.input?.uid?.let(apps::owner))
 }
 
@@ -115,7 +116,7 @@ internal fun NativeApi.overview(): RvOverview {
     val rt = read("GET", "/api/v1/runtime", RuntimeDto.serializer())
     val version = read("GET", "/api/v1/version", VersionDto.serializer())
     val memory = runCatching { read("GET", "/api/v1/runtime/memory", MemoryDto.serializer()) }.getOrNull()
-    val caps = read("GET", "/api/v1/capabilities", CapabilitiesDto.serializer())
+    val caps = capabilities()
     val metrics = (caps.resources["runtime_memory"] as? JsonObject)?.get("metrics") as? JsonArray
     val traffic = rt.traffic
     val cgroup = memory?.cgroup
@@ -396,9 +397,6 @@ private class CgroupDto(
 
 @Serializable
 private class CgroupEventsDto(val high: String? = null, val oom: String? = null, @SerialName("oom_kill") val oomKill: String? = null)
-
-@Serializable
-private class CapabilitiesDto(val profiles: List<String> = emptyList(), val resources: JsonObject = JsonObject(emptyMap()))
 
 @Serializable
 private class SettingsDto(val recording: RecordingDto? = null)

@@ -143,6 +143,14 @@ class ActivityViewModelTest {
     }
 
     @Test
+    fun `a mode doona does not know shows none and the page stays up`() = runTest {
+        val honk = ActivityHonkFixtures.sample().apply { on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rule").replace("\"rule\"", "\"script\"")) }
+        val ui = shown(honk).ui.value
+        assertNull(ui.state.mode)
+        assertEquals(listOf("Streaming", null, "AI"), ui.rules!!.map { it.label })
+    }
+
+    @Test
     fun `direct mode shows no active node`() = runTest {
         val vm = shown(ActivityHonkFixtures.sample().modeWrites("direct"))
         vm.onAction(ActivityAction.SetMode(Mode.Direct))

@@ -166,7 +166,6 @@ internal fun DoonaApp(
             }
             entry<PoliciesKey> {
                 PoliciesRoute(
-                    engine,
                     onOpenGroup = { id, seen ->
                         seenGroup = seen
                         backStack.push(GroupKey(id))
@@ -209,15 +208,14 @@ internal fun DoonaApp(
             }
             entry<GroupNewKey> { key ->
                 GroupNewRoute(
-                    engine,
                     onBack = { backStack.pop(key) },
                     onPick = { backStack.push(GroupOptionKey(null, it.name)) },
                     onAddMember = { backStack.push(GroupMembersKey(null)) },
                     onConfig = { backStack.push(ConfigKey) },
                 )
             }
-            entry<GroupMembersKey> { key -> GroupMembersRoute(engine, key.groupId, onBack = { backStack.pop(key) }) }
-            entry<GroupOptionKey> { key -> GroupOptionRoute(engine, key.groupId, RvGroupOption.valueOf(key.option), onBack = { backStack.pop(key) }) }
+            entry<GroupMembersKey> { key -> GroupMembersRoute(key.groupId, onBack = { backStack.pop(key) }) }
+            entry<GroupOptionKey> { key -> GroupOptionRoute(key.groupId, RvGroupOption.valueOf(key.option), onBack = { backStack.pop(key) }) }
             entry<RulesKey> { key ->
                 RulesRoute(
                     onBack = { backStack.pop(key) },

@@ -4,8 +4,8 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.model.RvSubFormat
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.honk.Provider
+import dev.doona.android.honk.epochMs
 import dev.doona.android.honk.errorCode
-import java.time.OffsetDateTime
 
 /**
  * Used is known only when honk received both upload and download in the `subscription-userinfo` header. The format is
@@ -39,8 +39,6 @@ internal fun rvSubFormat(format: String?): RvSubFormat? = when (format) {
 
 /** honk sends byte counts as unsigned 64-bit decimals; two of them added need more than 64 bits. */
 private fun String.byteCount() = toULong().toString().toBigInteger()
-
-private fun epochMs(timestamp: String): Long = OffsetDateTime.parse(timestamp).toInstant().toEpochMilli()
 
 /** Use the import-specific explanations for content and network failures, and the engine's reason for other refusals. */
 internal fun rvAddFailure(code: ErrorCode): RvAddFailure = when (code) {

@@ -28,6 +28,7 @@ import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvDnsServer
 import dev.doona.android.feature.model.RvMatchKind
+import dev.doona.android.feature.passing
 import dev.doona.android.feature.policies.RvNativeRuleAt
 import dev.doona.android.feature.policies.RvRuleDraft
 import dev.doona.android.feature.policies.builtInUpstream
@@ -99,13 +100,12 @@ internal class DnsRuleEditViewModel(
         write(::apply) { config, dns ->
             val rule = rule(dns)
             if (rule == null) {
-                val text = dnsRuleText(draft, null).let { if (draft.match.enabled) it else "# $it" }
                 val fallback = statements(dns).lastOrNull { it.isFallback }?.source
-                insertStatements(config, fallback, listOf(text), "dns", "routing", if (list == RvDnsList.Query) "request" else "response")
+                insertStatements(config, fallback, listOf(dnsRuleText(draft, null)), "dns", "routing", if (list == RvDnsList.Query) "request" else "response")
             } else {
                 val line = statementAt(config, rule.source, rule.expression)
                 val condition = state.value.at?.statement?.let { ruleCondition(line.code) }
-                if (!draft.match.enabled) line.paused() else line.replaced(dnsRuleText(draft, condition))
+                line.replaced(dnsRuleText(draft, condition))
             }
         }
     }
@@ -178,8 +178,11 @@ internal class DnsRuleEditViewModel(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            // A passing failure keeps the draft being edited and what it was read with; any other leaves the failure page.
+            val code = error.errorCode()
+            if (code.passing && state.value.draft != null) return state.update { it.copy(writeFailure = null, readFailure = code) }
             read = null
-            state.update { it.copy(draft = it.draft.takeIf { ruleId == null }, at = null, writeFailure = null, readFailure = error.errorCode()) }
+            state.update { it.copy(draft = it.draft.takeIf { ruleId == null }, at = null, writeFailure = null, readFailure = code) }
         }
     }
 
@@ -229,9 +232,10 @@ internal fun DnsRuleEditRoute(api: NativeApi, query: Boolean, ruleId: String?, o
     RvActionHaptic(ui.done) { _, now -> HapticFeedbackType.Confirm.takeIf { now && applied[0] } }
     RvActionHaptic(ui.at?.index) { before, now -> HapticFeedbackType.Confirm.takeIf { before != null && now != null } }
     RvRejectHaptic(ui.writeFailure?.first)
-    // One page from the first wait on: the title alone, over a failed read's banner, until the rule is read.
+    // One page from the first wait on: the title alone, over a failed read's banner, until the rule is read; a read
+    // again that failed for a passing reason is its banner over the rule.
     RvDnsRuleEditPage(
-        ui.draft.takeIf { ui.readFailure == null },
+        ui.draft.takeIf { ui.readFailure?.passing != false },
         viewModel::change,
         ui.upstreams,
         // A new statement has no place yet: the page then shows no 位置.
@@ -247,10 +251,10 @@ internal fun DnsRuleEditRoute(api: NativeApi, query: Boolean, ruleId: String?, o
         },
         onMove = viewModel::move,
         onOpenSource = { at -> ui.at?.statement?.source?.let { onOpenSource(it, at.line) } },
-        banner = ui.readFailure?.let { readBanner(it, viewModel::retry) } ?: ui.writeFailure?.let { (code, action) ->
+        banner = ui.writeFailure?.let { (code, action) ->
             val label = if (action == viewModel::retry) R.string.rv_config_reload else R.string.rv_retry
             RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_apply_failed), stringResource(code.messageRes()), stringResource(label), action)
-        },
+        } ?: ui.readFailure?.let { readBanner(it, viewModel::retry) },
         list = list,
     )
 }

@@ -10,6 +10,7 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.passing
 import dev.doona.android.feature.rereads
 import dev.doona.android.honk.HonkConfig
 import dev.doona.android.honk.HonkGroupConfig
@@ -73,7 +74,8 @@ internal class GroupEditViewModel(
         retry()
     }
 
-    fun retry() = read()
+    /** Reads the group again; what the user changed stays over it. */
+    fun retry() = read(state.value.read?.takeIf { state.value.draft != null })
 
     /**
      * The write banner's 重試: a change honk could not take now is sent again; one that met a change made elsewhere, or
@@ -134,7 +136,8 @@ internal class GroupEditViewModel(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            state.update { it.copy(readFailure = error.errorCode()) }
+            val code = error.errorCode()
+            state.update { if (code.passing && it.draft != null) it.copy(writeFailure = null, readFailure = code) else GroupEditUiState(readFailure = code) }
         }
     }
 
@@ -181,4 +184,19 @@ internal fun groupBlock(config: HonkConfig, name: String): Pair<HonkSource, IntR
         }
     }
     return null
+}
+
+/**
+ * Whether the lines [block] of [source] (from [groupBlock]) hold the group alone: no other code follows its closing brace
+ * on those lines, such as a second group on the same line or one opening where it closes. Only such a group can be
+ * removed or moved by whole lines; otherwise the other code would go with it (as3-01, until honk gives statement ranges).
+ */
+internal fun groupAlone(source: HonkSource, block: IntRange): Boolean {
+    val code = source.content.lines().slice(block).joinToString("\n", transform = ::daeCode)
+    var depth = 0
+    code.forEachIndexed { i, char ->
+        if (char == '{') depth++
+        if (char == '}' && --depth == 0) return code.substring(i + 1).isBlank()
+    }
+    return false
 }

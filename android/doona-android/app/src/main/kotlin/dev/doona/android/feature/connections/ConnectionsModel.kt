@@ -6,6 +6,8 @@ import dev.doona.android.designsystem.rv.RvPlace
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.InstalledApp
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.feature.model.RV_BLOCK
+import dev.doona.android.feature.model.RV_DIRECT
 import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.RvRuleEnd
 import dev.doona.android.feature.model.RvRuleMatch
@@ -76,7 +78,7 @@ internal fun connectionMapper(groups: List<Group>, nodes: List<Node>, places: No
         val app = c.ownerUid?.let(owner)
         val group = c.outbound?.let(byName::get)
         val node = when {
-            c.outbound == DIRECT || c.outbound == BLOCK -> null
+            c.outbound == RV_DIRECT || c.outbound == RV_BLOCK -> null
             c.chain.isNotEmpty() -> byId[c.chain.last()]
             group != null -> null
             else -> nodesByName[c.outbound]
@@ -98,13 +100,10 @@ internal fun connectionMapper(groups: List<Group>, nodes: List<Node>, places: No
             node = node,
             end = when {
                 group != null || node != null || c.outbound == null -> null
-                c.outbound == DIRECT -> RvRuleEnd.Direct
-                c.outbound == BLOCK -> RvRuleEnd.Reject
+                c.outbound == RV_DIRECT -> RvRuleEnd.Direct
+                c.outbound == RV_BLOCK -> RvRuleEnd.Reject
                 else -> RvRuleEnd.Missing
             },
         )
     }
 }
-
-private const val DIRECT = "direct"
-private const val BLOCK = "block"

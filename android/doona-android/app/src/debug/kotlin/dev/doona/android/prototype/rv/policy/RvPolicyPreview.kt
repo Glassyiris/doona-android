@@ -194,7 +194,7 @@ internal fun RvPolicyPreview(
 
         r.EDIT -> {
             val i = route.substringAfter(':').toInt()
-            val draft = state.draft ?: RvRuleDraft.of(state.rules[i])
+            val draft = state.draft ?: sampleRuleDraft(state.rules[i])
             val leave = {
                 state.draft = null
                 pop()

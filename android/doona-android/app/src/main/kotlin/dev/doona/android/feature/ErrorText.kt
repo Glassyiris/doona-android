@@ -6,7 +6,6 @@ import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
-import dev.doona.android.engine.FailureReason
 
 /** The localized message for an engine error code; every screen shows engine errors through this. */
 @StringRes
@@ -31,6 +30,10 @@ fun ErrorCode.messageRes(): Int = when (this) {
     ErrorCode.NonNativeSource -> R.string.error_non_native_source
     ErrorCode.ActivationFailed -> R.string.error_activation_failed
 }
+
+/** The message for a read that failed: [messageRes], but Busy is honk not answering, not another change being applied. */
+@StringRes
+fun ErrorCode.readMessageRes(): Int = if (this == ErrorCode.Busy) R.string.error_read_busy else messageRes()
 
 /** Why an action failed, one sentence for each engine error code; every RV failure banner says why through this. */
 @StringRes
@@ -67,6 +70,13 @@ fun ErrorCode.reasonRes(): Int = when (this) {
 /** Whether a write that failed with this code may have met a change, its own or another's: read before writing again. */
 val ErrorCode.rereads: Boolean get() = this == ErrorCode.Conflict || this == ErrorCode.Unconfirmed
 
+/**
+ * Whether a read that failed with this code may pass on its own: honk busy or not taking requests (503, 429), a store it
+ * could not read now, or a 5xx or failed call ([ErrorCode.Internal]). A page keeps what it read before and says why; what
+ * honk no longer has ([ErrorCode.NotFound], expired included) and every other code replace it (owner, 2026-12-01).
+ */
+val ErrorCode.passing: Boolean get() = this == ErrorCode.Busy || this == ErrorCode.ReadFailed || this == ErrorCode.Internal
+
 /** A failure banner's line: why [code] failed, then [after], what stayed the same; an unconfirmed change may have landed, so its reason stands alone. */
 @Composable
 fun rvReasonLine(code: ErrorCode, after: String): String =
@@ -74,15 +84,3 @@ fun rvReasonLine(code: ErrorCode, after: String): String =
 
 /** The code of a failed engine action; anything that is not an [EngineException] is a bug, shown as internal. */
 fun Throwable.errorCode(): ErrorCode = (this as? EngineException)?.code ?: ErrorCode.Internal
-
-/** The localized message for why the tunnel is not running; the activity page and the per-app page both show it. */
-@StringRes
-fun FailureReason.messageRes(): Int = when (this) {
-    FailureReason.NoAllowedApps -> R.string.status_failed_no_allowed_apps
-    FailureReason.StartFailed -> R.string.status_failed_start
-    FailureReason.CoreStopped -> R.string.status_failed_core_stopped
-    FailureReason.IncompatibleCore -> R.string.status_failed_incompatible_core
-    FailureReason.Revoked -> R.string.vpn_drop_revoked
-    FailureReason.LockdownEnabled -> R.string.vpn_failure_lockdown_enabled
-    FailureReason.VpnNotEstablished -> R.string.vpn_failure_not_established
-}

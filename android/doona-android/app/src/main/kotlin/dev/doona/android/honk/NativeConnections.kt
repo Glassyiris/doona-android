@@ -18,9 +18,6 @@ internal class NativeConnections(private val api: NativeApi) {
         api.expect("DELETE", "/api/v1/connections/$id", conflict = ErrorCode.InvalidArgument)
     }
 
-    /** Closes every connection honk carries itself and returns how many it closed. */
-    fun closeAll(): Int = api.read("DELETE", "/api/v1/connections?all=true", BulkCloseDto.serializer()).closed
-
     companion object {
         /** honk's largest page (1 to 1000), shared by TCP and UDP. */
         const val LIMIT = 1_000
@@ -93,6 +90,3 @@ internal class ConnectionDto(
         )
     }
 }
-
-@Serializable
-internal class BulkCloseDto(val closed: Int)

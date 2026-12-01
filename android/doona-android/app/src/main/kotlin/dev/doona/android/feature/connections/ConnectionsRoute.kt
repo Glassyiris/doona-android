@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.doona.android.R
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.messageRes
+import dev.doona.android.feature.readMessageRes
 import dev.doona.android.feature.settings.readBanner
 
 /**
@@ -65,7 +66,7 @@ internal fun ConnectionRoute(model: ConnectionsViewModel, id: String, session: L
         onClose = if (model.canClose(id)) ({ model.close(session, id) }) else null,
         onNewRule = { connection?.let { onNewRule(if (it.hasDomain) it.host else it.host + if (':' in it.host) "/128" else "/32") } },
         nowEpochMs = ui.nowEpochMs,
-        pending = snapshot?.error?.let { stringResource(it.messageRes()) } ?: stringResource(R.string.rv_nav_connections),
+        pending = snapshot?.error?.let { stringResource(it.readMessageRes()) } ?: stringResource(R.string.rv_nav_connections),
     )
 }
 

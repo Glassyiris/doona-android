@@ -27,7 +27,7 @@ class AppSettingsTest {
             settings.setAppearance(ThemeAppearance(ThemeMode.Light, followWallpaper = true, accent = ThemeAccent.Purple))
             assertFalse(settings.performanceMode.first())
             settings.setPerformanceMode(true)
-            assertEquals(ThemeMode.Light, settings.themeMode.first())
+            assertEquals(ThemeMode.Light, settings.appearance.first().mode)
         } finally {
             writer.cancelAndJoin()
         }

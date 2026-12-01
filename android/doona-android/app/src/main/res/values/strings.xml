@@ -32,10 +32,7 @@
     <string name="status_stopped">Not connected</string>
     <string name="status_starting">Connecting</string>
     <string name="status_stopping">Disconnecting</string>
-    <string name="status_failed_no_allowed_apps">No installed app is set to use the VPN</string>
-    <string name="status_failed_start">The VPN did not start</string>
     <string name="status_failed_core_stopped">The core stopped</string>
-    <string name="status_failed_incompatible_core">The bundled core is incompatible</string>
     <string name="status_vpn_locked">VPN locked</string>
     <string name="error_invalid_argument">Invalid value</string>
     <string name="error_not_found">Not found</string>
@@ -44,6 +41,7 @@
     <string name="error_parse_failed">Could not parse the subscription</string>
     <string name="error_no_nodes">The subscription has no nodes</string>
     <string name="error_busy">Another change is being applied.</string>
+    <string name="error_read_busy">honk cannot answer right now.</string>
     <string name="error_internal">Internal error</string>
     <string name="error_local_network">Could not reach an address on the local network</string>
     <string name="error_dns_failed">DNS lookup failed</string>

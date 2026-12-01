@@ -10,6 +10,7 @@ import dev.doona.android.designsystem.rv.RvDiffFile
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.errorCode
+import dev.doona.android.feature.passing
 import dev.doona.android.feature.policies.HonkPolicyRead
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeConfig
@@ -29,7 +30,10 @@ import kotlinx.coroutines.launch
 @Immutable
 internal data class ConfigRead<T>(val value: T? = null, val failure: ErrorCode? = null)
 
-/** Reads [load] on [reads] into [state] now and on every [retry]; a failed read keeps what was read before. */
+/**
+ * Reads [load] on [reads] into [state] now and on every [retry]; a read that failed for a passing reason
+ * ([ErrorCode.passing]) keeps what was read before, any other leaves nothing.
+ */
 internal abstract class ConfigReadViewModel<T>(protected val reads: CoroutineDispatcher) : ViewModel() {
     protected val state = MutableStateFlow(ConfigRead<T>())
     val uiState: StateFlow<ConfigRead<T>> = state.asStateFlow()
@@ -37,9 +41,11 @@ internal abstract class ConfigReadViewModel<T>(protected val reads: CoroutineDis
     /** Blocking reads of honk. */
     protected abstract suspend fun load(): T
 
-    fun retry() = attempt { state.value = ConfigRead(load()) }
+    fun retry() = attempt(onFailure = { code -> state.update { if (code.passing) it.copy(failure = code) else ConfigRead(failure = code) } }) {
+        state.value = ConfigRead(load())
+    }
 
-    /** Runs [block] on [reads]; read failures keep the previously loaded value. */
+    /** Runs [block] on [reads]; by default a failure keeps the previously loaded value. */
     protected fun attempt(onFailure: (ErrorCode) -> Unit = { code -> state.update { it.copy(failure = code) } }, block: suspend () -> Unit) {
         viewModelScope.launch(reads) {
             try {
@@ -220,12 +226,12 @@ internal class ConfigHistoryViewModel(
     /** Why the last 重新命名 did not land, until its banner is read. */
     val renameFailure: StateFlow<ErrorCode?> = _renameFailure.asStateFlow()
 
-    /** 重新命名: names revision [rev] [name], or takes its name away for null; the list then reads again. */
+    /** 重新命名: names revision [rev] [name], or takes its name away for null; the list then reads again, a read of its own. */
     fun rename(rev: Long, name: String?) {
         _renameFailure.value = null
         attempt(onFailure = { _renameFailure.value = it }) {
             NativeRevisions(api).rename(rev, name)
-            state.value = ConfigRead(load())
+            retry()
         }
     }
 
@@ -306,12 +312,12 @@ internal class ConfigRevisionViewModel(
     /** Why the last 重新命名 did not land, until its banner is read. */
     val renameFailure: StateFlow<ErrorCode?> = _renameFailure.asStateFlow()
 
-    /** 重新命名: names this revision [name], or takes its name away for null; the page then reads again. */
+    /** 重新命名: names this revision [name], or takes its name away for null; the page then reads again, a read of its own. */
     fun rename(name: String?) {
         _renameFailure.value = null
         attempt(onFailure = { _renameFailure.value = it }) {
             NativeRevisions(api).rename(rev, name)
-            state.value = ConfigRead(load())
+            retry()
         }
     }
 
@@ -319,11 +325,21 @@ internal class ConfigRevisionViewModel(
         _renameFailure.value = null
     }
 
+    private val _restoreFailure = MutableStateFlow<ErrorCode?>(null)
+
+    /** Why the last 還原 did not land, apart from the page's read ([uiState]'s failure), until its banner is read. */
+    val restoreFailure: StateFlow<ErrorCode?> = _restoreFailure.asStateFlow()
+
     fun restore() {
-        attempt {
+        _restoreFailure.value = null
+        attempt(onFailure = { _restoreFailure.value = it }) {
             NativeRevisions(api).activate(rev)
             _restored.value = true
         }
+    }
+
+    fun restoreSeen() {
+        _restoreFailure.value = null
     }
 
     companion object {

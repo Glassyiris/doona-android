@@ -155,6 +155,36 @@ class RuleEditViewModelTest {
     }
 
     @Test
+    fun `上移 moves each line's comment with its rule, and 套用 keeps the line's comment`() = runTest {
+        val dip = "    dip(geoip:cn) -> direct  # mainland"
+        val corp = "    domain(suffix: corp.example) -> direct  # work VPN"
+        val config = HonkFixtures.body("config/rv-sample-hand")
+            .replace("dip(geoip:cn) -> direct\\n", "dip(geoip:cn) -> direct  # mainland\\n")
+            .replace("corp.example) -> direct\\n", "corp.example) -> direct  # work VPN\\n")
+        honk.on("GET", "/api/v1/config", 200, config)
+        val commented = before.toMutableList().also {
+            it[65] = dip
+            it[66] = corp
+        }
+        RuleEditViewModel(honk, "traffic:4", io = io).move(4)
+        advanceUntilIdle()
+        assertEquals(
+            commented.toMutableList().also {
+                it[65] = corp
+                it[66] = dip
+            },
+            written(),
+        )
+
+        honk.calls.clear()
+        val vm = RuleEditViewModel(honk, "traffic:4", io = io)
+        vm.change(checkNotNull(vm.uiState.value.draft).copy(value = "vpn.corp.example"))
+        vm.apply()
+        advanceUntilIdle()
+        assertEquals(commented.toMutableList().also { it[66] = "    domain(suffix: vpn.corp.example) -> direct  # work VPN" }, written())
+    }
+
+    @Test
     fun `a rule written over several lines opens as its lines and writes nothing`() = runTest {
         val config = HonkFixtures.body("config/rv-sample-hand")
             .replace("    # AI services.\\n    domain(geosite:openai, geosite:anthropic) -> ai", "    domain(geosite:openai,\\n        geosite:anthropic) -> ai")
@@ -180,6 +210,26 @@ class RuleEditViewModelTest {
         assertEquals(ErrorCode.Busy, vm.uiState.value.writeFailure)
         assertTrue(honk.calls.none { it.method == "PUT" })
         assertNotNull(vm.uiState.value.draft)
+    }
+
+    @Test
+    fun `a passing re-read failure keeps the rule being edited, and NotFound or nothing read leaves the failure page`() = runTest {
+        val vm = RuleEditViewModel(honk, "traffic:4", io = io)
+        val edited = checkNotNull(vm.uiState.value.draft).copy(value = "edited.example")
+        vm.change(edited)
+        val at = vm.uiState.value.at
+        honk.on("GET", "/api/v1/rules", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(RuleEditUiState(edited, at, vm.uiState.value.targets, readFailure = ErrorCode.Busy), vm.uiState.value)
+        honk.on("GET", "/api/v1/rules", 404, HonkFixtures.body("errors/group-not-found"))
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(RuleEditUiState(targets = vm.uiState.value.targets, readFailure = ErrorCode.NotFound), vm.uiState.value)
+        honk.on("GET", "/api/v1/rules", 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        val fresh = RuleEditViewModel(honk, "traffic:4", io = io)
+        advanceUntilIdle()
+        assertEquals(RuleEditUiState(readFailure = ErrorCode.Busy), fresh.uiState.value)
     }
 
     /** The text of config.dae the one PUT wrote, by line. */

@@ -39,8 +39,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Drag to reorder (brief rv-gestures G4) on six rows of a card in a scrolling page, on a clock the test drives: a long
- * press lifts a row at 500 ms and not before, with a haptic tick; dragged below its second neighbour and let go it lands
- * there with another tick and the page hears of the move once; a long press that does not move changes nothing;
+ * press lifts a row at 500 ms and not before, with a haptic tick; dragged below its second neighbour it ticks at each,
+ * and let go it lands there with a confirm and the page hears of the move once; a long press that does not move changes
+ * nothing and ends with the gesture's end;
  * TalkBack's 下移 moves a row by one; at animator scale 0 it lands at once.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -83,7 +84,7 @@ class RvReorderTest {
         compose.mainClock.advanceTimeBy(RvMotion.MOVE_MS * 2L)
         assertEquals(listOf(1, 3, 4, 2, 5, 6), items.toList())
         assertEquals("the page hears of the move once", 1, moves)
-        assertEquals(listOf(HapticFeedbackType.LongPress, HapticFeedbackType.GestureEnd), taps.kinds)
+        assertEquals("a tick for each row it passes, a confirm on the drop", DROPPED, taps.kinds)
         val order = items.map { top(it).value }
         assertEquals("the rows are drawn in the new order", order.sorted(), order)
     }
@@ -97,6 +98,7 @@ class RvReorderTest {
         compose.mainClock.advanceTimeBy(RvMotion.MOVE_MS * 2L)
         assertEquals(listOf(1, 2, 3, 4, 5, 6), items.toList())
         assertEquals(0, moves)
+        assertEquals(listOf(HapticFeedbackType.LongPress, HapticFeedbackType.GestureEnd), taps.kinds)
     }
 
     @Test
@@ -120,7 +122,7 @@ class RvReorderTest {
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
         assertEquals(listOf(1, 3, 4, 2, 5, 6), items.toList())
-        assertEquals("the haptics still fire", listOf(HapticFeedbackType.LongPress, HapticFeedbackType.GestureEnd), taps.kinds)
+        assertEquals("the haptics still fire", DROPPED, taps.kinds)
     }
 
     @Test
@@ -194,5 +196,8 @@ class RvReorderTest {
         const val STEPS = 20
         const val FRAME_MS = 16L
         const val NEAR = 1.5f
+
+        /** The lift, a tick for each of the two rows passed, and the drop that changed the order. */
+        val DROPPED = listOf(HapticFeedbackType.LongPress, HapticFeedbackType.SegmentTick, HapticFeedbackType.SegmentTick, HapticFeedbackType.Confirm)
     }
 }

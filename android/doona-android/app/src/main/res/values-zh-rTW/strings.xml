@@ -29,10 +29,7 @@
     <string name="status_stopped">未連線</string>
     <string name="status_starting">連線中</string>
     <string name="status_stopping">中斷連線中</string>
-    <string name="status_failed_no_allowed_apps">已安裝的 App 都未設為使用 VPN</string>
-    <string name="status_failed_start">VPN 未能啟動</string>
     <string name="status_failed_core_stopped">核心已停止</string>
-    <string name="status_failed_incompatible_core">內建核心的版本不相容</string>
     <string name="status_vpn_locked">VPN 已鎖定</string>
     <string name="error_invalid_argument">值無效</string>
     <string name="error_not_found">找不到項目</string>
@@ -41,6 +38,7 @@
     <string name="error_parse_failed">無法解析訂閱</string>
     <string name="error_no_nodes">訂閱中沒有節點</string>
     <string name="error_busy">另一項變更正在套用。</string>
+    <string name="error_read_busy">honk 暫時無法回應。</string>
     <string name="error_internal">發生內部錯誤</string>
     <string name="error_local_network">無法連線至區域網路上的位址</string>
     <string name="error_dns_failed">DNS 查詢失敗</string>

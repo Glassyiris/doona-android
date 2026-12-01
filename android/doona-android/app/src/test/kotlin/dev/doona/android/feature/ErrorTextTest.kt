@@ -92,6 +92,16 @@ class ErrorTextTest {
         }
     }
 
+    /** A read that failed with Busy says honk is not answering, in every locale; a write keeps 「另一項變更正在套用。」, and other codes read alike. */
+    @Test
+    fun `a busy read says honk is not answering and a busy write another change`() {
+        val (tw, cn, en) = listOf(Locale.TRADITIONAL_CHINESE, Locale.SIMPLIFIED_CHINESE, Locale.ENGLISH).map(::localized)
+        val read = ErrorCode.Busy.readMessageRes()
+        assertEquals(listOf("honk 暫時無法回應。", "honk 暂时无法响应。", "honk cannot answer right now."), listOf(tw, cn, en).map { it.getString(read) })
+        assertEquals("另一項變更正在套用。", tw.getString(ErrorCode.Busy.messageRes()))
+        assertEquals(ErrorCode.entries - ErrorCode.Busy, ErrorCode.entries.filter { it.readMessageRes() == it.messageRes() })
+    }
+
     private fun localized(locale: Locale): Context {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val config = Configuration(app.resources.configuration).apply { setLocale(locale) }

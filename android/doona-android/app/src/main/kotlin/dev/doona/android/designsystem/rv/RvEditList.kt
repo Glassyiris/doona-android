@@ -23,10 +23,12 @@ import dev.doona.android.R
 
 /**
  * A page's editable list: each row that can go ends with [RvRemoveButton], whose sheet runs [onRemove] with the row's id
- * once confirmed, and [onAdd] is the [RvAddRow] that ends the list. A page given none is its approved self.
+ * once confirmed, and [onAdd] is the [RvAddRow] that ends the list. With [onMove] its rows reorder by drag
+ * ([rvReorder]): a row dropped runs it with its id and the id of the last row it passed. A page given none is its
+ * approved self.
  */
 @Immutable
-internal class RvListEdit(val onAdd: () -> Unit, val onRemove: (String) -> Unit)
+internal class RvListEdit(val onAdd: () -> Unit, val onRemove: (String) -> Unit, val onMove: ((id: String, past: String) -> Unit)? = null)
 
 /**
  * The remove control at a row's end: the red minus on the card's disc. Its 48 dp target overhangs the row's end padding

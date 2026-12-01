@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,12 +44,12 @@ import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvGlassButton
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvIconDisc
-import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvLatencyChange
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.designsystem.rv.RvNavEnd
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvPageEnd
+import dev.doona.android.designsystem.rv.RvReorderState
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvRowRemove
 import dev.doona.android.designsystem.rv.RvScrollPage
@@ -69,7 +70,10 @@ import dev.doona.android.designsystem.rv.RvSwitchRow
 import dev.doona.android.designsystem.rv.RvTabHeader
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.SEPARATOR
+import dev.doona.android.designsystem.rv.rememberRvReorderState
 import dev.doona.android.designsystem.rv.rvRaisedReach
+import dev.doona.android.designsystem.rv.rvReorder
+import dev.doona.android.designsystem.rv.rvReorderViewport
 import dev.doona.android.designsystem.rv.rvRowPress
 import dev.doona.android.designsystem.rv.rvSkeletonRowsToFill
 import dev.doona.android.feature.model.RvGroupKind
@@ -125,7 +129,8 @@ internal class RvPolicyRoutes(
  * outside the fade. What the profile holds (the main node, the groups, the rules, the nodes and subscriptions) is [profile];
  * before the first read there is none, and the skeleton stands with bars in place of the profile's words. Not loading
  * with no profile (the first read failed) shows the banner alone. With [groupsEdit] the groups' card under 規則 is an
- * editable list ([GroupsCard]). Without it the page is the approved one.
+ * editable list ([GroupsCard]) whose rows reorder by drag; a drop shows the new order until honk's next read replaces
+ * it, its write or its refusal. Without it the page is the approved one.
  */
 @Composable
 internal fun RvPolicyScreen(
@@ -146,9 +151,15 @@ internal fun RvPolicyScreen(
     val update = stringResource(R.string.rv_policy_update_subscriptions)
     // Groups can be edited in Rule mode, or with no mode, once the profile is shown.
     val groupsEditable = groupsEdit?.takeIf { (state.mode ?: RvRouteMode.Rule) == RvRouteMode.Rule && noSubscription == null && profile != null && !loading }
+    var groups by remember(profile?.groups) { mutableStateOf(profile?.groups.orEmpty()) }
+    val reorder = rememberRvReorderState(scroll, groups.size) { from, to ->
+        groupsEditable?.onMove?.invoke(groups[from].id, groups[to].id)
+        groups = groups.toMutableList().apply { add(to, removeAt(from)) }
+    }
     RvScrollPage(
         title,
         insets,
+        Modifier.rvReorderViewport(reorder),
         scroll = scroll,
         actions = { glass ->
             RvGlassButton(glass, R.drawable.rv_sym_speed, testAll, routes.testAll)
@@ -173,7 +184,7 @@ internal fun RvPolicyScreen(
                         )
                     }
                 } else {
-                    profile?.let { PolicyContent(state, onChange, routes, configRev, it, groupsEditable) }
+                    profile?.let { PolicyContent(state, onChange, routes, configRev, it, groupsEditable, groups, reorder) }
                 }
             }
         }
@@ -235,7 +246,9 @@ private fun PolicyContent(
     routes: RvPolicyRoutes,
     configRev: Long?,
     profile: RvPolicyProfile,
-    editing: RvListEdit? = null,
+    editing: RvListEdit?,
+    groups: List<RvPolicyGroup>,
+    reorder: RvReorderState,
 ) {
     RvGutter { ModeCard(state.mode, state.modeWritable) { onChange(state.copy(mode = it)) } }
     // Each mode's part stands under the mode card in the same place: a switch fades one through to the other. While honk
@@ -244,7 +257,7 @@ private fun PolicyContent(
         when (mode) {
             RvRouteMode.Rule -> RvGutter(Modifier.padding(top = RvSpace.cardGap)) {
                 profile.main?.let { MainCard(state.group(it), routes.mainNode) }
-                if (profile.groups.isNotEmpty() || editing != null) GroupsCard(state, profile, routes.group, editing)
+                if (profile.groups.isNotEmpty() || editing != null) GroupsCard(state, profile, groups, routes.group, editing, reorder)
                 RulesCard(profile, routes.rules)
                 OptionsCard(state, onChange, routes, configRev, profile.source)
             }
@@ -376,18 +389,31 @@ private fun GlobalPicker(state: RvPolicyState, profile: RvPolicyProfile, onChang
 }
 
 /**
- * Every other group: its kind's glyph, its name over how it picks and how many nodes it has, and the node it uses. In
- * an editable list ([editing]) each row ends with the remove control, which asks in
+ * Every other group, in [groups]' order: its kind's glyph, its name over how it picks and how many nodes it has, and the
+ * node it uses. In an editable list ([editing]) a long press lifts a row to drag it ([reorder]), each row ends with the
+ * remove control, which asks in
  * [RvConfirmSheet] (saying which groups hold it as a member, as it leaves them too), and 新增群組 ends the card; with no
  * group left the card holds the add row alone.
  */
 @Composable
-private fun GroupsCard(state: RvPolicyState, profile: RvPolicyProfile, onOpen: (String) -> Unit, editing: RvListEdit?) {
+private fun GroupsCard(
+    state: RvPolicyState,
+    profile: RvPolicyProfile,
+    groups: List<RvPolicyGroup>,
+    onOpen: (String) -> Unit,
+    editing: RvListEdit?,
+    reorder: RvReorderState,
+) {
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     RvCard {
         RvCardHeader(stringResource(R.string.rv_policy_groups))
-        // A group added or removed grows in or shrinks out where it stands; the rest keep their rows.
-        RvItems(profile.groups, { it.id }) { group -> GroupRow(state.group(group), onOpen, editing?.let { RvRowRemove { deleting = group.id } }) }
+        // The rows sit straight in the card's column, as dragging needs ([rvReorder]); a group added or removed jumps.
+        groups.forEachIndexed { index, group ->
+            key(group.id) {
+                val drag = if (editing?.onMove != null) Modifier.rvReorder(reorder, index) else Modifier
+                GroupRow(state.group(group), onOpen, editing?.let { RvRowRemove { deleting = group.id } }, drag)
+            }
+        }
         if (editing != null) RvAddRow(stringResource(R.string.rv_group_new), editing.onAdd)
     }
     val target = deleting?.let { id -> profile.groups.firstOrNull { it.id == id } }
@@ -411,7 +437,7 @@ private fun GroupsCard(state: RvPolicyState, profile: RvPolicyProfile, onOpen: (
 }
 
 @Composable
-private fun GroupRow(group: RvPolicyGroup, onOpen: (String) -> Unit, remove: RvRowRemove?) {
+private fun GroupRow(group: RvPolicyGroup, onOpen: (String) -> Unit, remove: RvRowRemove?, modifier: Modifier) {
     val name = group.name.text()
     RvGroupRow(
         group.kind.glyph,
@@ -419,7 +445,7 @@ private fun GroupRow(group: RvPolicyGroup, onOpen: (String) -> Unit, remove: RvR
         groupLine(group),
         group.tcpLeaf ?: group.selected,
         group.latencyMs,
-        Modifier.rvRowPress(Role.Button, { onOpen(group.id) }),
+        modifier.rvRowPress(Role.Button, { onOpen(group.id) }),
         trailing = { RvChevron() },
         remove = remove,
         removeLabel = stringResource(R.string.rv_list_remove, name),

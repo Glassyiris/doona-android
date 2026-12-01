@@ -31,7 +31,7 @@ import dev.doona.android.designsystem.rv.rvConfigLine
  * count under the large title, then one card per file in load order, each record a plain navigation row: the
  * declaration or rule as the file spells it, over its line and every reason. A row opens the file at that line.
  * Before the first read ([state] null) the page is its title over the read's failure ([banner]); the cards fade in
- * under the same title once read.
+ * under the same title once read, and a read again that failed is the [banner] above them.
  */
 @Composable
 internal fun RvConfigSkippedPage(state: RvConfigState?, onBack: () -> Unit, banner: RvNotice? = null, onOpen: (RvSkipped) -> Unit = {}) {
@@ -40,13 +40,13 @@ internal fun RvConfigSkippedPage(state: RvConfigState?, onBack: () -> Unit, bann
     RvScrollPage(title, insets, onBack = onBack) { titleBlock ->
         val count = state?.skipped?.size ?: 0
         RvPageHeader(title, titleBlock, insets, caption = if (state == null) null else ({ RvCaption(pluralStringResource(R.plurals.rv_config_items, count, count)) }))
-        RvBannerSlot(banner)
+        RvBannerSlot(banner, RvSpace.none)
         RvSkeletonFade(state == null && banner == null, {}) {
             Column(Modifier.fillMaxWidth()) {
                 val byFile = state?.skipped.orEmpty().groupBy { it.source }
                 (state?.files.orEmpty().map { it.path } + listOf(null)).filter { it in byFile }.forEachIndexed { i, path ->
                     val records = byFile.getValue(path)
-                    RvSectionTitle(path ?: RV_NO_VALUE, Modifier.padding(horizontal = RvSpace.gutter), first = i == 0)
+                    RvSectionTitle(path ?: RV_NO_VALUE, Modifier.padding(horizontal = RvSpace.gutter), first = i == 0 && banner == null)
                     RvGutter { RvCard { records.forEach { SkippedRow(it, onOpen) } } }
                 }
             }

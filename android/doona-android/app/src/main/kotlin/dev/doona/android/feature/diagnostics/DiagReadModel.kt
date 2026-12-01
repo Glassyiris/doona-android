@@ -18,8 +18,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * What a diagnostic page has read: [value], the last answer honk gave, and [failure], why the last read failed (null:
- * it did not); neither until honk first answers. [busy] while 載入較舊記錄 asks for more, and [moreFailure] when it failed.
+ * What a diagnostic page has read: [value], the value it shows, and [failure], why the last read failed (null: it did
+ * not); neither until honk first answers. A read again that failed for a passing reason keeps [value] with its
+ * [failure] ([diagAnswer]); any other failure leaves no value. [busy] while 載入較舊記錄 asks for more, and
+ * [moreFailure] when it failed.
  */
 internal data class DiagReadState<T>(
     val value: T? = null,
@@ -67,7 +69,8 @@ internal class DiagReadModel<T>(private val read: () -> T, private val reads: Co
         job = viewModelScope.launch {
             val answer = withContext(reads) { runCatching(read) }
             state.update { s ->
-                answer.fold({ DiagReadState(it, answered = true) }, { s.copy(failure = it.errorCode(), answered = true, busy = false) })
+                val (shown, code) = diagAnswer(s.value?.let { Result.success<T>(it) to s.failure }, answer)
+                DiagReadState(shown.getOrNull(), code ?: shown.exceptionOrNull()?.errorCode(), answered = true)
             }
         }
     }

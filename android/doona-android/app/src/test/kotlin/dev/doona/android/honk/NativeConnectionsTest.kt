@@ -67,13 +67,6 @@ class NativeConnectionsTest {
         assertEquals(ErrorCode.InvalidArgument, assertThrows(EngineException::class.java) { connections.close("kernel") }.code)
     }
 
-    @Test
-    fun closeAllPermitsTheUnfilteredCloseAndReturnsTheCount() {
-        honk.on("DELETE", "/api/v1/connections?all=true", 200, HonkExamples.fixture("connections/close-all-example.json"))
-
-        assertEquals(2, connections.closeAll())
-    }
-
     private companion object {
         const val LIST_PATH = "/api/v1/connections?limit=1000&detail=full"
     }

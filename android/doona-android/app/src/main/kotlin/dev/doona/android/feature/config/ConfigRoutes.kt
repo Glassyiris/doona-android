@@ -41,6 +41,7 @@ import dev.doona.android.feature.model.RvRuleSource
 import dev.doona.android.feature.model.rvTemplate
 import dev.doona.android.feature.policies.RvTemplateRow
 import dev.doona.android.feature.policies.TemplateViewModel
+import dev.doona.android.feature.readMessageRes
 import dev.doona.android.feature.rereads
 import dev.doona.android.feature.settings.changeBanner
 import dev.doona.android.honk.NativeApi
@@ -103,10 +104,10 @@ internal fun ConfigTemplateRoute(api: NativeApi, onBack: () -> Unit) {
     }
 }
 
-/** A read that failed, with 重試. */
+/** A read that failed, with 重試; over what the page read before when it failed for a passing reason. */
 @Composable
-private fun readFailed(failure: ErrorCode?, retry: () -> Unit): RvNotice? = failure?.let {
-    RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_read_failed), stringResource(it.messageRes()), stringResource(R.string.rv_retry), retry)
+internal fun readFailed(failure: ErrorCode?, retry: () -> Unit): RvNotice? = failure?.let {
+    RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_read_failed), stringResource(it.readMessageRes()), stringResource(R.string.rv_retry), retry)
 }
 
 @Composable
@@ -207,7 +208,7 @@ internal fun ConfigSkippedRoute(viewModel: ConfigOverviewViewModel, onBack: () -
     LaunchedEffect(viewModel) { viewModel.retry() }
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val config = ui.value
-    RvConfigSkippedPage(config, onBack, readFailed(ui.failure, viewModel::retry).takeIf { config == null }) { onOpen(checkNotNull(it.source), checkNotNull(it.line)) }
+    RvConfigSkippedPage(config, onBack, readFailed(ui.failure, viewModel::retry)) { onOpen(checkNotNull(it.source), checkNotNull(it.line)) }
 }
 
 /** The source editor's ViewModel for the file at [path], open at [line]: the editor's and its diff's, which is a step of it. */
@@ -343,27 +344,24 @@ internal fun ConfigHistoryRoute(viewModel: ConfigHistoryViewModel, onBack: () ->
     // 匯出 and 重新命名 confirmed on their sheets' yes; each is felt again only when it is refused or fails.
     RvRejectHaptic(notice.failure ?: notice.value?.takeIf { it.refused })
     RvRejectHaptic(renameFailure)
-    // One page from the first wait on; a failed read shows its banner alone, as before, under the same title.
-    val history = ui.value?.takeIf { ui.failure == null }
-    val banner = if (history == null) {
-        readFailed(ui.failure, viewModel::retry)
-    } else {
-        notice.failure?.let { exportFailed(it) { asking = true } }
-            ?: renameFailure?.let {
-                renameFailed(it) {
-                    viewModel.renameSeen()
-                    rename = tried
-                }
+    // One page from the first wait on; a failed read shows its banner over the page, or alone under the title before the first read.
+    val history = ui.value
+    val banner = readFailed(ui.failure, viewModel::retry)
+        ?: notice.failure?.let { exportFailed(it) { asking = true } }
+        ?: renameFailure?.let {
+            renameFailed(it) {
+                viewModel.renameSeen()
+                rename = tried
             }
-            ?: rvExportBanner(
-                notice.value,
-                onArchive = {
-                    viewModel.exportNoticeSeen()
-                    asking = true
-                },
-                onSeen = viewModel::exportNoticeSeen,
-            )
-    }
+        }
+        ?: rvExportBanner(
+            notice.value,
+            onArchive = {
+                viewModel.exportNoticeSeen()
+                asking = true
+            },
+            onSeen = viewModel::exportNoticeSeen,
+        )
     RvConfigHistoryPage(
         history?.revisions,
         history?.headRev,
@@ -406,27 +404,30 @@ internal fun ConfigRevisionRoute(api: NativeApi, rev: Long, onBack: () -> Unit, 
 internal fun ConfigRevisionRoute(viewModel: ConfigRevisionViewModel, onBack: () -> Unit, onRestored: () -> Unit) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val restored by viewModel.restored.collectAsStateWithLifecycle()
+    val restoreFailure by viewModel.restoreFailure.collectAsStateWithLifecycle()
     val renameFailure by viewModel.renameFailure.collectAsStateWithLifecycle()
     var rename by remember { mutableStateOf<RvRevisionRename?>(null) }
     var tried by remember { mutableStateOf<RvRevisionRename?>(null) }
     LaunchedEffect(restored) { if (restored) onRestored() }
     // 還原 is felt when honk made the new head or refused it; 重新命名 confirmed on its sheet's yes.
     RvActionHaptic(restored) { _, now -> HapticFeedbackType.Confirm.takeIf { now } }
-    RvRejectHaptic(ui.failure?.takeIf { ui.value != null })
+    RvRejectHaptic(restoreFailure)
     RvRejectHaptic(renameFailure)
     // One page from the first wait on: before the read it is the title over the read's failure.
     val view = ui.value
-    val banner = if (view == null) {
-        readFailed(ui.failure, viewModel::retry)
-    } else {
-        ui.failure?.let { changeBanner(stringResource(R.string.rv_config_restore_failed), it, if (it.rereads) viewModel::retry else viewModel::restore) }
-            ?: renameFailure?.let {
-                renameFailed(it) {
-                    viewModel.renameSeen()
-                    rename = tried
-                }
+    val banner = readFailed(ui.failure, viewModel::retry)
+        ?: restoreFailure?.let {
+            changeBanner(stringResource(R.string.rv_config_restore_failed), it) {
+                viewModel.restoreSeen()
+                if (it.rereads) viewModel.retry() else viewModel.restore()
             }
-    }
+        }
+        ?: renameFailure?.let {
+            renameFailed(it) {
+                viewModel.renameSeen()
+                rename = tried
+            }
+        }
     // Nothing to restore once its content is known to match the head; an unknown diff ([files] null) keeps 還原.
     val restore = if (view == null || view.files?.isEmpty() == true) null else viewModel::restore
     RvConfigRevisionPage(

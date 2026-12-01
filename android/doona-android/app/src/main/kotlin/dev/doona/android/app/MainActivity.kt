@@ -238,9 +238,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** The app's page in the system settings, where a refused permission can still be allowed. */
-    private fun openAppSettings() {
-        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-    }
+    private fun openAppSettings() = openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     /** One of the system's settings pages that 活動's notices open. */
     private fun openSystemSettings(page: SystemSettings) {
@@ -249,7 +247,16 @@ class MainActivity : ComponentActivity() {
             SystemSettings.Network -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
             SystemSettings.Notifications -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
         }
-        startActivity(intent)
+        openSettings(intent)
+    }
+
+    // A device or work profile may have no such page; tapping the action then does nothing rather than end the app.
+    private fun openSettings(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            VpnLog.warn("settings: page not opened (${e.javaClass.simpleName})")
+        }
     }
 
     companion object {

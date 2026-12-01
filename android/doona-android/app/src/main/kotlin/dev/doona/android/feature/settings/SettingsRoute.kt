@@ -146,6 +146,7 @@ internal fun GeoIntervalPage(viewModel: GeoIntervalViewModel, onBack: () -> Unit
     val state = viewModel.state.collectAsStateWithLifecycle().value ?: return RvSettingsLoading()
     RvRejectHaptic(state.failure)
     val banner = state.failure?.let { (choice, code) -> changeBanner(stringResource(R.string.rv_perapp_save_failed), code) { if (code.rereads) viewModel.load() else viewModel.select(choice) } }
+        ?: state.readFailure?.let { readBanner(it, viewModel::load) }
     RvGeoIntervalScreen(state.selected, viewModel::select, onBack, banner)
 }
 

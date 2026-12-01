@@ -31,6 +31,7 @@ import dev.doona.android.designsystem.rv.RvMenuSize
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvSheetLayout
 import dev.doona.android.designsystem.rv.RvTheme
+import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.fake.RvSampleConfig
 import dev.doona.android.prototype.rv.RV_FS115
 import dev.doona.android.prototype.rv.RV_FS200
@@ -81,6 +82,10 @@ class RvConfigHistoryShotTest {
 
     @Test
     fun historyFs200() = compose.rvShot("config-history", dark = false, fontScale = RV_FS200) { History() }
+
+    /** 版本紀錄 read again while honk is busy: the list read before stays under the read's failure and 重試 (first screen). */
+    @Test
+    fun readFailedLight() = compose.rvShot("config-history-read-failed", dark = false) { History(readFailed(ErrorCode.Busy) {}) }
 
     @Test
     @Config(qualifiers = WHOLE_NAMED)

@@ -56,19 +56,42 @@ class DnsRuleEditViewModelTest {
     }
 
     @Test
-    fun `a new query goes before the fallback, a paused statement stays as a comment`() = runTest {
+    fun `a new query goes before the fallback`() = runTest {
         val vm = DnsRuleEditViewModel(honk, RvDnsList.Query, null, io)
         vm.change(RvDnsRuleDraft(RvDnsList.Query, RvRuleDraft(RvMatchKind.Suffix, "corp.example", ""), RvDnsAction.Upstream, "cloudflare"))
         vm.apply()
         advanceUntilIdle()
         assertEquals(before.take(80) + "            qname(suffix: corp.example) -> cloudflare" + before.drop(80), written())
+    }
+
+    @Test
+    fun `下移 moves each line's comment with its statement, and 套用 keeps the line's comment`() = runTest {
+        val ads = "            qname(geosite:category-ads-all) -> reject  # ads"
+        val cn = "            qname(geosite:cn) -> alidns  # mainland"
+        val config = HonkFixtures.body("config/rv-sample")
+            .replace("-> reject\\n", "-> reject  # ads\\n")
+            .replace("-> alidns\\n", "-> alidns  # mainland\\n")
+        honk.on("GET", "/api/v1/config", 200, config)
+        val commented = before.toMutableList().also {
+            it[77] = ads
+            it[79] = cn
+        }
+        DnsRuleEditViewModel(honk, RvDnsList.Query, "dns_request:0", io).move(2)
+        advanceUntilIdle()
+        assertEquals(
+            commented.toMutableList().also {
+                it[77] = cn
+                it[79] = ads
+            },
+            written(),
+        )
 
         honk.calls.clear()
-        val paused = DnsRuleEditViewModel(honk, RvDnsList.Query, "dns_request:0", io)
-        paused.change(checkNotNull(paused.uiState.value.draft).let { it.copy(match = it.match.copy(enabled = false)) })
-        paused.apply()
+        val vm = DnsRuleEditViewModel(honk, RvDnsList.Query, "dns_request:1", io)
+        vm.change(checkNotNull(vm.uiState.value.draft).copy(action = RvDnsAction.Reject))
+        vm.apply()
         advanceUntilIdle()
-        assertEquals(before.toMutableList().also { it[77] = "            # qname(geosite:category-ads-all) -> reject" }, written())
+        assertEquals(commented.toMutableList().also { it[79] = "            qname(geosite:cn) -> reject  # mainland" }, written())
     }
 
     @Test
@@ -132,6 +155,24 @@ class DnsRuleEditViewModelTest {
         vm.apply()
         advanceUntilIdle()
         assertTrue(written().any { "corp.example" in it })
+    }
+
+    /** 重試 that fails for a passing reason keeps the draft being edited and its place; NotFound takes the rule away. */
+    @Test
+    fun aPassingReadFailureKeepsTheEditedDraftAndNotFoundLeavesTheFailurePage() = runTest {
+        val path = "/api/v1/dns/rules"
+        val vm = DnsRuleEditViewModel(honk, RvDnsList.Query, "dns_request:1", io)
+        val edited = checkNotNull(vm.uiState.value.draft).copy(action = RvDnsAction.Reject)
+        vm.change(edited)
+        val at = vm.uiState.value.at
+        honk.on("GET", path, 503, HonkFixtures.body("errors/temporarily-unavailable"))
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(DnsRuleEditUiState(edited, at, vm.uiState.value.upstreams, readFailure = dev.doona.android.engine.ErrorCode.Busy), vm.uiState.value)
+        honk.on("GET", path, 404, """{"error":{"code":"resource_not_found","message":"m","details":null},"request_id":"r1"}""")
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(DnsRuleEditUiState(upstreams = vm.uiState.value.upstreams, readFailure = dev.doona.android.engine.ErrorCode.NotFound), vm.uiState.value)
     }
 
     @Test

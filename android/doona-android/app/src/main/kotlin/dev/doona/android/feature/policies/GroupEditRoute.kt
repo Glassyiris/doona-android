@@ -15,7 +15,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.doona.android.R
 import dev.doona.android.app.localNetwork
 import dev.doona.android.app.nativeApi
-import dev.doona.android.engine.Engine
 import dev.doona.android.feature.model.text
 import dev.doona.android.feature.settings.changeBanner
 import dev.doona.android.feature.settings.readBanner
@@ -56,8 +55,8 @@ internal fun GroupEditRoute(
     val read = ui.read
     val draft = ui.draft
     val name = draft?.name?.trim().orEmpty()
-    // One page from the first wait on: the title alone, over a failed first read's banner, until the group is read.
-    val unread = ui.readFailure?.takeIf { read == null || draft == null }
+    // One page from the first wait on: the title alone, over a failed first read's banner, until the group is read; a
+    // read again that failed for a passing reason is its banner over the group being edited.
     RvGroupEditPage(
         draft?.name.orEmpty(),
         draft?.let { ui.members(it) }.orEmpty(),
@@ -68,7 +67,7 @@ internal fun GroupEditRoute(
         onApply = viewModel::apply,
         onOpenSource = { ui.source?.let(onOpenSource) },
         onPick = onPick,
-        banner = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retryWrite) } ?: unread?.let { readBanner(it, viewModel::retry) },
+        banner = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retryWrite) } ?: ui.readFailure?.let { readBanner(it, viewModel::retry) },
         onName = draft?.let { d -> { it: String -> viewModel.change(d.copy(name = it)) } }?.takeIf { read?.writes("name") == true },
         nameError = if (read != null && name != read.name && ui.available.any { it.group && it.name == name }) stringResource(R.string.rv_group_name_taken) else null,
         available = ui.available,
@@ -82,8 +81,8 @@ internal fun GroupEditRoute(
  * pickers are [GroupMembersRoute] and [GroupOptionRoute] with no group id; [onConfig] opens 設定檔.
  */
 @Composable
-internal fun GroupNewRoute(engine: Engine, onBack: () -> Unit, onPick: (RvGroupOption) -> Unit, onAddMember: () -> Unit, onConfig: () -> Unit) =
-    GroupNewRoute(policies(engine), onBack, onPick, onAddMember, onConfig)
+internal fun GroupNewRoute(onBack: () -> Unit, onPick: (RvGroupOption) -> Unit, onAddMember: () -> Unit, onConfig: () -> Unit) =
+    GroupNewRoute(policies(), onBack, onPick, onAddMember, onConfig)
 
 /** 新增群組 on a given 策略 [policies], for a caller (a test) that makes its own. */
 @Composable
@@ -99,8 +98,8 @@ internal fun GroupNewRoute(policies: PoliciesViewModel, onBack: () -> Unit, onPi
 
 /** 新增成員 of the editor of group [groupId], or of 新增群組 when it is null: it changes that editor's draft. */
 @Composable
-internal fun GroupMembersRoute(engine: Engine, groupId: String?, onBack: () -> Unit) =
-    if (groupId != null) GroupMembersRoute(editor(groupId), null, onBack) else GroupMembersRoute(null, policies(engine), onBack)
+internal fun GroupMembersRoute(groupId: String?, onBack: () -> Unit) =
+    if (groupId != null) GroupMembersRoute(editor(groupId), null, onBack) else GroupMembersRoute(null, policies(), onBack)
 
 /** 新增成員 on the given existing group's [editor], or else 新增群組's on [policies], for a caller (a test) that makes its own. */
 @Composable
@@ -112,8 +111,8 @@ internal fun GroupMembersRoute(editor: GroupEditViewModel?, policies: PoliciesVi
 
 /** The picker of [option] for the editor of group [groupId], or of 新增群組 when it is null, on that editor's draft. */
 @Composable
-internal fun GroupOptionRoute(engine: Engine, groupId: String?, option: RvGroupOption, onBack: () -> Unit) =
-    if (groupId != null) GroupOptionRoute(editor(groupId), null, option, onBack) else GroupOptionRoute(null, policies(engine), option, onBack)
+internal fun GroupOptionRoute(groupId: String?, option: RvGroupOption, onBack: () -> Unit) =
+    if (groupId != null) GroupOptionRoute(editor(groupId), null, option, onBack) else GroupOptionRoute(null, policies(), option, onBack)
 
 /** The picker of [option] on the given existing group's [editor], or else 新增群組's on [policies], for a caller (a test) that makes its own. */
 @Composable
@@ -128,7 +127,7 @@ internal fun GroupOptionRoute(editor: GroupEditViewModel?, policies: PoliciesVie
 private fun editor(groupId: String): GroupEditViewModel = viewModel(factory = GroupEditViewModel.factory(nativeApi(), groupId))
 
 @Composable
-private fun policies(engine: Engine): PoliciesViewModel = viewModel(factory = PoliciesViewModel.factory(engine, nativeApi(), localNetwork()))
+private fun policies(): PoliciesViewModel = viewModel(factory = PoliciesViewModel.factory(nativeApi(), localNetwork()))
 
 /**
  * 新增群組's draft, kept among 策略's ViewModels so 新增群組 and its pickers, each a page of its own, change one draft;

@@ -84,10 +84,10 @@ internal enum class OutboundKind { Group, Node, Builtin }
 @Serializable
 internal class RuntimeDto(val traffic: TrafficSummaryDto, val mode: String? = null)
 
-/** `GET /x-honk/runtime/mode`: [mode] is `rule`, `direct` or `global`; [target] the group or node Global is pinned to. */
+/** `GET /x-honk/runtime/mode`: [mode] is `rule`, `direct` or `global` ([engineMode] null for any other); [target] the group or node Global is pinned to. */
 @Serializable
 internal class HonkRuntimeMode(val mode: String, val writable: Boolean, val target: HonkModeTarget?) {
-    val engineMode: Mode get() = Mode.entries.first { it.name.equals(mode, ignoreCase = true) }
+    val engineMode: Mode? get() = Mode.entries.firstOrNull { it.name.equals(mode, ignoreCase = true) }
 }
 
 /** [kind] is `group` or `node`; [available] is false when the active configuration no longer has it. */

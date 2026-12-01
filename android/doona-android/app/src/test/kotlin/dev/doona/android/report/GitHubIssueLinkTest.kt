@@ -61,7 +61,7 @@ class GitHubIssueLinkTest {
         val sub = "https://subscription.example/sub?token=fixture-token"
         val credential = "fixture-user:fixture-password"
         val events = listOf(event(1), event(2).copy(text = "token=fixture-token $credential $sub"))
-        val url = GitHubIssueLink.build(ErrorCode.Internal, credential, at, app, sub, events)
+        val url = GitHubIssueLink.build(ReportFailure(ErrorCode.Internal, credential, at), app, sub, events, ReportScrubber(RedactionOptions()))
         val query = query(URI(url))
         val body = query.getValue("what")
         assertEquals(listOf(1), indices(body))
@@ -71,7 +71,7 @@ class GitHubIssueLinkTest {
     }
 
     private fun link(events: List<AppEvent>, info: AppInfo = app) =
-        GitHubIssueLink.build(ErrorCode.Internal, "start", at, info, "0.2.0", events)
+        GitHubIssueLink.build(ReportFailure(ErrorCode.Internal, "start", at), info, "0.2.0", events, ReportScrubber(RedactionOptions()))
 
     private fun event(index: Int) = AppEvent(
         at.toEpochMilli() + index,
