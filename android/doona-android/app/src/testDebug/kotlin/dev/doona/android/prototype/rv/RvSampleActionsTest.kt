@@ -22,7 +22,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -248,13 +247,10 @@ class RvSampleActionsTest {
     private fun afterTheDelay() = compose.mainClock.advanceTimeBy(RV_TEST_MS + SETTLE_MS)
 
     /**
-     * The busy bars on screen: every [dev.doona.android.designsystem.rv.RvBusy] is an indeterminate progress bar. A tab
-     * root kept composed off screen draws its own, which are not counted.
+     * The busy bars on screen: every [dev.doona.android.designsystem.rv.RvBusy] is an indeterminate progress bar. A page
+     * kept composed but not placed (a tab root waiting off the stack) has its own, which are not counted.
      */
-    private fun busy(): Int {
-        val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        return compose.onAllNodes(INDETERMINATE, useUnmergedTree = true).fetchSemanticsNodes().count { it.boundsInRoot.overlaps(window) }
-    }
+    private fun busy() = compose.onAllNodes(INDETERMINATE, useUnmergedTree = true).fetchSemanticsNodes().count { it.layoutInfo.isPlaced }
 
     /** Subscription rows that say they were updated now (10:24). */
     private fun updatedNow() = compose.onAllNodes(hasText(" / $NOW ", substring = true)).fetchSemanticsNodes().size
