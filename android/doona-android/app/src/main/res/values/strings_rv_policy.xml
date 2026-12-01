@@ -150,7 +150,6 @@
     <string name="rv_rule_delete_title">Delete this rule?</string>
     <string name="rv_rule_delete_body">“%1$s” will be removed from the list.</string>
     <string name="rv_rule_delete_confirm">Delete</string>
-    <string name="rv_rule_delete_cancel">Cancel</string>
     <string name="rv_rule_menu_edit">Edit</string>
     <string name="rv_rule_menu_off">Turn off</string>
     <string name="rv_rule_menu_on">Turn on</string>

@@ -427,7 +427,7 @@ private fun GroupsCard(
         title = stringResource(R.string.rv_list_delete_title, name),
         body = if (holders.isEmpty()) stringResource(R.string.rv_group_delete_body) else stringResource(R.string.rv_group_delete_body_member, holderNames),
         confirm = stringResource(R.string.rv_rule_delete_confirm),
-        dismiss = stringResource(R.string.rv_rule_delete_cancel),
+        dismiss = stringResource(R.string.rv_cancel),
         onConfirm = {
             deleting?.let { editing?.onRemove(it) }
             deleting = null

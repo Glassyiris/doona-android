@@ -219,7 +219,7 @@ private fun RulesCard(rules: List<RvPolicyRule>, routes: RvRulesRoutes, removabl
         title = stringResource(R.string.rv_rule_delete_title),
         body = stringResource(R.string.rv_rule_delete_body, target?.match?.title().orEmpty()),
         confirm = stringResource(R.string.rv_rule_delete_confirm),
-        dismiss = stringResource(R.string.rv_rule_delete_cancel),
+        dismiss = stringResource(R.string.rv_cancel),
         onConfirm = {
             deleting?.let(routes.delete)
             deleting = null

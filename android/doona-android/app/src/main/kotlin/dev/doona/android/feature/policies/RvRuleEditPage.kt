@@ -195,7 +195,7 @@ internal fun RvRuleFormPage(
         title = stringResource(R.string.rv_rule_delete_title),
         body = draft?.let { stringResource(R.string.rv_rule_delete_body, it.value.ifBlank { stringResource(it.kind.label) }) }.orEmpty(),
         confirm = stringResource(R.string.rv_rule_delete_confirm),
-        dismiss = stringResource(R.string.rv_rule_delete_cancel),
+        dismiss = stringResource(R.string.rv_cancel),
         onConfirm = {
             confirming = false
             onDelete()

@@ -132,7 +132,6 @@
     <string name="rv_rule_delete_title">刪除這條規則？</string>
     <string name="rv_rule_delete_body">「%1$s」會從清單移除。</string>
     <string name="rv_rule_delete_confirm">刪除</string>
-    <string name="rv_rule_delete_cancel">取消</string>
     <string name="rv_rule_menu_edit">編輯</string>
     <string name="rv_rule_menu_off">停用</string>
     <string name="rv_rule_menu_on">啟用</string>
