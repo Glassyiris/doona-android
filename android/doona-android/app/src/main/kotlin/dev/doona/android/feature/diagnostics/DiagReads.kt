@@ -49,7 +49,7 @@ internal fun NativeApi.flowRecording(): RvLabel? = read("GET", "/api/v1/runtime/
 
 /** `GET /flows/{id}`: one flow with its trace, and its app when [apps] knows the one that owns it. */
 internal fun NativeApi.flow(id: String, apps: InstalledApps): RvFlow {
-    val dto = read("GET", "/api/v1/flows/${encode(id)}", FlowDto.serializer())
+    val dto = read("GET", "/api/v1/flows/$id", FlowDto.serializer())
     return dto.toFlow(dto.input?.uid?.let(apps::owner))
 }
 
