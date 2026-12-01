@@ -1,9 +1,6 @@
 package dev.doona.android.app
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.navigation3.runtime.NavKey
-import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RV_NAV
 import dev.doona.android.designsystem.rv.RV_NAV_ACTIVITY
 import dev.doona.android.designsystem.rv.RV_NAV_CONNECTIONS
@@ -12,7 +9,6 @@ import dev.doona.android.designsystem.rv.RV_NAV_SETTINGS
 import dev.doona.android.designsystem.rv.RvNavItem
 import dev.doona.android.feature.diagnostics.RvDiagPageKind
 import kotlinx.serialization.Serializable
-import dev.doona.android.icons.R as IconsR
 
 /**
  * A back stack key, one per page (plan §2.3). Keys are saved across process death under their class names, so they
@@ -229,19 +225,17 @@ data object OtherLicensesKey : AppKey
 
 /** One licence's text, by its place in 授權's list. */
 @Serializable
-data class LicenseTextKey(val index: String) : AppKey
+data class LicenseTextKey(val index: Int) : AppKey
 
 /**
  * The tabs of the floating nav, each with its root key and its id in the RV library's bar ([navId], an `RV_NAV_*`
  * value). 活動 is always the bottom of the back stack.
- * [label] and [icon] are the old hub bar's, which the old pages' screenshot frame ([DoonaAppShell]) still draws.
  */
-enum class Tab(val key: NavKey, internal val navId: Int, @StringRes val label: Int, @DrawableRes val icon: Int) {
-    // Each tab shows its first page's icon (doona `src/shell/HubBar.tsx:33`, `src/shell/registry.ts`).
-    Activity(ActivityKey, RV_NAV_ACTIVITY, R.string.hub_activity, IconsR.drawable.sym_speed),
-    Policies(PoliciesKey, RV_NAV_POLICY, R.string.nav_policies, IconsR.drawable.sym_share),
-    Connections(ConnectionsKey, RV_NAV_CONNECTIONS, R.string.rv_nav_connections, IconsR.drawable.sym_sync_alt),
-    Settings(SettingsKey, RV_NAV_SETTINGS, R.string.hub_settings, IconsR.drawable.sym_description),
+enum class Tab(val key: NavKey, internal val navId: Int) {
+    Activity(ActivityKey, RV_NAV_ACTIVITY),
+    Policies(PoliciesKey, RV_NAV_POLICY),
+    Connections(ConnectionsKey, RV_NAV_CONNECTIONS),
+    Settings(SettingsKey, RV_NAV_SETTINGS),
 }
 
 /** The floating nav's tabs in the app: RV's bar in its own order, without the tabs the app does not ship. */

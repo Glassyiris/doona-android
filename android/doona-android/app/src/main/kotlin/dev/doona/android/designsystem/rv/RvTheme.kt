@@ -3,8 +3,6 @@ package dev.doona.android.designsystem.rv
 import android.content.Context
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -46,6 +44,9 @@ internal class RvColors(s: ColorScheme, val dark: Boolean) {
     /** The round action's disc on the page's header, and the chart's tool discs on the page (measured §1: #ebebf0). */
     val discOnHeader = if (dark) s.surfaceContainerHighest else s.surfaceContainerHigh
     val text = s.onSurface
+
+    /** The primary button's pill: the text colour in light, white in dark. */
+    val primaryFill = if (dark) Color.White else text
     val positive = s.primary
 
     /** Selection: what is in use or ranked best (節點 detail's 使用中 and Score chips); the accent (owner q-item4 2026-11-26). */
@@ -336,18 +337,6 @@ internal fun rvSystemScheme(context: Context, dark: Boolean): ColorScheme =
  * bars provides fixed ones.
  */
 val LocalFrameInsets = compositionLocalOf<WindowInsets?> { null }
-
-/**
- * Material's theme as plumbing under RV content where a Material part draws (a screenshot frame's clock): [scheme] for
- * Material's roles, and [ColorScheme.onSurface], RV's text colour, as the content colour. RV parts read [Rv], not this;
- * the app's own RV screens run without it.
- */
-@Composable
-internal fun RvMaterialPlumbing(scheme: ColorScheme, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme) {
-        CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
-    }
-}
 
 /**
  * [text] with every run of CJK set in Noto Sans TC; the rest keeps the style's Inter. A space stays in the run it falls

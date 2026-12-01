@@ -1,5 +1,8 @@
 package dev.doona.android.prototype.rv
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -15,7 +18,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import dev.doona.android.designsystem.rv.RvMaterialPlumbing
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.rvSystemScheme
 import dev.doona.android.testing.PhoneFrame
@@ -128,4 +130,16 @@ class Utc : ExternalResource() {
     override fun before() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
 
     override fun after() = TimeZone.setDefault(zone)
+}
+
+/**
+ * Material's theme as plumbing under RV content where a Material part draws (a screenshot frame's clock): [scheme] for
+ * Material's roles, and [ColorScheme.onSurface], RV's text colour, as the content colour. RV parts read
+ * [Rv][dev.doona.android.designsystem.rv.Rv], not this; the app's own RV screens run without it.
+ */
+@Composable
+internal fun RvMaterialPlumbing(scheme: ColorScheme, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = scheme) {
+        CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
+    }
 }

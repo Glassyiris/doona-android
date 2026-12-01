@@ -20123,11 +20123,6 @@ Ldev/doona/android/engine/Usage;
 SPLdev/doona/android/engine/Usage;-><clinit>()V
 SPLdev/doona/android/engine/Usage;-><init>(Ldev/doona/android/engine/DayUsage;Ldev/doona/android/engine/DayUsage;Ljava/util/List;)V
 SPLdev/doona/android/engine/Usage;->getToday()Ldev/doona/android/engine/DayUsage;
-Ldev/doona/android/feature/NotWiredKt;
-SPLdev/doona/android/feature/NotWiredKt;-><clinit>()V
-SPLdev/doona/android/feature/NotWiredKt;->getNOT_WIRED()Lkotlin/jvm/functions/Function0;
-Ldev/doona/android/feature/NotWiredKt$$ExternalSyntheticLambda0;
-SPLdev/doona/android/feature/NotWiredKt$$ExternalSyntheticLambda0;-><init>()V
 Ldev/doona/android/feature/activity/ActivityCatalog;
 SPLdev/doona/android/feature/activity/ActivityCatalog;-><clinit>()V
 SPLdev/doona/android/feature/activity/ActivityCatalog;-><init>(Ldev/doona/android/feature/model/RvRouteMode;Ldev/doona/android/feature/activity/RvMainNode;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ldev/doona/android/feature/activity/RvActivityCards;ZZZ)V

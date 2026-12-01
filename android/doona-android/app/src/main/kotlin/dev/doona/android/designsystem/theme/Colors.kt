@@ -30,6 +30,9 @@ class DoonaColors(s: ColorScheme, val dark: Boolean) {
     val discOnHeader = if (dark) s.surfaceContainerHighest else s.surfaceContainerHigh
     val text = s.onSurface
 
+    /** The primary button's pill: the text colour in light, white in dark. */
+    val primaryFill = if (dark) Color.White else text
+
     /** The accent: the scheme's primary, and what sits on it. */
     val positive = s.primary
 

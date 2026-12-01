@@ -57,4 +57,8 @@
     <string name="rv_menu_copy_link">複製分享連結</string>
     <string name="rv_reorder_up">上移</string>
     <string name="rv_reorder_down">下移</string>
+    <!-- A meter's value, then what it counts: "60% Proxy". -->
+    <string name="rv_meter_value">%1$s %2$s</string>
+    <!-- A chart legend's label, then its value: "Download 1.2 GB". -->
+    <string name="rv_legend_value">%1$s %2$s</string>
 </resources>

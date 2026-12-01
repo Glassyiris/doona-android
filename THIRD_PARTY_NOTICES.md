@@ -1413,7 +1413,7 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 data · LicenseRef-Public-domain · [Source](https://www.naturalearthdata.com/about/terms-of-use/)
 
 
-Made with Natural Earth. Derived map geometry: LandMask, WorldShapes.
+Made with Natural Earth. Derived map geometry: RvLandMask, RvWorld.
 
 ### geoip.dat a2d2ba3b94194416725aec849e9b5d74c4209f82
 

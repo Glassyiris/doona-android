@@ -66,6 +66,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
@@ -105,6 +106,13 @@ internal fun Modifier.rvRowSelect(selected: Boolean, onClick: () -> Unit, enable
     }
 }
 
+/**
+ * A row that cannot be used now, while [off]: faded to [RvAlpha.DISABLED] and read as one item a screen reader hears
+ * disabled. The design system's one disabled row ([RvRow]'s `enabled`).
+ */
+internal fun Modifier.rvDisabled(off: Boolean): Modifier =
+    if (off) graphicsLayer { alpha = RvAlpha.DISABLED }.semantics(mergeDescendants = true) { disabled() } else this
+
 /** A switch row: the whole row toggles [value], with [rvRowPress]'s highlight and a haptic toggle on or off. */
 @Composable
 internal fun Modifier.rvRowToggle(value: Boolean, onValueChange: ((Boolean) -> Unit)?): Modifier {
@@ -121,10 +129,6 @@ internal fun Modifier.rvPressSelect(shape: Shape, selected: Boolean, onClick: ()
     val source = remember { MutableInteractionSource() }
     return rvPressScale(source).clip(shape).selectable(selected, interactionSource = source, indication = rvPressIndication(shape), enabled = enabled, role = Role.RadioButton, onClick = onClick)
 }
-
-/** One of a set of page dots or tabs that picks its page, with no press layer of its own, only the focus outline. */
-@Composable
-internal fun Modifier.rvTabSelect(selected: Boolean, onClick: () -> Unit): Modifier = selectable(selected, interactionSource = null, indication = rvFocusIndication(CircleShape), role = Role.Tab, onClick = onClick)
 
 private fun Modifier.rvClick(source: MutableInteractionSource?, indication: Indication, role: Role, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
     if (onLongClick == null) {
@@ -405,7 +409,7 @@ internal fun RvAppDisc(packageName: String, label: String? = null, size: Dp = Rv
 /**
  * A row of a list where several can be checked (依 App's apps): [RvRow] with its [leading] disc, [title] and [subtitle],
  * and a check at its end that the whole row toggles, as a switch row of 設定 toggles its switch, with its haptic. Not
- * [enabled], the row takes no press: no layer, no toggle, and a screen reader hears it disabled. [titleKeepWords] and
+ * [enabled], the row is faded and takes no press: no layer, no toggle, and a screen reader hears it disabled. [titleKeepWords] and
  * [subtitleKeepWords] are [RvRow]'s (false for an app's label and package).
  */
 @Composable
@@ -425,7 +429,7 @@ internal fun RvCheckRow(
         haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
         onChange(it)
     }
-    RvRow(leading, title, subtitle, modifier.then(toggle), titleKeepWords = titleKeepWords, subtitleKeepWords = subtitleKeepWords, endFirstLine = true) { Check(checked) }
+    RvRow(leading, title, subtitle, modifier.then(toggle), enabled = enabled, titleKeepWords = titleKeepWords, subtitleKeepWords = subtitleKeepWords, endFirstLine = true) { Check(checked) }
 }
 
 /**
@@ -490,7 +494,7 @@ private val SEE_ALL = listOf(Unit)
 @Composable
 internal fun RvStatRow(label: String, value: String, valueKeepWords: Boolean = true, spoken: String? = null, fades: Boolean = false) {
     // Laid out once more when the value moves under the label, as RvText's cut is: its lines then start on the edge.
-    var stacked by remember(label, value) { mutableStateOf(false) }
+    var stacked by remember { mutableStateOf(false) }
     Layout(
         {
             RvText(label, Rv.type.statLabel, color = Rv.colors.textSecondary, maxLines = RV_ROW_TITLE_LINES)
