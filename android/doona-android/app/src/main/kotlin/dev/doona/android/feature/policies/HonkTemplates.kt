@@ -67,7 +67,7 @@ internal class HonkRouting(val source: HonkSource, val template: String?, val bl
 
     companion object {
         fun of(config: HonkConfig): HonkRouting? {
-            val holders = config.sources.filter { it.kind == MAIN || it.kind == INCLUDE }.mapNotNull { source ->
+            val holders = config.files.mapNotNull { source ->
                 routingEntries(source.content)?.let { source to it }
             }
             val (source, entries) = holders.singleOrNull() ?: return null
@@ -117,6 +117,4 @@ private const val ADS = "qname(geosite:category-ads-all) -> reject"
 private const val ROUTING = "routing"
 private const val GEOSITE = "geosite:"
 private const val GROUP = "group"
-private const val MAIN = "main"
-private const val INCLUDE = "include"
 private const val INDENT = "    "

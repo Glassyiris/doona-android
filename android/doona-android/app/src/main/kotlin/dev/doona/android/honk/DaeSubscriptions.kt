@@ -145,9 +145,6 @@ private fun daeParenEnd(code: String, open: Int): Int? {
     return null
 }
 
-/** Whether [code] opens a block, as [daeBlock] reads one. */
-private fun daeOpens(code: String) = code.endsWith("{") && code.count { it == '{' } == code.count { it == '}' } + 1
-
 /** The line closing the block [lines][open] opens. */
 private fun daeClosing(lines: List<String>, open: Int): Int {
     var depth = 0

@@ -17,7 +17,7 @@ internal fun daeBlock(text: String, vararg path: String): IntRange? {
                 open.removeLastOrNull()
             }
 
-            code.endsWith("{") && code.count { it == '{' } == code.count { it == '}' } + 1 -> {
+            daeOpens(code) -> {
                 open += code.removeSuffix("{").trim()
                 if (open == path.toList()) start = index + 1
             }
@@ -25,6 +25,9 @@ internal fun daeBlock(text: String, vararg path: String): IntRange? {
     }
     return null
 }
+
+/** Whether [code] opens a block: it ends in `{`, which no `}` on the line closes. */
+internal fun daeOpens(code: String) = code.endsWith("{") && code.count { it == '{' } == code.count { it == '}' } + 1
 
 /** The entries of [lines] as honk reads them: each line's code, trimmed, with comments and blank lines left out. */
 internal fun daeEntries(lines: List<String>): List<String> = lines.map(::daeCode).filter { it.isNotEmpty() }
@@ -57,7 +60,7 @@ internal fun daeChildren(text: String, vararg path: String): List<Pair<String, I
         when {
             code == "}" -> if (--depth == 0) open?.let { children += it.first to (it.second..index) }
 
-            code.endsWith("{") && code.count { it == '{' } == code.count { it == '}' } + 1 -> {
+            daeOpens(code) -> {
                 if (depth++ == 0) open = code.removeSuffix("{").trim() to index
             }
         }
