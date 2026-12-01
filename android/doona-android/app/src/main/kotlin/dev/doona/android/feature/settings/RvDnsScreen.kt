@@ -44,6 +44,7 @@ import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.rvRowPress
 import dev.doona.android.designsystem.rv.rvSystemScheme
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvDnsUpstream
 import dev.doona.android.honk.NativeApi
@@ -104,6 +105,9 @@ internal fun DnsRoute(api: NativeApi, onBack: () -> Unit, onServers: () -> Unit,
     val viewModel: DnsViewModel = viewModel(factory = DnsViewModel.factory(api))
     // One page from the first wait on: the title alone until honk answers, then the cards fade in under it.
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
+    // A preset ticked as its row was picked; 自訂's 儲存 confirmed on the tap. Either felt again only when honk refuses.
+    RvRejectHaptic(state?.presetFailure)
+    RvRejectHaptic(state?.customError)
     val banner = state?.presetFailure?.let { (choice, code) -> changeBanner(stringResource(R.string.rv_perapp_save_failed), code) { viewModel.select(choice) } }
     RvDnsScreen(rvDnsUpstream(state?.servers?.firstOrNull()), viewModel::select, onBack, onCustom = viewModel::openCustom, onServers = onServers, onRules = onRules, banner = banner, loading = state == null)
     if (state != null) RvDnsCustomSheet(state, viewModel::editCustom, viewModel::saveCustom, viewModel::dismissCustom)

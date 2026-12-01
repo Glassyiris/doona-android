@@ -6,7 +6,9 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.doona.android.app.nativeApi
@@ -29,7 +31,9 @@ internal fun ReportRoute(reports: ReportExporter, facts: ReportFacts, onBack: ()
 internal fun ReportPage(viewModel: ReportViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val actions = remember(viewModel, context) {
+    // Opening another app is a way out, felt as nothing; one that cannot open rejects.
+    val haptic = LocalHapticFeedback.current
+    val actions = remember(viewModel, context, haptic) {
         RvReportActions(
             github = {
                 viewModel.uiState.value.share?.issueLink?.let { link ->
@@ -37,6 +41,7 @@ internal fun ReportPage(viewModel: ReportViewModel, onBack: () -> Unit) {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
                     } catch (_: ActivityNotFoundException) {
                         // No app opens the link: the page says so, and its banner offers the share sheet instead.
+                        haptic.performHapticFeedback(HapticFeedbackType.Reject)
                         viewModel.linkFailed()
                     }
                 }
@@ -47,6 +52,7 @@ internal fun ReportPage(viewModel: ReportViewModel, onBack: () -> Unit) {
                         context.startActivity(share.intent)
                         viewModel.shareOpened(share)
                     } catch (_: ActivityNotFoundException) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Reject)
                         viewModel.shareFailed(share)
                     }
                 }

@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -158,11 +160,14 @@ private fun DnsCacheRoute(api: NativeApi, onBack: () -> Unit) {
     DiagRead(stringResource(R.string.rv_diag_dns_cache), onBack, diagRead { runCatching { api.dnsCache() } }) { read, reload ->
         var failure by remember { mutableStateOf<ErrorCode?>(null) }
         var busy by remember { mutableStateOf(false) }
+        // 清除全部快取 is felt when honk answers: a confirm when the cache is empty, a reject when it refused.
+        val haptic = LocalHapticFeedback.current
         val clear = {
             busy = true
             scope.launch {
                 failure = withContext(Dispatchers.IO) { runCatching { api.flushDnsCache() } }.exceptionOrNull()?.errorCode()
                 busy = false
+                haptic.performHapticFeedback(if (failure == null) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
                 if (failure == null) reload()
             }
             Unit

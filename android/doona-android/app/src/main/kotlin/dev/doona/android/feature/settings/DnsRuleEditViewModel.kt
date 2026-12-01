@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -20,6 +22,8 @@ import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.RvActionHaptic
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvDnsServer
@@ -220,6 +224,11 @@ internal fun DnsRuleEditRoute(api: NativeApi, query: Boolean, ruleId: String?, o
     val viewModel: DnsRuleEditViewModel = viewModel(factory = DnsRuleEditViewModel.factory(api, list, ruleId))
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.done) { if (ui.done) onBack() }
+    // 套用 is felt once honk took it (刪除 confirmed on its sheet's yes), 上移 and 下移 once the page stands on the new place.
+    val applied = remember { booleanArrayOf(false) }
+    RvActionHaptic(ui.done) { _, now -> HapticFeedbackType.Confirm.takeIf { now && applied[0] } }
+    RvActionHaptic(ui.at?.index) { before, now -> HapticFeedbackType.Confirm.takeIf { before != null && now != null } }
+    RvRejectHaptic(ui.writeFailure?.first)
     // One page from the first wait on: the title alone, over a failed read's banner, until the rule is read.
     RvDnsRuleEditPage(
         ui.draft.takeIf { ui.readFailure == null },
@@ -228,8 +237,14 @@ internal fun DnsRuleEditRoute(api: NativeApi, query: Boolean, ruleId: String?, o
         // A new statement has no place yet: the page then shows no 位置.
         ui.at ?: RvNativeRuleAt(0, 0),
         onBack = onBack,
-        onApply = viewModel::apply,
-        onDelete = viewModel::delete,
+        onApply = {
+            applied[0] = true
+            viewModel.apply()
+        },
+        onDelete = {
+            applied[0] = false
+            viewModel.delete()
+        },
         onMove = viewModel::move,
         onOpenSource = { at -> ui.at?.statement?.source?.let { onOpenSource(it, at.line) } },
         banner = ui.readFailure?.let { readBanner(it, viewModel::retry) } ?: ui.writeFailure?.let { (code, action) ->

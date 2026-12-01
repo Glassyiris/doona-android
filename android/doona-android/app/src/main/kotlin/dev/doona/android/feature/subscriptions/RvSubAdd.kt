@@ -177,6 +177,9 @@ private fun Form(state: RvAddState, onChange: (RvAddState) -> Unit, onPaste: () 
 private val CLIPBOARD = Any()
 private val PROGRESS = Any()
 
+/** The key of the download card's bar. */
+private val BAR = Any()
+
 /**
  * The download so far over the bar: a 52 dp row, then the bar on the card's padding. With no length there is no bar to
  * fill: the row carries the busy bar in its trailing slot, as 訂閱's row does while it updates, so a frame of it cannot
@@ -195,7 +198,8 @@ private fun Progress(phase: RvAddPhase.Importing, modifier: Modifier = Modifier)
             stringResource(R.string.rv_add_downloaded, phase.downloadedBytes?.let { format.bytes(it).toString() } ?: RV_NO_VALUE),
             trailing = busy,
         )
-        phase.fraction?.let { RvProgress(it, bar) }
+        // The bar grows in under the row once the download's length is known, rather than popping in.
+        RvItems(listOfNotNull(phase.fraction), { BAR }) { RvProgress(it, bar) }
     }
 }
 

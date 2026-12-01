@@ -1,11 +1,16 @@
 package dev.doona.android.feature.settings
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -29,9 +34,11 @@ import dev.doona.android.honk.NativeSettings
 import dev.doona.android.honk.PolicyHonkFixtures
 import dev.doona.android.honk.SettingsHonk
 import dev.doona.android.prototype.rv.RV_FS200
+import dev.doona.android.prototype.rv.RvTaps
 import dev.doona.android.prototype.rv.rvContent
 import dev.doona.android.prototype.rv.seedSchemes
 import dev.doona.android.prototype.rv.settings.RV_SAMPLE_THEME_PREVIEW
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +58,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 /**
  * 檢查更新's newer release opens the releases page, and 日誌等級's row its page. 主題 stores each choice as it is made, in
@@ -62,6 +70,8 @@ import org.robolectric.annotation.Config
 class ThemeDnsRouteTest {
     @get:Rule
     val compose = createComposeRule()
+
+    private val taps = RvTaps()
 
     @Test
     fun aThemeChoiceIsStoredAtOnce() {
@@ -97,7 +107,7 @@ class ThemeDnsRouteTest {
         val honk = honk()
         val rules = Json.parseToJsonElement(HonkFixtures.body("dns-rules/rv-sample")).jsonObject
         val moved = JsonObject(rules + ("request" to JsonArray(rules.getValue("request").jsonArray.drop(1))))
-        compose.rvContent(dark = false) { DnsRulesRoute(honk, onBack = {}) }
+        felt { DnsRulesRoute(honk, onBack = {}) }
         val first = "qname(geosite:category-ads-all)"
         compose.waitUntil(5_000) { compose.onAllNodesWithText(first).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("刪除 $first").performScrollTo().performClick()
@@ -105,6 +115,7 @@ class ThemeDnsRouteTest {
         honk.on("GET", "/api/v1/dns/rules", 200, moved.toString())
         compose.onNodeWithText("刪除").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(first).fetchSemanticsNodes().isEmpty() && compose.onAllNodesWithText("重新載入").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("the sheet's yes, then honk's refusal", listOf(HapticFeedbackType.Confirm, HapticFeedbackType.Reject), answers())
         val reads = honk.calls.count { it.path == "/api/v1/dns/rules" }
         compose.onNodeWithText("重新載入").performClick()
         compose.waitUntil(5_000) { synchronized(honk) { honk.calls.count { it.path == "/api/v1/dns/rules" } > reads } }
@@ -247,6 +258,60 @@ class ThemeDnsRouteTest {
         assertEquals(1, opened)
     }
 
+    /** 檢查更新 is felt when GitHub answers: a confirm for an answer, a reject for none; the page opens on nothing. */
+    @Test
+    fun aReleaseCheckConfirmsAnAnswerAndRejectsNone() {
+        // GitHub answers when the test says, so the page sees the check under way as it would on a network.
+        var answer = CompletableDeferred<Result<String?>>()
+        val vm = SettingsViewModel(FakeEngine(), NativeSettings(SettingsHonk.running()), FakeSettingsStore(), releases = { answer.await() }, io = Dispatchers.Unconfined)
+        felt { SettingsPage(vm, NoSystem, SettingsNav({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, config = {}, diagnostics = {}), "0.1.0", onTab = {}) }
+        compose.waitForIdle()
+        assertEquals(emptyList<HapticFeedbackType>(), answers())
+        compose.onAllNodesWithText(CHECK).onFirst().performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("nothing on the tap", emptyList<HapticFeedbackType>(), answers())
+        answer.complete(Result.success(null))
+        compose.waitForIdle()
+        assertEquals(listOf(HapticFeedbackType.Confirm), answers())
+        answer = CompletableDeferred()
+        compose.onAllNodesWithText(CHECK).onFirst().performScrollTo().performClick()
+        compose.waitForIdle()
+        answer.complete(Result.failure(IOException("offline")))
+        compose.waitForIdle()
+        assertEquals(listOf(HapticFeedbackType.Confirm, HapticFeedbackType.Reject), answers())
+    }
+
+    /** A preset honk refuses rejects once; the row's own tick is the choice's, not the answer's. */
+    @Test
+    fun aPresetHonkRefusesRejectsOnce() {
+        val honk = honk().apply { on("PUT", "/api/v1/config/sources/source-main", 412, HonkFixtures.body("errors/stale-revision")) }
+        felt { DnsRoute(honk, onBack = {}, onServers = {}, onRules = {}) }
+        // A preset is taken once honk's server is read, which checks its row.
+        compose.waitUntil(5_000) { compose.onAllNodes(isSelected()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(QUAD9).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(SAVE_FAILED).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals(listOf(HapticFeedbackType.Reject), answers())
+    }
+
+    /** A theme the store could not keep rejects. */
+    @Test
+    fun aThemeTheStoreCouldNotKeepRejects() {
+        val store = object : SettingsStore by FakeSettingsStore() {
+            override fun setAppearance(appearance: RvAppearance, saved: (Boolean) -> Unit) = saved(false)
+        }
+        felt { ThemeRoute(store, seedSchemes(), RV_SAMPLE_THEME_PREVIEW, onBack = {}) }
+        compose.onNodeWithText(DARK).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(HapticFeedbackType.Reject), answers())
+    }
+
+    /** [content] with its haptics recorded in [taps]. */
+    private fun felt(content: @Composable () -> Unit) = compose.rvContent(dark = false) { CompositionLocalProvider(LocalHapticFeedback provides taps, content = content) }
+
+    /** The confirms and rejects felt so far: an action's answers, apart from the ticks of the controls tapped. */
+    private fun answers() = taps.kinds.filter { it == HapticFeedbackType.Confirm || it == HapticFeedbackType.Reject }
+
     /** The text is drawn whole: the field's two message lines hold it, with no ellipsis. */
     private fun SemanticsNodeInteraction.assertFits() {
         val layouts = mutableListOf<TextLayoutResult>()
@@ -271,6 +336,7 @@ class ThemeDnsRouteTest {
         const val QUAD9 = "Quad9"
         const val CUSTOM = "自訂"
         const val SAVE = "儲存"
+        const val SAVE_FAILED = "無法儲存"
         const val CHECK = "檢查更新"
         const val VIEW = "在 GitHub 檢視"
         const val LOG_LEVEL = "日誌等級"

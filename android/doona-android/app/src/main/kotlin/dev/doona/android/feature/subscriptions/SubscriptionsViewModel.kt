@@ -93,8 +93,11 @@ internal class SubscriptionsViewModel(
         }
     }
 
-    /** Updates [id]; a second tap while it runs does nothing. A failure shows the banner until the next update starts. */
-    fun update(id: String) {
+    /**
+     * Updates [id]; a second tap while it runs does nothing. A failure shows the banner until the next update starts.
+     * [answered] hears whether honk took it, which the page's state cannot tell apart from a failure honk reported before.
+     */
+    fun update(id: String, answered: (Boolean) -> Unit = {}) {
         var started = false
         local.update {
             started = id !in it.updating
@@ -104,20 +107,23 @@ internal class SubscriptionsViewModel(
         viewModelScope.launch {
             val failure = attempt { refreshAsking(id, localNetwork) }.exceptionOrNull()
             local.update { it.failed(id, failure) }
+            answered(failure == null)
             load()
         }
     }
 
-    /** Updates every subscription, one after another, as honk runs one refresh of each at a time. */
-    fun updateAll() {
+    /** Updates every subscription, one after another, as honk runs one refresh of each at a time; [answered] once, at the end. */
+    fun updateAll(answered: (Boolean) -> Unit = {}) {
         val ids = providers.value.orEmpty().filter { it.kind == ProviderKind.Subscription }.map { it.id }.filterNot { it in local.value.updating }
         if (ids.isEmpty()) return
         local.update { it.copy(updating = it.updating + ids, failed = null) }
         viewModelScope.launch {
-            ids.forEach { id ->
+            val took = ids.map { id ->
                 val failure = attempt { refreshAsking(id, localNetwork) }.exceptionOrNull()
                 local.update { it.failed(id, failure) }
+                failure == null
             }
+            answered(took.all { it })
             load()
         }
     }

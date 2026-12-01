@@ -43,6 +43,7 @@ import dev.doona.android.designsystem.rv.RvSwitchRow
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.primary
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.model.RvAppearance
 import dev.doona.android.feature.model.RvThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,7 +144,9 @@ internal fun ThemeRoute(store: SettingsStore, schemes: RvSchemes, previewPage: R
     val viewModel: ThemeViewModel = viewModel(factory = ThemeViewModel.factory(store))
     // The page waits for the store, as 設定 does, rather than show a choice the user may not have made.
     val appearance = viewModel.appearance.collectAsStateWithLifecycle().value ?: return RvSettingsLoading()
-    val banner = viewModel.failed.collectAsStateWithLifecycle().value?.let { changeBanner(stringResource(R.string.rv_perapp_save_failed), ErrorCode.WriteFailed) { viewModel.set(it) } }
+    val failed = viewModel.failed.collectAsStateWithLifecycle().value
+    RvRejectHaptic(failed)
+    val banner = failed?.let { changeBanner(stringResource(R.string.rv_perapp_save_failed), ErrorCode.WriteFailed) { viewModel.set(it) } }
     RvThemeScreen(appearance, viewModel::set, schemes, previewPage, onBack, banner)
 }
 
