@@ -8,11 +8,14 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -24,9 +27,11 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import dev.doona.android.app.RvKept
-import dev.doona.android.app.rvBackPreview
+import dev.doona.android.app.rvBackSpec
 import dev.doona.android.app.rvPushMove
+import dev.doona.android.app.rvPushSpring
 import dev.doona.android.app.rvSearchMove
 import dev.doona.android.designsystem.rv.LocalRvShared
 import dev.doona.android.designsystem.rv.Rv
@@ -47,13 +52,13 @@ internal data class RvMotionOptions(
 
 /**
  * The sample's pages: [stack] (routes, the tab home first, the page on top last), each drawn by [page] with its saved
- * state kept while it is on the stack. A push or a pop moves as the app's ([rvPushMove]); a switch between tab homes
- * slides as the app's: the homes share one place in the move ([HOMES]), which keeps each home composed and slides
- * between them ([RvKept]), in the nav's order ([TABS]). Android's predictive back seeks [rvBackPreview] with the gesture, so the page follows
- * the finger; releasing past the system's threshold calls [onBack] and the pop runs on from there, and a cancelled
- * gesture runs the pop back to the page and leaves the stack as it was. With [onTab], a horizontal drag moves between
- * the homes and back on a home other than 活動 slides to 活動 with the gesture, as the app's ([RvKept]); on 活動 back
- * is left to the system.
+ * state kept while it is on the stack, on the page's background. A push or a pop moves as the app's ([rvPushMove]); a
+ * switch between tab homes slides as the app's: the homes share one place in the move ([HOMES]), which keeps each home
+ * composed and slides between them ([RvKept]), in the nav's order ([TABS]). Android's predictive back seeks the pop
+ * ([rvBackSpec]) with the gesture, so the page follows the finger; releasing past the system's threshold calls [onBack]
+ * and the pop runs on from there, and a cancelled gesture runs the pop back to the page and leaves the stack as it was.
+ * With [onTab], a horizontal drag moves between the homes and back on a home other than 活動 slides to 活動 with the
+ * gesture, as the app's ([RvKept]); on 活動 back is left to the system.
  */
 @Composable
 internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, modifier: Modifier = Modifier, onTab: ((String) -> Unit)? = null, page: @Composable (String) -> Unit) {
@@ -63,8 +68,8 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, modifier: Modi
     val transition = rememberTransition(state, label = "stack")
     // Whether a back gesture is under way; its progress is not state: each event seeks the transition directly, so the host composes nothing for it.
     var seeking by remember { mutableStateOf(false) }
-    // The edge of the back gesture being previewed or committed, which side the page moves away to; null on any other move.
-    var backEdge by remember { mutableStateOf<Int?>(null) }
+    // Whether the move is a back gesture's, previewed or committed, which the finger scrubs.
+    var backing by remember { mutableStateOf(false) }
     // Every page drawn so far: one off the stack starts afresh next time; the homes keep their state.
     val seen = remember { mutableSetOf<String>() }
     val warm = remember { mutableStateOf(true) }
@@ -72,10 +77,10 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, modifier: Modi
         try {
             seeking = true
             events.collect {
-                backEdge = it.swipeEdge
+                backing = true
                 state.seekTo(it.progress, moved(stack.dropLast(1)))
             }
-            // The pop runs on with the preview's move until it lands ([backEdge] is cleared there).
+            // The pop runs on with the preview's move until it lands ([backing] is cleared there).
             seeking = false
             onBack()
         } catch (e: CancellationException) {
@@ -93,16 +98,16 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, modifier: Modi
                     state.animateTo(target)
                 } finally {
                     RvFrames.end(gesture)
-                    backEdge = null
+                    backing = false
                 }
             } else if (state.targetState != target) {
                 // A cancelled back gesture: the pop runs back from where the finger left it, then the page is at rest.
                 if (!motion.instant) {
-                    val ms = (state.fraction * RvMotion.BACK_MS).roundToInt()
+                    val ms = (state.fraction * RvMotion.TAB_MS).roundToInt()
                     Animatable(state.fraction).animateTo(0f, tween(ms, easing = LinearEasing)) { launch { state.seekTo(value) } }
                 }
                 state.snapTo(target)
-                backEdge = null
+                backing = false
             }
             (seen - stack.toSet() - TABS.values.toSet()).forEach {
                 holder.removeState(it)
@@ -111,20 +116,21 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, modifier: Modi
         }
     }
     val rise = with(LocalDensity.current) { RvMotion.axisShift.roundToPx() }
-    val push = with(LocalDensity.current) { RvMotion.pushShift.roundToPx() }
-    val margin = with(LocalDensity.current) { RvMotion.backMargin.roundToPx() }
     SharedTransitionLayout(modifier) {
-        transition.AnimatedContent(transitionSpec = { backEdge?.let { back(motion, rise, margin, it) } ?: move(motion, rise, push, stack.first()) }, contentKey = { it.last() }) { shown ->
-            val shared = remember(this) { RvShared(this@SharedTransitionLayout, this, RvMotion.PUSH_MS) }
+        transition.AnimatedContent(transitionSpec = { move(motion, rise, stack.first(), if (backing) motion.rvBackSpec() else motion.rvPushSpring()) }, contentKey = { it.last() }) { shown ->
+            val shared = remember(this) { RvShared(this@SharedTransitionLayout, this, RvMotion.TAB_MS) }
             CompositionLocalProvider(LocalRvShared provides shared) {
-                if (shown == HOMES) {
-                    // A home's route pushed as a page (設定 over 活動) is that page's while it is in the move.
-                    val homes = TABS.values.filter { it == stack.first() || (it !in transition.currentState && it !in transition.targetState) }
-                    val back = ACTIVITY.takeIf { onTab != null && stack.size == 1 }
-                    RvKept(homes, stack.first(), warm.value, { warm.value = false }, { TABS.values.indexOf(it) }, back, onTab) { home -> holder.SaveableStateProvider(home) { page(home) } }
-                } else {
-                    seen += shown.last()
-                    holder.SaveableStateProvider(shown.last()) { page(shown.last()) }
+                // On the page's background, so a page sliding over another hides it.
+                Box(Modifier.background(Rv.colors.page), propagateMinConstraints = true) {
+                    if (shown == HOMES) {
+                        // A home's route pushed as a page (設定 over 活動) is that page's while it is in the move.
+                        val homes = TABS.values.filter { it == stack.first() || (it !in transition.currentState && it !in transition.targetState) }
+                        val back = ACTIVITY.takeIf { onTab != null && stack.size == 1 }
+                        RvKept(homes, stack.first(), warm.value, { warm.value = false }, { TABS.values.indexOf(it) }, back, onTab) { home -> holder.SaveableStateProvider(home) { page(home) } }
+                    } else {
+                        seen += shown.last()
+                        holder.SaveableStateProvider(shown.last()) { page(shown.last()) }
+                    }
                 }
             }
         }
@@ -144,9 +150,9 @@ private val HOMES = listOf("")
 /**
  * A move from [initialState] to [targetState], [home] being the tab home the stack is on now: none when the tab changes
  * (from a page to another tab's home, or to a page on another tab); the search page's rise of [rise] px when it is the
- * page pushed or popped; else the push of [push] px.
+ * page pushed or popped, predictive back or not; else the push on [spec].
  */
-private fun AnimatedContentTransitionScope<List<String>>.move(motion: RvMotionScale, rise: Int, push: Int, home: String): ContentTransform {
+private fun AnimatedContentTransitionScope<List<String>>.move(motion: RvMotionScale, rise: Int, home: String, spec: FiniteAnimationSpec<IntOffset>): ContentTransform {
     val from = initialState
     val to = targetState
     val tab = when {
@@ -156,16 +162,9 @@ private fun AnimatedContentTransitionScope<List<String>>.move(motion: RvMotionSc
     }
     return when {
         motion.instant || tab -> EnterTransition.None togetherWith ExitTransition.None
-        to.last() == SEARCH || from.last() == SEARCH -> rvSearchMove(motion, rise, forward = to.size > from.size)
-        else -> rvPushMove(motion, push, forward = to != HOMES && (from == HOMES || to.size > from.size))
+        (if (to.size > from.size) to else from).last() == SEARCH -> rvSearchMove(motion, rise, forward = to.size > from.size)
+        else -> rvPushMove(spec, forward = to != HOMES && (from == HOMES || to.size > from.size))
     }
-}
-
-/** A predictive back from [edge]: the search page sinks as on a plain back; every other page shows [rvBackPreview]. */
-private fun AnimatedContentTransitionScope<List<String>>.back(motion: RvMotionScale, rise: Int, margin: Int, edge: Int): ContentTransform = when {
-    motion.instant -> EnterTransition.None togetherWith ExitTransition.None
-    initialState.last() == SEARCH -> rvSearchMove(motion, rise, forward = false)
-    else -> rvBackPreview(motion, margin, edge)
 }
 
 /** [RvFrames]' name for the move from [from] to [to]: `tab`, or `push-` or `pop-` and the route of the page that moves. */

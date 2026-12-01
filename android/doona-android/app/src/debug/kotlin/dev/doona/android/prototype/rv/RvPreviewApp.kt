@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.doona.android.data.settings.LanguageSettings
+import dev.doona.android.data.settings.UpdateCheck
 import dev.doona.android.designsystem.rv.LocalRvTesting
 import dev.doona.android.designsystem.rv.LocalRvTestingNodes
 import dev.doona.android.designsystem.rv.LocalRvUpdating
@@ -49,10 +51,11 @@ import dev.doona.android.designsystem.rv.rvSystemScheme
 import dev.doona.android.designsystem.rv.rvSystemSchemes
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
-import dev.doona.android.feature.NOT_WIRED
 import dev.doona.android.feature.activity.ActivityAction
+import dev.doona.android.feature.activity.ActivityRemedy
 import dev.doona.android.feature.activity.RvActivityNotice
 import dev.doona.android.feature.activity.RvActivityRoutes
+import dev.doona.android.feature.activity.remedy
 import dev.doona.android.feature.activity.rvActivityBanner
 import dev.doona.android.feature.model.RvLanguage
 import dev.doona.android.feature.model.RvNode
@@ -67,12 +70,10 @@ import dev.doona.android.feature.onboarding.RvWelcome
 import dev.doona.android.feature.perapp.RvPerAppScreen
 import dev.doona.android.feature.perapp.RvSave
 import dev.doona.android.feature.settings.RV_DEBUG_HOURS
-import dev.doona.android.feature.settings.RvDnsScreen
 import dev.doona.android.feature.settings.RvLanguageScreen
 import dev.doona.android.feature.settings.RvLicenseText
 import dev.doona.android.feature.settings.RvLicensesScreen
 import dev.doona.android.feature.settings.RvLogLevel
-import dev.doona.android.feature.settings.RvSettingsLoading
 import dev.doona.android.feature.settings.RvThemeScreen
 import dev.doona.android.feature.settings.isDark
 import dev.doona.android.feature.settings.rvLicenseEntries
@@ -91,15 +92,12 @@ import dev.doona.android.prototype.rv.policy.RvPolicyPreviewRoutes
 import dev.doona.android.prototype.rv.policy.RvPolicyPreviewState
 import dev.doona.android.prototype.rv.settings.RV_SAMPLE_THEME_PREVIEW
 import dev.doona.android.prototype.rv.settings.RvReportSample
+import dev.doona.android.prototype.rv.settings.RvSettingsPage
 import dev.doona.android.prototype.rv.settings.RvSettingsPreview
 import dev.doona.android.prototype.rv.settings.RvSettingsPreviewRoutes
-import dev.doona.android.prototype.rv.settings.RvSettingsScreenSample
 import dev.doona.android.prototype.rv.settings.rvPerAppActions
 import dev.doona.android.prototype.rv.settings.rvPerAppSample
-import dev.doona.android.prototype.rv.settings.rvQuickTile
 import dev.doona.android.prototype.rv.settings.rvSampleSettings
-import dev.doona.android.prototype.rv.settings.rvSettingsRoutes
-import dev.doona.android.prototype.rv.settings.rvUpdateSample
 import dev.doona.android.prototype.rv.settings.withApp
 import dev.doona.android.prototype.rv.settings.withPolicy
 import dev.doona.android.prototype.rv.states.RvPermission
@@ -225,7 +223,7 @@ private fun RvSamplePage(
     when (route.substringBefore(':')) {
         TRAFFIC -> RvTrafficSample(run.activity(), RvData.session, onBack = pages.pop)
 
-        STATS -> RvStatsScreenSample(rvStatsSample(), onBack = pages.pop)
+        STATS -> RvStatsScreenSample(rvStatsSample(), onBack = pages.pop, onExport = { pages.push(REPORT) })
 
         // The search page: the node picker, its field the search pill's; a picked node becomes the main one.
         SEARCH -> RvNodePickerSample(
@@ -246,21 +244,18 @@ private fun RvSamplePage(
 
         NODE -> {
             val node = run.nodes.first { it.id == route.substringAfter(':') }
-            RvNodeDetail(node, current = node.id == run.currentId, RvData.testTimes, onBack = pages.pop, onUse = { run.currentId = node.id }, onTest = {})
+            RvNodeDetail(node, current = node.id == run.currentId, RvData.testTimes, onBack = pages.pop, onUse = { run.currentId = node.id }, onTest = { run.testNode(node.id) })
         }
 
-        SETTINGS -> SettingsPage(settings, onSettings, pages, route.substringAfter(':', ""), level)
+        SETTINGS -> RvSettingsPage(settings, onSettings, pages.push, pages.tab, route.substringAfter(':', ""), level)
 
         THEME -> RvThemeScreen(settings.appearance, { onSettings(settings.copy(appearance = it)) }, rvSystemSchemes(), RV_SAMPLE_THEME_PREVIEW, onBack = pages.pop)
-
-        // The sandbox has no core to check typed servers, so 自訂 does nothing here.
-        DNS -> RvDnsScreen(settings.dns, { onSettings(settings.copy(dns = it)) }, onBack = pages.pop, onCustom = {}, onServers = {})
 
         PERAPP, LICENSES, LICENSE -> AboutAppsPage(route, settings, onSettings, pages)
 
         RvSettingsPreviewRoutes.LANGUAGE -> RvLanguageScreen(settings.language, rvSystemLanguage(), { onSettings(settings.copy(language = it)) }, onBack = pages.pop)
 
-        in RvSettingsPreviewRoutes.all -> RvSettingsPreview(route, pages.push, pages.pop, level, selectLevel)
+        in RvSettingsPreviewRoutes.all -> RvSettingsPreview(route, settings, onSettings, pages.push, pages.pop, level, selectLevel)
 
         in RvPolicyPreviewRoutes.all -> RvPolicyPreview(route, policy, settings, pages.push, pages.pop, pages.tab, run.nodes, run.subscriptions)
 
@@ -291,29 +286,6 @@ private fun OtherPage(route: String, run: RvSampleRun, options: RvMotionOptions,
     }
 }
 
-/** 設定: always-on opens the system's VPN settings, the tile row adds [rvQuickTile], 檢查更新 ends as [outcome] says. */
-@Composable
-private fun SettingsPage(settings: RvSettingsState, onSettings: (RvSettingsState) -> Unit, pages: RvSamplePages, outcome: String, level: RvLogLevel) {
-    val context = LocalContext.current
-    val tile = rvQuickTile(settings, onSettings)
-    val update = rvUpdateSample(outcome)
-    val routes = rvSettingsRoutes(
-        alwaysOn = { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) },
-        addTile = tile.add,
-        perApp = { pages.push(PERAPP) },
-        dns = { pages.push(DNS) },
-        effectiveConfig = { pages.push(RvPolicyPreviewRoutes.EFFECTIVE) },
-        report = { pages.push(REPORT) },
-        logLevel = { pages.push(RvSettingsPreviewRoutes.LOG_LEVEL) },
-        about = { pages.push(RvSettingsPreviewRoutes.ABOUT) },
-        checkUpdate = update.check,
-        language = { pages.push(RvSettingsPreviewRoutes.LANGUAGE) },
-    )
-    // Until the tile store answers only the page's background shows, so no row is inserted into a card already drawn.
-    val added = tile.added ?: return RvSettingsLoading()
-    RvSettingsScreenSample(settings.copy(tileAdded = added), onChange = onSettings, onOpenTheme = { pages.push(THEME) }, onTab = pages.tab, routes = routes, update = update.update, logLevel = level)
-}
-
 /** 設定's 依 App, and 授權條款 (其他元件 at `licenses:others`) with each licence's text (`license:<n>`). */
 @Composable
 private fun AboutAppsPage(route: String, settings: RvSettingsState, onSettings: (RvSettingsState) -> Unit, pages: RvSamplePages) {
@@ -331,6 +303,7 @@ private fun AboutAppsPage(route: String, settings: RvSettingsState, onSettings: 
 @Composable
 private fun PerAppPage(route: String, settings: RvSettingsState, onSettings: (RvSettingsState) -> Unit, pages: RvSamplePages) {
     var state by remember { mutableStateOf(rvPerAppSample(route.substringAfter(':', ""), settings.perApp)) }
+    val activity = LocalActivity.current
     LaunchedEffect(state.save) {
         if (state.save != RvSave.Saving) return@LaunchedEffect
         delay(RV_SAVE_MS)
@@ -343,6 +316,9 @@ private fun PerAppPage(route: String, settings: RvSettingsState, onSettings: (Rv
         query = { state = state.copy(query = it) },
         save = { state = state.copy(save = RvSave.Saving, rebuildFailed = false) },
         reconnect = { state = state.copy(rebuildFailed = false) },
+        addSubscription = { pages.push(RvSubsRoutes.LIST) },
+        checkUpdate = { activity?.let(UpdateCheck::openReleases) },
+        vpnSettings = { activity?.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) },
     )
     RvPerAppScreen(state, actions, onBack = pages.pop)
 }
@@ -362,7 +338,7 @@ private fun ConnectionsPage(route: String, pages: RvSamplePages, running: Boolea
 @Composable
 private fun ActivityPage(route: String, run: RvSampleRun, options: RvMotionOptions, pages: RvSamplePages, picking: Boolean, policy: RvPolicyPreviewState) {
     val pull = rememberRvPullState(picking)
-    // The outbound card's mode row and 查看全部 open 策略; a rule group opens its group's page there.
+    // The outbound card's mode row opens 策略 and 查看全部 all rules; a rule group opens its group's page.
     val toPolicy = { pages.tab(RV_NAV_POLICY) }
     val add = { pages.push(RvSubsRoutes.ADD) }
     val routes = RvActivityRoutes(
@@ -374,10 +350,10 @@ private fun ActivityPage(route: String, run: RvSampleRun, options: RvMotionOptio
         tab = pages.tab,
         mode = toPolicy,
         rule = { id -> RvPolicyData.groups.firstOrNull { it.id == id }?.let { pages.push("${RvPolicyPreviewRoutes.GROUP}:${it.id}") } ?: toPolicy() },
-        rules = toPolicy,
+        rules = { pages.push(RvPolicyPreviewRoutes.RULES) },
         test = run::test,
         subscriptions = { pages.push(RvSubsRoutes.LIST) },
-        more = NOT_WIRED,
+        more = { pages.tab(RV_NAV_SETTINGS) },
     )
     val name = route.substringBefore(':')
     val notice = RvActivityNotice.entries.firstOrNull { name == STATE && it.route == route.substringAfter(':') }
@@ -408,13 +384,19 @@ private fun ActivityPage(route: String, run: RvSampleRun, options: RvMotionOptio
 }
 
 /**
- * 活動 under a notice ([RvActivityNotice.route]): its action clears it (back to 活動), but the empty state's 新增訂閱 opens
- * the add page, and the crash notice's 匯出報告 opens 回報問題, which writes the report as it opens.
+ * 活動 under a notice ([RvActivityNotice.route]): its action clears it (back to 活動), but where the app's opens a page
+ * the sample's opens it: 新增訂閱 the add page, 依 App its page, and the crash notice's 匯出報告 回報問題, which writes
+ * the report as it opens.
  */
 @Composable
 private fun NoticeActivity(notice: RvActivityNotice, routes: RvActivityRoutes, pages: RvSamplePages) {
     val add = { pages.push(RvSubsRoutes.ADD) }
-    val onNotice = if (notice == RvActivityNotice.Crash) ({ pages.push(REPORT) }) else pages.pop
+    val onNotice = when (notice.remedy) {
+        ActivityRemedy.ExportReport -> ({ pages.push(REPORT) })
+        ActivityRemedy.AddSubscription -> add
+        ActivityRemedy.PerApp -> ({ pages.push(PERAPP) })
+        else -> pages.pop
+    }
     val empty = notice == RvActivityNotice.NoSubscription
     RvActivityScreenSample(rvNoticeActivity(notice), onAction = {}, onConnect = {}, routes, banner = rvActivityBanner(notice, onNotice), noSubscription = if (empty) add else null)
 }
