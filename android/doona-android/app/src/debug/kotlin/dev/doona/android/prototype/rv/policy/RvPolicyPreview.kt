@@ -1,7 +1,6 @@
 package dev.doona.android.prototype.rv.policy
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -9,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.doona.android.designsystem.rv.LocalRvTesting
+import dev.doona.android.designsystem.rv.LocalRvUpdating
 import dev.doona.android.designsystem.rv.RV_NAV_POLICY
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.feature.model.RvGroupKind
@@ -234,8 +234,8 @@ private fun GroupPage(group: RvPolicyGroup, choice: RvApplyChoice, subscriptions
 
 /**
  * The 策略 tab on [groups] (the main group first): its rows push their pages; [onChoice] takes a choice made in 全域;
- * 測試延遲 runs [testAll] and 更新 [update]. Like the app's 策略, which follows no test, its main card shows no busy bar while
- * a test runs: the new latency cross-fades in when it ends.
+ * 測試延遲 runs [testAll] and 更新 [update]. As the app's 策略 does, the main card shows its busy bar while the test runs and
+ * 全域's subscription rows theirs while the update runs (the sample's [LocalRvTesting] and [LocalRvUpdating]).
  */
 @Composable
 private fun PolicyHome(
@@ -264,10 +264,8 @@ private fun PolicyHome(
     )
     val sample = rvSamplePolicyProfile
     val profile = RvPolicyProfile(groups.first(), groups.drop(1).filterNot { it.id in state.removedGroups }, sample.rules, sample.ruleCount, nodes, subscriptions, sample.nowEpochMs, sample.source)
-    CompositionLocalProvider(LocalRvTesting provides false) {
-        RvPolicyScreenSample(state.policy, { next ->
-            onChoice(next)
-            state.policy = next.copy(choices = emptyMap())
-        }, routes, profile = profile, groupsEdit = RvListEdit({ push(RvPolicyEditRoutes.GROUP_NEW) }, { state.removedGroups += it }))
-    }
+    RvPolicyScreenSample(state.policy, { next ->
+        onChoice(next)
+        state.policy = next.copy(choices = emptyMap())
+    }, routes, profile = profile, groupsEdit = RvListEdit({ push(RvPolicyEditRoutes.GROUP_NEW) }, { state.removedGroups += it }))
 }

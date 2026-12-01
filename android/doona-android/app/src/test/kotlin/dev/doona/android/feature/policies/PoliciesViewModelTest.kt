@@ -9,6 +9,7 @@ import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.PolicyHonkFixtures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -209,6 +210,21 @@ class PoliciesViewModelTest {
 
         assertEquals(listOf("POST /api/v1/providers/s1/refresh", "POST /api/v1/providers/s2/refresh"), writes())
         assertEquals(PolicyFailure(PolicyAction.Update, ErrorCode.Busy), vm.uiState.value.failure)
+    }
+
+    @Test
+    fun `a test and an update show as running until honk has answered them`() = runTest {
+        val vm = PoliciesViewModel(honk, clock = { NOW }, io = StandardTestDispatcher(testScheduler))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        vm.load()
+        advanceUntilIdle()
+
+        vm.testAll()
+        vm.updateSubscriptions()
+        assertEquals(setOf(PolicyAction.TestAll, PolicyAction.Update), vm.uiState.value.running)
+
+        advanceUntilIdle()
+        assertEquals(emptySet<PolicyAction>(), vm.uiState.value.running)
     }
 
     @Test

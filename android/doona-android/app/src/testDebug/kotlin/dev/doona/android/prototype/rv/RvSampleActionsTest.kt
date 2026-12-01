@@ -62,19 +62,18 @@ class RvSampleActionsTest {
     @After
     fun restoreScale() = rvAnimatorScale(1f)
 
-    /**
-     * 策略's 測試延遲 tests every node: the app's 策略 follows no test, so the main card keeps its latency through the
-     * test (no busy bar) and has the new one after it.
-     */
+    /** 策略's 測試延遲 tests every node: the main card's busy bar while it runs, as the app's 策略 shows, then the new latency. */
     @Test
     fun policysTestGivesTheMainNodeItsNewLatency() {
         app(RvPolicyPreviewRoutes.POLICY)
         val main = { nodes: List<RvNode> -> checkNotNull(RvPolicyData.group(RvPolicyData.main.id, nodes.associateBy { it.id }).selected?.latencyMs) }
         val before = main(RvData.nodes)
         val after = main(RvData.nodes.map { it.retested(1) })
-        tap(rvText(R.string.rv_policy_test_all))
         compose.onAllNodes(hasText(latency(before))).onFirst().assertExists()
+        tap(rvText(R.string.rv_policy_test_all))
+        assertTrue("the main card is busy", busy() > 0)
         afterTheDelay()
+        assertEquals("the test is done", 0, busy())
         compose.onAllNodes(hasText(latency(after))).onFirst().assertExists()
     }
 
