@@ -1,12 +1,14 @@
 package dev.doona.android.prototype.rv.policy
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.doona.android.designsystem.rv.LocalRvTesting
 import dev.doona.android.designsystem.rv.RV_NAV_POLICY
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.feature.model.RvGroupKind
@@ -119,6 +121,8 @@ internal fun RvPolicyPreview(
     onTab: (Int) -> Unit,
     nodes: List<RvNode> = RvData.nodes,
     subscriptions: List<RvSubscription> = RvData.subscriptions,
+    testAll: () -> Unit = {},
+    update: () -> Unit = {},
 ) {
     val r = RvPolicyPreviewRoutes
     val choices = state.choices.toMap()
@@ -142,7 +146,7 @@ internal fun RvPolicyPreview(
                 onSort = { state.pickerSort = it },
                 onPick = pickBoth,
                 onBack = pop,
-                onTest = {},
+                onTest = testAll,
                 onSearch = { push(r.PICKER_SEARCH) },
                 onAdd = { push(RvSubsRoutes.ADD) },
             )
@@ -205,7 +209,7 @@ internal fun RvPolicyPreview(
 
         in RvPolicyEditRoutes.all -> RvPolicyEditPreview(route, state, push, pop, nodes)
 
-        else -> PolicyHome(state, groups, nodes, subscriptions, push, onTab) { next -> next.choices[group.id]?.let(pickBoth) }
+        else -> PolicyHome(state, groups, nodes, subscriptions, push, onTab, testAll, update) { next -> next.choices[group.id]?.let(pickBoth) }
     }
 }
 
@@ -228,7 +232,11 @@ private fun GroupPage(group: RvPolicyGroup, choice: RvApplyChoice, subscriptions
     )
 }
 
-/** The 策略 tab on [groups] (the main group first): its rows push their pages; [onChoice] takes a choice made in 全域. */
+/**
+ * The 策略 tab on [groups] (the main group first): its rows push their pages; [onChoice] takes a choice made in 全域;
+ * 測試延遲 runs [testAll] and 更新 [update]. Like the app's 策略, which follows no test, its main card shows no busy bar while
+ * a test runs: the new latency cross-fades in when it ends.
+ */
 @Composable
 private fun PolicyHome(
     state: RvPolicyPreviewState,
@@ -237,6 +245,8 @@ private fun PolicyHome(
     subscriptions: List<RvSubscription>,
     push: (String) -> Unit,
     onTab: (Int) -> Unit,
+    testAll: () -> Unit,
+    update: () -> Unit,
     onChoice: (RvPolicyState) -> Unit,
 ) {
     val r = RvPolicyPreviewRoutes
@@ -247,13 +257,17 @@ private fun PolicyHome(
         template = { push(r.TEMPLATE) },
         newRule = { push(r.RULE) },
         tab = onTab,
+        testAll = testAll,
+        update = update,
         search = { push(SEARCH) },
         config = { push(RvConfigPreviewRoutes.OVERVIEW) },
     )
     val sample = rvSamplePolicyProfile
     val profile = RvPolicyProfile(groups.first(), groups.drop(1).filterNot { it.id in state.removedGroups }, sample.rules, sample.ruleCount, nodes, subscriptions, sample.nowEpochMs, sample.source)
-    RvPolicyScreenSample(state.policy, { next ->
-        onChoice(next)
-        state.policy = next.copy(choices = emptyMap())
-    }, routes, profile = profile, groupsEdit = RvListEdit({ push(RvPolicyEditRoutes.GROUP_NEW) }, { state.removedGroups += it }))
+    CompositionLocalProvider(LocalRvTesting provides false) {
+        RvPolicyScreenSample(state.policy, { next ->
+            onChoice(next)
+            state.policy = next.copy(choices = emptyMap())
+        }, routes, profile = profile, groupsEdit = RvListEdit({ push(RvPolicyEditRoutes.GROUP_NEW) }, { state.removedGroups += it }))
+    }
 }

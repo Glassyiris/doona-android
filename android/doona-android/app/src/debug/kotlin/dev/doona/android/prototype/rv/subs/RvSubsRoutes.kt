@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.doona.android.feature.localnetwork.LocalNetworkPrompt
+import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.nodes.ui.LocalRvRowActions
 import dev.doona.android.feature.subscriptions.CHAIN_HOPS
 import dev.doona.android.feature.subscriptions.RvAddFailure
@@ -41,9 +42,9 @@ internal object RvSubsRoutes {
 }
 
 /**
- * The subscription pages with invented behaviour: 訂閱 (`subs`, `subs:failed` with Harbor Cloud's failed update, or
- * `subs:add-node` with 新增節點's sheet open), a
- * subscription (`sub:<id>`), and 新增訂閱 (`sub-add`, or `sub-add:<phase>`: `importing`, `done`, `unreachable`,
+ * The subscription pages with invented behaviour: 訂閱 (`subs`, whose 更新 and 全部更新 run [RvSampleRun.update];
+ * `subs:failed` with Harbor Cloud's failed update, or `subs:add-node` with 新增節點's sheet open), a subscription
+ * (`sub:<id>`), and 新增訂閱 (`sub-add`, or `sub-add:<phase>`: `importing`, `done`, `unreachable`,
  * `not-subscription`, `too-large`, `lan-ask` or `lan-denied` with a link on the local network, and `user-agent` or
  * `user-agent-invalid` with a User-Agent typed). An import runs for [IMPORT_MS] and then lists Harbor Cloud's nodes.
  */
@@ -58,8 +59,14 @@ internal fun RvSubsRoute(route: String, run: RvSampleRun, push: (String) -> Unit
                 back = pop,
                 open = { push("${RvSubsRoutes.DETAIL}:$it") },
                 add = { push(RvSubsRoutes.ADD) },
-                update = { state = state.copy(failed = null) },
-                updateAll = { state = state.copy(failed = null) },
+                update = {
+                    state = state.copy(failed = null)
+                    run.update(it)
+                },
+                updateAll = {
+                    state = state.copy(failed = null)
+                    run.updateAll()
+                },
                 delete = { state = state.copy(deletingId = it) },
                 confirmDelete = { id ->
                     delete(id)
@@ -136,6 +143,9 @@ private fun addNodeActions(names: Set<String>, sheet: () -> RvAddNodeSheet?, set
     )
 }
 
+/** The subscription as the sample's update leaves it: fetched now, its provider counting [REFRESH_USED] more used. */
+internal fun RvSubscription.refreshed() = copy(updatedAtEpochMs = RvData.nowEpochMs, usedBytes = usedBytes?.plus(REFRESH_USED.toBigInteger()))
+
 /** The add page in one of its phases, with the sample link typed for every phase after editing. */
 internal fun rvAddSample(phase: String): RvAddState {
     val typed = RvAddState(link = RV_SAMPLE_LINK, name = RvData.subscriptions.first().name)
@@ -169,6 +179,9 @@ internal const val RV_SAMPLE_AGENT_BAD = " 測試"
 /** A subscription served on the local network, which needs the local network permission. */
 internal const val RV_LAN_LINK = "http://192.168.1.20/sub.yaml"
 private const val IMPORT_MS = 1_500L
+
+/** What a subscription used between its last fetch and the sample's update: 180 MB. */
+private const val REFRESH_USED = 180_000_000L
 private const val NODE_LINK = "vless://b831381d-6324-4d53-ad4f-8cda48b30811@203.0.113.24:443?security=reality&type=tcp#%E6%9D%B1%E4%BA%AC%2003"
 
 /** Halfway through Harbor Cloud's body: 1.24 MB of about 3.1 MB. */
