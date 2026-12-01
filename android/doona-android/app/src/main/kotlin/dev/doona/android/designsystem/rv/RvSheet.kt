@@ -256,7 +256,7 @@ internal fun RvSheetPanel(modifier: Modifier = Modifier, content: @Composable Co
     val density = LocalDensity.current
     // The last action keeps 8 dp to the card's edge, and as much over a system bar taller than the sheet's own 10 dp.
     val bar = with(density) { insets.getBottom(this).toDp() }
-    val last = RvSheetSize.lastPad + maxOf(0.dp, bar - RvSheetSize.bottom)
+    val last = maxOf(RvSheetSize.lastPad, bar - RvSheetSize.bottom + RvSheetSize.lastPad)
     val rim = colors.raisedRim?.let { Modifier.border(RvChrome.ring, it, shape) } ?: Modifier
     Column(modifier.fillMaxWidth().clip(shape).background(colors.card).then(rim).padding(horizontal = RvSheetSize.edge)) {
         Spacer(Modifier.height(RvSheetSize.handleTop))
