@@ -66,10 +66,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
@@ -146,13 +142,18 @@ private fun Modifier.rvClick(source: MutableInteractionSource?, indication: Indi
  */
 @Composable
 internal fun Modifier.rvDiscPress(fill: Modifier, onClick: () -> Unit, enabled: Boolean = true): Modifier {
-    val lit = Rv.colors.discLit
     val source = remember { MutableInteractionSource() }
+    return rvDiscLook(fill, source).clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+}
+
+/** [rvDiscPress]'s look alone, read from [source], for a disc whose press a larger target takes ([RvAction]). */
+@Composable
+internal fun Modifier.rvDiscLook(fill: Modifier, source: MutableInteractionSource): Modifier {
+    val lit = Rv.colors.discLit
     val press = rvPressLevel(source)
     return rvPressScale(source).then(fill)
         .drawBehind { if (press.value > 0f) drawCircle(lit, alpha = press.value) }
         .clip(CircleShape)
-        .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
         .indication(source, rvFocusIndication(CircleShape))
 }
 
@@ -233,9 +234,9 @@ internal fun rvSplitDecimals(figure: String, locale: Locale): Pair<String, Strin
 /**
  * A round action: a disc with a glyph and its label under it on one line, in [labelStyle], the size its row gives every
  * label ([rvActionRowFit]), and still shrinking to fit its column alone when it has no row; the line keeps its full
- * height, so nothing under it moves. Only the disc takes the press ([rvDiscPress]), and none while not [enabled]. [busy]
- * swaps the glyph for [RvBusy]; that swap and a new [label] fade through ([RvFadeThrough]). A screen reader finds one
- * button: the label names it, it clicks as the disc does, and it reads as disabled with the disc. It hears only the
+ * height, so nothing under it moves. The whole column, label included, takes the press, and the disc shows it
+ * ([rvDiscLook]); none while not [enabled]. [busy] swaps the glyph for [RvBusy]; that swap and a new [label] fade through
+ * ([RvFadeThrough]). A screen reader finds one button: the label names it, and it reads as disabled while not [enabled]. It hears only the
  * current [label], the one the click acts on: the word fading out is drawn, not read. A short [label] that keeps a
  * row at its size (Mode, Updates) names the button by its full wording, [description].
  */
@@ -250,19 +251,11 @@ internal fun RvAction(
     enabled: Boolean = true,
     description: String = label,
 ) {
-    val button = modifier.semantics(mergeDescendants = true) {
-        role = Role.Button
-        if (description != label) contentDescription = description
-        onClick {
-            if (enabled) onClick()
-            enabled
-        }
-        if (!enabled) disabled()
-    }
+    val source = remember { MutableInteractionSource() }
+    val button = modifier.semantics(mergeDescendants = true) { if (description != label) contentDescription = description }
+        .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
     Column(button, horizontalAlignment = Alignment.CenterHorizontally) {
-        // The disc's own click node would be a second, nameless button: a screen reader finds the column, which acts.
-        val disc = Modifier.rvDiscPress(Modifier.size(RvSize.actionDisc).clip(CircleShape).background(Rv.colors.discOnHeader), onClick, enabled)
-            .semantics { hideFromAccessibility() }
+        val disc = Modifier.rvDiscLook(Modifier.size(RvSize.actionDisc).clip(CircleShape).background(Rv.colors.discOnHeader), source)
         Box(disc, contentAlignment = Alignment.Center) {
             // While [busy] (connecting) the disc shows a busy bar instead of its glyph, fading through in the whole disc.
             RvFadeThrough(busy, "busy") { working ->

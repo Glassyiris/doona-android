@@ -14,17 +14,14 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -200,8 +197,8 @@ class RvSampleActionsTest {
     @Test
     fun activitysMoreOpensSettings() {
         app(ACTIVITY, still = false)
-        val label = compose.onAllNodesWithText(rvText(R.string.rv_more), useUnmergedTree = true).onFirst()
-        label.onParent().onParent().onChildren().filterToOne(hasClickAction()).performTouchInput { click() }
+        // The label takes the touch as the disc does.
+        compose.onAllNodesWithText(rvText(R.string.rv_more), useUnmergedTree = true).onFirst().performTouchInput { click() }
         compose.waitForIdle()
         compose.onNode(hasText(rvText(R.string.hub_settings)) and isHeading()).assertIsDisplayed()
     }

@@ -11,8 +11,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvMotion
+import dev.doona.android.designsystem.rv.RvRowPart
 import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.designsystem.rv.SEPARATOR
 import org.junit.After
@@ -131,10 +132,10 @@ class RvGestureTest {
     }
 
     /**
-     * The disc of 活動's 更多 action: the clickable child of the action, whose label is merged into it (the label sits in
-     * its fade-through, one node down).
+     * The glyph in the disc of 活動's 更多 action, which shrinks with the disc: a child of the action, whose label is merged
+     * into it (the label sits in its fade-through, one node down).
      */
-    private fun actionDisc() = compose.onAllNodesWithText(rvText(R.string.rv_more), useUnmergedTree = true).onFirst().onParent().onParent().onChildren().filterToOne(hasClickAction())
+    private fun actionDisc() = compose.onAllNodesWithText(rvText(R.string.rv_more), useUnmergedTree = true).onFirst().onParent().onParent().onChildren().filterToOne(hasTestTag(RvRowPart.GLYPH))
 
     /** The disc's width on screen: the bounds in root carry the layer's scale (the unclipped ones keep the layout's size), and nothing clips a disc. */
     private fun SemanticsNodeInteraction.width() = getBoundsInRoot().let { it.right - it.left }.value
