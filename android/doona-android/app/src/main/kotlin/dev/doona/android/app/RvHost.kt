@@ -18,7 +18,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -61,6 +60,7 @@ import androidx.savedstate.compose.LocalSavedStateRegistryOwner
 import dev.doona.android.designsystem.rv.LocalRvNav
 import dev.doona.android.designsystem.rv.LocalRvShared
 import dev.doona.android.designsystem.rv.LocalRvTabSlide
+import dev.doona.android.designsystem.rv.LocalRvUnder
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvFrames
 import dev.doona.android.designsystem.rv.RvMotion
@@ -198,8 +198,8 @@ private fun RvStacked(under: List<NavEntry<NavKey>>, content: @Composable () -> 
 
 /**
  * [pages] kept composed out of sight: measured, so their lists stay composed, and not placed, so they draw nothing and
- * take no touch; no semantics, and their lifecycle stops at CREATED, which stops what they collect while STARTED and
- * their back handlers. Each keeps its composition while it moves between here and where it is shown, as long as both
+ * take no touch; no semantics and no shared elements ([LocalRvUnder]), and their lifecycle stops at CREATED, which
+ * stops what they collect while STARTED and their back handlers. Each keeps its composition while it moves between here and where it is shown, as long as both
  * change in one frame. Memory: each page under the top one keeps its whole composition and layout, as the tab roots
  * kept by [RvKept] do; none of it draws.
  */
@@ -207,15 +207,14 @@ private fun RvStacked(under: List<NavEntry<NavKey>>, content: @Composable () -> 
 internal fun <K : Any> RvUnder(pages: List<K>, page: @Composable (K) -> Unit) {
     val owner = rememberLifecycleOwner(Lifecycle.State.CREATED)
     Layout(content = {
-        CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalRvUnder provides true) { pages.forEach { key(it) { page(it) } } }
-    }, Modifier.clearAndSetSemantics {}) { measurables, constraints ->
+        CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalRvUnder provides true, LocalRvShared provides null) {
+            pages.forEach { key(it) { Box(Modifier.clearAndSetSemantics {}, propagateMinConstraints = true) { page(it) } } }
+        }
+    }) { measurables, constraints ->
         measurables.forEach { it.measure(constraints) }
         layout(0, 0) {}
     }
 }
-
-/** Whether a page is kept out of sight under the one on top ([RvUnder]). */
-private val LocalRvUnder = compositionLocalOf { false }
 
 /**
  * A scene of [RvScenes]: it draws [top]'s page, on [tab]. Two are equal when they hold the same entries under the same
@@ -505,11 +504,12 @@ private fun rvEntryDecorator(layout: SharedTransitionScope, moves: RvTabMoves) =
     val shared = remember(scope) { RvShared(layout, scope, RvMotion.TAB_MS) }
     val key = rvKeyOf(entry)
     val move = scope.transition
-    if (key != null && key == moves.top && !LocalRvUnder.current && move.currentState == EnterExitState.Visible && move.targetState == EnterExitState.Visible) {
+    val under = LocalRvUnder.current
+    if (key != null && key == moves.top && !under && move.currentState == EnterExitState.Visible && move.targetState == EnterExitState.Visible) {
         SideEffect { moves.show(key) }
     }
     if (key != null) DisposableEffect(key) { onDispose { moves.left(key) } }
-    CompositionLocalProvider(LocalRvShared provides shared) {
+    CompositionLocalProvider(LocalRvShared provides shared.takeUnless { under }) {
         // A page on its way out, popped or covered, takes no touch while it is still drawn.
         Box(Modifier.background(Rv.colors.page).rvNoTouch(move.targetState == EnterExitState.PostExit), propagateMinConstraints = true) { entry.Content() }
     }

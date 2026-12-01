@@ -146,7 +146,10 @@ internal fun RvStackHost(stack: List<String>, onBack: () -> Unit, modifier: Modi
                 val to = transition.targetState
                 // The page the move goes to keeps the pages under it composed, but for the one the move leaves, which
                 // draws them; a page the move has left draws nothing, in the frame the page on top takes it.
-                if (shown == to) RvUnder((1 until to.size).map { moved(to.take(it)) } - setOf(from)) { pageOf(it)(it) }
+                // Only routes still on the stack (one a change took off may have lost its data), and not the homes
+                // while their home is also a page on it.
+                val under = (1 until to.size).map { moved(to.take(it)) }.filter { it != from && if (it == HOMES) now.first() !in now.drop(1) else it.last() in now }
+                if (shown == to) RvUnder(under) { pageOf(it)(it) }
                 if (shown == from || shown == to) pageOf(shown)(shown)
             }
         }
