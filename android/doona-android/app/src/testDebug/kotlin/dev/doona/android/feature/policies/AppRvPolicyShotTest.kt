@@ -13,8 +13,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
-import dev.doona.android.engine.Engine
-import dev.doona.android.engine.fake.rvSampleEngine
 import dev.doona.android.honk.FakeHonk
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.PolicyHonkFixtures
@@ -37,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * 策略 as the app draws it: honk's native API ([HonkFixtures]), PoliciesViewModel, the mapper, then the page (goldens
- * `app-rv-policy-*`); the mode is the sample engine's. On the RV sample in 規則 it is the page of `proto-rv-policy-*`, in
+ * `app-rv-policy-*`); the mode is honk's. On the RV sample in 規則 it is the page of `proto-rv-policy-*`, in
  * the same windows; before the first read ends it is the skeleton of `proto-rv-policy-loading-*`, and with no
  * subscription the empty state of `proto-rv-policy-empty-*`. The sample instant, 2026-11-22 10:24 UTC, is the page's now.
  */
@@ -147,10 +145,9 @@ class AppRvPolicyShotTest {
     private fun Page(
         honk: () -> FakeHonk,
         onOpenSubscriptions: () -> Unit = {},
-        engine: Engine = rvSampleEngine(),
         io: CoroutineDispatcher = Dispatchers.Unconfined,
     ) {
-        val vm = remember { PoliciesViewModel(engine, honk(), clock = { SAMPLE_NOW }, io = io) }
+        val vm = remember { PoliciesViewModel(honk(), clock = { SAMPLE_NOW }, io = io) }
         PoliciesRoute(vm, onOpenGroup = { _, _ -> }, onOpenSubscriptions = onOpenSubscriptions)
     }
 

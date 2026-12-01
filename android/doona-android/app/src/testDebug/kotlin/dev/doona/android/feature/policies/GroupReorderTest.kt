@@ -19,7 +19,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvMotion
-import dev.doona.android.engine.fake.rvSampleEngine
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.PolicyHonkFixtures
 import dev.doona.android.prototype.rv.RvTaps
@@ -87,7 +86,7 @@ class GroupReorderTest {
 
     private fun page() {
         compose.rvContent(dark = false) {
-            val vm = remember { PoliciesViewModel(rvSampleEngine(), honk, clock = { SAMPLE_NOW }, io = Dispatchers.Unconfined) }
+            val vm = remember { PoliciesViewModel(honk, clock = { SAMPLE_NOW }, io = Dispatchers.Unconfined) }
             CompositionLocalProvider(LocalHapticFeedback provides taps) { PoliciesRoute(vm, onOpenGroup = { _, _ -> }, onOpenSubscriptions = {}) }
         }
         compose.waitForIdle()

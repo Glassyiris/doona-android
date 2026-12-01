@@ -2,7 +2,6 @@ package dev.doona.android.feature.policies
 
 import dev.doona.android.R
 import dev.doona.android.engine.ErrorCode
-import dev.doona.android.engine.fake.rvSampleEngine
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.PolicyHonkFixtures
 import kotlinx.coroutines.Dispatchers
@@ -134,7 +133,7 @@ class GroupOrderViewModelTest {
     }
 
     /** The view model after its first read, collected as the screen collects it. */
-    private fun TestScope.loaded() = PoliciesViewModel(rvSampleEngine(), honk, clock = { NOW }, io = UnconfinedTestDispatcher(testScheduler)).also { vm ->
+    private fun TestScope.loaded() = PoliciesViewModel(honk, clock = { NOW }, io = UnconfinedTestDispatcher(testScheduler)).also { vm ->
         vm.load()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()

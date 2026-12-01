@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.R
-import dev.doona.android.engine.Engine
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.Mode
@@ -54,7 +53,6 @@ import kotlinx.coroutines.withContext
  * its failure with 重試. [places] places the nodes by name; [clock] is now, for the subscriptions' end dates.
  */
 internal class PoliciesViewModel(
-    private val engine: Engine,
     private val api: NativeApi,
     private val clock: () -> Long = System::currentTimeMillis,
     private val places: NodePlaces = CoreNodePlaces,
@@ -249,8 +247,8 @@ internal class PoliciesViewModel(
     private fun current() = policiesUiState(native.value, read.value, local.value, failure.value)
 
     companion object {
-        fun factory(engine: Engine, api: NativeApi, localNetwork: LocalNetworkAccess): ViewModelProvider.Factory = viewModelFactory {
-            initializer { PoliciesViewModel(engine, api, localNetwork = localNetwork) }
+        fun factory(api: NativeApi, localNetwork: LocalNetworkAccess): ViewModelProvider.Factory = viewModelFactory {
+            initializer { PoliciesViewModel(api, localNetwork = localNetwork) }
         }
     }
 }

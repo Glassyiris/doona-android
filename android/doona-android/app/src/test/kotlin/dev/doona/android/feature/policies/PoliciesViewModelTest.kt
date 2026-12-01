@@ -1,11 +1,6 @@
 package dev.doona.android.feature.policies
 
-import dev.doona.android.engine.Engine
-import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
-import dev.doona.android.engine.Mode
-import dev.doona.android.engine.fake.FakeEngine
-import dev.doona.android.engine.fake.rvSampleEngine
 import dev.doona.android.feature.model.RvNodeSort
 import dev.doona.android.feature.model.RvRouteMode
 import dev.doona.android.feature.model.RvRuleSource
@@ -52,24 +47,13 @@ class PoliciesViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    /** `WhileSubscribed` only follows the engine's mode while someone collects, as the screen does. */
-    private fun TestScope.collected(engine: Engine = Modes()) =
-        PoliciesViewModel(engine, honk, clock = { NOW }, io = UnconfinedTestDispatcher(testScheduler)).also { vm ->
+    /** `WhileSubscribed` only follows honk's mode while someone collects, as the screen does. */
+    private fun TestScope.collected() =
+        PoliciesViewModel(honk, clock = { NOW }, io = UnconfinedTestDispatcher(testScheduler)).also { vm ->
             vm.load()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
             advanceUntilIdle()
         }
-
-    /** The sample engine, recording the modes set, which fail with [result]'s failure while it has one. */
-    private class Modes(val base: FakeEngine = rvSampleEngine()) : Engine by base {
-        val calls = mutableListOf<String>()
-        var result: Result<Unit> = Result.success(Unit)
-
-        override suspend fun setMode(mode: Mode): Result<Unit> {
-            calls += "setMode $mode"
-            return result.onSuccess { base.setMode(mode) }
-        }
-    }
 
     private fun writes() = honk.calls.filter { it.method != "GET" }.map { "${it.method} ${it.path}" }
 
@@ -92,8 +76,7 @@ class PoliciesViewModelTest {
 
     @Test
     fun `the mode goes to honk, a Global pick pins it without selecting in a group, and shows what honk answers`() = runTest {
-        val engine = Modes()
-        val vm = collected(engine)
+        val vm = collected()
         val state = vm.uiState.value.state
         assertEquals(RvRouteMode.Rule, state.mode)
         assertTrue(state.modeWritable)
@@ -107,19 +90,18 @@ class PoliciesViewModelTest {
         val bodies = honk.calls.filter { it.method == "PUT" }.map { Json.parseToJsonElement(it.body!!) }
         assertEquals(listOf(Json.parseToJsonElement("""{"mode":"global","target":null}"""), Json.parseToJsonElement("""{"mode":"global","target":{"kind":"group","id":"g-JP"}}""")), bodies)
         assertEquals(listOf("PUT ${HonkFixtures.MODE_PATH}", "PUT ${HonkFixtures.MODE_PATH}"), writes())
-        assertEquals(emptyList<String>(), engine.calls)
         // honk's answer is shown, not the pick sent.
         assertEquals(RvRouteMode.Global, vm.uiState.value.state.mode)
         assertEquals("g-Proxy", vm.uiState.value.state.globalTarget)
     }
 
     @Test
-    fun `the mode is honk's, not the engine's, and none with no switch while honk publishes none`() = runTest {
+    fun `the mode is honk's, and none with no switch while honk publishes none`() = runTest {
         honk.on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rv-sample-global"))
-        assertEquals(RvRouteMode.Global, collected(Modes(FakeEngine(mode = Mode.Direct))).uiState.value.state.mode)
+        assertEquals(RvRouteMode.Global, collected().uiState.value.state.mode)
 
         honk.on("GET", HonkFixtures.MODE_PATH, 503, HonkFixtures.body("errors/snapshot-unavailable"))
-        val vm = collected(Modes(FakeEngine(mode = Mode.Direct)))
+        val vm = collected()
         val state = vm.uiState.value.state
         assertNull(state.mode)
         assertFalse(state.modeWritable)

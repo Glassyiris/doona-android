@@ -18,7 +18,6 @@ import dev.doona.android.app.nativeApi
 import dev.doona.android.designsystem.rv.RvListEdit
 import dev.doona.android.designsystem.rv.RvNotice
 import dev.doona.android.designsystem.rv.RvNoticeKind
-import dev.doona.android.engine.Engine
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.text
@@ -34,8 +33,8 @@ import dev.doona.android.honk.HonkGroupPolicy
  * ViewModel's, and a failed action shows as the page's banner with 重試 until an attempt succeeds (plan 8).
  */
 @Composable
-internal fun PoliciesRoute(engine: Engine, onOpenGroup: (String, RvGroupContent?) -> Unit, onOpenSubscriptions: () -> Unit, routes: RvPolicyRoutes = RvPolicyRoutes()) {
-    val viewModel: PoliciesViewModel = viewModel(factory = PoliciesViewModel.factory(engine, nativeApi(), localNetwork()))
+internal fun PoliciesRoute(onOpenGroup: (String, RvGroupContent?) -> Unit, onOpenSubscriptions: () -> Unit, routes: RvPolicyRoutes = RvPolicyRoutes()) {
+    val viewModel: PoliciesViewModel = viewModel(factory = PoliciesViewModel.factory(nativeApi(), localNetwork()))
     PoliciesRoute(viewModel, onOpenGroup, onOpenSubscriptions, routes)
 }
 

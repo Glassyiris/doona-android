@@ -155,7 +155,6 @@ internal fun DoonaApp(
             }
             entry<PoliciesKey> {
                 PoliciesRoute(
-                    engine,
                     onOpenGroup = { id, seen ->
                         seenGroup = seen
                         backStack.push(GroupKey(id))
