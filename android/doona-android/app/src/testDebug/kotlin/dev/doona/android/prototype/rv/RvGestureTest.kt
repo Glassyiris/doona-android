@@ -82,46 +82,46 @@ class RvGestureTest {
     }
 
     @Test
-    fun aHeldActionDiscGrowsAndComesBack() {
+    fun aHeldActionDiscShrinksAndComesBack() {
         activity()
         // In the scrolling page a press shows after the tap timeout, so a scroll can still take the finger.
-        heldGrowsThenComesBack(actionDisc(), android.view.ViewConfiguration.getTapTimeout().toLong())
+        heldShrinksThenComesBack(actionDisc(), android.view.ViewConfiguration.getTapTimeout().toLong())
     }
 
     @Test
-    fun aHeldGlassDiscGrowsAndComesBack() {
+    fun aHeldGlassDiscShrinksAndComesBack() {
         activity()
         // A tab root takes a horizontal swipe between tabs, so its press too shows after the tap timeout.
-        heldGrowsThenComesBack(compose.onNodeWithContentDescription(rvText(R.string.rv_stats)), android.view.ViewConfiguration.getTapTimeout().toLong())
+        heldShrinksThenComesBack(compose.onNodeWithContentDescription(rvText(R.string.rv_stats)), android.view.ViewConfiguration.getTapTimeout().toLong())
     }
 
     @Test
-    fun atAnimatorScaleZeroADiscGrowsAtOnce() {
+    fun atAnimatorScaleZeroADiscDoesNotShrink() {
         rvAnimatorScale(0f)
         activity()
         val disc = compose.onNodeWithContentDescription(rvText(R.string.rv_stats))
         val rest = disc.width()
         disc.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(android.view.ViewConfiguration.getTapTimeout() + FRAMES_MS)
-        assertEquals("grown at once after the tap timeout", 1 + RvMotion.DISC_GROW, disc.width() / rest, GROW_NEAR)
+        assertEquals("no shrink with animations off: the lightening alone shows the press", 1f, disc.width() / rest, SCALE_NEAR)
         disc.performTouchInput { cancel() }
     }
 
     /**
-     * Holds [disc] down past [delayMs] and [RvMotion.PRESS_MS]: it has grown by [RvMotion.DISC_GROW]; after the finger
-     * leaves (a cancel, so nothing opens) it is back to its size.
+     * Holds [disc] down past [delayMs] and [RvMotion.PRESS_MS]: it has shrunk to [RvMotion.PRESS_ROUND]; after the finger
+     * leaves (a cancel, so nothing opens) it springs back to its size.
      */
-    private fun heldGrowsThenComesBack(disc: SemanticsNodeInteraction, delayMs: Long) {
+    private fun heldShrinksThenComesBack(disc: SemanticsNodeInteraction, delayMs: Long) {
         val rest = disc.width()
         disc.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(delayMs + RvMotion.PRESS_MS / 2)
         val rising = disc.width() / rest
-        assertTrue("it grows over PRESS_MS: $rising", rising > 1f && rising < 1 + RvMotion.DISC_GROW)
+        assertTrue("it shrinks over PRESS_MS: $rising", rising < 1f && rising > RvMotion.PRESS_ROUND)
         compose.mainClock.advanceTimeBy(RvMotion.PRESS_MS + FRAMES_MS)
-        assertEquals("held, it is 4 % larger", 1 + RvMotion.DISC_GROW, disc.width() / rest, GROW_NEAR)
+        assertEquals("held, it is at the pressed scale", RvMotion.PRESS_ROUND, disc.width() / rest, SCALE_NEAR)
         disc.performTouchInput { cancel() }
-        compose.mainClock.advanceTimeBy(RvMotion.PRESS_MS + FRAMES_MS)
-        assertEquals("let go, it is back", 1f, disc.width() / rest, GROW_NEAR)
+        compose.mainClock.advanceTimeBy(BACK_MS)
+        assertEquals("let go, it is back", 1f, disc.width() / rest, SCALE_NEAR)
     }
 
     private fun activity() {
@@ -158,6 +158,9 @@ class RvGestureTest {
         const val SETTLE_MS = 3_000L
         const val NEAR = 1.5f
         const val FRAMES_MS = 50L
-        const val GROW_NEAR = 0.004f
+        const val SCALE_NEAR = 0.004f
+
+        /** Past the return spring's settling (about 300 ms). */
+        const val BACK_MS = 500L
     }
 }

@@ -84,18 +84,20 @@ import java.util.Locale
 import kotlin.math.max
 
 /**
- * The one press feedback: the content colour's state layer, clipped to the visible [shape], up in [RvMotion.PRESS_MS].
- * [onLongClick], when given, fires on a long press with combinedClickable's own haptic tick; [RvLongPressTiming] sets
- * when that is.
+ * The one press feedback: the control shrinks ([rvPressScale]) under the content colour's state layer, clipped to the
+ * visible [shape]; [fill] (a background, a shadow) shrinks with it, under the layer. [onLongClick], when given, fires on
+ * a long press with combinedClickable's own haptic tick; [RvLongPressTiming] sets when that is.
  */
 @Composable
-internal fun Modifier.rvPress(shape: Shape, role: Role, onClick: () -> Unit, onLongClick: (() -> Unit)? = null): Modifier =
-    clip(shape).rvClick(rvPressIndication(shape), role, onClick, onLongClick)
+internal fun Modifier.rvPress(shape: Shape, role: Role, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, fill: Modifier = Modifier): Modifier {
+    val source = remember { MutableInteractionSource() }
+    return rvPressScale(source).then(fill).clip(shape).rvClick(source, rvPressIndication(shape), role, onClick, onLongClick)
+}
 
 /** A row's press: [rvPress] with Revolut's row highlight ([rvRowIndication]) instead of the whole row's layer. */
 @Composable
 internal fun Modifier.rvRowPress(role: Role, onClick: () -> Unit, onLongClick: (() -> Unit)? = null): Modifier =
-    rvClick(rvRowIndication(), role, onClick, onLongClick)
+    rvClick(null, rvRowIndication(), role, onClick, onLongClick)
 
 /** A radio row's choice: the whole row selects it, with [rvRowPress]'s highlight and a tick on a new choice; while not [enabled] it takes no press. */
 @Composable
@@ -117,39 +119,37 @@ internal fun Modifier.rvRowToggle(value: Boolean, onValueChange: ((Boolean) -> U
     }
 }
 
-/** A choice drawn as a tile or disc: clipped to [shape], it selects with [rvPress]'s layer; while not [enabled] it takes no press. */
+/** A choice drawn as a tile or disc: clipped to [shape], it selects with [rvPress]'s shrink and layer; while not [enabled] it takes no press. */
 @Composable
-internal fun Modifier.rvPressSelect(shape: Shape, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true): Modifier =
-    clip(shape).selectable(selected, interactionSource = null, indication = rvPressIndication(shape), enabled = enabled, role = Role.RadioButton, onClick = onClick)
+internal fun Modifier.rvPressSelect(shape: Shape, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true): Modifier {
+    val source = remember { MutableInteractionSource() }
+    return rvPressScale(source).clip(shape).selectable(selected, interactionSource = source, indication = rvPressIndication(shape), enabled = enabled, role = Role.RadioButton, onClick = onClick)
+}
 
 /** One of a set of page dots or tabs that picks its page, with no press layer of its own, only the focus outline. */
 @Composable
 internal fun Modifier.rvTabSelect(selected: Boolean, onClick: () -> Unit): Modifier = selectable(selected, interactionSource = null, indication = rvFocusIndication(CircleShape), role = Role.Tab, onClick = onClick)
 
-private fun Modifier.rvClick(indication: Indication, role: Role, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
+private fun Modifier.rvClick(source: MutableInteractionSource?, indication: Indication, role: Role, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
     if (onLongClick == null) {
-        clickable(interactionSource = null, indication = indication, role = role, onClick = onClick)
+        clickable(interactionSource = source, indication = indication, role = role, onClick = onClick)
     } else {
-        combinedClickable(interactionSource = null, indication = indication, role = role, onLongClick = onLongClick, onClick = onClick)
+        combinedClickable(interactionSource = source, indication = indication, role = role, onLongClick = onLongClick, onClick = onClick)
     }
 
 /**
- * A round disc's press, as Revolut's discs take one (measured: they lighten and grow slightly while held): the disc
- * grows by [RvMotion.DISC_GROW] and lightens toward [RvColors.discLit], both in [RvMotion.PRESS_MS], and goes back on
- * release; at animator scale 0 at once. [fill] is the disc's size and fill (a background, or the controls' glass), drawn
- * inside the growing layer under the lightening. The scale is the layer's and both read the press in the draw phase,
- * so a frame lays nothing out and allocates nothing. Rows and pills keep [rvPressIndication].
+ * A round disc's press: the disc shrinks as every control does ([rvPressScale], to [RvMotion.PRESS_ROUND]) and lightens
+ * toward [RvColors.discLit] in [RvMotion.PRESS_MS] (Revolut's discs lighten while held), and goes back on release; at
+ * animator scale 0 it only lightens, at once. [fill] is the disc's size and fill (a background, or the controls' glass),
+ * drawn inside the shrinking layer under the lightening. Both read the press in the draw phase, so a frame lays nothing
+ * out and allocates nothing. Rows and pills keep [rvPressIndication].
  */
 @Composable
 internal fun Modifier.rvDiscPress(fill: Modifier, onClick: () -> Unit, enabled: Boolean = true): Modifier {
     val lit = Rv.colors.discLit
     val source = remember { MutableInteractionSource() }
     val press = rvPressLevel(source)
-    return graphicsLayer {
-        val grow = 1f + RvMotion.DISC_GROW * press.value
-        scaleX = grow
-        scaleY = grow
-    }.then(fill)
+    return rvPressScale(source).then(fill)
         .drawBehind { if (press.value > 0f) drawCircle(lit, alpha = press.value) }
         .clip(CircleShape)
         .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)

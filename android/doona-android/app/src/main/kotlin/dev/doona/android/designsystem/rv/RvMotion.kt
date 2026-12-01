@@ -80,11 +80,24 @@ import kotlin.math.roundToInt
  * about 500 ms. Every animation reads them through [RvMotionScale], which makes each instant at animator scale 0.
  */
 internal object RvMotion {
-    /** The state layer under a finger comes up, and goes, in about 60 ms (measured). */
+    /** The state layer under a finger comes up, and goes, in about 60 ms (measured); a press's shrink lands as fast. */
     const val PRESS_MS = 60
 
-    /** A round disc under a finger grows by 4 % as it lightens, in [PRESS_MS] (measured: slightly). */
-    const val DISC_GROW = 0.04f
+    /**
+     * However short the tap, a press stays down this long after the finger came down before it goes, so it is seen (the
+     * owner on mo7: 「點擊按鈕沒看到動畫呀」); a row's highlight then fades out in [PRESS_FADE_MS].
+     */
+    const val PRESS_HOLD_MS = 90L
+    const val PRESS_FADE_MS = 150
+
+    /**
+     * A control under a finger shrinks to [PRESS_SCALE] of its size, one as wide as it is tall (a disc, an icon button) to
+     * [PRESS_ROUND]; let go, it springs back at damping [PRESS_BOUNCE] ([RvSpring.Default]'s stiffness: about 9 % of the
+     * way past its size, settled in about 300 ms). Rows do not shrink.
+     */
+    const val PRESS_SCALE = 0.96f
+    const val PRESS_ROUND = 0.90f
+    const val PRESS_BOUNCE = 0.6f
 
     /** The floating nav collapsing or expanding (measured about 130 ms). */
     const val NAV_MS = 130
@@ -251,7 +264,8 @@ internal object RvMotion {
  * Material 3's spring speeds (md.sys.motion.spring, the standard scheme's stiffness): [spatial] for what moves or
  * changes size, [effects] for colour and opacity. Fast for small parts (a switch, a button), Default for what covers
  * part of the screen (a sheet), Slow for the whole screen. Every spring here is critically damped: Revolut overshoots
- * nowhere (UX2, "no overshoot anywhere"), but for the nodes page's way out of the pill ([RvMotion.OPEN_DAMPING]).
+ * nowhere (UX2, "no overshoot anywhere"), but for the nodes page's way out of the pill ([RvMotion.OPEN_DAMPING])
+ * and a press's return ([RvMotion.PRESS_BOUNCE]).
  */
 internal enum class RvSpring(val spatial: Float, val effects: Float) {
     Fast(1_400f, 3_800f),

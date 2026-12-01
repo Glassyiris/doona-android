@@ -24,9 +24,7 @@ internal fun RvRoundButton(@DrawableRes icon: Int, label: String, onClick: () ->
     Box(
         modifier
             .size(RvSize.roundButton)
-            .clip(CircleShape)
-            .background(colors.roundButton)
-            .rvPress(CircleShape, Role.Button, onClick)
+            .rvPress(CircleShape, Role.Button, onClick, fill = Modifier.clip(CircleShape).background(colors.roundButton))
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { RvGlyph(icon, RvSize.roundButtonGlyph, colors.text) }

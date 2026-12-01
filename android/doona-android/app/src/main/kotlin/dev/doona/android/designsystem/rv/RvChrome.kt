@@ -221,8 +221,7 @@ internal fun RvSearchPill(
         modifier
             .then(target)
             .height(RvChrome.control)
-            .rvControl(glass, CircleShape)
-            .rvPress(CircleShape, Role.Button, onClick)
+            .rvPress(CircleShape, Role.Button, onClick, fill = Modifier.rvControl(glass, CircleShape))
             .semantics { if (!enabled) disabled() }
             .padding(start = RvChrome.searchInset),
         verticalAlignment = Alignment.CenterVertically,
@@ -386,10 +385,7 @@ internal fun RvBackDisc(onBack: () -> Unit, modifier: Modifier = Modifier) {
             .padding(start = RvSpace.gutter - RvChrome.touchPad)
             .minimumInteractiveComponentSize()
             .size(RvChrome.control)
-            .clip(CircleShape)
-            .background(colors.backDisc)
-            .then(ring)
-            .rvPress(CircleShape, Role.Button, onBack)
+            .rvPress(CircleShape, Role.Button, onBack, fill = Modifier.clip(CircleShape).background(colors.backDisc).then(ring))
             .semantics { contentDescription = back },
         contentAlignment = Alignment.Center,
     ) { RvGlyph(R.drawable.rv_sym_arrow_back, RvChrome.controlGlyph, colors.text) }
