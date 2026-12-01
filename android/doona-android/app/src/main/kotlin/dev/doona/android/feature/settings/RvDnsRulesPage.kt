@@ -45,10 +45,10 @@ internal enum class RvDnsAction { Reject, AsIs, Accept, Upstream }
 
 /**
  * A statement of a DNS list as the list shows it: its match in honk text ([source], null for the list's fallback, the
- * last row), what it does and the server it names, and whether it is paused (commented out).
+ * last row), what it does and the server it names.
  */
 @Immutable
-internal data class RvDnsRow(val source: String?, val action: RvDnsAction, val upstream: String? = null, val paused: Boolean = false)
+internal data class RvDnsRow(val source: String?, val action: RvDnsAction, val upstream: String? = null)
 
 /** The two DNS lists of the config, query and response, each in file order and ending with its fallback. */
 @Immutable
@@ -57,10 +57,9 @@ internal data class RvDnsLists(val query: List<RvDnsRow>, val response: List<RvD
 /**
  * DNS 規則 (config plan row 17; no prototype, sample only): the config's DNS query and response statements, each list
  * as its own section in file order, how they are tried under the title. A row is the statement's match in honk text
- * (what the user finds in dns.dae), over its action and the server it names, after its action's glyph; a paused one
- * says so. The last row is the list's fallback (其餘查詢, 其餘回應), which stays. A tap opens the statement's page
- * (the DNS rule page). With [edit] each statement ends with the remove control (the fallback keeps its place empty)
- * and 新增規則 ends each card.
+ * (what the user finds in dns.dae), over its action and the server it names, after its action's glyph. The last row
+ * is the list's fallback (其餘查詢, 其餘回應), which stays. A tap opens the statement's page (the DNS rule page). With
+ * [edit] each statement ends with the remove control (the fallback keeps its place empty) and 新增規則 ends each card.
  * A [banner] (a removal the phone could not stage) heads the sections.
  */
 @Composable
@@ -137,12 +136,11 @@ private fun DnsSection(
     }
 }
 
-/** A row's line: its action, the server it names, and 已停用 for a paused statement. */
+/** A row's line: its action and the server it names. */
 @Composable
 private fun dnsRowLine(list: RvDnsList, row: RvDnsRow): String = listOfNotNull(
     stringResource(rvDnsActionLabel(list, row.action)),
     row.upstream,
-    if (row.paused) stringResource(R.string.rv_policy_rule_off) else null,
 ).joinToString(SEPARATOR)
 
 /** An action's glyph: 拒絕's block, a server's DNS mark, 原伺服器's onward arrow, 接受's check. */

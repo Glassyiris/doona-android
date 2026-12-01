@@ -97,13 +97,12 @@ internal class DnsRuleEditViewModel(
         write(::apply) { config, dns ->
             val rule = rule(dns)
             if (rule == null) {
-                val text = dnsRuleText(draft, null).let { if (draft.match.enabled) it else "# $it" }
                 val fallback = statements(dns).lastOrNull { it.isFallback }?.source
-                insertStatements(config, fallback, listOf(text), "dns", "routing", if (list == RvDnsList.Query) "request" else "response")
+                insertStatements(config, fallback, listOf(dnsRuleText(draft, null)), "dns", "routing", if (list == RvDnsList.Query) "request" else "response")
             } else {
                 val line = statementAt(config, rule.source, rule.expression)
                 val condition = state.value.at?.statement?.let { ruleCondition(line.code) }
-                if (!draft.match.enabled) line.paused() else line.replaced(dnsRuleText(draft, condition))
+                line.replaced(dnsRuleText(draft, condition))
             }
         }
     }

@@ -38,9 +38,6 @@ internal class HonkStatementAt(val source: HonkSource, val line: Int) {
     /** The file with each of [texts] on a line of its own before the statement, in order. */
     fun before(texts: List<String>): Pair<HonkSource, String> = source to (lines.take(line - 1) + texts.map { indent + it + ending } + lines.drop(line - 1)).joinToString("\n")
 
-    /** The file with the statement paused: its line kept as a comment, which honk does not load. */
-    fun paused(): Pair<HonkSource, String> = replaced("# $code")
-
     /**
      * The file with this statement and [other] (on another line of the same file) in each other's place, each with its
      * comment: a comment describes its statement.

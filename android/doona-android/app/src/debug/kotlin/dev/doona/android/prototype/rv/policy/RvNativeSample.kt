@@ -137,12 +137,12 @@ internal object RvNativeSample {
     val dnsPrivate = RvDnsRuleDraft(RvDnsList.Response, RvRuleDraft(RvMatchKind.Private, "", ""), RvDnsAction.Upstream, "backup")
 
     /**
-     * dns.dae's lists as DNS 規則 shows them: four query statements (the ad block paused) before `fallback: remote`, and
+     * dns.dae's lists as DNS 規則 shows them: four query statements before `fallback: remote`, and
      * the one response statement before the response list's default, which accepts.
      */
     val dnsLists = RvDnsLists(
         query = listOf(
-            RvDnsRow("qname(geosite: category-ads-all)", RvDnsAction.Reject, paused = true),
+            RvDnsRow("qname(geosite: category-ads-all)", RvDnsAction.Reject),
             RvDnsRow("qname(geosite:cn)", RvDnsAction.Upstream, "local"),
             RvDnsRow("qname(suffix: corp.example)", RvDnsAction.Upstream, "local"),
             RvDnsRow("qname(suffix: lan)", RvDnsAction.AsIs),

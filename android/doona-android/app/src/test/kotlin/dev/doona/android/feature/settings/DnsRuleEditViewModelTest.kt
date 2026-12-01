@@ -56,19 +56,12 @@ class DnsRuleEditViewModelTest {
     }
 
     @Test
-    fun `a new query goes before the fallback, a paused statement stays as a comment`() = runTest {
+    fun `a new query goes before the fallback`() = runTest {
         val vm = DnsRuleEditViewModel(honk, RvDnsList.Query, null, io)
         vm.change(RvDnsRuleDraft(RvDnsList.Query, RvRuleDraft(RvMatchKind.Suffix, "corp.example", ""), RvDnsAction.Upstream, "cloudflare"))
         vm.apply()
         advanceUntilIdle()
         assertEquals(before.take(80) + "            qname(suffix: corp.example) -> cloudflare" + before.drop(80), written())
-
-        honk.calls.clear()
-        val paused = DnsRuleEditViewModel(honk, RvDnsList.Query, "dns_request:0", io)
-        paused.change(checkNotNull(paused.uiState.value.draft).let { it.copy(match = it.match.copy(enabled = false)) })
-        paused.apply()
-        advanceUntilIdle()
-        assertEquals(before.toMutableList().also { it[77] = "            # qname(geosite:category-ads-all) -> reject" }, written())
     }
 
     @Test
