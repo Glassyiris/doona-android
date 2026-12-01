@@ -2,6 +2,7 @@ package dev.doona.android.prototype.rv.settings
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import dev.doona.android.data.settings.UpdateCheck
 import dev.doona.android.feature.NOT_WIRED
 import dev.doona.android.feature.diagnostics.RvOverviewScreen
 import dev.doona.android.feature.model.RvSettingsState
@@ -32,8 +34,12 @@ import dev.doona.android.prototype.rv.LICENSES
 import dev.doona.android.prototype.rv.PERAPP
 import dev.doona.android.prototype.rv.REPORT
 import dev.doona.android.prototype.rv.THEME
+import dev.doona.android.prototype.rv.config.RvConfigPreview
+import dev.doona.android.prototype.rv.config.RvConfigPreviewRoutes
 import dev.doona.android.prototype.rv.data.RvData
 import dev.doona.android.prototype.rv.diag.RvDiagData
+import dev.doona.android.prototype.rv.diag.RvDiagPreview
+import dev.doona.android.prototype.rv.diag.RvDiagPreviewRoutes
 import dev.doona.android.prototype.rv.policy.RvPolicyPreviewRoutes
 import kotlinx.coroutines.delay
 
@@ -41,7 +47,8 @@ import kotlinx.coroutines.delay
  * The 設定 sub-page samples in the preview, reached by route (the `page` or `stack` extra of the sample's activity) or
  * from 設定's rows once they are wired. 語言 is one: 設定's row pushes it, and the preview app draws it over 設定's
  * state, so this file only names its route. 回報問題 is the preview's `report` page ([RvReportSample]); 設定's update
- * check is [rvUpdateSample].
+ * check is [rvUpdateSample]. DNS, 設定檔 and 診斷's pages each have their own routes ([RvDnsPreviewRoutes],
+ * [RvConfigPreviewRoutes], [RvDiagPreviewRoutes]).
  */
 internal object RvSettingsPreviewRoutes {
     const val ABOUT = "about"
@@ -51,7 +58,7 @@ internal object RvSettingsPreviewRoutes {
     const val LAB = "lab"
     const val DIAGNOSTICS = "diagnostics"
     const val LOG_LEVEL = "log-level"
-    val all = setOf(ABOUT, LANGUAGE, INTERVAL, GEO_INTERVAL, LAB, DIAGNOSTICS, LOG_LEVEL)
+    val all = setOf(ABOUT, LANGUAGE, INTERVAL, GEO_INTERVAL, LAB, DIAGNOSTICS, LOG_LEVEL) + RvDnsPreviewRoutes.all + RvConfigPreviewRoutes.all + RvDiagPreviewRoutes.all
 }
 
 /**
@@ -61,6 +68,7 @@ internal object RvSettingsPreviewRoutes {
 @Composable
 internal fun RvSettingsPage(settings: RvSettingsState, onSettings: (RvSettingsState) -> Unit, push: (String) -> Unit, tab: (Int) -> Unit, outcome: String, level: RvLogLevel) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val tile = rvQuickTile(settings, onSettings)
     val update = rvUpdateSample(outcome)
     val routes = rvSettingsRoutes(
@@ -78,6 +86,8 @@ internal fun RvSettingsPage(settings: RvSettingsState, onSettings: (RvSettingsSt
         interval = { push(RvSettingsPreviewRoutes.INTERVAL) },
         lab = { push(RvSettingsPreviewRoutes.LAB) },
         diagnostics = { push(RvSettingsPreviewRoutes.DIAGNOSTICS) },
+        config = { push(RvConfigPreviewRoutes.OVERVIEW) },
+        release = { activity?.let(UpdateCheck::openReleases) },
     )
     // Until the tile store answers only the page's background shows, so no row is inserted into a card already drawn.
     val added = tile.added ?: return RvSettingsLoading()
@@ -96,7 +106,11 @@ internal fun RvSettingsPreview(
     selectLevel: (RvLogLevel) -> Unit,
 ) {
     when (route.substringBefore(':')) {
-        RvSettingsPreviewRoutes.ABOUT -> RvAboutScreen(rvSampleVersions, onBack = pop, routes = rvAboutRoutes(report = { push(REPORT) }, licenses = { push(LICENSES) }))
+        RvSettingsPreviewRoutes.ABOUT -> {
+            val activity = LocalActivity.current
+            val links = rvAboutRoutes({ activity?.let(UpdateCheck::openRepository) }, { push(REPORT) }, { push(LICENSES) }, { activity?.let(UpdateCheck::openPrivacy) })
+            RvAboutScreen(rvSampleVersions, onBack = pop, routes = links)
+        }
 
         RvSettingsPreviewRoutes.INTERVAL -> {
             var hours by rememberSaveable { mutableIntStateOf(RvData.UPDATE_HOURS) }
@@ -110,8 +124,13 @@ internal fun RvSettingsPreview(
             RvLabScreen(performance, { performance = it }, onBack = pop)
         }
 
-        // 診斷's own pages are not in the sample, so its rows open nothing here.
-        RvSettingsPreviewRoutes.DIAGNOSTICS -> RvOverviewScreen(RvDiagData.overview, onBack = pop, onPage = {})
+        RvSettingsPreviewRoutes.DIAGNOSTICS -> RvOverviewScreen(RvDiagData.overview, onBack = pop, onPage = { push("${RvDiagPreviewRoutes.PAGE}:${it.name}") })
+
+        in RvDnsPreviewRoutes.all -> RvDnsPreview(route, settings, onSettings, push, pop)
+
+        in RvConfigPreviewRoutes.all -> RvConfigPreview(route, push, pop)
+
+        in RvDiagPreviewRoutes.all -> RvDiagPreview(route, push, pop)
 
         else -> RvLogLevelScreen(level, selectLevel, onBack = pop)
     }

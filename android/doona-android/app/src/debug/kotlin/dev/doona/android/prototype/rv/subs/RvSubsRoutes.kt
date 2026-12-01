@@ -62,7 +62,7 @@ internal fun RvSubsRoute(route: String, run: RvSampleRun, push: (String) -> Unit
         RvSubsRoutes.DETAIL -> {
             val sub = run.subscriptions.first { it.id == arg }
             var state by remember { mutableStateOf(RvSubDetailState()) }
-            RvSubDetailSample(sub, state, { state = it }, onBack = pop, onUpdate = {}, onUserAgent = { agent ->
+            RvSubDetailSample(sub, state, { state = it }, onBack = pop, onUpdate = { run.update(sub.id) }, onUserAgent = { agent ->
                 run.subscriptions = run.subscriptions.map { if (it.id == arg) it.copy(userAgent = agent) else it }
             })
         }
