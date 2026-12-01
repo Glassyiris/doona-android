@@ -16,6 +16,7 @@
     <string name="rv_settings_auto_update">自动更新</string>
     <string name="rv_settings_auto_update_sub">关闭后暂停定时更新，各订阅的间隔不变。</string>
     <string name="rv_settings_update_interval">更新间隔</string>
+    <string name="rv_settings_geo_auto_update">GeoIP/GeoSite 自动更新</string>
 
     <string name="rv_settings_group_appearance">外观</string>
     <string name="rv_settings_theme">主题</string>

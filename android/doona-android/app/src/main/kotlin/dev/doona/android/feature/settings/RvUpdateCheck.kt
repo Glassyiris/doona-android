@@ -95,7 +95,7 @@ internal fun RvUpdateGroup(
     RvSettingsCard {
         RvUpdateRow(update, version, onCheck)
         RvGeoDataRow(geoData, onGeoUpdate)
-        RvSettingsNavRow(stringResource(R.string.rv_settings_auto_update), R.drawable.rv_sym_schedule, onOpenGeoInterval, geoInterval?.let { stringResource(it.label) } ?: RV_NO_VALUE)
+        RvSettingsNavRow(stringResource(R.string.rv_settings_geo_auto_update), R.drawable.rv_sym_schedule, onOpenGeoInterval, geoInterval?.let { stringResource(it.label) } ?: RV_NO_VALUE)
         RvSettingsNavRow(stringResource(R.string.rv_settings_lab), R.drawable.rv_sym_memory, onOpenLab)
     }
 }
