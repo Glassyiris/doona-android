@@ -23,6 +23,7 @@ import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_ACCENTS
 import dev.doona.android.designsystem.rv.Rv
+import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvBannerSlot
 import dev.doona.android.designsystem.rv.RvColorChoice
 import dev.doona.android.designsystem.rv.RvColors
@@ -32,7 +33,6 @@ import dev.doona.android.designsystem.rv.RvPageEnd
 import dev.doona.android.designsystem.rv.RvPictureChoice
 import dev.doona.android.designsystem.rv.RvSchemes
 import dev.doona.android.designsystem.rv.RvScrollPage
-import dev.doona.android.designsystem.rv.RvSettingsAlpha
 import dev.doona.android.designsystem.rv.RvSettingsCard
 import dev.doona.android.designsystem.rv.RvSettingsColumn
 import dev.doona.android.designsystem.rv.RvSettingsSection
@@ -124,7 +124,7 @@ private fun AccentCard(appearance: RvAppearance, own: Color, onChange: (RvAppear
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = RvSettingsSpace.accentInset, vertical = RvSettingsSpace.accentPad)
-                .graphicsLayer { alpha = if (enabled) 1f else RvSettingsAlpha.DISABLED },
+                .graphicsLayer { alpha = if (enabled) 1f else RvAlpha.DISABLED },
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             val colours = listOf(R.string.rv_settings_accent_current to own) + RV_ACCENTS.map { it.name to it.primary(Rv.colors.dark) }
@@ -147,7 +147,7 @@ internal fun ThemeRoute(store: SettingsStore, schemes: RvSchemes, previewPage: R
     val failed = viewModel.failed.collectAsStateWithLifecycle().value
     RvRejectHaptic(failed)
     val banner = failed?.let { changeBanner(stringResource(R.string.rv_perapp_save_failed), ErrorCode.WriteFailed) { viewModel.set(it) } }
-    RvThemeScreen(appearance, viewModel::set, schemes, previewPage, onBack, banner)
+    RvThemeScreen(appearance, { viewModel.set(appearance, it) }, schemes, previewPage, onBack, banner)
 }
 
 /** 主題's choices as the store has them, null until it answers; the store writes a choice in its own scope, so leaving the page at once still keeps it. */
@@ -155,7 +155,26 @@ internal class ThemeViewModel(private val store: SettingsStore) : ViewModel() {
     val appearance: StateFlow<RvAppearance?> = store.appearance.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val failed = MutableStateFlow<RvAppearance?>(null)
 
+    /** The last choice sent; the store re-emits it a moment later, and the page draws it only then. */
+    private var sent: RvAppearance? = null
+
+    /**
+     * The field the user changed on the page [drawn] goes onto the last choice sent, so a second tap the page sends before
+     * it shows the first does not write the first back (as 設定's onChange). After a failed write the page's [drawn] counts.
+     */
+    fun set(drawn: RvAppearance, changed: RvAppearance) {
+        val last = sent.takeIf { failed.value == null } ?: drawn
+        set(
+            RvAppearance(
+                if (changed.mode != drawn.mode) changed.mode else last.mode,
+                if (changed.followWallpaper != drawn.followWallpaper) changed.followWallpaper else last.followWallpaper,
+                if (changed.accent != drawn.accent) changed.accent else last.accent,
+            ),
+        )
+    }
+
     fun set(appearance: RvAppearance) {
+        sent = appearance
         store.setAppearance(appearance) { saved -> failed.value = appearance.takeUnless { saved } }
     }
 
