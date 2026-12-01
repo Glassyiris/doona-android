@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -71,6 +72,7 @@ class ActivityViewModel internal constructor(
     private val runtime = NativeRuntime(api)
     private val probes = NativeProbes(api)
     private val failure = MutableStateFlow<RvActivityFailure?>(null)
+    private val running = MutableStateFlow(emptySet<RvActivityAttempt>())
     private val profile = MutableStateFlow<Result<HonkProfile>?>(null)
     private val native = MutableStateFlow<HonkRuntimeMode?>(null)
     private var reading: Job? = null
@@ -127,12 +129,14 @@ class ActivityViewModel internal constructor(
 
     private val signals = combine(online, refusals.vpn, refusals.notifications, ::ActivitySignals)
 
-    private val flags = combine(engine.ready, crashOffered, failure, signals) { ready, crash, failed, signals -> Flags(ready, crash, failed, signals) }
+    private val flags = combine(engine.ready, crashOffered, failure, signals, running) { ready, crash, failed, signals, running ->
+        Flags(ready, crash, failed, signals, RvActivityAttempt.TestLatency in running)
+    }
 
     internal val status = engine.status
     internal val ui: StateFlow<RvActivityUi> =
         combine(lists, traffic, flags) { (lists, error), (status, traffic), flags ->
-            activityModel(lists, status, traffic, flags.crash, flags.ready, flags.failure, flags.signals, error)
+            activityModel(lists, status, traffic, flags.crash, flags.ready, flags.failure, flags.signals, error, flags.testing)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial(crashOffered.value))
 
     /** Reads honk's profile, a failed read keeping the last one, and its mode, which an applied configuration resets. */
@@ -172,11 +176,21 @@ class ActivityViewModel internal constructor(
         runCatching<Unit> { probes.groups(snapshot?.groups ?: catalog.groups(), snapshot?.nodes ?: catalog.nodes()) }
     }.also { load() }
 
-    /** Runs [call]; its failure is shown until the next attempt, its success clears what was shown. */
+    /**
+     * Runs [call] unless one of its [kind] is still running: a second test would race the first, the last to end deciding
+     * the banner, and a second mode switch would start from the mode shown before honk answered the first. Its failure is
+     * shown until the next attempt, its success clears what was shown.
+     */
     private fun attempt(kind: RvActivityAttempt, action: ActivityAction, call: suspend () -> Result<Unit>) {
+        if (kind in running.value) return
+        running.update { it + kind }
         viewModelScope.launch {
-            val code = call().exceptionOrNull()?.errorCode()
-            failure.value = code?.let { RvActivityFailure(kind, it, action) }
+            try {
+                val code = call().exceptionOrNull()?.errorCode()
+                failure.value = code?.let { RvActivityFailure(kind, it, action) }
+            } finally {
+                running.update { it - kind }
+            }
         }
     }
 
@@ -188,7 +202,7 @@ class ActivityViewModel internal constructor(
         return activityModel(empty, engine.status.value, ActivityTraffic(), crashOffered, engine.ready.value, null)
     }
 
-    private class Flags(val ready: Boolean, val crash: Boolean, val failure: RvActivityFailure?, val signals: ActivitySignals)
+    private class Flags(val ready: Boolean, val crash: Boolean, val failure: RvActivityFailure?, val signals: ActivitySignals, val testing: Boolean)
 
     companion object {
         /** How often 活動 reads the rules' bytes while it is shown. */

@@ -41,6 +41,6 @@ class RvUnknownPlaceTest {
     fun theMapAndTheCountryCountLeaveOtherOut() {
         val page = RvNodesPageState(nodes, setOf("tw-01"))
         assertEquals(setOf(RvPlace.TW), page.places)
-        assertEquals(listOf(RvRegion.Asia, RvRegion.Other), page.byRegion().map { it.first })
+        assertEquals(listOf(RvRegion.Asia, RvRegion.Other), page.byRegion(RvNodeSort.Latency) { it.name }.map { it.first })
     }
 }

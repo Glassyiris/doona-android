@@ -22,6 +22,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -65,6 +70,7 @@ internal fun rvLatencyDotsHeight(time: String): Dp {
  * sits where the latest of many would, half its chip in from the plot's end, its axis chosen to put it on the middle line
  * ([rvLatencyAxisMiddle]), its value in the pill a median has, with no dotted line (the owner's B of item 9). With no test the plot keeps its grid and labels, and 尚無資料 sits at its centre, at the
  * size of an empty card's text, the middle hairline stopping [RvLatencyDotsSize.plotGap] short of it on either side.
+ * A screen reader hears the picked test as [spoken] and steps through the tests as through a slider's values.
  */
 @Composable
 internal fun RvLatencyDots(
@@ -73,6 +79,7 @@ internal fun RvLatencyDots(
     times: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
+    spoken: String,
     modifier: Modifier = Modifier,
 ) {
     val colors = Rv.colors
@@ -105,9 +112,21 @@ internal fun RvLatencyDots(
     val empty = if (history.isEmpty()) stringResource(R.string.rv_stats_no_data) else null
     val emptySize = empty?.let { measurer.measure(scripted(it), Rv.type.rowSub).size }
     val pick by rememberUpdatedState(onSelect)
+    val steps = if (history.isEmpty()) {
+        Modifier
+    } else {
+        Modifier.semantics {
+            stateDescription = spoken
+            progressBarRangeInfo = ProgressBarRangeInfo(selected.coerceAtLeast(0).toFloat(), 0f..history.lastIndex.toFloat(), steps = maxOf(0, history.size - 2))
+            setProgress {
+                pick(it.roundToInt().coerceIn(history.indices))
+                true
+            }
+        }
+    }
     Box(modifier.fillMaxWidth().testTag(RvPart.FRAME)) {
         Canvas(
-            Modifier.testTag(RV_LATENCY_DOTS).fillMaxWidth().height(RvLatencyDotsSize.head + RvLatencyDotsSize.plot + RvChartSize.markerGap + with(density) { chipHeight.toDp() }).pointerInput(history.size, widest, strip) {
+            Modifier.testTag(RV_LATENCY_DOTS).then(steps).fillMaxWidth().height(RvLatencyDotsSize.head + RvLatencyDotsSize.plot + RvChartSize.markerGap + with(density) { chipHeight.toDp() }).pointerInput(history.size, widest, strip) {
                 detectTapGestures { tap -> if (history.isNotEmpty()) pick(Columns(size.width - strip, history.size, widest + 2 * pad).at(tap.x)) }
             },
         ) {

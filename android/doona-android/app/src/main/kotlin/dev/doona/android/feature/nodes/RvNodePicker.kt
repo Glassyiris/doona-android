@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,7 +71,6 @@ import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvNodeSort
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.model.rvSectionOrder
-import dev.doona.android.feature.nodes.ui.RvApplyCard
 import dev.doona.android.feature.nodes.ui.RvApplyTo
 import dev.doona.android.feature.nodes.ui.RvNodeSection
 import dev.doona.android.feature.nodes.ui.RvNodeSectionSkeleton
@@ -172,7 +170,7 @@ internal fun RvNodePicker(
                     val (subChip, orderChip) = rvNodeChips(subscriptions, nodes, picked, order, { chosen = it }, { order = it })
                     // With no node the chips have nothing to pick or order; the empty state takes the list's place. Before the
                     // catalog is read the chips stand (their labels are known) over the list's skeleton.
-                    val chips: (@Composable () -> Unit)? = if (empty || (loading && banner != null)) null else ({ RvFilterChipRow(subChip, orderChip) })
+                    val chips: (@Composable () -> Unit)? = if (rvNoChips(empty, loading, banner)) null else ({ RvFilterChipRow(subChip, orderChip) })
                     RvPageHeader(title, Modifier, insets, caption = caption?.let { line -> { RvCaption(line) } }, control = chips)
                     RvBannerSlot(banner)
                 }
@@ -222,18 +220,7 @@ private fun ListStart(
     noMatch: Boolean,
     memberGroups: (@Composable () -> Unit)?,
 ) {
-    when {
-        empty -> RvGutter { RvNoSubscription(onAdd, onAddNode) }
-
-        apply != null -> {
-            RvGutter { RvApplyCard(apply, onApply) }
-            Spacer(Modifier.height(RvSpace.cardGap))
-        }
-    }
-    if (!empty && memberGroups != null) {
-        RvGutter { memberGroups() }
-        Spacer(Modifier.height(RvSpace.cardGap))
-    }
+    if (empty) RvGutter { RvNoSubscription(onAdd, onAddNode) } else RvMainChoices(apply, onApply, memberGroups)
     // It folds open as the last section folds away, and away as one comes back.
     RvFold(noMatch) { RvGutter { RvEmptyCaption(stringResource(R.string.rv_nodes_no_match), stringResource(R.string.rv_conn_none_line)) } }
 }

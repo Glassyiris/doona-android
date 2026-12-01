@@ -151,7 +151,8 @@ internal fun activityTraffic(traffic: RuntimeTraffic?, history: TrafficHistory?)
 
 /**
  * 活動 as the page draws it: [catalog]'s lists under the live [status] and [traffic], with the one notice that applies
- * ([activityNotice], from the engine and the [signals] from outside it) and a failed action's [failure].
+ * ([activityNotice], from the engine and the [signals] from outside it), a failed action's [failure] and whether its
+ * latency test is [testing].
  */
 internal fun activityModel(
     catalog: ActivityCatalog,
@@ -162,6 +163,7 @@ internal fun activityModel(
     failure: RvActivityFailure?,
     signals: ActivitySignals = ActivitySignals(),
     readError: ErrorCode? = null,
+    testing: Boolean = false,
 ): RvActivityUi {
     val loading = !ready || !catalog.mapped
     val state = RvActivityState(
@@ -172,6 +174,7 @@ internal fun activityModel(
         upRate = traffic.upRate,
         downHistory = traffic.downHistory,
         upHistory = traffic.upHistory,
+        testing = testing,
     )
     return RvActivityUi(
         state = state,

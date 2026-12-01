@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,6 +23,8 @@ import dev.doona.android.report.CrashOffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
@@ -88,7 +91,7 @@ internal fun ActivityRoute(
 
 /**
  * 活動 from [viewModel]: its page state, collected while the page is started and held while the pull or the picker
- * ([pull]) covers it. Connecting needs the activity for the VPN consent, so it goes straight to [onConnect], as a
+ * ([pull]) covers it, and read again once it is uncovered. Connecting needs the activity for the VPN consent, so it goes straight to [onConnect], as a
  * notice's 重新連線 and 重試 do; every other notice action leads where its cause can be mended
  * ([RvActivityNotice.remedy]). A failed action's banner, with its 重試, comes before the notice. [crash]: the crash offer
  * the crash notice marks shown and 匯出報告 dismisses. While honk's mode is writable, the mode action switches it and the
@@ -100,6 +103,8 @@ internal fun ActivityPage(viewModel: ActivityViewModel, crash: ActivityCrashOffe
     val status by viewModel.status.collectAsStateWithLifecycle()
     val writable by viewModel.modeWritable.collectAsStateWithLifecycle()
     val ui = rememberHeldWhileCovered(pull) { live }
+    // The picker over 活動 can switch the main node or test the nodes: 活動 reads honk again as it comes back.
+    LaunchedEffect(viewModel, pull) { snapshotFlow { pull.progress() > 0f }.drop(1).filter { !it }.collect { viewModel.load() } }
     val onAction = viewModel::onAction
     val page = remember(routes, viewModel, writable) { pageRoutes(routes, writable) { viewModel.onAction(ActivityAction.TestLatency) } }
     if (ui.failure == null && ui.notice == RvActivityNotice.Crash && crash != null) {

@@ -7,6 +7,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import dev.doona.android.R
+import dev.doona.android.designsystem.rv.RV_NO_VALUE
+import dev.doona.android.designsystem.rv.RvFigure
 import dev.doona.android.designsystem.rv.RvFlag
 import dev.doona.android.designsystem.rv.RvIconDisc
 import dev.doona.android.designsystem.rv.RvNameMark
@@ -69,3 +72,14 @@ internal fun rvNodeLine(vararg parts: String?): String = parts.filterNot { it.is
 
 /** The slash between a node's mark, protocol and place (owner, 2026-11-29; it replaced 「·」). */
 internal const val NODE_SEPARATOR = " / "
+
+/**
+ * A latency of [ms] as a figure: the number `latency_ms` writes, then the rest of it (the unit) small; a dash for none.
+ * A locale that writes the unit first keeps its whole text as the number.
+ */
+@Composable
+internal fun rvLatencyFigure(ms: Int?): RvFigure {
+    val text = ms?.let { stringResource(R.string.latency_ms, it) } ?: return RvFigure(RV_NO_VALUE, "")
+    val number = ms.toString()
+    return if (text.startsWith(number)) RvFigure(number, text.removePrefix(number)) else RvFigure(text, "")
+}

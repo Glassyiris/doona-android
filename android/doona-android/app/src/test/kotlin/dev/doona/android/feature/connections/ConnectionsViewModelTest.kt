@@ -72,11 +72,11 @@ class ConnectionsViewModelTest {
         val vm = ConnectionsViewModel(honk, FakeInstalledApps(), CoreNodePlaces, { NOW }, StandardTestDispatcher(testScheduler))
         val id = "tcp-sample-01"
         honk.on("DELETE", "/api/v1/connections/$id", 409, """{"error":{"code":"state_conflict","message":"Connection is not owned by a closable userspace transport"},"request_id":"r1"}""")
-        val first = vm.watch(NOW, id)
+        val first = vm.watch(NOW)
         testScheduler.runCurrent()
         vm.close(NOW, id)
         first.cancel()
-        val restored = vm.watch(NOW, id)
+        val restored = vm.watch(NOW)
         vm.close(NOW, id)
         testScheduler.runCurrent()
         assertEquals(CloseResult.NotClosable, vm.closeNotices[id])

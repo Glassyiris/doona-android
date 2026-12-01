@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntSize
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalRvUpdating
-import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvCard
@@ -139,15 +138,13 @@ internal fun RvInlineFold(count: Int, open: Boolean, enabled: Boolean, onToggle:
 @Composable
 internal fun RvSubscriptionFold(sub: RvSubscription, open: Boolean, enabled: Boolean, nowEpochMs: Long, onToggle: () -> Unit) {
     val format = rememberRvFormat()
-    val total = format.bytes(sub.totalBytes)
-    val used = if (sub.usedBytes == null && sub.totalBytes == null) RV_NO_VALUE else stringResource(R.string.rv_subs_used, format.usedOf(sub.usedBytes, total), total.unbroken())
     val updating = sub.id in LocalRvUpdating.current
     var deleting by remember { mutableStateOf(false) }
     RvMenuAnchor(rvSubscriptionMenu(sub) { deleting = true }) { menu, actions ->
         RvFoldRow(
             R.drawable.rv_sym_rss_feed,
             sub.name,
-            stringResource(R.string.rv_subscription_usage, used, sub.expiresAtEpochMs?.let { format.expiry(it, nowEpochMs) } ?: RV_NO_VALUE),
+            rvSubscriptionUsage(sub, nowEpochMs),
             format.bytes(sub.leftBytes).toString(),
             open,
             enabled,

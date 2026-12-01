@@ -53,6 +53,7 @@ import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.feature.model.RvSplit
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.feature.model.rvMedian
+import dev.doona.android.feature.nodes.ui.rvLatencyFigure
 import java.math.BigInteger
 import kotlin.math.abs
 
@@ -194,7 +195,7 @@ private fun QuotaLegend(sub: RvSubscription, nowEpochMs: Long, color: Color) {
     val total = format.bytes(sub.totalBytes)
     val used = format.usedOf(sub.usedBytes, total)
     val expires = sub.expiresAtEpochMs?.let { stringResource(R.string.rv_expires, format.expiry(it, nowEpochMs)) }
-    val name = sub.name + stringResource(R.string.rv_comma) + "$used/$total"
+    val name = stringResource(R.string.rv_stats_quota_used, sub.name, used, total.toString())
     RvLegendItem(color, name, Modifier.fillMaxWidth(), Rv.colors.text, expires ?: stringResource(R.string.rv_subs_no_expiry))
     RvLegendItem(lerp(color, Rv.colors.card, RvStatsAlpha.RING_REST), stringResource(R.string.rv_stats_quota_left, format.bytes(sub.leftBytes).toString()), Modifier.padding(top = RvSpace.tight))
 }
@@ -233,12 +234,11 @@ internal fun RvLatencyCard(state: RvStatsState) {
     RvCard {
         RvCardHeader(stringResource(R.string.rv_stats_latency))
         Column(cardBody) {
-            RvStatsFigure(RvFigure(median?.toString() ?: RV_NO_VALUE, " $unit"))
+            RvStatsFigure(median?.let { rvLatencyFigure(it) } ?: RvFigure(RV_NO_VALUE, " $unit"))
             RvText(stringResource(R.string.rv_stats_median, values.size), Rv.type.rowSub, color = Rv.colors.textSecondary)
             Spacer(Modifier.height(RvStatsSpace.chartGap))
             // The current node's chip says so in words, not by its tint alone.
-            val inUse = stringResource(R.string.rv_nodes_in_use)
-            val label = selected?.let { "$inUse$SEPARATOR${tested[it].name}$SEPARATOR${values[it]} $unit" } ?: ""
+            val label = selected?.let { stringResource(R.string.rv_stats_current_chip, tested[it].name, stringResource(R.string.latency_ms, values[it])) } ?: ""
             RvLatencySpread(values, selected, label, median, unit)
         }
     }

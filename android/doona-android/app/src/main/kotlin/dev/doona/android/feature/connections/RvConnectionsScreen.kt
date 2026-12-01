@@ -102,6 +102,9 @@ internal fun RvConnectionsPage(
     var app by rememberSaveable { mutableStateOf<String?>(null) }
     // A search, which hides the chips, looks through every app.
     val picked = app?.takeIf { query == null && connections.any { c -> c.packageName == it } }
+    // The picked app's last connection closed: the filter ends with it, not to come back by itself with its next one.
+    val gone = loaded && app != null && query == null && picked == null
+    if (gone) LaunchedEffect(Unit) { app = null }
     val shown = remember(connections, query, order, picked) {
         val ofApp = if (picked == null) connections else connections.filter { it.packageName == picked }
         val matches = if (query.isNullOrBlank()) ofApp else ofApp.filter { it.host.contains(query, ignoreCase = true) || it.app.contains(query, ignoreCase = true) }
@@ -231,7 +234,8 @@ private fun Summary(connections: List<RvConnection>, truncatedTotal: Long?) {
     }
     val down = format.bytes(total(RvConnection::downBytes)).toString()
     val up = format.bytes(total(RvConnection::upBytes)).toString()
-    RvCaption(pluralStringResource(R.plurals.rv_conn_summary, connections.size, truncatedTotal ?: connections.size.toLong(), down, up))
+    val count = truncatedTotal ?: connections.size.toLong()
+    RvCaption(pluralStringResource(R.plurals.rv_conn_summary, count.toInt(), count, down, up))
 }
 
 /** The app and order chips, the header's control row: one at each end of the gutter. With no app known, the app chip has no menu. */

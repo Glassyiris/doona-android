@@ -48,7 +48,7 @@ class RvLatencyDotsTest {
 
     @Test
     fun theEmptyLineSitsAtThePlotsCentre() {
-        compose.rvContent(dark = false) { Clear { RvLatencyDots(emptyList(), null, emptyList(), -1, {}, Modifier.testTag(CHART)) } }
+        compose.rvContent(dark = false) { Clear { RvLatencyDots(emptyList(), null, emptyList(), -1, {}, "", Modifier.testTag(CHART)) } }
         val chart = compose.onNodeWithTag(CHART).fetchSemanticsNode().boundsInRoot
         val box = compose.onNodeWithText(rvText(R.string.rv_stats_no_data)).fetchSemanticsNode().boundsInRoot.translate(-chart.left, -chart.top)
         val plot = plot(image())
@@ -72,7 +72,7 @@ class RvLatencyDotsTest {
         compose.rvContent(dark = false) {
             dot = Rv.colors.quality(latencyTone(ms)).toArgb()
             // No test picked, so no marker covers the hairlines the plot is read from.
-            Clear { RvLatencyDots(listOf(ms), null, listOf(TIME), -1, {}, Modifier.testTag(CHART)) }
+            Clear { RvLatencyDots(listOf(ms), null, listOf(TIME), -1, {}, "", Modifier.testTag(CHART)) }
         }
         val image = image()
         val plot = plot(image)
@@ -90,8 +90,8 @@ class RvLatencyDotsTest {
         compose.rvContent(dark = false) {
             dot = Rv.colors.quality(latencyTone(ONE)).toArgb()
             Clear {
-                RvLatencyDots(List(MANY) { ONE }, null, List(MANY) { TIME }, -1, {}, Modifier.testTag(OTHER))
-                RvLatencyDots(listOf(ONE), null, listOf(TIME), -1, {}, Modifier.testTag(CHART))
+                RvLatencyDots(List(MANY) { ONE }, null, List(MANY) { TIME }, -1, {}, "", Modifier.testTag(OTHER))
+                RvLatencyDots(listOf(ONE), null, listOf(TIME), -1, {}, "", Modifier.testTag(CHART))
             }
         }
         val fromEnd = { tag: String ->
@@ -111,8 +111,8 @@ class RvLatencyDotsTest {
     fun oneTestCarriesItsValueInTheAxisPill() {
         compose.rvContent(dark = false) {
             Clear {
-                RvLatencyDots(List(MANY) { ONE }, null, List(MANY) { TIME }, -1, {}, Modifier.testTag(OTHER))
-                RvLatencyDots(listOf(ONE), null, listOf(TIME), -1, {}, Modifier.testTag(CHART))
+                RvLatencyDots(List(MANY) { ONE }, null, List(MANY) { TIME }, -1, {}, "", Modifier.testTag(OTHER))
+                RvLatencyDots(listOf(ONE), null, listOf(TIME), -1, {}, "", Modifier.testTag(CHART))
             }
         }
         val run = { tag: String ->
