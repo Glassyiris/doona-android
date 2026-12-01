@@ -108,13 +108,18 @@ class RvReorderTest {
         compose.mainClock.advanceTimeByFrame()
         assertEquals("the held row follows the finger 1:1", height.value * DRAG_ROWS, (top(2) - rest).value, NEAR)
         row(2).performTouchInput { up() }
+        // The move is reported after a frame's composition; the next frame draws the list in its new order.
+        var reported = false
         var landed: List<Float>? = null
         repeat((RvMotion.MOVE_MS * 3 / FRAME_MS).toInt()) {
             compose.mainClock.advanceTimeByFrame()
             val tops = items.map { top(it).value }
-            if (moves == 1) {
-                val first = landed
-                if (first == null) landed = tops else assertEquals("nothing moves after the drop", first, tops)
+            val first = landed
+            when {
+                moves == 0 -> Unit
+                !reported -> reported = true
+                first == null -> landed = tops
+                else -> assertEquals("nothing moves after the drop", first, tops)
             }
         }
         assertEquals(listOf(1, 3, 4, 2, 5, 6), items.toList())

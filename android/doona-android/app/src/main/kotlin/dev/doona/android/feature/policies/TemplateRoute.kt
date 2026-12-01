@@ -50,7 +50,7 @@ internal fun TemplateRoute(viewModel: TemplateViewModel, onBack: () -> Unit, onR
     // A template is a choice among rows: it ticks as a segment does when the choice moves.
     val haptic = LocalHapticFeedback.current
     val pick = { template: RvTemplate ->
-        if (template.id != selected?.id) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        if (template.id != (picked ?: selected?.id)) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
         picked = template.id
     }
     RvTemplatePage(current, selected, pick, onBack, { selected?.let { onReview(it.id) } }, templates, banner)

@@ -6,6 +6,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -99,7 +101,7 @@ class PolicyHapticTest {
         assertEquals(listOf(HapticFeedbackType.Reject), answers())
         honk.on("PUT", "/api/v1/config/sources/source-main", 202, HonkFixtures.body("config-replace/queued"))
         compose.runOnIdle { vm.hold(RvRuleDraft(RvMatchKind.Suffix, "a.example", RV_DIRECT)) }
-        tap(RuntimeEnvironment.getApplication().resources.getQuantityString(R.plurals.rv_rules_apply_held, 1, 1))
+        press(RuntimeEnvironment.getApplication().resources.getQuantityString(R.plurals.rv_rules_apply_held, 1, 1))
         assertEquals(listOf(HapticFeedbackType.Reject, HapticFeedbackType.Confirm), answers())
     }
 
@@ -124,7 +126,7 @@ class PolicyHapticTest {
     private fun ruleApplied(refused: Boolean): List<HapticFeedbackType> {
         val honk = handWritten().refusing(refused)
         felt { RuleEditRoute(remember { RuleEditViewModel(honk, "traffic:4", io = Dispatchers.Unconfined) }, adding = false, onBack = {}) }
-        tap(rvText(R.string.rv_policy_apply))
+        press(rvText(R.string.rv_policy_apply))
         return answers()
     }
 
@@ -145,7 +147,7 @@ class PolicyHapticTest {
             val draft = checkNotNull(vm.uiState.value.draft)
             vm.change(draft.copy(policy = HonkGroupPolicy("selector", "selector"), config = draft.config.copy(defaultMemberId = "node-hk-01")))
         }
-        tap(rvText(R.string.rv_policy_apply))
+        press(rvText(R.string.rv_policy_apply))
         return answers()
     }
 
@@ -154,7 +156,7 @@ class PolicyHapticTest {
         val vm = ServiceRulesViewModel(handWritten().refusing(refused), io = Dispatchers.Unconfined)
         felt { ServiceRulesRoute(vm, onBack = {}) }
         compose.runOnIdle { vm.toggle(STEAM) }
-        tap(rvText(R.string.rv_service_apply))
+        press(rvText(R.string.rv_service_apply))
         return answers()
     }
 
@@ -163,7 +165,7 @@ class PolicyHapticTest {
         val honk = handWritten().refusing(refused)
         var left = 0
         felt { TemplateImpactRoute(remember { TemplateImpactViewModel(honk, SERVICES, io = Dispatchers.Unconfined) }, onBack = {}, onApplied = { left++ }) }
-        tap(rvText(R.string.rv_policy_apply))
+        press(rvText(R.string.rv_policy_apply))
         assertEquals("it leaves only once honk took it", if (refused) 0 else 1, left)
         return answers()
     }
@@ -178,6 +180,14 @@ class PolicyHapticTest {
     /** The click of the first control whose words are [text], as a tap does, then honk's answer. */
     private fun tap(text: String) {
         compose.onAllNodes(hasText(text) and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    /** A tap on the page's one enabled button that reads [text], then honk's answer. */
+    private fun press(text: String) {
+        val buttons = compose.onAllNodes(hasText(text) and hasClickAction())
+        buttons.assertCountEquals(1)
+        buttons[0].assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }
 
