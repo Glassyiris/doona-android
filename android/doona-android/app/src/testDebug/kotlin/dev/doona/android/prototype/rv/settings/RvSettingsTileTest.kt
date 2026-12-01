@@ -169,6 +169,6 @@ class RvSettingsTileTest {
         const val LONG_PAGE = "+h1768dp"
         const val TILE_PAGE = "+h2188dp"
         const val TILE_PAGE_FS115 = "+h2237dp"
-        const val TILE_PAGE_FS200 = "+h2844dp"
+        const val TILE_PAGE_FS200 = "+h2876dp"
     }
 }

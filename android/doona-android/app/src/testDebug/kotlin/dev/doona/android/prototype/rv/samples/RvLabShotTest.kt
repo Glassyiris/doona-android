@@ -44,7 +44,7 @@ class RvLabShotTest {
     fun pageDark() = compose.rvShot("samples-lab-page", dark = true, before = { assertWhole() }) { RvLabScreen(true, {}, {}) }
 
     @Test
-    @Config(qualifiers = "+h2696dp")
+    @Config(qualifiers = "+h2727dp")
     fun settingsApprovedFs200() = compose.rvShot("samples-lab-settings-approved", dark = false, before = { assertWhole() }, fontScale = RV_FS200) { Settings() }
 
     @Test

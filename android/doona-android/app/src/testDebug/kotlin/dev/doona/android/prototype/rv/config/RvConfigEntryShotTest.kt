@@ -107,7 +107,7 @@ class RvConfigEntryShotTest {
         const val WHOLE_POLICY = "+h2014dp"
         const val WHOLE_SETTINGS = "+h2106dp"
         const val WHOLE_SETTINGS_FS115 = "+h2128dp"
-        const val WHOLE_SETTINGS_FS200 = "+h2697dp"
+        const val WHOLE_SETTINGS_FS200 = "+h2727dp"
         const val CONFIG = "設定檔"
     }
 }

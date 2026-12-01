@@ -321,13 +321,13 @@ class RvGeoDataShotTest {
          */
         const val WHOLE = "+h2106dp"
         const val WHOLE_FS115 = "+h2128dp"
-        const val FS200_IDLE = "+h2696dp"
-        const val FS200_UPDATING = "+h2693dp"
-        const val FS200_WRAPPED = "+h2737dp"
+        const val FS200_IDLE = "+h2727dp"
+        const val FS200_UPDATING = "+h2724dp"
+        const val FS200_WRAPPED = "+h2768dp"
 
         /** The failure and offline labels take a second line beside 重試 at fs1, a third at fs200. */
         const val FAILED_WAITING_WHOLE = "+h2125dp"
-        const val FAILED_WAITING_FS200 = "+h2778dp"
+        const val FAILED_WAITING_FS200 = "+h2809dp"
 
         const val HALF_DP = 0.5f
 

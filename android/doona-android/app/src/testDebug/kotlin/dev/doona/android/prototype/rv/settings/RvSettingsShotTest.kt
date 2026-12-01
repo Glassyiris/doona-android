@@ -151,7 +151,7 @@ class RvSettingsShotTest {
          */
         const val LONG_PAGE = "+h2106dp"
         const val LONG_PAGE_FS115 = "+h2128dp"
-        const val LONG_PAGE_FS200 = "+h2696dp"
+        const val LONG_PAGE_FS200 = "+h2727dp"
         const val LONG_PAGE_EN = "en-w412dp-h2132dp-notnight-xhdpi"
 
         const val NEAR = 0.5f
