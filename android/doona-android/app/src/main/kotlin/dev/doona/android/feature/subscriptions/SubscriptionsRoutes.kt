@@ -99,15 +99,16 @@ internal fun SubscriptionsRoute(
     RvRejectHaptic(inline.copyFailed)
     RvRejectHaptic(inline.added?.failed)
     RvActionHaptic(inline.sheet) { before, now -> HapticFeedbackType.Reject.takeIf { before?.adding == true && now?.adding == false } }
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val put: (String) -> Unit = { context.copySensitive(it, haptic) }
     val readError = state.readError ?: inline.readError
     val banner = readError?.let { changeBanner(stringResource(if (state.readError != null) R.string.rv_sub_failed_read else R.string.rv_failed_read_nodes), it, if (state.readError != null) viewModel::load else nodes::load) }
         ?: inline.deleteFailed?.let { rvNodeDeleteFailedBanner(it, { nodes.confirmDelete(it.id) }, onViewGroups) }
-        ?: inline.copyFailed?.let { RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_failed_copy_link), stringResource(shareReason(it)), stringResource(R.string.rv_retry), nodes::retryCopy) }
+        ?: inline.copyFailed?.let { RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_failed_copy_link), stringResource(shareReason(it)), stringResource(R.string.rv_retry), { nodes.retryCopy(put) }) }
         ?: inline.added?.let { rvAddedBanner(it, if (it.unconfirmed.isEmpty()) onViewGroups else nodes::confirmGroups) }
-    val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
     val rowActions = remember(nodes, inline.canManage, context, haptic) {
-        RvRowActions(deleteNode = nodes::delete.takeIf { inline.canManage }, copyLink = { id -> nodes.copyLink(id) { context.copySensitive(it, haptic) } })
+        RvRowActions(deleteNode = nodes::delete.takeIf { inline.canManage }, copyLink = { id -> nodes.copyLink(id, put) })
     }
     CompositionLocalProvider(LocalRvUpdating provides state.updating, LocalRvRowActions provides rowActions) {
         RvSubsPage(state.page, actions, loading = readError == null && (state.loading || inline.loading), extra = { RvInlineCard(inline.nodes, inlineActions) }, extraKeepsPage = readError != null || inline.nodes.isNotEmpty(), extraShown = inline.nodes.isNotEmpty(), banner = banner, addNode = inlineActions.add, removable = true)

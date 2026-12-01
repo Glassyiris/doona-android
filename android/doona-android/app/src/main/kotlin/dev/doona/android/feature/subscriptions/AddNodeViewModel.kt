@@ -62,8 +62,8 @@ internal class AddNodeViewModel(
     private val local = MutableStateFlow(InlineLocal())
     private var reading: Job? = null
 
-    /** The last copy of a share link, which [retryCopy] makes again. */
-    private var lastCopy: (() -> Unit)? = null
+    /** The node whose share link [retryCopy] copies again. Its id alone: the page hands the clipboard writer again. */
+    private var lastCopy: String? = null
 
     val uiState: StateFlow<RvInlineState> = combine(catalogNodes, local) { catalog, local ->
         val all = catalog?.first.orEmpty()
@@ -215,15 +215,17 @@ internal class AddNodeViewModel(
 
     /** Asks honk for node [id]'s share link, only now that the user asked for it, and hands it to [put] (the clipboard). */
     fun copyLink(id: String, put: (String) -> Unit) {
-        lastCopy = { copyLink(id, put) }
+        lastCopy = id
         local.update { it.copy(copyFailed = null, added = null, deleteFailed = null) }
         viewModelScope.launch {
             withCatalog { shareLink(id) }.fold(put) { error -> local.update { it.copy(copyFailed = error.errorCode()) } }
         }
     }
 
-    /** Copies the link the last copy could not. */
-    fun retryCopy() = lastCopy?.invoke()
+    /** Copies the link the last copy could not, handing it to [put]. */
+    fun retryCopy(put: (String) -> Unit) {
+        lastCopy?.let { copyLink(it, put) }
+    }
 
     /** Clears the last add's banner, when the user starts something else on the page. */
     fun dismissAdded() = local.update { it.copy(added = null) }
