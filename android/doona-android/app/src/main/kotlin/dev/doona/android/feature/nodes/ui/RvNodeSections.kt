@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.IntSize
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalRvUpdating
 import dev.doona.android.designsystem.rv.Rv
-import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvConfirmSheet
 import dev.doona.android.designsystem.rv.RvEndMark
@@ -212,13 +211,15 @@ internal fun RvNodePickRow(
     // Each row is a layer of its own: a row composed after the others records itself, not the whole card again.
     RvMenuAnchor(rvNodeMenu(node, current, onPick.takeIf { pickInMenu }, onDetail), Modifier.graphicsLayer {}) { menu, actions ->
         val longPress = menu ?: { onDetail(node.id) }
-        val fade = if (canPick) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }.pointerInput(node.id) { detectTapGestures(onLongPress = { longPress() }) }
+        // A disabled row takes no press, so the long press is the row's own.
+        val hold = if (canPick) Modifier else Modifier.pointerInput(node.id) { detectTapGestures(onLongPress = { longPress() }) }
         RvRow(
             { if (mark != null) mark(current) else RvNodeDisc(node, RvNodesSize.rowFlag, Modifier.rvSharedFlag(node.id), current = current) },
             title,
             rvNodeLine(lead, node.protocol, label),
-            fade.then(if (current) Modifier.semantics { stateDescription = inUse } else Modifier).then(actions),
-            onClick = { onPick(node.id) }.takeIf { canPick },
+            hold.then(if (current) Modifier.semantics { stateDescription = inUse } else Modifier).then(actions),
+            onClick = { onPick(node.id) },
+            enabled = canPick,
             onLongClick = longPress,
             titleKeepWords = false,
         ) { RvNodeTrailing(node, order, onDetail) }

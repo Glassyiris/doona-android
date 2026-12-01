@@ -2,13 +2,10 @@ package dev.doona.android.feature.diagnostics
 
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
-import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvFilterChip
 import dev.doona.android.designsystem.rv.RvGutter
@@ -119,7 +116,7 @@ internal fun RvEventsScreen(events: List<RvEvent>?, onBack: () -> Unit) {
 /** A row of a settings card doona cannot act on yet: faded, it takes no press. */
 @Composable
 private fun OffRow(title: String, @DrawableRes icon: Int, subtitle: String? = null) =
-    RvSettingsRow(title, Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }, icon, subtitle)
+    RvSettingsRow(title, icon = icon, subtitle = subtitle, enabled = false)
 
 /** The events the page keeps, newest first, as doona web keeps them. */
 internal const val EVENT_LIMIT = 50

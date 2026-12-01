@@ -7,8 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RvChevron
@@ -40,8 +38,8 @@ internal fun RvIntervalScreen(selected: Int?, choices: List<Int>, onSelect: ((In
                     RvRadioRow(null, pluralStringResource(R.plurals.rv_interval_hours, hours, hours), hours == selected, enabled = onSelect != null) { onSelect?.invoke(hours) }
                 }
                 // As DNS's 自訂: no radio, a chevron, since it opens a field rather than choosing.
-                val custom = if (onCustom == null) Modifier.semantics { disabled() } else Modifier.rvRowPress(Role.Button, onCustom)
-                RvSettingsRow(stringResource(R.string.rv_settings_dns_custom), custom) { RvChevron() }
+                val custom = onCustom?.let { Modifier.rvRowPress(Role.Button, it) } ?: Modifier
+                RvSettingsRow(stringResource(R.string.rv_settings_dns_custom), custom, enabled = onCustom != null) { RvChevron() }
             }
         }
     }

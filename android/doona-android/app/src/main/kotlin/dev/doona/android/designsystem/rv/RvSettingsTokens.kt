@@ -70,9 +70,6 @@ internal object RvSettingsSize {
 internal object RvSettingsAlpha {
     /** The hero's dot texture; a settings page asks for less than the activity header. */
     const val HERO_DOTS = 0.5f
-
-    /** A control that does not apply while another setting overrides it. */
-    const val DISABLED = 0.38f
 }
 
 /** The five accent colours, each a primary in light; the dark theme's is the same hue lifted toward white. */

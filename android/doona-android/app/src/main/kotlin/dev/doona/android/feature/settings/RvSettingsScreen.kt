@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.doona.android.R
@@ -224,7 +223,7 @@ private fun SubscriptionGroup(state: RvSettingsState, onChange: (RvSettingsState
     RvSettingsCard {
         // The interval's row has a second line; 自動更新 has one only with honk's switch, so it goes last (owner, 2026-12-01).
         // honk-gap:sub-interval: honk sends no interval to show, so the row is disabled (GOLIVE-OWNER-1130 §3).
-        RvSettingsRow(stringResource(R.string.rv_settings_update_interval), Modifier.semantics { disabled() }, R.drawable.rv_sym_schedule, RV_NO_VALUE)
+        RvSettingsRow(stringResource(R.string.rv_settings_update_interval), icon = R.drawable.rv_sym_schedule, subtitle = RV_NO_VALUE, enabled = false)
         val auto = state.subscriptionAutoUpdate
         if (auto != null) {
             RvSwitchRow(R.drawable.rv_sym_rss_feed, stringResource(R.string.rv_settings_auto_update), auto, stringResource(R.string.rv_settings_auto_update_sub)) {
@@ -232,7 +231,7 @@ private fun SubscriptionGroup(state: RvSettingsState, onChange: (RvSettingsState
             }
         } else {
             // honk keeps the switch only with its state database.
-            RvSettingsRow(stringResource(R.string.rv_settings_auto_update), Modifier.semantics { disabled() }, R.drawable.rv_sym_rss_feed) {
+            RvSettingsRow(stringResource(R.string.rv_settings_auto_update), icon = R.drawable.rv_sym_rss_feed, enabled = false) {
                 RvText(RV_NO_VALUE, Rv.type.rowValue, color = Rv.colors.textSecondary)
             }
         }

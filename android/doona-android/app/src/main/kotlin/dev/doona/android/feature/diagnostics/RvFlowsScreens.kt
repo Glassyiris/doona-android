@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -19,7 +18,6 @@ import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.Rv
 import dev.doona.android.designsystem.rv.RvAddRow
-import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvAppDisc
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
@@ -155,8 +153,7 @@ internal fun RvFlowDetailScreen(flow: RvFlow, onBack: () -> Unit, onConnection: 
             flow.connectionId?.let { id ->
                 // honk keeps the id after the flow ends, when 連線 no longer has the connection: the row stays, disabled.
                 val ended = flow.state == RvFlowState.Closed || flow.state == RvFlowState.Blocked || flow.state == RvFlowState.Failed
-                val fade = if (ended) Modifier.graphicsLayer { alpha = RvAlpha.DISABLED } else Modifier
-                RvCard { RvDiagNavRow(R.drawable.rv_sym_sync_alt, stringResource(R.string.rv_diag_view_connection), modifier = fade, onClick = if (ended) null else ({ onConnection(id) })) }
+                RvCard { RvDiagNavRow(R.drawable.rv_sym_sync_alt, stringResource(R.string.rv_diag_view_connection), onClick = if (ended) null else ({ onConnection(id) })) }
             }
             RvCard { RvAddRow(stringResource(R.string.rv_policy_new_rule), onAddRule) }
         }

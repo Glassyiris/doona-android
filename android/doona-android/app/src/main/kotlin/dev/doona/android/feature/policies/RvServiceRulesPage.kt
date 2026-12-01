@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
-import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvCheckRow
 import dev.doona.android.designsystem.rv.RvGutter
@@ -163,6 +161,5 @@ private fun OutboundCard(main: RvPolicyGroup?) {
 private fun ServiceRow(service: RvService, rule: RvPolicyRule?, checked: Boolean, onToggle: (String) -> Unit) {
     val title = service.label?.let { stringResource(it) } ?: service.name
     val has = rule?.let { stringResource(R.string.rv_service_has_rule, it.targetName()) }
-    val dim = if (rule == null) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }
-    RvCheckRow({ RvIconDisc(service.glyph) }, title, has, checked && rule == null, { onToggle(service.code) }, dim, enabled = rule == null, subtitleKeepWords = false)
+    RvCheckRow({ RvIconDisc(service.glyph) }, title, has, checked && rule == null, { onToggle(service.code) }, Modifier, enabled = rule == null, subtitleKeepWords = false)
 }

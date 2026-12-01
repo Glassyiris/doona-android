@@ -22,6 +22,7 @@ import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
 import dev.doona.android.designsystem.rv.RV_ACCENTS
 import dev.doona.android.designsystem.rv.Rv
+import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvBarChart
 import dev.doona.android.designsystem.rv.RvChartGrid
 import dev.doona.android.designsystem.rv.RvColorChoice
@@ -37,7 +38,6 @@ import dev.doona.android.designsystem.rv.RvRingSegment
 import dev.doona.android.designsystem.rv.RvRoundButton
 import dev.doona.android.designsystem.rv.RvSchemes
 import dev.doona.android.designsystem.rv.RvScrollPage
-import dev.doona.android.designsystem.rv.RvSettingsAlpha
 import dev.doona.android.designsystem.rv.RvSettingsCard
 import dev.doona.android.designsystem.rv.RvSettingsColumn
 import dev.doona.android.designsystem.rv.RvSettingsSection
@@ -181,7 +181,7 @@ private fun ColorChoice(schemes: RvSchemes) {
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = RvSettingsSpace.accentInset, vertical = RvSettingsSpace.accentPad)
-                    .graphicsLayer { alpha = if (enabled) 1f else RvSettingsAlpha.DISABLED },
+                    .graphicsLayer { alpha = if (enabled) 1f else RvAlpha.DISABLED },
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 colours.forEachIndexed { i, (name, colour) -> RvColorChoice(colour, stringResource(name), i == 0, enabled, {}) }

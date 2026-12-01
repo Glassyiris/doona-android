@@ -284,7 +284,7 @@ internal fun RvToolsCard(state: RvStatsState, onTestAll: (() -> Unit)?, onUpdate
     RvCard {
         RvCardHeader(stringResource(R.string.rv_stats_tools))
         RvRow({ RvIconDisc(R.drawable.rv_sym_speed) }, stringResource(R.string.rv_stats_test_all), nodes, onClick = onTestAll) { ToolEnd(onTestAll == null) }
-        RvRow({ RvIconDisc(R.drawable.rv_stats_ic_sync) }, stringResource(R.string.rv_stats_update_all), listOfNotNull(subscriptions, refreshed).joinToString(SEPARATOR), onClick = onUpdateAll.takeIf { state.subscriptions.isNotEmpty() }) {
+        RvRow({ RvIconDisc(R.drawable.rv_stats_ic_sync) }, stringResource(R.string.rv_stats_update_all), listOfNotNull(subscriptions, refreshed).joinToString(SEPARATOR), onClick = onUpdateAll, enabled = state.subscriptions.isNotEmpty()) {
             // With no subscription there is nothing to update: no chevron, which is not busy.
             if (onUpdateAll == null || state.subscriptions.isNotEmpty()) ToolEnd(onUpdateAll == null)
         }

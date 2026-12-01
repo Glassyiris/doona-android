@@ -9,8 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
@@ -61,9 +59,7 @@ internal fun RvDiagSection(title: String) = RvSectionTitle(title, Modifier.paddi
 /** A row that opens another page: its glyph, its label, an optional value under it, and the chevron; without [onClick] (doona has no such page yet) a disabled row. */
 @Composable
 internal fun RvDiagNavRow(@DrawableRes icon: Int, title: String, subtitle: String? = null, modifier: Modifier = Modifier, onClick: (() -> Unit)?) {
-    // Merged: a bare disabled() on a row that does not merge never reaches TalkBack.
-    val off = if (onClick == null) Modifier.semantics(mergeDescendants = true) { disabled() } else Modifier
-    RvRow({ RvIconDisc(icon) }, title, subtitle, modifier.then(off), onClick = onClick, trailing = onClick?.let { { RvChevron() } })
+    RvRow({ RvIconDisc(icon) }, title, subtitle, modifier, onClick = onClick, enabled = onClick != null, trailing = onClick?.let { { RvChevron() } })
 }
 
 /** A row's value on its title's line, in the row's value type; [trouble] in the error hue. */

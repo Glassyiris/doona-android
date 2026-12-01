@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -19,7 +18,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.Rv
-import dev.doona.android.designsystem.rv.RvAlpha
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvChipPick
 import dev.doona.android.designsystem.rv.RvDelta
@@ -143,7 +141,7 @@ private fun NodeRow(node: RvNode, current: Boolean, sort: RvNodeSort, lead: Stri
     val inUse = stringResource(R.string.rv_nodes_in_use)
     // A node no member of the main group carries cannot be picked: faded, it takes no press.
     val canPick = LocalRvRowActions.current.canPick(node.id)
-    val pick = (if (canPick) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }).rvRowSelect(current, { onPick(node.id) }, enabled = canPick)
+    val pick = Modifier.rvRowSelect(current, { onPick(node.id) }, enabled = canPick)
     val steady = stringResource(R.string.rv_nodes_stability, node.answered, node.history.size)
     val waiting = rvLatencyWaiting(order, node.id)
     val second: @Composable () -> Unit = if (sort == RvNodeSort.Stability) {
@@ -156,6 +154,7 @@ private fun NodeRow(node: RvNode, current: Boolean, sort: RvNodeSort, lead: Stri
         rvNodeTitle(node),
         rvNodeLine(lead, node.protocol, stringResource(node.place.label)),
         if (current) pick.semantics { stateDescription = inUse } else pick,
+        enabled = canPick,
         titleEnd = { RvLatencyText(node.latencyMs, node.timedOut) },
         subtitleEnd = second,
         endBusy = waiting,
