@@ -4,16 +4,18 @@ import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -30,11 +32,13 @@ import dev.doona.android.designsystem.rv.RvAppDisc
 import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvEmptyCaption
-import dev.doona.android.designsystem.rv.RvFilterChip
+import dev.doona.android.designsystem.rv.RvChipPick
+import dev.doona.android.designsystem.rv.RvFilterChipRow
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvGlass
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvLongPressTiming
+import dev.doona.android.designsystem.rv.RvMenuItem
 import dev.doona.android.designsystem.rv.RvPageEnd
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvScrollPage
@@ -80,7 +84,13 @@ internal fun RvConnectionsPage(
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val scroll = rememberScrollState()
     val hint = stringResource(R.string.rv_conn_search)
-    val shown = if (query.isNullOrBlank()) connections else connections.filter { it.host.contains(query, ignoreCase = true) || it.app.contains(query, ignoreCase = true) }
+    var order by rememberSaveable { mutableIntStateOf(R.string.rv_conn_newest) }
+    var app by rememberSaveable { mutableStateOf<String?>(null) }
+    // As the app's 連線: a search, which hides the chips, looks through every app.
+    val picked = app?.takeIf { query == null }
+    val ofApp = if (picked == null) connections else connections.filter { it.packageName == picked }
+    val matches = if (query.isNullOrBlank()) ofApp else ofApp.filter { it.host.contains(query, ignoreCase = true) || it.app.contains(query, ignoreCase = true) }
+    val shown = if (order == R.string.rv_conn_oldest) matches.sortedBy { it.startedAtEpochMs } else matches
     // The bar has no close: back ends a search.
     BackHandler(enabled = query != null) { routes.query(null) }
     RvScrollPage(
@@ -97,7 +107,7 @@ internal fun RvConnectionsPage(
     ) {
         when {
             !connected -> RvTabHeader(insets)
-            query == null -> RvTabHeader(insets, caption = { Summary(connections) }, control = { Filters(routes.filter) })
+            query == null -> RvTabHeader(insets, caption = { Summary(connections) }, control = { Filters(connections, picked, { app = it }, order) { order = it } })
             else -> RvTabHeader(insets, caption = { RvCaption(pluralStringResource(R.plurals.rv_conn_matches, shown.size, shown.size)) })
         }
         if (connected) Connections(shown, connections, routes, nowEpochMs) else Disconnected()
@@ -142,14 +152,16 @@ private fun Summary(connections: List<RvConnection>) {
     RvCaption(pluralStringResource(R.plurals.rv_conn_summary, connections.size, connections.size, down, up))
 }
 
-/** The app and order chips, the header's control row: one at each end of the gutter. */
+/** The app and order chips, the header's control row, each opening its menu as the app's 連線 does: one at each end of the gutter. */
 @Composable
-private fun Filters(onFilter: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        RvFilterChip(stringResource(R.string.rv_conn_all_apps), onFilter)
-        Spacer(Modifier.weight(1f))
-        RvFilterChip(stringResource(R.string.rv_conn_newest), onFilter)
+private fun Filters(connections: List<RvConnection>, picked: String?, onApp: (String?) -> Unit, order: Int, onOrder: (Int) -> Unit) {
+    val choices = listOf(R.string.rv_conn_newest, R.string.rv_conn_oldest).map { label ->
+        RvMenuItem(stringResource(label), R.drawable.rv_sym_schedule) { onOrder(label) }
     }
+    val all = stringResource(R.string.rv_conn_all_apps)
+    val owned = connections.filter { it.packageName.isNotEmpty() }.distinctBy { it.packageName }.sortedBy { it.app }
+    val apps = listOf(RvMenuItem(all, R.drawable.rv_sym_apps) { onApp(null) }) + owned.map { RvMenuItem(it.app, R.drawable.rv_sym_apps) { onApp(it.packageName) } }
+    RvFilterChipRow(RvChipPick(owned.firstOrNull { it.packageName == picked }?.app ?: all, items = apps), RvChipPick(stringResource(order), items = choices))
 }
 
 /**

@@ -43,6 +43,7 @@ import dev.doona.android.prototype.rv.rvShot
 import dev.doona.android.prototype.rv.rvText
 import dev.doona.android.prototype.rv.seedColorScheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -164,6 +165,22 @@ class RvConnectionsShotTest {
         row.performClick()
         row.performTouchInput { longClick(durationMillis = LONG_PRESS_MS) }
         assertEquals(listOf(YOUTUBE, YOUTUBE), opened)
+    }
+
+    /** 最新優先 and 全部 App open their menus, as the app's do: 最舊優先 puts the oldest first, an app keeps its connections. */
+    @Test
+    fun theOrderAndAppChipsOpenTheirMenus() {
+        compose.setContent { Themed { List() } }
+        val gemini = RvPolicyData.connections.first().host
+        compose.onNodeWithText(rvText(R.string.rv_conn_newest)).performClick()
+        compose.onNodeWithText(rvText(R.string.rv_conn_oldest)).performClick()
+        val oldest = compose.onNodeWithText("imap.gmail.com", substring = true).fetchSemanticsNode().boundsInRoot.top
+        val newest = compose.onNodeWithText(gemini, substring = true).fetchSemanticsNode().boundsInRoot.top
+        assertTrue("the oldest connection is above the newest", oldest < newest)
+        compose.onNodeWithText(rvText(R.string.rv_conn_all_apps)).performClick()
+        compose.onNodeWithText("Telegram").performClick()
+        compose.onNodeWithText("91.108.56.130", substring = true).assertExists()
+        compose.onNodeWithText(gemini, substring = true).assertDoesNotExist()
     }
 
     @Test
