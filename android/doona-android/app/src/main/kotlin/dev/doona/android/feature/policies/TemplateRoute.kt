@@ -6,8 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -21,7 +19,6 @@ import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.config.rvLineDiff
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvRuleSource
-import dev.doona.android.feature.model.RvTemplate
 import dev.doona.android.feature.readMessageRes
 import dev.doona.android.feature.rvAnswerHaptic
 
@@ -47,13 +44,7 @@ internal fun TemplateRoute(viewModel: TemplateViewModel, onBack: () -> Unit, onR
     val banner = ui.failure?.let {
         RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_template_read_failed), stringResource(it.readMessageRes()), stringResource(R.string.rv_retry), viewModel::retry)
     }
-    // A template is a choice among rows: it ticks as a segment does when the choice moves.
-    val haptic = LocalHapticFeedback.current
-    val pick = { template: RvTemplate ->
-        if (template.id != (picked ?: selected?.id)) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        picked = template.id
-    }
-    RvTemplatePage(current, selected, pick, onBack, { selected?.let { onReview(it.id) } }, templates, banner)
+    RvTemplatePage(current, selected, { picked = it.id }, onBack, { selected?.let { onReview(it.id) } }, templates, banner)
 }
 
 /**

@@ -23,7 +23,8 @@ import dev.doona.android.honk.PolicyHonkFixtures
 import dev.doona.android.prototype.rv.RvTaps
 import dev.doona.android.prototype.rv.rvContent
 import dev.doona.android.prototype.rv.rvText
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -44,8 +45,9 @@ import org.robolectric.annotation.GraphicsMode
  * 策略's actions felt on honk's fixtures (owner, 2026-12-01: 「其他操作要加震動的你都加上」): a pick on a group's page
  * confirms once honk has switched to it and a refused one rejects; 套用 on a rule, on a group and on the service rules
  * confirms once honk took it and a refused one rejects; on 全部規則 a write honk refused rejects and 套用 of the held rules
- * confirms; a template picked ticks, and its 套用 confirms, or rejects when refused. Nothing is felt on the tap itself.
+ * confirms; a template picked ticks once, and its 套用 confirms, or rejects when refused. Nothing is felt on the tap itself.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "zh-rTW-w412dp-h915dp-notnight-xhdpi")
@@ -55,11 +57,14 @@ class PolicyHapticTest {
 
     private val taps = RvTaps()
 
+    /** honk's calls, on a clock the test runs: a write waits for honk's operation on it. */
+    private val io = UnconfinedTestDispatcher()
+
     @Test
     fun aPickConfirmsOnceHonkSwitchedAndARefusedOneRejects() {
         val honk = HonkFixtures.rvSample().apply { on("PUT", "/api/v1/groups/$STREAMING/selection", 200, HonkFixtures.SELECTED) }
         felt {
-            val vm = remember { GroupViewModel(honk, STREAMING, io = Dispatchers.Unconfined) }
+            val vm = remember { GroupViewModel(honk, STREAMING, io = io) }
             GroupRoute(vm, STREAMING, onBack = {})
         }
         val members = streaming().getValue("members").jsonArray.map { it.jsonObject }
@@ -94,7 +99,7 @@ class PolicyHapticTest {
     @Test
     fun allRulesRejectARefusedWriteAndConfirmTheHeldRulesApplied() {
         val honk = handWritten().refusing(true)
-        val vm = RulesViewModel(honk, io = Dispatchers.Unconfined)
+        val vm = RulesViewModel(honk, io = io)
         felt { RulesRoute(vm, onBack = {}, onTemplate = {}) }
         compose.runOnIdle { vm.toggle(1) }
         compose.waitForIdle()
@@ -105,9 +110,10 @@ class PolicyHapticTest {
         assertEquals(listOf(HapticFeedbackType.Reject, HapticFeedbackType.Confirm), answers())
     }
 
+    /** A template is a radio row: it ticks once when the choice moves, and the route adds nothing. */
     @Test
     fun aTemplatePickedTicksOnlyWhenTheChoiceMoves() {
-        val vm = TemplateViewModel(handWritten(), io = Dispatchers.Unconfined)
+        val vm = TemplateViewModel(handWritten(), io = io)
         felt { TemplateRoute(vm, onBack = {}, onReview = {}) }
         val other = checkNotNull(vm.uiState.value.templates).last { it.unsupported == null }
         val name = rvText((other.name as RvLabel.Res).id)
@@ -125,7 +131,7 @@ class PolicyHapticTest {
     /** 套用 on rule traffic:4's page, honk taking the write unless [refused]: the answers felt. */
     private fun ruleApplied(refused: Boolean): List<HapticFeedbackType> {
         val honk = handWritten().refusing(refused)
-        felt { RuleEditRoute(remember { RuleEditViewModel(honk, "traffic:4", io = Dispatchers.Unconfined) }, adding = false, onBack = {}) }
+        felt { RuleEditRoute(remember { RuleEditViewModel(honk, "traffic:4", io = io) }, adding = false, onBack = {}) }
         press(rvText(R.string.rv_policy_apply))
         return answers()
     }
@@ -140,7 +146,7 @@ class PolicyHapticTest {
             }
             on("GET", "/api/v1/operations/op-01HZX4K8WA", 200, HonkFixtures.body("operations/reload-complete"))
         }
-        val vm = GroupEditViewModel(honk, "group-proxy", io = Dispatchers.Unconfined)
+        val vm = GroupEditViewModel(honk, "group-proxy", io = io)
         felt { GroupEditRoute(vm, onBack = {}) }
         // As GroupEditViewModelTest's 套用: a policy and a default member the editor can patch.
         compose.runOnIdle {
@@ -153,7 +159,11 @@ class PolicyHapticTest {
 
     /** 加入並套用 with Steam ticked, honk taking the write unless [refused]: the answers felt. */
     private fun servicesApplied(refused: Boolean): List<HapticFeedbackType> {
-        val vm = ServiceRulesViewModel(handWritten().refusing(refused), io = Dispatchers.Unconfined)
+        val honk = PolicyHonkFixtures.rvSample().apply {
+            on("PUT", "/api/v1/config/sources/source-main", 202, HonkFixtures.body("config-replace/queued"))
+            on("GET", "/api/v1/operations/op-config-01", 200, HonkFixtures.body("operations/reload-complete"))
+        }
+        val vm = ServiceRulesViewModel(honk.refusing(refused), io = io)
         felt { ServiceRulesRoute(vm, onBack = {}) }
         compose.runOnIdle { vm.toggle(STEAM) }
         press(rvText(R.string.rv_service_apply))
@@ -164,7 +174,7 @@ class PolicyHapticTest {
     private fun templateApplied(refused: Boolean): List<HapticFeedbackType> {
         val honk = handWritten().refusing(refused)
         var left = 0
-        felt { TemplateImpactRoute(remember { TemplateImpactViewModel(honk, SERVICES, io = Dispatchers.Unconfined) }, onBack = {}, onApplied = { left++ }) }
+        felt { TemplateImpactRoute(remember { TemplateImpactViewModel(honk, SERVICES, io = io) }, onBack = {}, onApplied = { left++ }) }
         press(rvText(R.string.rv_policy_apply))
         assertEquals("it leaves only once honk took it", if (refused) 0 else 1, left)
         return answers()
@@ -188,6 +198,7 @@ class PolicyHapticTest {
         val buttons = compose.onAllNodes(hasText(text) and hasClickAction())
         buttons.assertCountEquals(1)
         buttons[0].assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle { io.scheduler.advanceUntilIdle() }
         compose.waitForIdle()
     }
 
