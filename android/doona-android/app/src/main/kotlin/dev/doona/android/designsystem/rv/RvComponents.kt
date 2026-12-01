@@ -285,9 +285,9 @@ internal fun RvAction(
 @Composable
 internal fun rvActionRowFit(labels: List<String>, column: Dp): TextStyle = rvRowFit(labels, Rv.type.action, column - RvSpace.actionLabelInset * 2)
 
-/** A grouped card: rows run edge to edge inside its rounded fill; no border, no shadow. */
+/** A grouped card: rows run edge to edge inside its rounded fill, at one height ([RvCardRows]); no border, no shadow. */
 @Composable
-internal fun RvCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun RvCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = RvCardRowsScope {
     Column(modifier.fillMaxWidth().testTag(RvPart.CARD).clip(RoundedCornerShape(Rv.cardRadius)).background(Rv.colors.card), content = content)
 }
 

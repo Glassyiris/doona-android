@@ -20,7 +20,7 @@ Icon alignment: **C** = centred on the row; **T** = top on the title's top (the 
 
 | Component | Icon alignment | Icon size, x | Text x | Title→subtitle | Trailing x, alignment | Row height 1-line / sub / wrapped | Pad above and below | Gap to next row / next card |
 |---|---|---|---|---|---|---|---|---|
-| List row, `RvRow` | C one line and wrapped; T with a subtitle | 40 disc, flag or app icon, x 32 | 88 (32 without icon) | 2 (q-s1125c-titlegap) | right edge 380; value, chip, chevron: C; switch, radio, check: F | 58 / 82 / 32 + text (≥ 58) | 16 min, equal above and below | 0 / 16 |
+| List row, `RvRow` | C one line and wrapped; T with a subtitle | 40 disc, flag or app icon, x 32 | 88 (32 without icon) | 2 (q-s1125c-titlegap) | right edge 380; value, chip, chevron: C; switch, radio, check: F | 58 / 82 / 32 + text (≥ 58); 82 in a card that holds an 82 row (R1) | 16 min, equal above and below | 0 / 16 |
 | Settings row, `RvSettingsRow` family | C one line; T with a subtitle; a wrapped title without a subtitle: centred on its first line (DECISIONS 2026-11-26 21:46, q-d-wrapped) | 40 disc, x 32 | 88 (32 without icon) | 2 (q-s1125c-titlegap) | right edge 380; value, chip, chevron, switch, radio, check: F with a subtitle or a wrapped title, C on one line; in-card button 40: T with a subtitle, C without | 82 / 82 / 32 + text (≥ 82): one height with or without a subtitle, a one-line row centred in it (owner, 2026-12-01, on mo8) | 16 min, equal above and below | 0 / 16 |
 | Notice, `RvBanner` | T | 40 disc (24 glyph), x 32 | 88 | 2 (q-s1125c-titlegap) | none; the button stands under the text, 16 below, at x 88 | text + 32 | 16 / 16 | 16 below the card |
 | Menu item, `RvLongPressMenu` | C | 24 bare glyph, x 16 in the item | 56 | – | none | 50 | centred | 0 / – |
@@ -108,7 +108,7 @@ A row is **one-line** (no subtitle, title on one line), **with subtitle**, or **
 
 | Id | Rule | Value | Source | Check |
 |---|---|---|---|---|
-| R1 | Row height | ≥ 58 one-line, ≥ 82 with a subtitle; a settings row (`RvSettingsRow` family) ≥ 82 with or without one, its one line centred (owner, 2026-12-01, on mo8: 「要不固定雙行高度？」); otherwise text block (title, 2 dp, subtitle) + 32; never taller than its text, padding or trailing part need | §7 (148 px pitch; 82 dp 2-line) | gate R1 |
+| R1 | Row height | ≥ 58 one-line, ≥ 82 with a subtitle; a settings row (`RvSettingsRow` family) ≥ 82 with or without one, and so is every row of a card that holds a row of 82 (a subtitle or a settings row), its content centred (owner, 2026-12-01, on mo8: 「要不固定雙行高度？」, then 「就是改成統一不要混在一起」; `RvCardRows`); otherwise text block (title, 2 dp, subtitle) + 32; never taller than its text, padding or trailing part need | §7 (148 px pitch; 82 dp 2-line) | gate R1 |
 | R4 | Leading visual | 40 dp disc with a 22 dp glyph, a 40 dp flag, or a 40 dp app icon; a notice's disc has a 24 dp glyph; never a bare glyph in a row | owner, iconstyle; Revolut money rows 40 dp (§7), settings bare 24 dp (§12.2) | gate R4 |
 | R5 | Leading x | row content starts 16 inside the card; the visual at its start | §7 Leading inset | gate R5 |
 | R6 | Text x | 16 after the leading visual (88), or at the row start without one | §7 Leading to text gap | gate R6 |
