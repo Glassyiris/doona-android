@@ -6,7 +6,6 @@ import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
-import dev.doona.android.engine.FailureReason
 
 /** The localized message for an engine error code; every screen shows engine errors through this. */
 @StringRes
@@ -85,15 +84,3 @@ fun rvReasonLine(code: ErrorCode, after: String): String =
 
 /** The code of a failed engine action; anything that is not an [EngineException] is a bug, shown as internal. */
 fun Throwable.errorCode(): ErrorCode = (this as? EngineException)?.code ?: ErrorCode.Internal
-
-/** The localized message for why the tunnel is not running; the activity page and the per-app page both show it. */
-@StringRes
-fun FailureReason.messageRes(): Int = when (this) {
-    FailureReason.NoAllowedApps -> R.string.status_failed_no_allowed_apps
-    FailureReason.StartFailed -> R.string.status_failed_start
-    FailureReason.CoreStopped -> R.string.status_failed_core_stopped
-    FailureReason.IncompatibleCore -> R.string.status_failed_incompatible_core
-    FailureReason.Revoked -> R.string.vpn_drop_revoked
-    FailureReason.LockdownEnabled -> R.string.vpn_failure_lockdown_enabled
-    FailureReason.VpnNotEstablished -> R.string.vpn_failure_not_established
-}

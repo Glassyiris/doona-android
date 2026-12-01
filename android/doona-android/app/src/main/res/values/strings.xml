@@ -32,10 +32,7 @@
     <string name="status_stopped">Not connected</string>
     <string name="status_starting">Connecting</string>
     <string name="status_stopping">Disconnecting</string>
-    <string name="status_failed_no_allowed_apps">No installed app is set to use the VPN</string>
-    <string name="status_failed_start">The VPN did not start</string>
     <string name="status_failed_core_stopped">The core stopped</string>
-    <string name="status_failed_incompatible_core">The bundled core is incompatible</string>
     <string name="status_vpn_locked">VPN locked</string>
     <string name="error_invalid_argument">Invalid value</string>
     <string name="error_not_found">Not found</string>
