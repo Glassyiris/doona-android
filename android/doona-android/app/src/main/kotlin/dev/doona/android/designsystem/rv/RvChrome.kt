@@ -344,17 +344,24 @@ private fun RvKeyboardBack(search: SearchKey, onClose: (() -> Unit)?) {
 
 /**
  * A top bar's round action (活動's 統計 and 訂閱): a 44 dp glass disc with the soft shadow and, in dark, its rim, in a 48 dp
- * target, with a disc's press ([rvDiscPress]); [label] is for the screen reader.
+ * target, with a disc's press ([rvDiscPress]); [label] is for the screen reader. While [busy] (策略's 更新 while the
+ * subscriptions update) the glyph fades through to [RvBusy], as a hero action's does.
  */
 @Composable
-internal fun RvGlassButton(glass: RvGlass, @DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+internal fun RvGlassButton(glass: RvGlass, @DrawableRes icon: Int, label: String, onClick: () -> Unit, busy: Boolean = false) {
     Box(
         Modifier
             .minimumInteractiveComponentSize()
             .rvDiscPress(Modifier.size(RvChrome.control).rvControl(glass, CircleShape), onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { RvGlyph(icon, RvChrome.controlGlyph, Rv.colors.text) }
+    ) {
+        RvFadeThrough(busy, "busy") { working ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (working) RvBusy(Modifier.width(RvChrome.controlGlyph)) else RvGlyph(icon, RvChrome.controlGlyph, Rv.colors.text)
+            }
+        }
+    }
 }
 
 /**

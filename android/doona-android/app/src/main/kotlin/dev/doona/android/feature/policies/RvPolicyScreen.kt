@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
+import dev.doona.android.designsystem.rv.LocalRvUpdating
 import dev.doona.android.designsystem.rv.RV_NAV_POLICY
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.RV_ROW_TITLE_LINES
@@ -163,7 +164,7 @@ internal fun RvPolicyScreen(
         scroll = scroll,
         actions = { glass ->
             RvGlassButton(glass, R.drawable.rv_sym_speed, testAll, routes.testAll)
-            RvGlassButton(glass, R.drawable.rv_stats_ic_sync, update, routes.update)
+            RvGlassButton(glass, R.drawable.rv_stats_ic_sync, update, routes.update, busy = LocalRvUpdating.current.isNotEmpty())
         },
         field = { glass, modifier -> RvSearchPill(routes.search, modifier, glass) },
         overlay = { glass -> RvFloatingNav(RV_NAV_POLICY, routes.tab, glass, scroll, insets, Modifier.align(Alignment.BottomCenter)) },
