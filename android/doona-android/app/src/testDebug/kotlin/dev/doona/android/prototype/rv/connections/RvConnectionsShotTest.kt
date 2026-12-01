@@ -35,6 +35,7 @@ import dev.doona.android.designsystem.rv.RvTheme
 import dev.doona.android.prototype.rv.RV_EN
 import dev.doona.android.prototype.rv.RV_FS115
 import dev.doona.android.prototype.rv.RV_FS200
+import dev.doona.android.prototype.rv.RV_TEST_MS
 import dev.doona.android.prototype.rv.Seed
 import dev.doona.android.prototype.rv.Utc
 import dev.doona.android.prototype.rv.assertWhole
@@ -166,6 +167,7 @@ class RvConnectionsShotTest {
         assertEquals(listOf(YOUTUBE, YOUTUBE), opened)
     }
 
+    /** 新增規則 opens the rule at once; 關閉連線 says it is busy, as the app's while honk closes it, and closes after the sample's delay. */
     @Test
     fun itsRowsAddARuleAndCloseIt() {
         val tapped = mutableListOf<String>()
@@ -173,7 +175,13 @@ class RvConnectionsShotTest {
             Themed { RvConnectionDetail(RvPolicyData.connections[YOUTUBE], onBack = {}, onClose = { tapped += CLOSE }, onNewRule = { tapped += NEW_RULE }) }
         }
         compose.onNodeWithText(rvText(R.string.rv_policy_new_rule)).performScrollTo().performClick()
-        compose.onNodeWithText(rvText(R.string.rv_conn_close)).performScrollTo().performClick()
+        val close = compose.onNodeWithText(rvText(R.string.rv_conn_close)).performScrollTo()
+        compose.mainClock.autoAdvance = false
+        close.performClick()
+        compose.mainClock.advanceTimeBy(FRAME_MS)
+        compose.onNodeWithText(rvText(R.string.rv_a11y_busy)).assertExists()
+        assertEquals("closing takes the sample's delay", listOf(NEW_RULE), tapped)
+        compose.mainClock.advanceTimeBy(RV_TEST_MS + FRAME_MS)
         assertEquals(listOf(NEW_RULE, CLOSE), tapped)
     }
 
@@ -221,6 +229,7 @@ class RvConnectionsShotTest {
         const val ABSENT = "org.telegram.messenger"
         const val NEW_RULE = "new rule"
         const val CLOSE = "close"
+        const val FRAME_MS = 16L
 
         /** Windows as tall as each whole page, so one capture holds it to its end. */
         const val WHOLE_LIST = "+h958dp"
