@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.attempt
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.honk.NativeApi
@@ -11,7 +12,6 @@ import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.Provider
 import dev.doona.android.honk.ProviderKind
 import dev.doona.android.honk.errorCode
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -87,7 +87,7 @@ internal class SubscriptionsViewModel(
     fun load() {
         reading?.cancel()
         reading = viewModelScope.launch {
-            val read = attempt { providers() }
+            val read = withCatalog { providers() }
             read.onSuccess { providers.value = it }
             local.update { it.copy(readError = read.exceptionOrNull()?.errorCode()) }
         }
@@ -102,7 +102,7 @@ internal class SubscriptionsViewModel(
         }
         if (!started) return
         viewModelScope.launch {
-            val failure = attempt { refreshAsking(id, localNetwork) }.exceptionOrNull()
+            val failure = withCatalog { refreshAsking(id, localNetwork) }.exceptionOrNull()
             local.update { it.failed(id, failure) }
             load()
         }
@@ -115,7 +115,7 @@ internal class SubscriptionsViewModel(
         local.update { it.copy(updating = it.updating + ids, failed = null) }
         viewModelScope.launch {
             ids.forEach { id ->
-                val failure = attempt { refreshAsking(id, localNetwork) }.exceptionOrNull()
+                val failure = withCatalog { refreshAsking(id, localNetwork) }.exceptionOrNull()
                 local.update { it.failed(id, failure) }
             }
             load()
@@ -132,20 +132,14 @@ internal class SubscriptionsViewModel(
     fun confirmDelete(id: String) {
         local.update { it.copy(deletingId = null, deleteFailed = null) }
         viewModelScope.launch {
-            val code = attempt { removeProvider(id) }.exceptionOrNull()?.errorCode()
+            val code = withCatalog { removeProvider(id) }.exceptionOrNull()?.errorCode()
             if (code != null) local.update { it.copy(deleteFailed = RvSubFailure(id, code)) }
             load()
         }
     }
 
-    /** [action] on [io]; its failure, a cancellation apart, is the result's. */
-    private suspend fun <T> attempt(action: suspend NativeCatalog.() -> T): Result<T> = try {
-        Result.success(withContext(io) { catalog.action() })
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (error: Exception) {
-        Result.failure(error)
-    }
+    /** [action] on honk's catalog on [io], through [attempt]. */
+    private suspend fun <T> withCatalog(action: suspend NativeCatalog.() -> T): Result<T> = attempt { withContext(io) { catalog.action() } }
 }
 
 /** [id]'s update ended: a [failure] shows the banner with its code, until the next update starts. */

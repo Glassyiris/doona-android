@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.attempt
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
@@ -13,7 +14,6 @@ import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeConfig
 import dev.doona.android.honk.Node
 import dev.doona.android.honk.daeJoined
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -96,7 +96,7 @@ internal class AddNodeViewModel(
     fun loadGroups() {
         val mine = opened
         viewModelScope.launch {
-            val picks = attempt { groupPicks(groups(), config.config().sources) }
+            val picks = withCatalog { groupPicks(groups(), config.config().sources) }
             local.update { state ->
                 val sheet = state.sheet ?: return@update state
                 if (opened != mine) return@update state
@@ -165,9 +165,9 @@ internal class AddNodeViewModel(
             val added = mutableListOf<Node>()
             val refused = mutableListOf<Int>()
             var stopped: ErrorCode? = null
-            if (sheet.chain) attempt { addChain(sheet.name.trim(), hops) }.fold({ added += it }) { stopped = it.errorCode() }
+            if (sheet.chain) withCatalog { addChain(sheet.name.trim(), hops) }.fold({ added += it }) { stopped = it.errorCode() }
             sent.forEach { (line, name) ->
-                attempt { addNode(name, line.link) }.fold({ added += it }) { error ->
+                withCatalog { addNode(name, line.link) }.fold({ added += it }) { error ->
                     // A link honk cannot read, or a name it holds already, is that line's; any other error is honk's.
                     refused += line.line
                     error.errorCode().takeIf { it != ErrorCode.InvalidArgument }?.let { stopped = stopped ?: it }
@@ -180,9 +180,9 @@ internal class AddNodeViewModel(
             // The sheet said which lines it would skip; only the lines honk refused are news, and the lines past the cap,
             // which were never sent: once the sheet closes nothing else says so.
             val chosen = sheet.groups.filter { it.chosen }.map { it.name }
-            val failed = if (chosen.isEmpty()) null else attempt { join(chosen, added) }.exceptionOrNull()?.errorCode()
+            val failed = if (chosen.isEmpty()) null else withCatalog { join(chosen, added) }.exceptionOrNull()?.errorCode()
             val ids = added.mapTo(HashSet()) { it.id }
-            val groups = attempt { joinedGroups(groups(), ids) }.getOrNull()
+            val groups = withCatalog { joinedGroups(groups(), ids) }.getOrNull()
             // The nodes are in either way: the banner says so, but only this add's own sheet closes.
             val result = RvAddedNodes(added.size, groups.orEmpty(), RvSkipped(other = refused, unread = unread), failed, if (groups == null) ids else emptySet())
             local.update { it.copy(sheet = if (opened == mine) null else it.sheet, added = result) }
@@ -201,11 +201,11 @@ internal class AddNodeViewModel(
         val name = catalogNodes.value?.first?.firstOrNull { it.id == id }?.name ?: local.value.deleteFailed?.name.orEmpty()
         local.update { it.copy(deletingId = null, deleteFailed = null, added = null, copyFailed = null) }
         viewModelScope.launch {
-            val error = attempt { removeNode(id) }.exceptionOrNull()
+            val error = withCatalog { removeNode(id) }.exceptionOrNull()
             if (error != null) {
                 // The groups and chains still using it, by name; one honk named that doona cannot find leaves them all unnamed.
                 val ids = (error as? EngineException)?.users.orEmpty()
-                val known = if (ids.isEmpty()) emptyMap() else attempt { summaries() }.getOrDefault(emptyList()).associate { it.id to it.name } + catalogNodes.value?.first.orEmpty().associate { it.id to it.name }
+                val known = if (ids.isEmpty()) emptyMap() else withCatalog { summaries() }.getOrDefault(emptyList()).associate { it.id to it.name } + catalogNodes.value?.first.orEmpty().associate { it.id to it.name }
                 val users = ids.mapNotNull(known::get).takeIf { it.size == ids.size }.orEmpty()
                 local.update { it.copy(deleteFailed = RvNodeDeleteFailed(id, name, error.errorCode(), users)) }
             }
@@ -218,7 +218,7 @@ internal class AddNodeViewModel(
         lastCopy = { copyLink(id, put) }
         local.update { it.copy(copyFailed = null, added = null, deleteFailed = null) }
         viewModelScope.launch {
-            attempt { shareLink(id) }.fold(put) { error -> local.update { it.copy(copyFailed = error.errorCode()) } }
+            withCatalog { shareLink(id) }.fold(put) { error -> local.update { it.copy(copyFailed = error.errorCode()) } }
         }
     }
 
@@ -231,7 +231,7 @@ internal class AddNodeViewModel(
     fun confirmGroups() {
         val result = local.value.added ?: return
         viewModelScope.launch {
-            attempt { joinedGroups(groups(), result.unconfirmed) }.onSuccess { groups ->
+            withCatalog { joinedGroups(groups(), result.unconfirmed) }.onSuccess { groups ->
                 local.update { if (it.added === result) it.copy(added = result.copy(groups = groups, unconfirmed = emptySet())) else it }
             }
         }
@@ -241,12 +241,12 @@ internal class AddNodeViewModel(
     fun load() {
         reading?.cancel()
         reading = viewModelScope.launch {
-            val read = attempt {
+            val read = withCatalog {
                 val all = nodes()
                 all to all.mapTo(HashSet()) { it.name }
             }
             // Without honk's answer the delete stays hidden; the nodes still show.
-            val manage = attempt { canManageNodes() }.getOrDefault(false)
+            val manage = withCatalog { canManageNodes() }.getOrDefault(false)
             read.onSuccess { snapshot ->
                 val previous = catalogNodes.value
                 catalogNodes.value = snapshot
@@ -272,12 +272,6 @@ internal class AddNodeViewModel(
 
     private fun check(text: String) = catalogNodes.value?.second?.let { addNodeCheck(addNodeLines(text), it, addNodeUnread(text)) } ?: RvAddNodeCheck.None
 
-    /** [action] on [io]; its failure, a cancellation apart, is the result's. */
-    private suspend fun <T> attempt(action: suspend NativeCatalog.() -> T): Result<T> = try {
-        Result.success(withContext(io) { catalog.action() })
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (error: Exception) {
-        Result.failure(error)
-    }
+    /** [action] on honk's catalog on [io], through [attempt]. */
+    private suspend fun <T> withCatalog(action: suspend NativeCatalog.() -> T): Result<T> = attempt { withContext(io) { catalog.action() } }
 }

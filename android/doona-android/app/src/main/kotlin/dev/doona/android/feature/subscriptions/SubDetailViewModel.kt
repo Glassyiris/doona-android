@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.attempt
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.model.RvSubscription
@@ -13,7 +14,6 @@ import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeConfig
 import dev.doona.android.honk.daeSubscription
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -94,7 +94,7 @@ internal class SubDetailViewModel(
     private fun load(name: String? = null) {
         reading?.cancel()
         reading = viewModelScope.launch {
-            val provider = attempt { providers().firstOrNull { if (name != null) it.name == name else it.id == id } }.getOrElse { e ->
+            val provider = withCatalog { providers().firstOrNull { if (name != null) it.name == name else it.id == id } }.getOrElse { e ->
                 read.update { it.copy(error = e.errorCode(), retryName = name) }
                 return@launch
             }
@@ -103,7 +103,7 @@ internal class SubDetailViewModel(
                 return@launch
             }
             // Unknown, the page keeps to rewriting the entry, which works wherever it is declared.
-            val editable = attempt { canEditProviders() && inMainFile(provider.name) }.getOrDefault(false)
+            val editable = withCatalog { canEditProviders() && inMainFile(provider.name) }.getOrDefault(false)
             id = provider.id
             read.value = SubRead(rvSubscription(provider), editable = editable)
         }
@@ -119,7 +119,7 @@ internal class SubDetailViewModel(
             if (code == ErrorCode.FetchFailed || code == ErrorCode.ParseFailed || code == ErrorCode.TooLarge || code == ErrorCode.PublicationDegraded) load()
             RvSubDetailFailure.Update(code)
         }) {
-            attempt {
+            withCatalog {
                 try {
                     refreshAsking(id, localNetwork)
                 } finally {
@@ -155,7 +155,7 @@ internal class SubDetailViewModel(
         // A delete honk did not confirm may have landed: the read finds out.
         if (code == ErrorCode.NotFound || code == ErrorCode.Unconfirmed) load()
         RvSubDetailFailure.Delete(code)
-    }) { attempt { removeProvider(id) }.onSuccess { read.update { it.copy(gone = true) } } }
+    }) { withCatalog { removeProvider(id) }.onSuccess { read.update { it.copy(gone = true) } } }
 
     /** The provider [name]'s entry and the configuration file that holds it; null when no file has one. */
     private fun entry(name: String) = config.config().sources.firstNotNullOfOrNull { source -> daeSubscription(source.content, name)?.let { source to it } }
@@ -168,10 +168,10 @@ internal class SubDetailViewModel(
      * after the change, [follow] for a rename.
      */
     private suspend fun save(fields: JsonObject, follow: String? = null, source: (DaeSubscription) -> String): Result<Unit> =
-        if (read.value.editable) patch(fields) else attempt { edit(source) }.map { load(follow ?: it) }
+        if (read.value.editable) patch(fields) else withCatalog { edit(source) }.map { load(follow ?: it) }
 
     /** [fields] through honk's edit; the page takes the provider honk answers, its id and node count included. */
-    private suspend fun patch(fields: JsonObject): Result<Unit> = attempt { editProvider(id, fields) }.map { edit ->
+    private suspend fun patch(fields: JsonObject): Result<Unit> = withCatalog { editProvider(id, fields) }.map { edit ->
         reading?.cancel()
         id = edit.provider.id
         read.value = SubRead(rvSubscription(edit.provider), editable = true, cleared = edit.nodesCleared)
@@ -196,12 +196,6 @@ internal class SubDetailViewModel(
         }
     }
 
-    /** [action] on [io]; its failure, a cancellation apart, is the result's. */
-    private suspend fun <T> attempt(action: suspend NativeCatalog.() -> T): Result<T> = try {
-        Result.success(withContext(io) { catalog.action() })
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (error: Exception) {
-        Result.failure(error)
-    }
+    /** [action] on honk's catalog on [io], through [attempt]. */
+    private suspend fun <T> withCatalog(action: suspend NativeCatalog.() -> T): Result<T> = attempt { withContext(io) { catalog.action() } }
 }
