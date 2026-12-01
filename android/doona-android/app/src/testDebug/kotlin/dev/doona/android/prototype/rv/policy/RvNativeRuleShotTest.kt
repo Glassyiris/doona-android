@@ -7,11 +7,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import dev.doona.android.designsystem.rv.RvDiffAt
 import dev.doona.android.designsystem.rv.RvDiffFile
 import dev.doona.android.designsystem.rv.RvDiffKind
@@ -125,6 +132,25 @@ class RvNativeRuleShotTest {
         assertEquals(true, draft.must)
         compose.onNodeWithText("拒絕").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(RV_BLOCK, draft.targetId)
+    }
+
+    @Test
+    fun aTargetPastTheFirstGroupsShowsChosen() {
+        compose.setContent { Themed { RvRuleEditPage(OPENAI.copy(targetId = "g-影音"), {}, {}, {}, {}, RvNativeSample.targets, MIDDLE) } }
+        compose.onNode(hasText("影音") and isSelectable()).assertIsSelected()
+        compose.onNodeWithText("其他", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aNewRuleIsTitledSoAndSaysWhatItMissesOnlyOnceTyped() {
+        var draft by mutableStateOf(RvRuleDraft(RvMatchKind.Suffix, "", "g-美國"))
+        compose.setContent { Themed { RvRuleEditPage(draft, { draft = it }, {}, {}, {}, RvNativeSample.targets, adding = true) } }
+        compose.onNode(hasText("新增規則") and isHeading()).assertExists()
+        compose.onNodeWithText("請輸入網域").assertDoesNotExist()
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextInput("a")
+        field.performTextClearance()
+        compose.onNodeWithText("請輸入網域", useUnmergedTree = true).assertExists()
     }
 
     @Test
