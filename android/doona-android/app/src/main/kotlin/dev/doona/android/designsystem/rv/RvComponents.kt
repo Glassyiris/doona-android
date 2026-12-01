@@ -85,9 +85,8 @@ import kotlin.math.max
 
 /**
  * The one press feedback: the control shrinks ([rvPressScale]) under the content colour's state layer, clipped to the
- * visible [shape], up in [RvMotion.PRESS_MS]. [fill] is the control's own fill (a background, a shadow), drawn inside the
- * shrinking layer and under the state layer. [onLongClick], when given, fires on a long press with combinedClickable's
- * own haptic tick; [RvLongPressTiming] sets when that is.
+ * visible [shape]; [fill] (a background, a shadow) shrinks with it, under the layer. [onLongClick], when given, fires on
+ * a long press with combinedClickable's own haptic tick; [RvLongPressTiming] sets when that is.
  */
 @Composable
 internal fun Modifier.rvPress(shape: Shape, role: Role, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, fill: Modifier = Modifier): Modifier {
