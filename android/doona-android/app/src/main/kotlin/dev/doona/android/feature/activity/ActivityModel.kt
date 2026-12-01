@@ -4,6 +4,8 @@ import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Mode
 import dev.doona.android.engine.Status
+import dev.doona.android.feature.FailureFix
+import dev.doona.android.feature.failureWords
 import dev.doona.android.feature.model.NodePlaces
 import dev.doona.android.feature.model.RvDay
 import dev.doona.android.feature.model.RvNode
@@ -206,14 +208,19 @@ internal fun activityNotice(
     else -> null
 }
 
+/** A tunnel that stopped while running has a notice of its own; a failed start's is the action [failureWords] picks. */
 private fun failureNotice(status: Status.Failed): RvActivityNotice = when (status.reason) {
-    FailureReason.NoAllowedApps -> RvActivityNotice.StartNoApps
-    FailureReason.IncompatibleCore -> RvActivityNotice.StartIncompatible
-    FailureReason.StartFailed -> if (status.code == ErrorCode.NoNodes) RvActivityNotice.StartNoNodes else RvActivityNotice.StartFailed
-    FailureReason.VpnNotEstablished -> RvActivityNotice.StartFailed
-    FailureReason.LockdownEnabled -> RvActivityNotice.Lockdown
     FailureReason.CoreStopped -> RvActivityNotice.CoreStopped
+
     FailureReason.Revoked -> RvActivityNotice.VpnTaken
+
+    else -> when (failureWords(status.reason, status.code).fix) {
+        FailureFix.Retry -> RvActivityNotice.StartFailed
+        FailureFix.AddSubscription -> RvActivityNotice.StartNoNodes
+        FailureFix.EditList -> RvActivityNotice.StartNoApps
+        FailureFix.CheckUpdate -> RvActivityNotice.StartIncompatible
+        FailureFix.VpnSettings -> RvActivityNotice.Lockdown
+    }
 }
 
 /**
