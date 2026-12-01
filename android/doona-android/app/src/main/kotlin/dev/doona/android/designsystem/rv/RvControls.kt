@@ -136,10 +136,11 @@ internal object RvControlSize {
 @Composable
 internal fun RvFilterChip(label: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val size = RvControlSize
+    val fill = Modifier.clip(CircleShape).background(Rv.colors.segmentTrack)
     val press = if (onClick != null) {
-        Modifier.rvPress(CircleShape, Role.Button, onClick)
+        Modifier.rvPress(CircleShape, Role.Button, onClick, fill = fill)
     } else {
-        Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }.semantics(mergeDescendants = true) {
+        fill.graphicsLayer { alpha = RvAlpha.DISABLED }.semantics(mergeDescendants = true) {
             role = Role.Button
             disabled()
         }
@@ -147,8 +148,6 @@ internal fun RvFilterChip(label: String, onClick: (() -> Unit)?, modifier: Modif
     Row(
         modifier
             .heightIn(min = size.chip)
-            .clip(CircleShape)
-            .background(Rv.colors.segmentTrack)
             .then(press)
             .padding(start = size.chipStart, end = size.chipEnd, top = RvSpace.tight, bottom = RvSpace.tight),
         verticalAlignment = Alignment.CenterVertically,
@@ -196,13 +195,15 @@ private fun RvRangePill(label: String, selected: Boolean, fit: RvRangeFit, heigh
     val room by animateDpAsState(fit.room(selected), motion.tween(RvMotion.SLIDE_MS), label = "range room")
     val shade = (if (selected) colors.text else colors.textSecondary).let { if (enabled) it else it.copy(alpha = RvAlpha.DISABLED) }
     val ink by animateColorAsState(shade, motion.tween(RvMotion.SLIDE_MS), label = "range ink")
-    Box(Modifier.height(height).testTag(RvPart.FRAME)) {
+    val source = remember { MutableInteractionSource() }
+    // The raised fill shrinks with the label under the press.
+    Box(Modifier.height(height).testTag(RvPart.FRAME).rvPressScale(source)) {
         if (lift > 0f) Box(Modifier.matchParentSize().then(if (lift < 1f) Modifier.graphicsLayer { alpha = lift } else Modifier).rvRaised(CircleShape))
         Box(
             Modifier
                 .fillMaxHeight()
                 .clip(CircleShape)
-                .selectable(selected, enabled = enabled, interactionSource = null, indication = rvPressIndication(CircleShape), role = Role.Tab, onClick = onClick)
+                .selectable(selected, enabled = enabled, interactionSource = source, indication = rvPressIndication(CircleShape), role = Role.Tab, onClick = onClick)
                 .padding(horizontal = RvChartSize.rangePad),
             contentAlignment = Alignment.Center,
         ) { RvChoiceLabel(label, selected, fit.style, Rv.type.action, ink, Modifier.widthIn(min = bold + room), check = fit.check) }
@@ -232,7 +233,7 @@ internal fun Modifier.rvRaised(shape: Shape): Modifier {
  * widths first (`TCP/UDP｜TCP｜UDP` at 200%, s1125c: they shrank), and only labels that do not fit even so shrink
  * together. The track is the control's layout box, so what is above and below it measures from its visible edge
  * (spacing audit row 4); each part's target reaches 48 dp through Compose's touch target expansion, which does not move
- * the layout. The press lights only its pill. [disabledIndex]'s part, or every part unless [enabled], dims and takes no tap.
+ * the layout. The press shrinks and lights only its part, not the sliding pill. [disabledIndex]'s part, or every part unless [enabled], dims and takes no tap.
  */
 @Composable
 internal fun RvSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, glyphs: List<Int> = emptyList(), disabledIndex: Int = -1, enabled: Boolean = true) {
@@ -263,6 +264,8 @@ internal fun RvSegmented(options: List<String>, selected: Int, onSelect: (Int) -
                         .selectable(i == selected, enabled = enabled && i != disabledIndex, interactionSource = source, indication = null, role = Role.Tab) { pick(i) }
                         .padding(RvChartSize.segmentInset)
                         .onPlaced { placed -> placed.boundsInParent().roundToIntRect().let { if (slots[i] != it) slots[i] = it } }
+                        // After onPlaced, so the raised pill's slot is the part's laid out bounds, not its shrinking ones.
+                        .rvPressScale(source)
                         .clip(CircleShape)
                         .indication(source, rvPressIndication(CircleShape)),
                     contentAlignment = Alignment.Center,
@@ -330,7 +333,8 @@ private fun Modifier.exactSize(width: Int, height: Int): Modifier = layout { mea
 /**
  * The page's one main action, Revolut's full-width pill (§8): node detail's approved 'Get started' pill, moved here. One
  * style, the ink's fill (white in dark, Addendum A) with the page's colour as its label, the soft shadow under it in
- * light. Pressed, the label's colour lies over the fill as the state layer, coming up in [RvMotion.PRESS_MS] as a row's does;
+ * light. Pressed, it shrinks ([rvPressScale]) and the label's colour lies over the fill as the state layer, coming up in
+ * [RvMotion.PRESS_MS] as a row's does;
  * disabled, the button stays flat at [RvAlpha.DISABLED] and takes no press, its fill and shadow turning to it and back
  * ([RvSpring.Fast], effects). At least [RvControlSize.primary] tall, so the whole pill is the target. [interactionSource]
  * lets a caller (or a test) observe or drive the press. While [busy] (its action runs) the label gives way to the busy
@@ -367,6 +371,7 @@ internal fun RvPrimaryButton(
         modifier
             .fillMaxWidth()
             .heightIn(min = size.primary)
+            .rvPressScale(source)
             .then(lift)
             .clip(CircleShape)
             .background(shown)
@@ -409,10 +414,11 @@ internal fun RvSecondaryButton(
     val faded = { color: Color -> if (enabled || over == null) color else color.copy(alpha = RvAlpha.DISABLED).compositeOver(over) }
     // A pill with nothing under it to hide fades as one layer.
     val layer = if (enabled || over != null) Modifier else Modifier.graphicsLayer { alpha = RvAlpha.DISABLED }
+    val fill = Modifier.clip(CircleShape).background(faded(track))
     val press = if (enabled) {
-        Modifier.rvPress(CircleShape, Role.Button, onClick)
+        Modifier.rvPress(CircleShape, Role.Button, onClick, fill = fill)
     } else {
-        Modifier.semantics(mergeDescendants = true) {
+        fill.semantics(mergeDescendants = true) {
             role = Role.Button
             disabled()
         }
@@ -422,8 +428,6 @@ internal fun RvSecondaryButton(
             .fillMaxWidth()
             .heightIn(min = height)
             .then(layer)
-            .clip(CircleShape)
-            .background(faded(track))
             .then(press)
             .padding(horizontal = RvSpace.gutter, vertical = RvSpace.tight),
         contentAlignment = Alignment.Center,

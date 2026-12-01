@@ -2,6 +2,8 @@ package dev.doona.android.designsystem.rv
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.FocusInteraction
@@ -26,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
@@ -36,6 +39,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -49,6 +53,7 @@ internal fun rvPressIndication(shape: Shape): IndicationNodeFactory =
 /**
  * A row's press, the same layer as Revolut highlights a row (revolut-ux3 §1, §2): inset [RvSpace.tight] in the row, its
  * corners [Rv.highlightRadius], so inside a card it follows the card's corners. Its focus outline follows the same shape.
+ * It fades out in [RvMotion.PRESS_FADE_MS], so a tap that opens a page still shows it going.
  */
 @Composable
 internal fun rvRowIndication(): IndicationNodeFactory =
@@ -106,7 +111,9 @@ private class PressNode(private val source: InteractionSource, private val spec:
     }
 
     private suspend fun to(target: Float) {
-        if (spec.instant) shown.snapTo(target) else shown.animateTo(target, tween(RvMotion.PRESS_MS, easing = LinearEasing)) { invalidateDraw() }
+        // A row's highlight (the inset one) fades out slower than it came.
+        val ms = if (target == 0f && spec.inset != null) RvMotion.PRESS_FADE_MS else RvMotion.PRESS_MS
+        if (spec.instant) shown.snapTo(target) else shown.animateTo(target, tween(ms, easing = LinearEasing)) { invalidateDraw() }
         invalidateDraw()
     }
 
@@ -155,8 +162,36 @@ internal fun rvPressLevel(source: InteractionSource): State<Float> {
 }
 
 /**
- * Runs [to] with 1 as a press on this source begins, and with 0 once the last press has ended and the rise to 1 has
- * finished, so a short tap still shows its press fully before it goes.
+ * The press's shrink, for every pressable control but a row: while a press on [source] lasts ([rvFollowPress]), what is
+ * drawn after this shrinks to [RvMotion.PRESS_SCALE] of its size, or to [RvMotion.PRESS_ROUND] if it is as wide as it is
+ * tall, landing in [RvMotion.PRESS_MS]; let go, it springs back a little past its size ([RvMotion.PRESS_BOUNCE]). The
+ * scale is the layer's, read as it is drawn, so a press lays nothing out. Put it before the control's fill, so the fill
+ * shrinks too. At animator scale 0 nothing shrinks; the state layer alone shows the press, at once.
+ */
+@Composable
+internal fun Modifier.rvPressScale(source: InteractionSource): Modifier {
+    val motion = Rv.motion
+    val down = remember { Animatable(0f) }
+    LaunchedEffect(source, motion) {
+        if (!motion.instant) {
+            source.rvFollowPress { to ->
+                down.animateTo(to, if (to > 0f) motion.settle(RvMotion.PRESS_MS, Spring.DefaultDisplacementThreshold) else spring(RvMotion.PRESS_BOUNCE, RvSpring.Default.spatial))
+            }
+        }
+    }
+    if (motion.instant) return this
+    return graphicsLayer {
+        val depth = 1f - if (size.width == size.height) RvMotion.PRESS_ROUND else RvMotion.PRESS_SCALE
+        val scale = 1f - depth * down.value
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/**
+ * Runs [to] with 1 as a press on this source begins, and with 0 once the last press has ended, the rise to 1 has
+ * finished and [RvMotion.PRESS_HOLD_MS] has passed since the press began, so a short tap still shows its press fully,
+ * and long enough to be seen, before it goes.
  */
 internal suspend fun InteractionSource.rvFollowPress(to: suspend (Float) -> Unit): Unit = coroutineScope {
     var held = 0
@@ -165,7 +200,10 @@ internal suspend fun InteractionSource.rvFollowPress(to: suspend (Float) -> Unit
         when (interaction) {
             is PressInteraction.Press -> {
                 held++
-                rising = launch { to(1f) }
+                rising = launch {
+                    launch { to(1f) }
+                    delay(RvMotion.PRESS_HOLD_MS)
+                }
             }
 
             is PressInteraction.Release, is PressInteraction.Cancel -> {
