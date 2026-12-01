@@ -1,6 +1,7 @@
 package dev.doona.android.prototype.rv
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -81,6 +82,8 @@ internal fun ComposeContentTestRule.rvRowNodes(): List<RvNode> {
     val density = root.layoutInfo.density.density
     val out = mutableListOf<RvNode>()
     fun walk(n: SemanticsNode, parent: Int) {
+        // A page kept composed out of sight (the stack hosts' RvUnder, RvKept's pages off screen) is not placed: not on screen.
+        if (!n.layoutInfo.placedOnScreen()) return
         val b = n.boundsInRoot
         val text = n.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
         val node = RvNode(parent, Rect(b.left / density, b.top / density, b.right / density, b.bottom / density), n.config.getOrNull(SemanticsProperties.TestTag), text, text?.let { n.firstLine(density) }, abs(n.size.height - (b.bottom - b.top)) > density / 2 || abs(n.size.width - (b.right - b.left)) > density / 2)
@@ -92,6 +95,9 @@ internal fun ComposeContentTestRule.rvRowNodes(): List<RvNode> {
     walk(root, -1)
     return out
 }
+
+/** Whether this layout and every layout around it is placed. */
+private fun LayoutInfo.placedOnScreen(): Boolean = generateSequence(this) { it.parentInfo }.all { it.isPlaced }
 
 private fun SemanticsNode.firstLine(density: Float): RvFirstLine? {
     val layouts = mutableListOf<TextLayoutResult>()
