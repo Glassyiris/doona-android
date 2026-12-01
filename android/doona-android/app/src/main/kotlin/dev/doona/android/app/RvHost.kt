@@ -244,7 +244,8 @@ private const val HASH = 31
  * side, so a switch never jumps; at rest only [shown] is on screen. Each page's floating nav holds still while its page
  * moves, its pill in step ([LocalRvTabSlide]). While [warm], it composes the others too, one a frame from its second
  * frame, then calls [onWarm]. A page off screen is measured, so its lists stay composed, but not placed: it draws
- * nothing. Every page but [shown], on screen or not, takes no touch, has no semantics, and its lifecycle stops at
+ * nothing. Every page but [shown], on screen or not, takes no touch, has no semantics nor shared elements
+ * ([LocalRvUnder]: two pages' search pills would share one), and its lifecycle stops at
  * CREATED, which stops what it collects while STARTED (its data, its back handlers) and its ambient motion
  * ([dev.doona.android.designsystem.rv.rvAwake]).
  *
@@ -298,7 +299,12 @@ internal fun <K : Any> RvKept(
                 val owner = rememberLifecycleOwner(if (seen) Lifecycle.State.RESUMED else Lifecycle.State.CREATED)
                 val slide = remember(k) { RvTabSlide({ slots[k]?.let { it - at.value } ?: 0f }, pill) { k == now } }
                 Box(if (seen) Modifier else Modifier.clearAndSetSemantics {}.rvNoTouch(true), propagateMinConstraints = true) {
-                    CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalRvTabSlide provides slide) { page(k) }
+                    CompositionLocalProvider(
+                        LocalLifecycleOwner provides owner,
+                        LocalRvTabSlide provides slide,
+                        LocalRvUnder provides !seen,
+                        LocalRvShared provides LocalRvShared.current.takeIf { seen },
+                    ) { page(k) }
                 }
             }
         }
