@@ -108,7 +108,7 @@ A row is **one-line** (no subtitle, title on one line), **with subtitle**, or **
 
 | Id | Rule | Value | Source | Check |
 |---|---|---|---|---|
-| R1 | Row height | ≥ 58 one-line, ≥ 82 with a subtitle; a settings row (`RvSettingsRow` family) ≥ 82 with or without one, and so is every row of a card that holds a row of 82 (a subtitle or a settings row), its content centred (owner, 2026-12-01, on mo8: 「要不固定雙行高度？」, then 「就是改成統一不要混在一起」; `RvCardRows`); otherwise text block (title, 2 dp, subtitle) + 32; never taller than its text, padding or trailing part need | §7 (148 px pitch; 82 dp 2-line) | gate R1 |
+| R1 | Row height | ≥ 58 one-line, ≥ 82 with a subtitle; a settings row (`RvSettingsRow` family) ≥ 82 with or without one, and so is every row of a card that holds a row of 82 (a subtitle or a settings row), its content centred (owner, 2026-12-01, on mo8: 「要不固定雙行高度？」, then 「就是改成統一不要混在一起」; `RvCardRows`); a card of only one-line rows (語言, 日誌等級, 更新間隔's presets) keeps 58 (decided 2026-12-02); otherwise text block (title, 2 dp, subtitle) + 32; never taller than its text, padding or trailing part need | §7 (148 px pitch; 82 dp 2-line) | gate R1 |
 | R4 | Leading visual | 40 dp disc with a 22 dp glyph, a 40 dp flag, or a 40 dp app icon; a notice's disc has a 24 dp glyph; never a bare glyph in a row | owner, iconstyle; Revolut money rows 40 dp (§7), settings bare 24 dp (§12.2) | gate R4 |
 | R5 | Leading x | row content starts 16 inside the card; the visual at its start | §7 Leading inset | gate R5 |
 | R6 | Text x | 16 after the leading visual (88), or at the row start without one | §7 Leading to text gap | gate R6 |
