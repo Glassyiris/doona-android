@@ -24,8 +24,8 @@ internal data class FailureWords(@StringRes val reason: Int, val fix: FailureFix
 
 /**
  * The words for a tunnel that went down for [reason], with the core's [code] when it gave one: 活動's sentence for each
- * cause and the action that can mend it. 活動 keeps its own copy of this table on its branch until the two meet; this is
- * the one both read then. A start with no node to use is 活動's 「沒有節點」 with 新增訂閱, not a retry.
+ * cause and the action that can mend it. 活動's notices and 依 App's both read this table. A start with no node to use
+ * is 活動's 「沒有節點」 with 新增訂閱, not a retry.
  */
 internal fun failureWords(reason: FailureReason?, code: ErrorCode?): FailureWords = when (reason) {
     FailureReason.StartFailed if code == ErrorCode.NoNodes -> FailureWords(R.string.first_no_nodes, FailureFix.AddSubscription)
