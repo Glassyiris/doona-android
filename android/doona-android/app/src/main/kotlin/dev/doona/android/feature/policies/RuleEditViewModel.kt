@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -20,6 +22,8 @@ import dev.doona.android.designsystem.rv.RvDiffKind
 import dev.doona.android.designsystem.rv.RvDiffLine
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.RvActionHaptic
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
@@ -256,10 +260,19 @@ internal fun paused(draft: RvRuleDraft, text: String) = if (draft.enabled) text 
  * 全部規則) 暫存 hands the new rule to it instead of writing.
  */
 @Composable
-internal fun RuleEditRoute(ruleId: String?, onBack: () -> Unit, onOpenSource: (String, Int) -> Unit, destination: String? = null, onHold: ((RvRuleDraft) -> Unit)? = null) {
-    val viewModel: RuleEditViewModel = viewModel(factory = RuleEditViewModel.factory(nativeApi(), ruleId, destination))
+internal fun RuleEditRoute(ruleId: String?, onBack: () -> Unit, onOpenSource: (String, Int) -> Unit, destination: String? = null, onHold: ((RvRuleDraft) -> Unit)? = null) =
+    RuleEditRoute(viewModel(factory = RuleEditViewModel.factory(nativeApi(), ruleId, destination)), ruleId == null, onBack, onOpenSource, onHold)
+
+/** A rule's page on a given [viewModel], a new rule's when [adding], for a caller (a test) that makes its own. */
+@Composable
+internal fun RuleEditRoute(viewModel: RuleEditViewModel, adding: Boolean, onBack: () -> Unit, onOpenSource: (String, Int) -> Unit = { _, _ -> }, onHold: ((RvRuleDraft) -> Unit)? = null) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.done) { if (ui.done) onBack() }
+    // 套用 is felt once honk took it (刪除 confirmed on its sheet's yes), 上移 and 下移 once the page stands on the new place.
+    val applied = remember { booleanArrayOf(false) }
+    RvActionHaptic(ui.done) { _, now -> HapticFeedbackType.Confirm.takeIf { now && applied[0] } }
+    RvActionHaptic(ui.at?.index) { before, now -> HapticFeedbackType.Confirm.takeIf { before != null && now != null } }
+    RvRejectHaptic(ui.writeFailure)
     // One page from the first wait on: the title alone, over a failed first read's banner, until the rule is read.
     val draft = ui.draft
     val failed = ui.writeFailure?.let { changeBanner(stringResource(R.string.rv_config_apply_failed), it, viewModel::retryWrite) }
@@ -267,11 +280,17 @@ internal fun RuleEditRoute(ruleId: String?, onBack: () -> Unit, onOpenSource: (S
         draft,
         viewModel::change,
         onBack = onBack,
-        onApply = { if (onHold == null) viewModel.apply() else draft?.let(onHold) },
-        onDelete = viewModel::delete,
+        onApply = {
+            applied[0] = onHold == null
+            if (onHold == null) viewModel.apply() else draft?.let(onHold)
+        },
+        onDelete = {
+            applied[0] = false
+            viewModel.delete()
+        },
         targets = ui.targets,
         native = ui.at,
-        adding = ruleId == null,
+        adding = adding,
         holds = onHold != null,
         onMove = viewModel::move,
         onOpenSource = { at: RvDiffAt -> ui.at?.statement?.source?.let { onOpenSource(it, at.line) } },

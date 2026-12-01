@@ -4,8 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,6 +16,7 @@ import dev.doona.android.designsystem.rv.RvNoticeKind
 import dev.doona.android.designsystem.rv.RvPullLook
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.NetworkState
+import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.readMessageRes
 import dev.doona.android.report.CrashOffer
 import kotlinx.coroutines.Dispatchers
@@ -108,7 +107,7 @@ internal fun ActivityPage(viewModel: ActivityViewModel, crash: ActivityCrashOffe
         // A failed action's banner takes the notice's place, so the offer is not shown while one stands.
         LaunchedEffect(crash) { withContext(crash.disk) { crash.shown() } }
     }
-    ModeReject(ui.failure)
+    RvRejectHaptic(ui.failure?.takeIf { it.attempt == RvActivityAttempt.SwitchMode })
     val readError = ui.readError
     val failure = ui.failure
     val banner = when {
@@ -132,17 +131,6 @@ internal fun ActivityPage(viewModel: ActivityViewModel, crash: ActivityCrashOffe
         cards = ui.cards,
         cycleMode = ui.state.mode?.takeIf { writable }?.let { mode -> { onAction(ActivityAction.SetMode(mode.next())) } },
     )
-}
-
-/** A haptic reject when a mode switch fails; none for a failure already standing on the first look. */
-@Composable
-private fun ModeReject(failure: RvActivityFailure?) {
-    val haptic = LocalHapticFeedback.current
-    val last = remember { arrayOf(failure) }
-    LaunchedEffect(failure) {
-        if (failure != last[0] && failure?.attempt == RvActivityAttempt.SwitchMode) haptic.performHapticFeedback(HapticFeedbackType.Reject)
-        last[0] = failure
-    }
 }
 
 private fun pageRoutes(routes: ActivityRoutes, modeWritable: Boolean, test: () -> Unit) = RvActivityRoutes(

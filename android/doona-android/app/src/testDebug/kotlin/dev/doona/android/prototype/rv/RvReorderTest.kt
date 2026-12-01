@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.height
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvIconDisc
+import dev.doona.android.designsystem.rv.RvItems
 import dev.doona.android.designsystem.rv.RvMotion
 import dev.doona.android.designsystem.rv.RvRow
 import dev.doona.android.designsystem.rv.RvTheme
@@ -42,7 +43,8 @@ import org.robolectric.annotation.GraphicsMode
  * press lifts a row at 500 ms and not before, with a haptic tick; dragged below its second neighbour it ticks at each,
  * and let go it lands there with a confirm and the page hears of the move once; a long press that does not move changes
  * nothing and ends with the gesture's end;
- * TalkBack's 下移 moves a row by one; at animator scale 0 it lands at once.
+ * TalkBack's 下移 moves a row by one; at animator scale 0 it lands at once. Rows in [RvItems] (策略's groups card) drag
+ * the same and do not move again after the drop.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,6 +56,9 @@ class RvReorderTest {
     private val taps = RvTaps()
     private val items = mutableStateListOf(1, 2, 3, 4, 5, 6)
     private var moves = 0
+
+    /** Whether the rows stand in [RvItems] (策略's groups card) rather than straight in the card. */
+    private var inItems = false
 
     @After
     fun animatorScaleBack() = rvAnimatorScale(1f)
@@ -86,6 +91,36 @@ class RvReorderTest {
         assertEquals("the page hears of the move once", 1, moves)
         assertEquals("a tick for each row it passes, a confirm on the drop", DROPPED, taps.kinds)
         val order = items.map { top(it).value }
+        assertEquals("the rows are drawn in the new order", order.sorted(), order)
+    }
+
+    /**
+     * In [RvItems] (策略's groups card) the drag works the same, and the dropped row does not move a second time: from the
+     * frame the page hears of the move, every row stays where it is drawn.
+     */
+    @Test
+    fun aRowDroppedInRvItemsLandsOnceAndStays() {
+        inItems = true
+        harness()
+        val rest = top(2)
+        val height = row(2).getUnclippedBoundsInRoot().height
+        dragRow2(release = false)
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals("the held row follows the finger 1:1", height.value * DRAG_ROWS, (top(2) - rest).value, NEAR)
+        row(2).performTouchInput { up() }
+        var landed: List<Float>? = null
+        repeat((RvMotion.MOVE_MS * 3 / FRAME_MS).toInt()) {
+            compose.mainClock.advanceTimeByFrame()
+            val tops = items.map { top(it).value }
+            if (moves == 1) {
+                val first = landed
+                if (first == null) landed = tops else assertEquals("nothing moves after the drop", first, tops)
+            }
+        }
+        assertEquals(listOf(1, 3, 4, 2, 5, 6), items.toList())
+        assertEquals("the page hears of the move once", 1, moves)
+        assertEquals(DROPPED, taps.kinds)
+        val order = checkNotNull(landed)
         assertEquals("the rows are drawn in the new order", order.sorted(), order)
     }
 
@@ -162,8 +197,14 @@ class RvReorderTest {
         }
         Column(Modifier.fillMaxSize().rvReorderViewport(state).verticalScroll(scroll)) {
             RvCard {
-                items.forEachIndexed { index, item ->
-                    key(item) { RvRow({ RvIconDisc(R.drawable.rv_sym_info) }, label(item), null, Modifier.rvReorder(state, index), onClick = {}) }
+                if (inItems) {
+                    RvItems(items.toList(), { it }, reorder = state) { item ->
+                        RvRow({ RvIconDisc(R.drawable.rv_sym_info) }, label(item), null, Modifier.rvReorder(state, items.indexOf(item)), onClick = {})
+                    }
+                } else {
+                    items.forEachIndexed { index, item ->
+                        key(item) { RvRow({ RvIconDisc(R.drawable.rv_sym_info) }, label(item), null, Modifier.rvReorder(state, index), onClick = {}) }
+                    }
                 }
             }
         }
