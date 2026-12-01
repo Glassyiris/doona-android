@@ -246,7 +246,7 @@ private fun ListStart(
  * draw); the rows below the window come in over the next frames, out of sight.
  */
 @Composable
-private fun rememberRowsComposed(total: Int): () -> Int {
+internal fun rememberRowsComposed(total: Int): () -> Int {
     val window = LocalWindowInfo.current.containerSize.height
     val row = with(LocalDensity.current) { RvSize.rowTwoLine.roundToPx() }
     val fill = window / row.coerceAtLeast(1) + 1

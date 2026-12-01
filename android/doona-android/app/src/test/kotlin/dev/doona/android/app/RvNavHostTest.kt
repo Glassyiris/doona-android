@@ -432,13 +432,13 @@ class RvNavHostTest {
     }
 
     @Test
-    fun theRootsKeepTheirStateAndOnlyThePageUnderAPopComposesAgain() {
+    fun theRootsKeepTheirStateAndThePageUnderAPopIsNotComposedAgain() {
         start(ActivityKey)
         onUi { stack.selectTab(Tab.Settings) }
         val settings = stateOf("settings")
         onUi { stack.push(GroupKey("g")) }
         onUi { back.onBackPressed() }
-        assertEquals("the root under the page alone", listOf("activity", "policies", "settings", "group g", "settings"), composed)
+        assertEquals("the root under the page comes back as it was", listOf("activity", "policies", "settings", "group g"), composed)
         assertEquals("with its state", settings, stateOf("settings"))
         onUi { stack.selectTab(Tab.Policies) }
         assertEquals("a root left with its scene is built on its next switch", "policies", composed.last())

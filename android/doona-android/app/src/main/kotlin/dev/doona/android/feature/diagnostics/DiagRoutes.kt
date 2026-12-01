@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.doona.android.R
+import dev.doona.android.designsystem.rv.LocalRvUnder
 import dev.doona.android.designsystem.rv.RvFadeThrough
 import dev.doona.android.designsystem.rv.RvGutter
 import dev.doona.android.designsystem.rv.RvNotice
@@ -233,9 +234,12 @@ private const val STATS_PAGES = 5
 @Composable
 private fun <T> diagRead(read: () -> T): DiagReadModel<T> {
     val model: DiagReadModel<T> = viewModel(factory = DiagReadModel.factory(read))
-    DisposableEffect(model) {
-        model.shown()
-        onDispose { model.hidden() }
+    // A page kept out of sight under another does not show the read: it shows it again as it comes back.
+    if (!LocalRvUnder.current) {
+        DisposableEffect(model) {
+            model.shown()
+            onDispose { model.hidden() }
+        }
     }
     return model
 }

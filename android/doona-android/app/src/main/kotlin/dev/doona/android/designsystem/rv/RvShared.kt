@@ -20,6 +20,12 @@ internal class RvShared(val layout: SharedTransitionScope, val page: AnimatedVis
 internal val LocalRvShared = compositionLocalOf<RvShared?> { null }
 
 /**
+ * Whether a page is kept composed out of sight under the one on top (the stack hosts' `RvUnder`): it shows nothing, so
+ * it is not the page shown and takes no part in shared elements.
+ */
+internal val LocalRvUnder = compositionLocalOf { false }
+
+/**
  * Makes the search pill and the search page's field one element (brief rv-gestures G7): with the push it moves and
  * reshapes from one into the other in [RvMotion.SEARCH_MS], its content laid out afresh at each size, clipped to the
  * pill's shape. Outside the host (goldens, previews) it does nothing.

@@ -51,7 +51,7 @@ internal class DiagReadModel<T>(private val read: () -> T, private val reads: Co
     }
 
     /**
-     * A page showing this read came into composition: back from another page, which covered it, it reads again; back
+     * A page showing this read came into composition or back into sight: back from another page, which covered it, it reads again; back
      * from its own step, which showed it until this page came back, it does not.
      */
     fun shown() {
