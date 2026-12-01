@@ -253,7 +253,7 @@ internal fun RvAction(
 ) {
     val source = remember { MutableInteractionSource() }
     val button = modifier.semantics(mergeDescendants = true) { if (description != label) contentDescription = description }
-        .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+        .clickable(source, indication = null, enabled = enabled, role = Role.Button) { if (enabled) onClick() } // a screen reader's click reaches it disabled
     Column(button, horizontalAlignment = Alignment.CenterHorizontally) {
         val disc = Modifier.rvDiscLook(Modifier.size(RvSize.actionDisc).clip(CircleShape).background(Rv.colors.discOnHeader), source)
         Box(disc, contentAlignment = Alignment.Center) {

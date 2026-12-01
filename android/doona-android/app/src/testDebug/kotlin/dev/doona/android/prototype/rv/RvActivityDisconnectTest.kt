@@ -12,7 +12,6 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -110,8 +109,7 @@ class RvActivityDisconnectTest {
         state = state.copy(status = Status.Stopping)
         show()
         val action = compose.onNodeWithText(rvText(R.string.rv_disconnect))
-        // The disc is the action's button, a node of its own under the label's.
-        action.onChild().assertIsNotEnabled()
+        action.assertIsNotEnabled()
         action.performTouchInput { click(Offset(centerX, RvSize.actionDisc.toPx() / 2)) }
         compose.waitForIdle()
         assertEquals("disconnects sent while one is under way", 0, disconnects)

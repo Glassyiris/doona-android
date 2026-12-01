@@ -270,7 +270,7 @@ class AppRvTemplateShotTest {
     private companion object {
         val SHOTS: String = System.getProperty("doona.shots") ?: "src/test/screenshots"
 
-        /** Taller than 生效設定 whole, as `proto-rv-effective-config-*`'s window (+h2186dp) and the app's longer rules need. */
+        /** Taller than 生效設定 whole, as `proto-rv-effective-config-*`'s window (+h2278dp) and the app's longer rules need. */
         const val WHOLE_EFFECTIVE = "+h2600dp"
         const val WHOLE_EFFECTIVE_REREAD = "+h2600dp"
 
@@ -279,7 +279,7 @@ class AppRvTemplateShotTest {
         const val WHOLE_TEMPLATE_EN = "en-w412dp-h915dp-notnight-xhdpi"
         const val WHOLE_IMPACT_FS200 = "+h1338dp"
         const val WHOLE_IMPACT_EN = "en-w412dp-h1034dp-notnight-xhdpi"
-        const val WHOLE_EFFECTIVE_FS200 = "+h3326dp"
+        const val WHOLE_EFFECTIVE_FS200 = "+h3355dp"
         const val WHOLE_EFFECTIVE_EN = "en-w412dp-h2600dp-notnight-xhdpi"
         const val PERCENT = 100
     }

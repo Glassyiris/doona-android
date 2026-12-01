@@ -8,19 +8,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
@@ -131,11 +130,11 @@ class RvGestureTest {
         compose.mainClock.advanceTimeByFrame()
     }
 
-    /**
-     * The glyph in the disc of 活動's 更多 action, which shrinks with the disc: a child of the action, whose label is merged
-     * into it (the label sits in its fade-through, one node down).
-     */
-    private fun actionDisc() = compose.onAllNodesWithText(rvText(R.string.rv_more), useUnmergedTree = true).onFirst().onParent().onParent().onChildren().filterToOne(hasTestTag(RvRowPart.GLYPH))
+    /** The glyph in the disc of 活動's 更多 action, which shrinks with the disc: under the button the label names. */
+    private fun actionDisc(): SemanticsNodeInteraction {
+        val more = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and hasAnyDescendant(hasText(rvText(R.string.rv_more)))
+        return compose.onNode(hasTestTag(RvRowPart.GLYPH) and hasAnyAncestor(more), useUnmergedTree = true)
+    }
 
     /** The disc's width on screen: the bounds in root carry the layer's scale (the unclipped ones keep the layout's size), and nothing clips a disc. */
     private fun SemanticsNodeInteraction.width() = getBoundsInRoot().let { it.right - it.left }.value
