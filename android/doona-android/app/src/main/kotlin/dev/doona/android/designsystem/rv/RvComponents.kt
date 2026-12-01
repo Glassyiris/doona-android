@@ -266,8 +266,10 @@ internal fun RvAction(
             .semantics { hideFromAccessibility() }
         Box(disc, contentAlignment = Alignment.Center) {
             // While [busy] (connecting) the disc shows a busy bar instead of its glyph, fading through in the whole disc.
-            RvFadeThrough(busy, "busy", Modifier.fillMaxSize()) { working ->
-                if (working) RvBusy(Modifier.width(RvSize.busy)) else RvGlyph(icon, RvSize.actionGlyph, Rv.colors.text)
+            RvFadeThrough(busy, "busy") { working ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    if (working) RvBusy(Modifier.width(RvSize.busy)) else RvGlyph(icon, RvSize.actionGlyph, Rv.colors.text)
+                }
             }
         }
         Spacer(Modifier.height(RvSpace.discToLabel))
