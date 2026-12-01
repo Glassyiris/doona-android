@@ -121,7 +121,7 @@ internal fun RvRulesPage(
                 if (pending.isNotEmpty()) {
                     var open by remember { mutableStateOf(false) }
                     Box {
-                        RvGlassButton(glass, R.drawable.rv_sym_more_horiz, stringResource(R.string.rv_more)) { open = true }
+                        RvGlassButton(glass, R.drawable.rv_sym_more_horiz, stringResource(R.string.rv_more), { open = true })
                         RvMenu(
                             open,
                             { open = false },
@@ -132,7 +132,7 @@ internal fun RvRulesPage(
                         )
                     }
                 }
-                RvGlassButton(glass, R.drawable.rv_sym_edit, reorder) { routes.edit(true) }
+                RvGlassButton(glass, R.drawable.rv_sym_edit, reorder, { routes.edit(true) })
             }
         },
         bottomAction = { BottomAction(pending.size, editing, routes, applying) },
