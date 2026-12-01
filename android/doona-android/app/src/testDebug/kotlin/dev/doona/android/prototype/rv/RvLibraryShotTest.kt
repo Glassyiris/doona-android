@@ -159,8 +159,8 @@ class RvLibraryShotTest {
             }
         }
         compose.onNodeWithText(DELETE).assertHeightIsAtLeast(RvSize.touch).performClick()
-        // The secondary pill is 40 dp, its target 48 dp through Compose's touch target expansion.
-        compose.onNodeWithText(CANCEL).assertTouchHeightIsEqualTo(RvSize.touch).performClick()
+        // The secondary pill is as tall as the primary over it.
+        compose.onNodeWithText(CANCEL).assertHeightIsAtLeast(RvSize.touch).performClick()
         compose.waitForIdle()
         assertEquals(1, confirmed)
         assertEquals(1, dismissed)
