@@ -278,7 +278,7 @@ internal fun DoonaApp(
                     onBack = { backStack.pop(key) },
                 )
             }
-            entry<TrafficKey> { key -> TrafficRoute(engine.status, onBack = { backStack.pop(key) }) }
+            entry<TrafficKey> { key -> TrafficRoute(engine.status, key.upload, onBack = { backStack.pop(key) }) }
             entry<NodesKey> { key ->
                 NodesRoute(
                     nodes,
@@ -314,7 +314,7 @@ enum class SystemSettings { Vpn, Network, Notifications }
  * for the crash notice's 匯出報告, and the system's settings for the notices that need them.
  */
 private fun activityRoutes(backStack: MutableList<NavKey>, onSystemSettings: (SystemSettings) -> Unit, openReleases: () -> Unit) = ActivityRoutes(
-    traffic = { backStack.push(TrafficKey) },
+    traffic = { backStack.push(TrafficKey(it)) },
     stats = { backStack.push(StatsKey) },
     search = { backStack.push(NodeSearchKey) },
     nodes = { backStack.push(NodesKey) },

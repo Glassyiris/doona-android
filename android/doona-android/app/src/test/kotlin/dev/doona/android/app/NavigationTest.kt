@@ -219,7 +219,7 @@ class NavigationTest {
 
     @Test
     fun `流量詳情 opens on its key and back returns to 活動`() {
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, TrafficKey)) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, TrafficKey())) } }
         compose.onNodeWithText("This connection").assertExists()
 
         compose.onNodeWithContentDescription("Back").performClick()

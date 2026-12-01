@@ -38,8 +38,9 @@ data object ConnectionsKey : AppKey
 @Serializable
 data class ConnectionKey(val connectionId: String) : AppKey
 
+/** 流量詳情, opened on 上傳 when [upload], on 下載 otherwise. */
 @Serializable
-data object TrafficKey : AppKey
+data class TrafficKey(val upload: Boolean = false) : AppKey
 
 @Serializable
 data object StatsKey : AppKey

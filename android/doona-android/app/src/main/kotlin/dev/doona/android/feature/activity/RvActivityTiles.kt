@@ -53,14 +53,14 @@ internal fun ActivitySkeleton(mode: RvRouteMode?, node: String) {
  * Download and upload as two tiles side by side, each on its own scale: the rate, and the last minute's sparkline with
  * that minute's peak, so the label and the curve beside it cover the same window (S01; 流量詳情 marks the same peak on
  * the same minute). The session's peak is shown only where it is labelled 本次. Disconnected, or with no traffic in the
- * window, both tiles say so over ghost bars instead.
+ * window, both tiles say so over ghost bars instead. Each opens 流量詳情 on its own direction.
  */
 @Composable
-internal fun TrafficTiles(state: RvActivityState, onOpenTraffic: () -> Unit) {
+internal fun TrafficTiles(state: RvActivityState, onOpenTraffic: (upload: Boolean) -> Unit) {
     val quiet = state.status !is Status.Running || (state.downHistory.all { it == 0f || it.isNaN() } && state.upHistory.all { it == 0f || it.isNaN() } && (state.downRate ?: 0uL) == 0uL && (state.upRate ?: 0uL) == 0uL)
     RvTileRow {
-        TrafficTile(R.string.ui_download, R.drawable.rv_sym_arrow_downward, rvGlidingRate(state.liveRate(state.downRate), state.status), minutePeak(state.downHistory), state.downHistory, Rv.colors.down, quiet, onOpenTraffic, Modifier.weight(1f))
-        TrafficTile(R.string.ui_upload, R.drawable.rv_sym_arrow_upward, rvGlidingRate(state.liveRate(state.upRate), state.status), minutePeak(state.upHistory), state.upHistory, Rv.colors.up, quiet, onOpenTraffic, Modifier.weight(1f), RV_GHOST_UP)
+        TrafficTile(R.string.ui_download, R.drawable.rv_sym_arrow_downward, rvGlidingRate(state.liveRate(state.downRate), state.status), minutePeak(state.downHistory), state.downHistory, Rv.colors.down, quiet, { onOpenTraffic(false) }, Modifier.weight(1f))
+        TrafficTile(R.string.ui_upload, R.drawable.rv_sym_arrow_upward, rvGlidingRate(state.liveRate(state.upRate), state.status), minutePeak(state.upHistory), state.upHistory, Rv.colors.up, quiet, { onOpenTraffic(true) }, Modifier.weight(1f), RV_GHOST_UP)
     }
 }
 
