@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
@@ -57,7 +57,7 @@ internal fun GroupEditRoute(
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.done) { ui.done?.let(onDone) }
     // 儲存 is felt once honk took it (a group gone meanwhile leaves the same way, unfelt); a refused write rejects.
-    val applied = remember { booleanArrayOf(false) }
+    val applied = rememberSaveable { booleanArrayOf(false) }
     RvActionHaptic(ui.done) { _, now -> HapticFeedbackType.Confirm.takeIf { now != null && applied[0] } }
     RvRejectHaptic(ui.writeFailure)
     val read = ui.read

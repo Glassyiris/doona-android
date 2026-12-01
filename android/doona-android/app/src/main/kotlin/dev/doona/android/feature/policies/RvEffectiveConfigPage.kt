@@ -36,7 +36,8 @@ import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.SEPARATOR
-import dev.doona.android.designsystem.rv.rememberRvFormat
+import dev.doona.android.feature.activity.label
+import dev.doona.android.feature.config.rvConfigWhen
 import dev.doona.android.feature.model.RvAppPolicy
 import dev.doona.android.feature.model.RvDnsUpstream
 import dev.doona.android.feature.model.RvLabel
@@ -44,7 +45,6 @@ import dev.doona.android.feature.model.RvPerApp
 import dev.doona.android.feature.model.RvPolicyGroup
 import dev.doona.android.feature.model.RvPolicyRule
 import dev.doona.android.feature.model.RvPolicyState
-import dev.doona.android.feature.model.RvRouteMode
 import dev.doona.android.feature.model.RvRuleSource
 import dev.doona.android.feature.model.RvRuleState
 import dev.doona.android.feature.model.RvSubscription
@@ -145,15 +145,9 @@ private const val DNS_PORT = ":53"
 /** The mode (「—」 while honk publishes none), and the node the main group uses when the configuration has a main group. */
 @Composable
 private fun ModeCard(policy: RvPolicyState, main: RvPolicyGroup?) {
-    val mode = when (policy.mode) {
-        RvRouteMode.Rule -> R.string.rv_mode_rule
-        RvRouteMode.Global -> R.string.mode_global
-        RvRouteMode.Direct -> R.string.mode_direct
-        null -> null
-    }
     RvCard {
         // honk-gap:runtime-mode
-        RvStatRow(stringResource(R.string.rv_effective_mode), mode?.let { stringResource(it) } ?: RV_NO_VALUE)
+        RvStatRow(stringResource(R.string.rv_effective_mode), policy.mode?.let { stringResource(it.label) } ?: RV_NO_VALUE)
         main?.let { RvStatRow(stringResource(R.string.rv_main_node), policy.group(it).selected?.name ?: RV_NO_VALUE, valueKeepWords = false) }
     }
 }
@@ -196,12 +190,11 @@ private fun rulesCount(n: Int) = pluralStringResource(R.plurals.rv_rules_count, 
 /** Where the routing comes from: the template, and each subscription with its nodes and when it was refreshed. */
 @Composable
 private fun SourceCard(config: RvEffectiveConfig) {
-    val format = rememberRvFormat()
     RvCard {
         RvStatRow(stringResource(R.string.rv_policy_template), config.source.text())
         config.subscriptions.forEach {
             val nodes = pluralStringResource(R.plurals.rv_policy_node_count, it.nodes, it.nodes)
-            val updated = it.updatedAtEpochMs?.let { at -> stringResource(R.string.rv_updated, format.time(at)) } ?: RV_NO_VALUE
+            val updated = it.updatedAtEpochMs?.let { at -> stringResource(R.string.rv_updated, rvConfigWhen(at, config.nowEpochMs)) } ?: RV_NO_VALUE
             RvStatRow(it.name, nodes + SEPARATOR + updated)
         }
     }
@@ -211,7 +204,7 @@ private fun SourceCard(config: RvEffectiveConfig) {
  * What the effective configuration holds beyond the page's own state: the main node's group (null when the
  * configuration has none), every other group, all the rules in the profile's order, where the rules come from, the
  * subscriptions the nodes come from, the DNS servers' addresses and what their queries go through ([dnsVia]), and how many
- * apps 依 App lists. The lists are copied on construction, so a caller's mutable list cannot change the configuration
+ * apps 依 App lists, and when it was read ([nowEpochMs]). The lists are copied on construction, so a caller's mutable list cannot change the configuration
  * afterwards.
  */
 @ConsistentCopyVisibility
@@ -224,6 +217,7 @@ internal data class RvEffectiveConfig private constructor(
     val subscriptions: List<RvSubscription>,
     val dns: List<String>,
     val dnsVia: RvLabel,
+    val nowEpochMs: Long,
 ) {
     companion object {
         operator fun invoke(
@@ -234,7 +228,8 @@ internal data class RvEffectiveConfig private constructor(
             subscriptions: List<RvSubscription>,
             dns: List<String>,
             dnsVia: RvLabel,
-        ) = RvEffectiveConfig(main, groups.toList(), rules.toList(), source, subscriptions.toList(), dns.toList(), dnsVia)
+            nowEpochMs: Long,
+        ) = RvEffectiveConfig(main, groups.toList(), rules.toList(), source, subscriptions.toList(), dns.toList(), dnsVia, nowEpochMs)
     }
 }
 

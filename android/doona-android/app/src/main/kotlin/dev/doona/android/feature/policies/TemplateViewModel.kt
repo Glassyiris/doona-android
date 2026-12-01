@@ -6,8 +6,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.doona.android.designsystem.rv.RvDiffFile
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.feature.config.rvLineDiff
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.RvImpact
 import dev.doona.android.feature.model.RvRuleSource
@@ -86,8 +88,8 @@ internal class TemplateViewModel(private val api: NativeApi, private val io: Cor
     }
 }
 
-/** What the template review shows: the review, null until honk's config is read, and a failed 套用's reason. */
-internal data class TemplateImpactUiState(val impact: RvImpact? = null, val failure: ErrorCode? = null, val edit: Pair<HonkSource, String>? = null)
+/** What the template review shows: the review, null until honk's config is read, a failed 套用's reason, and the edit with its diff. */
+internal data class TemplateImpactUiState(val impact: RvImpact? = null, val failure: ErrorCode? = null, val edit: Pair<HonkSource, String>? = null, val diff: RvDiffFile? = null)
 
 /**
  * The review before the template [templateId] replaces the rules, and its 套用. honk supplies no impact, so the review
@@ -113,11 +115,13 @@ internal class TemplateImpactViewModel(
                 state.value = withContext(io) {
                     val config = NativeConfig(api).config()
                     val routing = HonkRouting.of(config)
+                    val edit = routing?.let {
+                        it.source to it.withTemplate(templateId, NativeCatalog(api).summaries().mapTo(mutableSetOf()) { group -> group.name })
+                    }
                     TemplateImpactUiState(
                         rvTemplateImpact(honkRuleSource(routing), templateId),
-                        edit = routing?.let {
-                            it.source to it.withTemplate(templateId, NativeCatalog(api).summaries().mapTo(mutableSetOf()) { group -> group.name })
-                        },
+                        edit = edit,
+                        diff = edit?.let { (source, candidate) -> rvLineDiff(source.path, source.content, candidate)?.firstOrNull() },
                     )
                 }
             } catch (cancelled: CancellationException) {

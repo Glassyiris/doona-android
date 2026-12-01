@@ -102,12 +102,8 @@ internal fun RvRulesPage(
     val title = stringResource(R.string.rv_policy_rules)
     val reorder = stringResource(R.string.rv_rules_reorder)
     val scroll = rememberScrollState()
-    // A drop shows the new order at once, until honk's next read replaces it, its write or its refusal; the fallback stays last.
-    var shown by remember(rules) { mutableStateOf(rules) }
-    val drags = rememberRvReorderState(scroll, (shown.size - 1).coerceAtLeast(0)) { from, to ->
-        routes.move(from, to)
-        shown = shown.toMutableList().apply { add(to, removeAt(from)) }
-    }
+    // [routes]' move shows the new order at once (the rules come back in it), so a later tap acts on the order shown; the fallback stays last.
+    val drags = rememberRvReorderState(scroll, (rules.size - 1).coerceAtLeast(0), routes.move)
     RvScrollPage(
         title,
         insets,
@@ -152,7 +148,7 @@ internal fun RvRulesPage(
                         RvItems(listOfNotNull(pending.takeIf { it.isNotEmpty() && !editing }), { PENDING }) { held ->
                             Column(Modifier.padding(bottom = RvSpace.cardGap)) { PendingCard(held, routes.discard.takeUnless { applying }) }
                         }
-                        RulesCard(shown, routes, removable, drags.takeIf { editing })
+                        RulesCard(rules, routes, removable, drags.takeIf { editing })
                     }
                     if (!editing) {
                         CountsCard(rules)

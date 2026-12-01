@@ -111,11 +111,14 @@ internal class RulesViewModel(
 
     /**
      * The edit mode's drag: the rule at [from] to [to]'s place, past the rules between; the fallback stays last. Its line
-     * moves in its file with its comment lines ([HonkStatementAt.movedPast]); a move between files is refused.
+     * moves in its file with its comment lines ([HonkStatementAt.movedPast]); a move between files is refused. The list
+     * shows the new order at once, and a later tap's index is in that order, until honk's next read replaces it.
      */
     fun move(from: Int, to: Int) {
         val (generation, rows) = entries ?: return
         if (from == to || maxOf(from, to) >= rows.lastIndex) return
+        entries = generation to rows.moved(from, to)
+        state.update { it.copy(rules = it.rules.moved(from, to), ids = it.ids.moved(from, to)) }
         write(generation) { config ->
             val moved = statement(config, rows[from]).at
             val rules = rows.mapNotNull { it.at?.takeIf { at -> at.sourceId == moved.source.id }?.line }.toSet()
@@ -226,6 +229,8 @@ internal class RulesViewModel(
     }
 
     companion object {
+        private fun <T> List<T>.moved(from: Int, to: Int) = toMutableList().apply { add(to, removeAt(from)) }
+
         /** A held rule as the pending card lists it. */
         private fun heldRow(draft: RvRuleDraft, groups: Map<String, RvPolicyGroup>) = RvPolicyRule(
             rvRuleMatch(matchText(draft.kind, draft.value)),

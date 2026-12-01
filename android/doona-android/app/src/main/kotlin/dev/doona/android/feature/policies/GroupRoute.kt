@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -60,7 +60,7 @@ internal fun GroupRoute(viewModel: GroupViewModel, groupId: String, onBack: () -
     val seen = viewModel.seen
     val read = group != null && choice != null
     // A pick is felt once honk has switched to it (a Score group picks its own; the switch ticks by itself); a refused action rejects.
-    val picked = remember { booleanArrayOf(false) }
+    val picked = rememberSaveable { booleanArrayOf(false) }
     RvActionHaptic(choice?.let { it.tcpId to it.udpId }) { _, _ -> HapticFeedbackType.Confirm.takeIf { picked[0] }.also { picked[0] = false } }
     RvActionHaptic(failure?.takeIf { it.action != GroupAction.Read }) { _, now -> now?.let { HapticFeedbackType.Reject.also { picked[0] = false } } }
     val pick = { id: String ->
