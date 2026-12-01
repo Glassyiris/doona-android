@@ -60,6 +60,7 @@ internal class EffectiveConfigViewModel(
     private val api: NativeApi,
     private val places: NodePlaces = CoreNodePlaces,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val read = MutableStateFlow<RvEffectiveConfig?>(null)
     private val failure = MutableStateFlow<ErrorCode?>(null)
@@ -89,7 +90,7 @@ internal class EffectiveConfigViewModel(
             mode.value = withContext(io) { runCatching { NativeRuntime(api).mode().engineMode?.let(::rvRouteMode) }.getOrNull() }
             try {
                 read.value = withContext(io) {
-                    rvEffectiveConfig(HonkPolicyRead.read(api), NativeConfig(api).config(), NativeRouting(api).dnsRules(), places)
+                    rvEffectiveConfig(HonkPolicyRead.read(api), NativeConfig(api).config(), NativeRouting(api).dnsRules(), places, now())
                 }
                 failure.value = null
             } catch (cancelled: CancellationException) {
@@ -112,7 +113,7 @@ internal class EffectiveConfigViewModel(
  * the routing is, the subscriptions, the DNS servers' addresses and what the request fallback's server goes through (the
  * main group is 主節點).
  */
-private fun rvEffectiveConfig(policies: HonkPolicyRead, config: HonkConfig, dns: HonkDnsRules, places: NodePlaces): RvEffectiveConfig {
+private fun rvEffectiveConfig(policies: HonkPolicyRead, config: HonkConfig, dns: HonkDnsRules, places: NodePlaces, nowEpochMs: Long): RvEffectiveConfig {
     val groups = policies.policyGroups(policies.nodes(places))
     val main = policies.mainGroupId?.let(groups::get)
     val upstreams = honkUpstreams(config)
@@ -130,5 +131,6 @@ private fun rvEffectiveConfig(policies: HonkPolicyRead, config: HonkConfig, dns:
             mainName -> RvLabel.Res(R.string.rv_main_node)
             else -> RvLabel.Text(via)
         },
+        nowEpochMs = nowEpochMs,
     )
 }

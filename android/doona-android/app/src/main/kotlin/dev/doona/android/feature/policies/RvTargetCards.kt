@@ -32,7 +32,7 @@ import dev.doona.android.feature.nodes.ui.rvNodeTitle
 internal fun RvTargetCard(groups: List<RvPolicyGroup>, targetId: String, block: Boolean = false, onTarget: (String) -> Unit) {
     var all by rememberSaveable { mutableStateOf(false) }
     // A rule that sends past the first groups opens with all of them, so its choice shows.
-    val open = all || remember(groups) { groups.indexOfFirst { it.id == targetId } >= TARGETS }
+    val open = all || remember(groups, targetId) { groups.indexOfFirst { it.id == targetId } >= TARGETS }
     val shown = if (open) groups else groups.take(TARGETS)
     val more = groups.size - shown.size
     // 其他 N 個策略組 opens the rest in place, each row growing in as the row gives way, as 節點's region cards do.

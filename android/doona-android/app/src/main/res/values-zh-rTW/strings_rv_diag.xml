@@ -123,7 +123,9 @@
     <string name="rv_diag_export_json">匯出 JSON</string>
     <string name="rv_diag_revision">修訂 %d</string>
     <string name="rv_diag_ttl">TTL %d 秒</string>
-    <string name="rv_diag_cache_caption">%s 筆快取項目 / 僅存於記憶體，重新啟動後清空</string>
+    <plurals name="rv_diag_cache_caption">
+        <item quantity="other">%s 筆快取項目 / 僅存於記憶體，重新啟動後清空</item>
+    </plurals>
     <string name="rv_diag_expires">到期 %s</string>
     <string name="rv_diag_stale_until">逾期可用至 %s</string>
     <string name="rv_diag_dns_log_caption">已保留 %1$d 筆記錄 / 已載入 %2$d 筆</string>
@@ -174,4 +176,7 @@
     <string name="rv_diag_routing">路由中</string>
     <string name="rv_diag_dialing">連線中</string>
     <string name="rv_diag_unknown">未知</string>
+    <string name="rv_diag_dns_log_line">%1$s，%2$s</string>
+    <string name="rv_diag_ms">%s 毫秒</string>
+    <string name="rv_diag_microseconds">%s 微秒</string>
 </resources>

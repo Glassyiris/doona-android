@@ -16,7 +16,6 @@ import dev.doona.android.designsystem.rv.RvCaption
 import dev.doona.android.designsystem.rv.RvCard
 import dev.doona.android.designsystem.rv.RvChevron
 import dev.doona.android.designsystem.rv.RvConfirmSheet
-import dev.doona.android.designsystem.rv.RvDiffAt
 import dev.doona.android.designsystem.rv.RvDiffFile
 import dev.doona.android.designsystem.rv.RvFootnote
 import dev.doona.android.designsystem.rv.RvGutter
@@ -37,7 +36,7 @@ import dev.doona.android.honk.revisionNameAccepted
  * One revision, opened from its 版本紀錄 row: its number as the
  * large title over when it was applied and how, a caption line each, then its 名稱 row (the name, or 未命名), which opens the rename sheet
  * as 訂閱's name row does, so naming needs no long press. Under 檔案, what restoring it changes against the head, one
- * [RvSourceDiff] per file, a tap opening the file at that line; 還原 applies it as a new revision. The head, or a
+ * [RvSourceDiff] per file; 還原 applies it as a new revision. The head, or a
  * revision whose files match the head's, has nothing to restore: no files, no 還原. Before the first read ([revision]
  * null) the page is 版本紀錄's title over the read's failure in [banner]; the revision fades in once read.
  */
@@ -48,7 +47,6 @@ internal fun RvConfigRevisionPage(
     nowEpochMs: Long,
     onBack: () -> Unit,
     onRestore: (() -> Unit)? = null,
-    onOpen: (String, RvDiffAt) -> Unit = { _, _ -> },
     rename: RvRevisionRename? = null,
     onRename: ((RvRevisionRename?) -> Unit)? = null,
     onSaveName: ((Long, String?) -> Unit)? = null,
@@ -73,7 +71,7 @@ internal fun RvConfigRevisionPage(
         // Before the first read the title stands over the read's failure; the revision fades in under it once read.
         if (revision == null) RvBannerSlot(banner)
         RvSkeletonFade(revision == null && banner == null, {}) {
-            Column(Modifier.fillMaxWidth()) { if (revision != null) RevisionBody(revision, files, onOpen, onRename, banner) }
+            Column(Modifier.fillMaxWidth()) { if (revision != null) RevisionBody(revision, files, onRename, banner) }
         }
     }
     RvRevisionRenameSheet(rename, onRename, onSaveName)
@@ -81,7 +79,7 @@ internal fun RvConfigRevisionPage(
 
 /** A read revision under its title: its name under [banner], then the files it changes against the head. */
 @Composable
-private fun RevisionBody(revision: RvRevision, files: List<RvDiffFile>?, onOpen: (String, RvDiffAt) -> Unit, onRename: ((RvRevisionRename?) -> Unit)?, banner: RvNotice?) {
+private fun RevisionBody(revision: RvRevision, files: List<RvDiffFile>?, onRename: ((RvRevisionRename?) -> Unit)?, banner: RvNotice?) {
     RvGutter(banner = banner) {
         RvCard {
             RvRow(
@@ -102,7 +100,7 @@ private fun RevisionBody(revision: RvRevision, files: List<RvDiffFile>?, onOpen:
             if (files == null) {
                 RvCard { RvRow(null, RV_NO_VALUE, null) }
             } else {
-                files.forEach { file -> RvSourceDiff(file, onOpen = { onOpen(file.source, it) }) }
+                files.forEach { RvSourceDiff(it, onOpen = null) }
             }
         }
         RvFootnote(stringResource(R.string.rv_template_new_flows))

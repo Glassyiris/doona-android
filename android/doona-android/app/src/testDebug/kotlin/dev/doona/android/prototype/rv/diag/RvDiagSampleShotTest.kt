@@ -77,7 +77,7 @@ class RvDiagSampleShotTest {
     fun flowEn() = compose.rvShot("diag-flow", dark = false, english = true, before = { assertWhole() }) { RvFlowDetailSample() }
 
     @Test
-    @Config(qualifiers = "+h3251dp")
+    @Config(qualifiers = "+h3285dp")
     fun flowFs200() = compose.rvShot("diag-flow", dark = false, fontScale = RV_FS200, before = { assertWhole() }) { RvFlowDetailSample() }
 
     @Test
@@ -129,11 +129,11 @@ class RvDiagSampleShotTest {
     fun dnsCacheFs200() = compose.rvShot("diag-dns-cache", dark = false, fontScale = RV_FS200, before = { assertWhole() }) { RvDnsCacheSample() }
 
     @Test
-    @Config(qualifiers = "+h1099dp")
+    @Config(qualifiers = "+h1115dp")
     fun dnsLogLight() = compose.rvShot("diag-dns-log", dark = false, before = { assertWhole() }) { RvDnsLogSample() }
 
     @Test
-    @Config(qualifiers = "+h1099dp")
+    @Config(qualifiers = "+h1115dp")
     fun dnsLogDark() = compose.rvShot("diag-dns-log", dark = true, before = { assertWhole() }) { RvDnsLogSample() }
 
     @Test
@@ -146,7 +146,7 @@ class RvDiagSampleShotTest {
         compose.rvShot("diag-dns-log-read-failed", dark = false) { RvDnsLogSample(banner = failureNotice(R.string.rv_diag_read_failed, ErrorCode.Busy, {})) }
 
     @Test
-    @Config(qualifiers = "+h2012dp")
+    @Config(qualifiers = "+h2047dp")
     fun dnsLogFs200() = compose.rvShot("diag-dns-log", dark = false, fontScale = RV_FS200, before = { assertWhole() }) { RvDnsLogSample() }
 
     @Test
@@ -210,7 +210,7 @@ class RvDiagSampleShotTest {
     fun dnsStatisticsUseTheLoadedRecords() {
         compose.rvContent(dark = false) { RvDnsStatsSample() }
         compose.onNodeWithText("已載入 8 筆，共 8 筆 / 未命中快取 6 筆 / 上游查詢 6 筆", useUnmergedTree = true).assertExists()
-        compose.onNode(hasText("P95") and hasText("5,000 ms")).assertExists()
+        compose.onNode(hasText("P95") and hasText("5,000 毫秒")).assertExists()
     }
 
     @Test
@@ -241,9 +241,9 @@ class RvDiagSampleShotTest {
         compose.rvContent(dark = false) { RvFlowDetailSample(flow) }
         compose.onNodeWithText("已觀測", useUnmergedTree = true).assertExists()
         compose.onNode(hasText("節點") and hasText("—")).assertExists()
-        compose.onNodeWithText("00:00:00 / 48,306 μs", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("00:00:00 / 48,306 微秒", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("00:00:00 / —", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("— / 0 μs", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("— / 0 微秒", useUnmergedTree = true).assertExists()
     }
 
     @Test

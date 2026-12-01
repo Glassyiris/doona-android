@@ -61,6 +61,7 @@ class RvModelCopyTest {
             RvData.subscriptions,
             listOf("1.1.1.1"),
             RvLabel.Res(R.string.rv_main_node),
+            0L,
         )
         val size = rules.size
         rules.clear()

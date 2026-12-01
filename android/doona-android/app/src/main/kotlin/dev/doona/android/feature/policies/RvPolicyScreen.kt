@@ -77,6 +77,7 @@ import dev.doona.android.designsystem.rv.rvReorder
 import dev.doona.android.designsystem.rv.rvReorderViewport
 import dev.doona.android.designsystem.rv.rvRowPress
 import dev.doona.android.designsystem.rv.rvSkeletonRowsToFill
+import dev.doona.android.feature.activity.label
 import dev.doona.android.feature.model.RvGroupKind
 import dev.doona.android.feature.model.RvNode
 import dev.doona.android.feature.model.RvNodeSort
@@ -99,7 +100,7 @@ import dev.doona.android.feature.nodes.ui.rvNodeTitle
 
 /**
  * Where the 策略 tab leads: a group's page, the main node's picker, all rules, the template, a new rule, the other tabs,
- * its two bar actions, and the configuration's overview (with the preview flag [RvPolicyScreen]'s `configRev`).
+ * its two bar actions, and the configuration's overview.
  */
 internal class RvPolicyRoutes(
     val group: (String) -> Unit = {},
@@ -123,8 +124,8 @@ internal class RvPolicyRoutes(
  * the node everything goes through, so under the mode the page is the node picker itself; 直連 shows the mode alone.
  * For an empty profile, [noSubscription] puts the empty state with 新增訂閱 in place of the cards, fading in over the
  * skeleton as they do; the bar and nav stay.
- * [configRev] is a preview flag (PV-f): set, 設定檔
- * joins the card under 範本 with the applied revision and opens the configuration's overview ([RvPolicyRoutes.config]).
+ * 設定檔 in the card under 範本 shows the applied revision ([configRev], 「—」 until known) and opens the configuration's
+ * overview ([RvPolicyRoutes.config]).
  * While [loading] (before the engine is ready) the page is a skeleton of what its mode lays out ([PolicySkeleton]), and
  * the content fades in over it in place. A [banner] (a failed action: a mode switch) heads the cards in [RvBannerSlot],
  * outside the fade. What the profile holds (the main node, the groups, the rules, the nodes and subscriptions) is [profile];
@@ -485,7 +486,7 @@ private fun RulesCard(profile: RvPolicyProfile, onAll: () -> Unit) {
 
 /**
  * What shapes the rules: where they come from ([source]: a template, a subscription or the configuration file), the
- * configuration file's applied revision when [configRev] is set, a new rule, and the two switches doona web offers:
+ * configuration file's applied revision ([configRev], 「—」 until known), a new rule, and the two switches doona web offers:
  * 封鎖廣告, and 阻擋 QUIC, an option of a template that shows only when the rules come from one.
  */
 @Composable
@@ -508,13 +509,6 @@ private fun ValueRow(@DrawableRes icon: Int, title: String, value: String, onCli
 }
 
 private val MODES = listOf(RvRouteMode.Rule, RvRouteMode.Global, RvRouteMode.Direct)
-
-private val RvRouteMode.label: Int
-    get() = when (this) {
-        RvRouteMode.Rule -> R.string.rv_mode_rule
-        RvRouteMode.Global -> R.string.mode_global
-        RvRouteMode.Direct -> R.string.mode_direct
-    }
 
 /**
  * A mode's glyph on the slider (look E): 規則 the rule glyph, 直連 the arrow 活動 and 連線 draw for direct traffic; the

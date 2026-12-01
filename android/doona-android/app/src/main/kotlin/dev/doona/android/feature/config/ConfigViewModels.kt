@@ -20,6 +20,7 @@ import dev.doona.android.honk.daeCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,8 +32,9 @@ import kotlinx.coroutines.launch
 internal data class ConfigRead<T>(val value: T? = null, val failure: ErrorCode? = null)
 
 /**
- * Reads [load] on [reads] into [state] now and on every [retry]; a read that failed for a passing reason
- * ([ErrorCode.passing]) keeps what was read before, any other leaves nothing.
+ * Reads [load] on [reads] into [state] now and on every [retry], which cancels a read still running, so an older read
+ * cannot land over a newer one; a read that failed for a passing reason ([ErrorCode.passing]) keeps what was read
+ * before, any other leaves nothing.
  */
 internal abstract class ConfigReadViewModel<T>(protected val reads: CoroutineDispatcher) : ViewModel() {
     protected val state = MutableStateFlow(ConfigRead<T>())
@@ -41,12 +43,17 @@ internal abstract class ConfigReadViewModel<T>(protected val reads: CoroutineDis
     /** Blocking reads of honk. */
     protected abstract suspend fun load(): T
 
-    fun retry() = attempt(onFailure = { code -> state.update { if (code.passing) it.copy(failure = code) else ConfigRead(failure = code) } }) {
-        state.value = ConfigRead(load())
+    private var reading: Job? = null
+
+    fun retry() {
+        reading?.cancel()
+        reading = attempt(onFailure = { code -> state.update { if (code.passing) it.copy(failure = code) else ConfigRead(failure = code) } }) {
+            state.value = ConfigRead(load())
+        }
     }
 
     /** Runs [block] on [reads]; by default a failure keeps the previously loaded value. */
-    protected fun attempt(onFailure: (ErrorCode) -> Unit = { code -> state.update { it.copy(failure = code) } }, block: suspend () -> Unit) {
+    protected fun attempt(onFailure: (ErrorCode) -> Unit = { code -> state.update { it.copy(failure = code) } }, block: suspend () -> Unit): Job =
         viewModelScope.launch(reads) {
             try {
                 block()
@@ -56,7 +63,6 @@ internal abstract class ConfigReadViewModel<T>(protected val reads: CoroutineDis
                 onFailure(error.errorCode())
             }
         }
-    }
 }
 
 /** 設定檔 and 已略過: honk's accepted files (`GET /config`) and what it runs from them. */
@@ -330,9 +336,13 @@ internal class ConfigRevisionViewModel(
     /** Why the last 還原 did not land, apart from the page's read ([uiState]'s failure), until its banner is read. */
     val restoreFailure: StateFlow<ErrorCode?> = _restoreFailure.asStateFlow()
 
+    private var restoring: Job? = null
+
+    /** 還原; a tap while one runs, or once it landed, does nothing. */
     fun restore() {
+        if (restoring?.isActive == true || _restored.value) return
         _restoreFailure.value = null
-        attempt(onFailure = { _restoreFailure.value = it }) {
+        restoring = attempt(onFailure = { _restoreFailure.value = it }) {
             NativeRevisions(api).activate(rev)
             _restored.value = true
         }

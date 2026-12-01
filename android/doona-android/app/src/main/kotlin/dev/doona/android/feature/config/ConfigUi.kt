@@ -106,9 +106,7 @@ internal data class RvRevision(
     val origin: RvRevisionOrigin,
     val restored: Long? = null,
     val name: String? = null,
-) {
-    fun named(name: String?) = copy(name = name)
-}
+)
 
 /** The rename sheet over 版本紀錄: the revision [rev] being named and the [name] typed so far. */
 @Immutable

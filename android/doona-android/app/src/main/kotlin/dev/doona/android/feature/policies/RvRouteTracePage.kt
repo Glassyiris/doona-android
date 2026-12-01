@@ -1,5 +1,6 @@
 package dev.doona.android.feature.policies
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,9 +41,9 @@ import dev.doona.android.feature.model.RV_BLOCK
 import dev.doona.android.feature.model.RV_DIRECT
 
 /** The transport a trace asks about. */
-internal enum class RvTraceProto(val label: String) {
-    Tcp("TCP"),
-    Udp("UDP"),
+internal enum class RvTraceProto(@StringRes val label: Int) {
+    Tcp(R.string.ui_tcp),
+    Udp(R.string.ui_udp),
 }
 
 /** The tuple to trace: a domain or address, a port and a transport, as typed. */
@@ -106,7 +107,7 @@ internal fun RvRouteTracePage(
                     label = stringResource(R.string.rv_nodes_port),
                     keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
-                RvSegmented(RvTraceProto.entries.map { it.label }, query.proto.ordinal, { onQuery(query.copy(proto = RvTraceProto.entries[it])) })
+                RvSegmented(RvTraceProto.entries.map { stringResource(it.label) }, query.proto.ordinal, { onQuery(query.copy(proto = RvTraceProto.entries[it])) })
             }
         }
         // The first answer opens under the fields as one block; another answer fades through it in place.

@@ -271,7 +271,7 @@ class RvConfigHistoryShotTest {
                     onBack = {},
                     rename = rename,
                     onRename = { rename = it },
-                    onSaveName = { rev, name -> revisions = revisions.map { if (it.rev == rev) it.named(name) else it } },
+                    onSaveName = { rev, name -> revisions = revisions.map { if (it.rev == rev) it.copy(name = name) else it } },
                 )
             }
         }
@@ -297,7 +297,7 @@ class RvConfigHistoryShotTest {
                     onBack = {},
                     rename = rename,
                     onRename = { rename = it },
-                    onSaveName = { _, name -> shown = shown.named(name) },
+                    onSaveName = { _, name -> shown = shown.copy(name = name) },
                 )
             }
         }
@@ -413,7 +413,7 @@ class RvConfigHistoryShotTest {
     private fun RevisionLongNamed() = RvConfigRevisionPage(longNamed.first { it.rev == RvConfigHistoryData.HEAD }, emptyList(), RV_NOW, onBack = {})
 
     /** The named revisions with the head's name long enough to take several lines at every font size. */
-    private val longNamed = RvConfigHistoryData.named.map { if (it.rev == RvConfigHistoryData.HEAD) it.named(LONG_NAME) else it }
+    private val longNamed = RvConfigHistoryData.named.map { if (it.rev == RvConfigHistoryData.HEAD) it.copy(name = LONG_NAME) else it }
 
     /** Where the menu's card goes: set by [placeMenu] once the list is laid out. */
     private var menuAt by mutableStateOf(DpOffset.Zero)

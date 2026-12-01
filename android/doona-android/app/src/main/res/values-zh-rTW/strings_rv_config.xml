@@ -101,4 +101,5 @@
     <string name="rv_config_export_archive_action">改為匯出完整封存</string>
     <string name="rv_config_export_partial_title">封存未包含部分檔案</string>
     <string name="rv_config_export_partial_reason">設定檔仍指向 %1$s，請另外複製這些檔案。</string>
+    <string name="rv_config_date_time">%1$s %2$s</string>
 </resources>

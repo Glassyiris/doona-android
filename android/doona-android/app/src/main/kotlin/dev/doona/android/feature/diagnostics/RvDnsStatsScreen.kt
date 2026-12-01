@@ -39,10 +39,10 @@ import dev.doona.android.designsystem.rv.RvStatRow
 import dev.doona.android.designsystem.rv.RvStatsSize
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.designsystem.rv.RvUsageSize
+import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.feature.stats.RvStatsFigure
 import dev.doona.android.feature.stats.cardBody
 import kotlin.math.ceil
-import kotlin.math.roundToInt
 
 /**
  * DNS 統計 (doona web's DNS › 統計, `features/dns/Analysis.tsx`), over the loaded pages of `GET /dns/log` and the cache's
@@ -52,7 +52,7 @@ import kotlin.math.roundToInt
  * 上游查詢的延遲, the web's beeswarm as the library's latency dots ([RvLatencySpread]) on the web's log axis, each lookup
  * that reached an upstream in its outcome's colour, the outcomes' key,
  * a row per upstream with its count and median, and 開啟 DNS 組態; 回應結果, 統計's 分流比例 card
- * body over the four outcomes ([RvMeter]); 查詢排行 by device or by domain, a row each with its count that opens DNS 記錄 filtered to it
+ * body over the four outcomes ([RvMeter]); 查詢排行 by device or by domain, the [TOP] most asked, a row each with its count
  * and the web's bar under it ([RvMeterTrack], against the most asked), the rest counted under the card; and 快取狀態, the entries against the
  * capacity as the progress bar, what the cache keeps, and 檢視快取.
  */
@@ -71,7 +71,7 @@ internal fun RvDnsStatsScreen(
     val samples = s.upstreams.flatMap { it.second }.sortedBy { it.ms }
     val all = samples.map { it.ms }
     val upstream = samples.size
-    val unit = MS.trim()
+    val unit = stringResource(R.string.rv_stats_ms)
     RvDiagPage(
         stringResource(R.string.rv_diag_dns_statistics),
         onBack,
@@ -79,8 +79,8 @@ internal fun RvDnsStatsScreen(
     ) {
         RvGutter {
             RvCard {
-                RvStatRow(stringResource(R.string.rv_diag_median), ms(median(all)))
-                RvStatRow("P95", ms(all.getOrNull(ceil(all.size * P95).toInt() - 1)))
+                RvStatRow(stringResource(R.string.rv_diag_median), rvMs(median(all)))
+                RvStatRow(stringResource(R.string.rv_diag_p95), rvMs(all.getOrNull(ceil(all.size * P95).toInt() - 1)))
                 RvStatRow(stringResource(R.string.rv_diag_cache_hit_rate), percent(s.cached, s.loaded))
                 RvStatRow(stringResource(R.string.rv_diag_failure_rate), percent(s.failed, s.loaded - s.cached))
             }
@@ -97,7 +97,7 @@ internal fun RvDnsStatsScreen(
                 }
                 s.upstreams.forEach { (name, values) ->
                     val m = median(values.map { it.ms })
-                    RvStatRow(name, pluralStringResource(R.plurals.rv_diag_upstream_median, values.size, values.size, ms(m)))
+                    RvStatRow(name, pluralStringResource(R.plurals.rv_diag_upstream_median, values.size, values.size, rvMs(m)))
                 }
                 RvSeeAll(stringResource(R.string.rv_diag_open_dns_configuration), onClick = onDnsConfig)
             }
@@ -173,7 +173,7 @@ private fun outcomeLabel(o: RvDnsOutcome): String = when (o) {
 
 /**
  * 查詢排行: devices or domains, the most asked first, each with its count and its bar against the first, in the web's two
- * series' colours (devices the first, domains the second); the rest in one line under the card.
+ * series' colours (devices the first, domains the second), the first [TOP]; the rest in one line under the card.
  */
 @Composable
 private fun Ranking(s: RvDnsStats, byDomain: Boolean, onByDomain: (Boolean) -> Unit) {
@@ -229,35 +229,36 @@ private fun Cache(cache: RvDnsCacheUsage?, onViewCache: () -> Unit) {
 @Composable
 private fun count(n: Int): String = pluralStringResource(R.plurals.rv_diag_n_lookups, n, n)
 
-private fun ms(n: Int?): String = n?.let { rvCount(it.toLong()) + MS } ?: "—"
-
-private fun percent(n: Int, of: Int): String = if (of == 0) RV_NO_VALUE else "${(n * 100f / of).roundToInt()}%"
+@Composable
+private fun percent(n: Int, of: Int): String = if (of == 0) RV_NO_VALUE else rememberRvFormat().percent(n.toDouble() / of)
 
 private fun median(values: List<Int>): Int? = values.sorted().takeIf { it.isNotEmpty() }?.let { (it[(it.size - 1) / 2] + it[it.size / 2]) / 2 }
 
-private const val MS = " ms"
 private const val LABEL_SHARE = 0.7f
 private const val P95 = 0.95
+
+/** How many devices or domains 查詢排行 lists. */
+private const val TOP = 10
 
 /** Statistics over the same loaded page shown in the DNS log. */
 private class RvDnsStats(records: List<RvDnsLogRecord>) {
     val loaded = records.size
     val cached = records.count { it.cached }
-    val answered = records.count { !it.cached && it.status == "NOERROR" }
+    val answered = records.count { !it.cached && it.status == DNS_OK }
     val nxdomain = records.count { !it.cached && it.status == "NXDOMAIN" }
     val failed = loaded - cached - answered - nxdomain
     val upstreams = records.filter { !it.cached && it.upstream != null }.groupBy({ it.upstream!! }) {
         RvDnsSample(
             it.elapsedMs,
             when (it.status) {
-                "NOERROR" -> RvDnsOutcome.Answered
+                DNS_OK -> RvDnsOutcome.Answered
                 "NXDOMAIN" -> RvDnsOutcome.NoSuchName
                 else -> RvDnsOutcome.Failed
             },
         )
     }.toList()
-    val domains: List<Pair<String?, Int>> = records.groupingBy { it.name }.eachCount().toList().sortedByDescending { it.second }
-    val devices: List<Pair<String?, Int>> = records.groupingBy { it.src?.substringBeforeLast(':') }.eachCount().toList().sortedByDescending { it.second }
+    val domains: List<Pair<String?, Int>> = records.groupingBy { it.name }.eachCount().toList().sortedByDescending { it.second }.take(TOP)
+    val devices: List<Pair<String?, Int>> = records.groupingBy { it.src?.substringBeforeLast(':') }.eachCount().toList().sortedByDescending { it.second }.take(TOP)
 }
 
 /** How a lookup ended, as the web's DNS statistics split them: a cache hit, an answer, no such name, or no answer. */

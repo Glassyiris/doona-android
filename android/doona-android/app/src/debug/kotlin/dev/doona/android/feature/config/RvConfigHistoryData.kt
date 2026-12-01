@@ -35,15 +35,14 @@ internal object RvConfigHistoryData {
      * a short one, the import and the first template; the rest show their time as before.
      */
     val named = revisions.map {
-        it.named(
-            when (it.rev) {
-                HEAD -> "東京出差：影音與 AI 走日本節點"
-                HOME -> "家用"
-                ROUTER -> "路由器匯入"
-                FIRST -> "初次設定"
-                else -> null
-            },
-        )
+        val name = when (it.rev) {
+            HEAD -> "東京出差：影音與 AI 走日本節點"
+            HOME -> "家用"
+            ROUTER -> "路由器匯入"
+            FIRST -> "初次設定"
+            else -> null
+        }
+        it.copy(name = name)
     }
 
     /** Naming revision 8, which has no name yet: the field is empty and shows what the row says without one. */

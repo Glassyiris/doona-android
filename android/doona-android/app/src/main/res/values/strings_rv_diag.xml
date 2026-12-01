@@ -123,7 +123,10 @@
     <string name="rv_diag_export_json">Export JSON</string>
     <string name="rv_diag_revision">Revision %d</string>
     <string name="rv_diag_ttl">TTL %d s</string>
-    <string name="rv_diag_cache_caption">%s entries / in memory only, cleared on restart</string>
+    <plurals name="rv_diag_cache_caption">
+        <item quantity="one">%s entry / in memory only, cleared on restart</item>
+        <item quantity="other">%s entries / in memory only, cleared on restart</item>
+    </plurals>
     <string name="rv_diag_expires">expires %s</string>
     <string name="rv_diag_stale_until">stale until %s</string>
     <string name="rv_diag_dns_log_caption">%1$d retained / %2$d loaded</string>
@@ -185,4 +188,9 @@
     <string name="rv_diag_routing">Routing</string>
     <string name="rv_diag_dialing">Dialing</string>
     <string name="rv_diag_unknown">Unknown</string>
+    <string name="rv_diag_dns_log_line">%1$s, %2$s</string>
+    <string name="rv_diag_ms">%s ms</string>
+    <string name="rv_diag_microseconds">%s μs</string>
+    <string name="rv_diag_p95" translatable="false">P95</string>
+    <string name="rv_diag_api" translatable="false">API</string>
 </resources>

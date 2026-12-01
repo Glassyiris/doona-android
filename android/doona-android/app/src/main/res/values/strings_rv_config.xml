@@ -110,4 +110,5 @@
     <string name="rv_config_export_archive_action">Export the full archive</string>
     <string name="rv_config_export_partial_title">Some files aren’t in the archive</string>
     <string name="rv_config_export_partial_reason">The configuration still points to %1$s. Copy those files yourself.</string>
+    <string name="rv_config_date_time">%1$s %2$s</string>
 </resources>

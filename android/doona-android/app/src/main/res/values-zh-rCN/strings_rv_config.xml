@@ -101,4 +101,5 @@
     <string name="rv_config_export_archive_action">改为导出完整归档</string>
     <string name="rv_config_export_partial_title">归档未包含部分文件</string>
     <string name="rv_config_export_partial_reason">配置文件仍指向 %1$s，请另外复制这些文件。</string>
+    <string name="rv_config_date_time">%1$s %2$s</string>
 </resources>

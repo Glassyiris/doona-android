@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.LocalFrameInsets
@@ -40,15 +41,14 @@ import dev.doona.android.designsystem.rv.RvTextField
 import dev.doona.android.designsystem.rv.SEPARATOR
 import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.feature.model.text
-import java.text.NumberFormat
-import java.util.Locale
+import dev.doona.android.feature.nodes.rememberRowsComposed
 
 /**
  * DNS 查詢 (doona web's DNS › 查詢, `POST /dns/query`): the name to ask, then the request's settings as settings rows
  * (類型, 上游 with 自動 leaving the pick to `dns.routing`, 略過快取), and 查詢 at the bottom. Each result follows under
  * its name and type: whether the cache answered, the status, the upstream, the route's source and rule, and the time;
  * then 回答記錄, each answer's data over its owner (when it is not the name asked, as down a CNAME chain), type and TTL.
- * An answer opens the quick rule for its address; 新增規則 starts one from the name; 檢視快取 opens DNS 快取 on it.
+ * 新增規則 starts a rule from the name; 檢視快取 opens DNS 快取.
  * [onQuery] is null with no name to ask; while a query runs ([querying]) 查詢 shows it is busy and takes no second tap.
  */
 @Composable
@@ -104,7 +104,7 @@ private fun Result(result: RvDnsResult) {
             RvStatRow(stringResource(R.string.rv_diag_upstream), result.upstream ?: RV_NO_VALUE, valueKeepWords = false)
             RvStatRow(stringResource(R.string.rv_diag_route_source), result.routeSource.text())
             RvStatRow(stringResource(R.string.rv_diag_route_rule), result.routeRule ?: RV_NO_VALUE, valueKeepWords = false)
-            RvStatRow(stringResource(R.string.rv_diag_elapsed), ms(result.elapsedMs))
+            RvStatRow(stringResource(R.string.rv_diag_elapsed), rvMs(result.elapsedMs))
         }
     }
     Answers(result.answers, result.domain, result.status) {}
@@ -134,24 +134,25 @@ private fun Answers(answers: List<RvDnsAnswer>, asked: String, status: String, a
  * DNS 快取 (doona web's DNS › 快取, `GET /dns/cache`): the bar's capsule matches names (the web's 比對內容, whose
  * matches 刪除符合項目 deletes); the caption counts the runtime cache and says it lives only in memory; the faded chips
  * stand for a type and whether expired entries show. Each entry is its name, its type, when it expires and until when honk may
- * still serve it stale, with its status at the end; a tap offers 新增規則 and 刪除. 清除全部快取 ends the page; while
+ * still serve it stale, with its status at the end. 清除全部快取 ends the page; while
  * [clearing] its row stays and a busy bar fades in at its end, and the entries read after it fade through the old.
  */
 @Composable
 internal fun RvDnsCacheScreen(entries: List<RvDnsCacheEntry>, total: Long?, banner: RvNotice?, clearing: Boolean, onClear: () -> Unit, onBack: () -> Unit) {
     val format = rememberRvFormat()
     val count = total?.let(::rvCount) ?: RV_NO_VALUE
+    val composed = rememberRowsComposed(entries.size)
     RvDiagPage(
         stringResource(R.string.rv_diag_dns_cache),
         onBack,
-        caption = stringResource(R.string.rv_diag_cache_caption, count),
+        caption = pluralStringResource(R.plurals.rv_diag_cache_caption, total?.toInt() ?: 0, count),
         control = { RvDiagChips(stringResource(R.string.rv_diag_all_types), stringResource(R.string.rv_diag_without_expired)) },
         field = { glass, modifier -> RvDiagSearch(stringResource(R.string.rv_diag_match_names), glass, modifier) },
     ) {
         RvGutter(banner = banner) {
             RvFadeThrough(entries, "dns cache", alignment = Alignment.TopCenter) { shown ->
                 RvCard {
-                    shown.forEach { e ->
+                    shown.take(composed()).forEach { e ->
                         val expires = stringResource(R.string.rv_diag_expires, format.time(e.expiresAtEpochMs))
                         val stale = e.staleUntilEpochMs?.let { stringResource(R.string.rv_diag_stale_until, format.time(it)) }
                         RvRow(
@@ -188,6 +189,9 @@ internal fun RvDnsCacheScreen(entries: List<RvDnsCacheEntry>, total: Long?, bann
 internal fun RvDnsLogScreen(pages: List<List<RvDnsLogRecord>>, retained: Int, banner: RvNotice?, onOlder: (() -> Unit)?, onRecord: (Int) -> Unit, onBack: () -> Unit) {
     val format = rememberRvFormat()
     val loaded = pages.sumOf { it.size }
+    // The first page's rows that fill the window in the page's first frame, the rest one a frame after, as the node
+    // picker's; a page 載入較舊記錄 adds opens as one block.
+    val composed = rememberRowsComposed(pages.firstOrNull()?.size ?: 0)
     RvDiagPage(
         stringResource(R.string.rv_diag_dns_log),
         onBack,
@@ -202,17 +206,17 @@ internal fun RvDnsLogScreen(pages: List<List<RvDnsLogRecord>>, retained: Int, ba
                 val starts = pages.runningFold(0) { at, page -> at + page.size }
                 RvItems(pages.mapIndexed { p, page -> DnsLogBlock(p, starts[p], page) }, key = { it.index }) { block ->
                     Column(Modifier.fillMaxWidth()) {
-                        block.records.forEachIndexed { i, r ->
-                            val failed = r.status != OK
+                        (if (block.index == 0) block.records.take(composed()) else block.records).forEachIndexed { i, r ->
+                            val failed = r.status != DNS_OK
                             // The row names what the question asked for; a CNAME on the way is on the record's page.
                             val result = if (failed) r.status else r.answers.filter { it.type == r.type }.joinToString(SEPARATOR) { it.data }
                             RvRow(
                                 null,
                                 r.name,
-                                r.type + TYPE + result,
+                                stringResource(R.string.rv_diag_dns_log_line, r.type, result),
                                 onClick = { onRecord(block.start + i) },
                                 titleEnd = { RvEndValue(format.clock(r.atEpochMs)) },
-                                subtitleEnd = { RvEndSub(if (r.cached) cacheText(true) else listOfNotNull(r.upstream, ms(r.elapsedMs)).joinToString(SEPARATOR)) },
+                                subtitleEnd = { RvEndSub(if (r.cached) cacheText(true) else listOfNotNull(r.upstream, rvMs(r.elapsedMs)).joinToString(SEPARATOR)) },
                                 titleKeepWords = false,
                                 subtitleError = failed,
                             )
@@ -248,7 +252,7 @@ internal fun RvDnsRecordScreen(record: RvDnsLogRecord, onBack: () -> Unit, onAdd
                 RvStatRow(stringResource(R.string.rv_diag_upstream), record.upstream ?: RV_NO_VALUE, valueKeepWords = false)
                 RvStatRow(stringResource(R.string.rv_diag_route_source), record.routeSource.text())
                 RvStatRow(stringResource(R.string.rv_diag_route_rule), record.routeRule ?: RV_NO_VALUE, valueKeepWords = false)
-                RvStatRow(stringResource(R.string.rv_diag_elapsed), ms(record.elapsedMs))
+                RvStatRow(stringResource(R.string.rv_diag_elapsed), rvMs(record.elapsedMs))
                 RvStatRow(stringResource(R.string.rv_diag_time), clock)
             }
         }
@@ -259,15 +263,11 @@ internal fun RvDnsRecordScreen(record: RvDnsLogRecord, onBack: () -> Unit, onAdd
 @Composable
 private fun cacheText(cached: Boolean): String = if (cached) stringResource(R.string.rv_diag_cache_hit) else stringResource(R.string.rv_diag_cache_miss)
 
-private fun ms(n: Int): String = rvCount(n.toLong()) + " ms"
-
-private const val OK = "NOERROR"
+/** The status of a lookup that honk answered. */
+internal const val DNS_OK = "NOERROR"
 
 /** The key of DNS 查詢's answers as one block. */
 private const val RESULTS = "results"
 
 /** The types DNS 查詢 asks honk for. */
 internal val RV_DNS_TYPES = listOf("A", "AAAA")
-
-/** Between a record's type and its answers, which " / " already separates. */
-private const val TYPE = "，"

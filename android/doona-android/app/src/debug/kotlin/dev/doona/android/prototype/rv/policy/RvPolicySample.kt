@@ -64,6 +64,7 @@ internal fun rvSampleEffectiveConfig(settings: RvSettingsState) = RvEffectiveCon
     subscriptions = RvData.subscriptions,
     dns = listOfNotNull(settings.dns?.address),
     dnsVia = RvLabel.Res(R.string.rv_main_node),
+    nowEpochMs = RvData.nowEpochMs,
 )
 
 /**

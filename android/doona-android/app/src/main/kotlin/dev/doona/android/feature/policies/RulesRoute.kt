@@ -66,7 +66,7 @@ internal fun RulesRoute(
     RvReadOnReturn(viewModel::load)
     // A removal confirmed on its sheet's yes; a write refused (a removal, a pause, 套用) rejects; 套用 confirms once the held
     // rules it wrote have left the list.
-    val applied = remember { booleanArrayOf(false) }
+    val applied = rememberSaveable { booleanArrayOf(false) }
     RvRejectHaptic(ui.writeFailure)
     RvActionHaptic(ui.pending.isEmpty()) { _, now -> HapticFeedbackType.Confirm.takeIf { now && applied[0] } }
     RvRulesPage(
