@@ -17,6 +17,7 @@ import dev.doona.android.feature.diagnostics.RvDiagPageKind
 import dev.doona.android.prototype.rv.policy.RvPolicyData
 import dev.doona.android.prototype.rv.policy.RvPolicyPreviewRoutes
 import dev.doona.android.prototype.rv.settings.RvSettingsPreviewRoutes
+import dev.doona.android.prototype.rv.subs.RvSubsRoutes
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -95,6 +96,19 @@ class RvSampleWiringTest {
     fun effectiveConfigOpensRouteTrace() {
         app(SETTINGS, RvPolicyPreviewRoutes.EFFECTIVE)
         opensAndGoesBack(rvText(R.string.rv_trace_title), R.string.rv_trace_title, R.string.rv_effective_title)
+    }
+
+    /** 節點's 新增節點 opens 訂閱 with the add-node sheet, as the app's; its clipboard row pastes a link and 取消 closes it. */
+    @Test
+    fun addNodeOpensSubscriptionsWithItsSheet() {
+        app("${RvSubsRoutes.LIST}:${RvSubsRoutes.ADD_NODE}")
+        compose.onAllNodes(hasText(rvText(R.string.rv_addnode))).assertCountEquals(1)
+        compose.onAllNodes(hasText(rvText(R.string.rv_add_clipboard)) and hasClickAction()).onFirst().performClick()
+        compose.waitForIdle()
+        compose.onAllNodes(hasText("203.0.113.24", substring = true)).assertCountEquals(1)
+        compose.onAllNodes(hasText(rvText(R.string.rv_cancel)) and hasClickAction()).onFirst().performClick()
+        compose.waitForIdle()
+        compose.onAllNodes(hasText(rvText(R.string.rv_addnode))).assertCountEquals(0)
     }
 
     private fun app(vararg routes: String) = compose.setContent { RvPreviewApp(RvMotionOptions(), RvSampleStart(routes = routes.toList())) }

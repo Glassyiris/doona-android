@@ -240,7 +240,7 @@ private fun RvSamplePage(
             onAdd = { pages.push(RvSubsRoutes.ADD) },
         )
 
-        NODES -> RvNodesPage(RvNodesPageState(run.nodes, setOf(run.currentId)), onBack = pages.pop, onOpen = { pages.push("$NODE:$it") }, onAllNodes = { pages.push(SEARCH) }, onAdd = { pages.push(RvSubsRoutes.ADD) }, onAddNode = null)
+        NODES -> RvNodesPage(RvNodesPageState(run.nodes, setOf(run.currentId)), onBack = pages.pop, onOpen = { pages.push("$NODE:$it") }, onAllNodes = { pages.push(SEARCH) }, onAdd = { pages.push(RvSubsRoutes.ADD) }, onAddNode = { pages.push("${RvSubsRoutes.LIST}:${RvSubsRoutes.ADD_NODE}") })
 
         NODE -> {
             val node = run.nodes.first { it.id == route.substringAfter(':') }
