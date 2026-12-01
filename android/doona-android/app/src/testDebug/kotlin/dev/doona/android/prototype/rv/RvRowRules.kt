@@ -357,10 +357,13 @@ private fun RvRowRead.padding(): RvRowBreak? {
     }
 }
 
-/** R1: a row is as tall as its text and padding need, and not less than 58 dp (one line) or 82 dp (with a subtitle) at 1.0. */
+/**
+ * R1: a row is as tall as its text and padding need, and not less than 58 dp (one line) or 82 dp (with a subtitle) at
+ * 1.0; a settings row not less than 82 dp either way (owner, 2026-12-01).
+ */
 private fun RvRowRead.height(): RvRowBreak? {
     if (cut) return null
-    val least = if (subtitles.isEmpty()) ONE_LINE else TWO_LINE
+    val least = if (subtitles.isEmpty() && kind != RvRowKind.Settings) ONE_LINE else TWO_LINE
     val below = endBox?.takeIf { it.top >= title.box.bottom - TOLERANCE }?.bottom ?: blockBottom
     val need = maxOf(maxOf(blockBottom, below) - textTop + 2 * INSET, end?.height ?: 0f)
     return when {

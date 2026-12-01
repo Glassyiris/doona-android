@@ -126,7 +126,8 @@ internal fun RvRow(
     val lineWise = titleEnd != null || subtitleEnd != null
     val end = trailing ?: action
     val beside = end != null && !lineWise
-    val minHeight = if (subtitle == null) RvSize.rowOneLine else RvSize.rowTwoLine
+    // A settings row is the two-line height with or without a subtitle, so a card's rows stand even (owner, 2026-12-01).
+    val minHeight = if (subtitle == null && !settings) RvSize.rowOneLine else RvSize.rowTwoLine
     val titleText = rememberRowText(title, Rv.type.rowTitle, titleLines, titleKeepWords, titleWhole, Rv.colors.text, titleCode)
     // A subtitle that says an action failed is in the error hue, as a field's error message (RvFieldMessage).
     val hue = if (subtitleError) Rv.colors.error else Rv.colors.textSecondary
