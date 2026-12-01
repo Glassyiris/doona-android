@@ -13,6 +13,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -43,9 +44,14 @@ internal fun RvSteadyLocals(content: @Composable () -> Unit) {
     val under = rememberUpdatedState(LocalRvUnder.current)
     val shared = rememberUpdatedState(LocalRvShared.current)
     val parent = LocalLifecycleOwner.current
-    val owner = remember { object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) } }
+    val owner = remember {
+        object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+    }
     DisposableEffect(parent) {
-        val follow = LifecycleEventObserver { _, _ -> owner.lifecycle.currentState = parent.lifecycle.currentState }
+        // Not a parent's end: `RvUnder`'s owner ends as the page moves out of it, to a place still going on.
+        val follow = LifecycleEventObserver { _, event -> if (event != Lifecycle.Event.ON_DESTROY) owner.lifecycle.currentState = event.targetState }
         parent.lifecycle.addObserver(follow)
         onDispose { parent.lifecycle.removeObserver(follow) }
     }
