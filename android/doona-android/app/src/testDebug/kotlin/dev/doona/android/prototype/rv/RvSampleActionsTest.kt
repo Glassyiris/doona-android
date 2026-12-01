@@ -9,6 +9,14 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onParent
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -186,6 +194,23 @@ class RvSampleActionsTest {
         assertEquals("規則 at first", 1, row(R.string.rv_mode_rule))
         tap(compose.onAllNodes(hasText(rvText(R.string.act_mode)) and hasClickAction() and !hasText(rvText(R.string.rv_mode_rule))).onFirst())
         assertEquals("全域 now", 1, row(R.string.mode_global))
+    }
+
+    /** 活動's 更多 opens 設定, as the app's does, from a touch on its disc. */
+    @Test
+    fun activitysMoreOpensSettingsFromItsDisc() = moreOpensSettings(onLabel = false)
+
+    /** 活動's 更多 opens 設定 from a touch on its label too. */
+    @Test
+    fun activitysMoreOpensSettingsFromItsLabel() = moreOpensSettings(onLabel = true)
+
+    private fun moreOpensSettings(onLabel: Boolean) {
+        app(ACTIVITY, still = false)
+        val label = compose.onAllNodesWithText(rvText(R.string.rv_more), useUnmergedTree = true).onFirst()
+        val target = if (onLabel) label else label.onParent().onParent().onChildren().filterToOne(hasClickAction())
+        target.performTouchInput { click() }
+        compose.waitForIdle()
+        compose.onNode(hasText(rvText(R.string.hub_settings)) and isHeading()).assertIsDisplayed()
     }
 
     /** The sample on [routes]; [still] stops the clock, so each test moves it on itself. */
