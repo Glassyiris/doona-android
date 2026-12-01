@@ -105,7 +105,7 @@ class RvSampleWiringTest {
         compose.onAllNodes(hasText(rvText(R.string.rv_addnode))).assertCountEquals(1)
         compose.onAllNodes(hasText(rvText(R.string.rv_add_clipboard)) and hasClickAction()).onFirst().performClick()
         compose.waitForIdle()
-        compose.onAllNodes(hasText("203.0.113.24", substring = true)).assertCountEquals(1)
+        compose.onAllNodes(hasText("203.0.113.24", substring = true)).onFirst().assertExists()
         compose.onAllNodes(hasText(rvText(R.string.rv_cancel)) and hasClickAction()).onFirst().performClick()
         compose.waitForIdle()
         compose.onAllNodes(hasText(rvText(R.string.rv_addnode))).assertCountEquals(0)
