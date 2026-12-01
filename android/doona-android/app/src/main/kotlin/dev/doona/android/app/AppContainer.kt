@@ -15,7 +15,7 @@ import dev.doona.android.engine.Engine
 import dev.doona.android.engine.InstalledApps
 import dev.doona.android.feature.activity.ConnectRefusals
 import dev.doona.android.feature.localnetwork.LocalNetworkAccess
-import dev.doona.android.feature.localnetwork.LocalNetworkEngine
+import dev.doona.android.feature.localnetwork.watchLocalNetwork
 import dev.doona.android.feature.settings.SettingsStore
 import dev.doona.android.feature.subscriptions.SubscriptionImports
 import dev.doona.android.honk.NativeApi
@@ -89,10 +89,10 @@ class AppContainer(
     val localNetwork: LocalNetworkAccess by lazy { LocalNetworkAccess(::localNetworkGranted) }
 
     /**
-     * The engine the screens use: [engine], asking for the local network permission where an action failed for want
-     * of it. The service and the tile use [engine] itself.
+     * The engine the screens use: [engine], which from the screens' first use on asks for the local network permission
+     * when the running tunnel reports a failure on the local network.
      */
-    val uiEngine: Engine by lazy { LocalNetworkEngine(engine, localNetwork, uiScope).also { it.watch() } }
+    val uiEngine: Engine by lazy { engine.also { watchLocalNetwork(it, localNetwork, uiScope) } }
 
     /** The subscription import in flight, above every screen that can start one: a slow fetch survives leaving the page. */
     internal val imports: SubscriptionImports by lazy { SubscriptionImports(nativeApi, localNetwork, uiScope, io) }

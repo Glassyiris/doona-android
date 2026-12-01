@@ -38,7 +38,7 @@ class LocalNetworkPromptsTest {
     @Test
     fun theRefusalsButtonOpensTheSettingsAndTheActionWaitsForTheReturn() {
         // An action failed on the local network, the user refused in the system's dialog, and the action waits on the
-        // refusal, as LocalNetworkEngine does.
+        // refusal, as a subscription import does.
         var retry: Boolean? = null
         scope.launch { if (!access.ask()) retry = access.allowedInSettings() }
         access.requesting()
