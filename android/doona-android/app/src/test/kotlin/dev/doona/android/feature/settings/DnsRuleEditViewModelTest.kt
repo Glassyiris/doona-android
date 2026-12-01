@@ -72,6 +72,36 @@ class DnsRuleEditViewModelTest {
     }
 
     @Test
+    fun `下移 moves each line's comment with its statement, and 套用 keeps the line's comment`() = runTest {
+        val ads = "            qname(geosite:category-ads-all) -> reject  # ads"
+        val cn = "            qname(geosite:cn) -> alidns  # mainland"
+        val config = HonkFixtures.body("config/rv-sample")
+            .replace("-> reject\\n", "-> reject  # ads\\n")
+            .replace("-> alidns\\n", "-> alidns  # mainland\\n")
+        honk.on("GET", "/api/v1/config", 200, config)
+        val commented = before.toMutableList().also {
+            it[77] = ads
+            it[79] = cn
+        }
+        DnsRuleEditViewModel(honk, RvDnsList.Query, "dns_request:0", io).move(2)
+        advanceUntilIdle()
+        assertEquals(
+            commented.toMutableList().also {
+                it[77] = cn
+                it[79] = ads
+            },
+            written(),
+        )
+
+        honk.calls.clear()
+        val vm = DnsRuleEditViewModel(honk, RvDnsList.Query, "dns_request:1", io)
+        vm.change(checkNotNull(vm.uiState.value.draft).copy(action = RvDnsAction.Reject))
+        vm.apply()
+        advanceUntilIdle()
+        assertEquals(commented.toMutableList().also { it[79] = "            qname(geosite:cn) -> reject  # mainland" }, written())
+    }
+
+    @Test
     fun `a new response, with no response list written, opens one in dns routing`() = runTest {
         val vm = DnsRuleEditViewModel(honk, RvDnsList.Response, null, io)
         vm.change(RvDnsRuleDraft(RvDnsList.Response, RvRuleDraft(RvMatchKind.Private, "", ""), RvDnsAction.Reject))
