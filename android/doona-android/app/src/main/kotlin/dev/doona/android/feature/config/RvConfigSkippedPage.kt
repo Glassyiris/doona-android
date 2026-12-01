@@ -24,6 +24,7 @@ import dev.doona.android.designsystem.rv.RvSettingsNavRow
 import dev.doona.android.designsystem.rv.RvSettingsRow
 import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSpace
+import dev.doona.android.designsystem.rv.RvWhole
 import dev.doona.android.designsystem.rv.rvConfigLine
 
 /**
@@ -59,5 +60,5 @@ private fun SkippedRow(record: RvSkipped, onOpen: (RvSkipped) -> Unit) {
     val reasons = record.reasons.map { stringResource(it.label) }.joinToString(stringResource(R.string.rv_effective_list_separator))
     if (record.line == null) return RvSettingsRow(reasons, titleLines = Int.MAX_VALUE)
     val line = rvConfigLine(listOf(stringResource(R.string.rv_config_line, record.line), reasons))
-    RvSettingsNavRow(record.text, null, { onOpen(record) }, subtitle = line, code = true, titleLines = Int.MAX_VALUE)
+    RvSettingsNavRow(record.text, null, { onOpen(record) }, subtitle = line, code = true, titleLines = Int.MAX_VALUE, titleWhole = RvWhole.HonkText)
 }

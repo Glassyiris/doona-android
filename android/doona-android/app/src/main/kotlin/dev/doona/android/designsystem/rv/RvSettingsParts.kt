@@ -127,7 +127,7 @@ internal fun RvSettingsRow(
  * two-line 82 dp one: a value, as Revolut's Appearance rows show Theme over "Light - Glass" (§13.3), or what the row
  * leads to. A row of a plain list (the licences) has no [icon], so its text starts on the card's padding, as DNS's 自訂.
  * A title that is honk text (a skipped declaration) is [code], highlighted as all honk text is ([RvCodeText]), and takes
- * [titleLines] as many lines as it needs: what the user looks for in the file is the text, so it is never cut. A [mark]
+ * [titleLines] as many lines as it needs, with [titleWhole]: what the user looks for in the file is the text, so it is never cut. A [mark]
  * (a status chip, 使用中) stands before the chevron. [titleKeepWords] and [subtitleKeepWords] false for a name or an
  * identifier (a file's path: [RvText]'s `keepWords`).
  */
@@ -142,11 +142,24 @@ internal fun RvSettingsNavRow(
     mark: (@Composable () -> Unit)? = null,
     titleKeepWords: Boolean = true,
     subtitleKeepWords: Boolean = true,
+    titleWhole: RvWhole? = null,
     remove: RvRowRemove? = null,
     removeLabel: String = title,
 ) {
     val press = Modifier.rvRowPress(Role.Button, onClick)
-    RvSettingsRow(title, press, icon, subtitle, code, titleLines, titleKeepWords = titleKeepWords, subtitleKeepWords = subtitleKeepWords, remove = remove, removeLabel = removeLabel) {
+    RvSettingsRow(
+        title,
+        press,
+        icon,
+        subtitle,
+        code,
+        titleLines,
+        titleKeepWords = titleKeepWords,
+        subtitleKeepWords = subtitleKeepWords,
+        titleWhole = titleWhole,
+        remove = remove,
+        removeLabel = removeLabel,
+    ) {
         RvNavEnd(mark)
     }
 }

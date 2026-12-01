@@ -37,6 +37,7 @@ import dev.doona.android.designsystem.rv.RvSkeletonCard
 import dev.doona.android.designsystem.rv.RvSkeletonFade
 import dev.doona.android.designsystem.rv.RvSkeletonRow
 import dev.doona.android.designsystem.rv.RvSpace
+import dev.doona.android.designsystem.rv.RvWhole
 import dev.doona.android.designsystem.rv.SEPARATOR
 
 /** The two DNS lists of honk's `dns.routing` (schema 4 §8): `request` (查詢) and `response` (回應). */
@@ -146,6 +147,7 @@ private fun Statements(list: RvDnsList, rows: List<RvDnsRow>, editing: RvListEdi
                 // Honk text is what the user looks for in dns.dae: never cut, as on the skipped list.
                 titleLines = if (row.source != null) Int.MAX_VALUE else RV_ROW_TITLE_LINES,
                 titleKeepWords = false,
+                titleWhole = RvWhole.HonkText.takeIf { row.source != null },
                 remove = remove,
                 removeLabel = stringResource(R.string.rv_list_remove, title),
             )
