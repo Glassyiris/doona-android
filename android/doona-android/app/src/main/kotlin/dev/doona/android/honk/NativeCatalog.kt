@@ -7,10 +7,8 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.net.URLEncoder
 
@@ -46,8 +44,7 @@ internal class NativeCatalog(private val api: NativeApi) {
     }
 
     /** Whether honk edits a subscription declared in its main file through [editProvider] (`x-honk.provider_edit`). */
-    fun canEditProviders(): Boolean =
-        api.read("GET", "/api/v1/capabilities", JsonObject.serializer())["resources"]?.jsonObject?.get("x-honk")?.jsonObject?.get("provider_edit")?.jsonObject?.get("available")?.jsonPrimitive?.booleanOrNull == true
+    fun canEditProviders(): Boolean = api.capabilities().flag("x-honk", "provider_edit", "available")
 
     /**
      * Changes only the [fields] given of subscription [id]: `name`, `user_agent` (JSON null for honk's default) or
@@ -94,8 +91,7 @@ internal class NativeCatalog(private val api: NativeApi) {
     suspend fun removeNode(id: String) = removed("/api/v1/nodes/$id")
 
     /** Whether honk lets POST /nodes and DELETE /nodes/{id} change its configuration (`resources.nodes.can_manage`). */
-    fun canManageNodes(): Boolean =
-        api.read("GET", "/api/v1/capabilities", JsonObject.serializer())["resources"]?.jsonObject?.get("nodes")?.jsonObject?.get("can_manage")?.jsonPrimitive?.booleanOrNull == true
+    fun canManageNodes(): Boolean = api.capabilities().flag("nodes", "can_manage")
 
     /**
      * Node [id] as a share link, credentials included: never log, keep or show it. A node honk cannot write as one fails with

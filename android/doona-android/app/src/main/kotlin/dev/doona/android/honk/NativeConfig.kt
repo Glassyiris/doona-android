@@ -9,7 +9,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -23,9 +22,8 @@ internal class NativeConfig(private val api: NativeApi) {
 
     /** What honk lets the app change in its files (`GET /capabilities`). */
     fun capabilities(): HonkConfigCapabilities {
-        val resources: JsonElement = nativeJson.parseToJsonElement(api.expect("GET", "/api/v1/capabilities")).jsonObject.getValue("resources")
-        fun flag(vararg keys: String) = keys.fold<String, JsonElement?>(resources) { at, key -> (at as? JsonObject)?.get(key) }?.jsonPrimitive?.booleanOrNull == true
-        return HonkConfigCapabilities(flag("config", "writable") && flag("config", "create"), flag("x-honk", "config_revision", "can_rename"))
+        val caps = api.capabilities()
+        return HonkConfigCapabilities(caps.flag("config", "writable") && caps.flag("config", "create"), caps.flag("x-honk", "config_revision", "can_rename"))
     }
 
     /**
@@ -131,6 +129,15 @@ internal class HonkSource(
 
 /** [create]: a new include can be added; [rename]: a revision can be named. */
 internal data class HonkConfigCapabilities(val create: Boolean, val rename: Boolean)
+
+/** `GET /capabilities`: honk's observability [profiles] and, by resource, what it lets the app do. */
+@Serializable
+internal class HonkCapabilities(val profiles: List<String> = emptyList(), val resources: JsonObject = JsonObject(emptyMap())) {
+    /** Whether the value at [keys] under [resources] is true. */
+    fun flag(vararg keys: String): Boolean = keys.fold<String, JsonElement?>(resources) { at, key -> (at as? JsonObject)?.get(key) }?.jsonPrimitive?.booleanOrNull == true
+}
+
+internal fun NativeApi.capabilities(): HonkCapabilities = read("GET", "/api/v1/capabilities", HonkCapabilities.serializer())
 
 /** A full check's verdict: [valid] false with at least one error among the [diagnostics]. */
 @Serializable
