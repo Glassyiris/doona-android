@@ -5,7 +5,7 @@ kotlin = "2.4.21"
 compose-bom = "2026.11.01"
 activity-compose = "1.13.0"
 # https://github.com/patrykandpatrick/vico/releases/tag/v3.3.1 (latest stable, 2026-08-28)
-vico = "3.3.1"
+vico = "3.4.0"
 # https://github.com/robolectric/robolectric/releases/tag/robolectric-4.18.1
 robolectric = "4.18.1"
 # https://github.com/takahirom/roborazzi/releases/tag/1.79.0
