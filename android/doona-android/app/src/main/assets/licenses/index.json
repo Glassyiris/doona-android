@@ -312,13 +312,13 @@
     {
       "kind": "cargo",
       "name": "anyhow",
-      "version": "1.0.104",
+      "version": "1.0.105",
       "license": "MIT OR Apache-2.0",
       "bodies": [
         "Apache-2.0",
         "MIT"
       ],
-      "source": "https://crates.io/crates/anyhow/1.0.104",
+      "source": "https://crates.io/crates/anyhow/1.0.105",
       "attribution": [],
       "notice": "",
       "extras": [
@@ -1869,12 +1869,12 @@
     {
       "kind": "cargo",
       "name": "lru",
-      "version": "0.19.1",
+      "version": "0.19.2",
       "license": "MIT",
       "bodies": [
         "MIT"
       ],
-      "source": "https://crates.io/crates/lru/0.19.1",
+      "source": "https://crates.io/crates/lru/0.19.2",
       "attribution": [
         "Copyright (c) 2016 Jerome Froelich"
       ],

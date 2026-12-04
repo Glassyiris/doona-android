@@ -163,9 +163,9 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
 - [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37147) Upstream wording does not match a complete declared SPDX body.
 
-### anyhow 1.0.104
+### anyhow 1.0.105
 
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/anyhow/1.0.104)
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/anyhow/1.0.105)
 
 
 - [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L2952) Upstream omits the end of the SPDX Apache-2.0 text.
@@ -768,9 +768,9 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2014 The Rust Project Developers
 
-### lru 0.19.1
+### lru 0.19.2
 
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/lru/0.19.1)
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/lru/0.19.2)
 
     Copyright (c) 2016 Jerome Froelich
 
