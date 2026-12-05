@@ -69,17 +69,16 @@ impl Bridge {
     fn stop_locked(&self, owner: &mut Option<JoinHandle<()>>) -> Result<()> {
         let handle = self.runtime.handle();
         let engine = self.runtime.engine();
-        let failed = matches!(
-            *engine.subscribe_tunnel_state().borrow(),
-            TunnelState::Failed { .. }
-        );
         let stopped = handle.block_on(engine.stop_tunnel());
         if let Some(task) = owner.take() {
             handle.block_on(task)?;
         }
-        // A failed worker's join repeats its already-reported I/O error even after reclamation.
-        // The host must not kill the process for that error, but must not acknowledge a lost plane.
-        if stopped.is_err() && failed && handle.block_on(engine.state()) == "standby" {
+        // Only this typed error certifies that reclamation and both flushes succeeded.
+        if stopped
+            .as_ref()
+            .err()
+            .is_some_and(|e| e.downcast_ref::<honk_core::embed::WorkerExited>().is_some())
+        {
             return Ok(());
         }
         Ok(stopped?)

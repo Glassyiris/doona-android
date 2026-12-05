@@ -4,7 +4,6 @@ use crate::fallback_dns::servers;
 use crate::{Result, panics};
 use honk_core::embed::{EmbedOptions, EmbeddedRuntime, ThreadHooks};
 use std::path::PathBuf;
-use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, OnceLock};
 
 #[derive(Default)]
@@ -54,12 +53,8 @@ impl Bridge {
         options.logging.log_file = None;
         let crashes = Arc::new(Crashes::new(options.data_dir.join(crash::DIR)));
         let worker_crashes = crashes.clone();
-        let panics = Arc::new(AtomicU64::new(0));
         options.thread_hooks = ThreadHooks {
-            on_start: Some(Arc::new(move || {
-                panics::count_on_this_thread(&panics);
-                crash::report_here(&worker_crashes);
-            })),
+            on_start: Some(Arc::new(move || crash::report_here(&worker_crashes))),
             on_stop: None,
         };
         panics::install();

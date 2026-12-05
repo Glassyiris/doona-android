@@ -14,8 +14,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # One engine and one process-wide socket protection policy, from the same reviewed revision.
-honk-core = { git = "https://github.com/Glassyiris/honk", rev = "2e04edcd7e870b4c8b3c9bc658f65b01165b2ece", default-features = false, features = ["embedded", "rprx"] }
-honk-outbound = { git = "https://github.com/Glassyiris/honk", rev = "2e04edcd7e870b4c8b3c9bc658f65b01165b2ece", default-features = false, features = ["socket-protect"] }
+honk-core = { git = "https://github.com/Glassyiris/honk", rev = "00c5988fe443966997170e305c6d817c8f96dd7f", default-features = false, features = ["embedded", "rprx"] }
+honk-outbound = { git = "https://github.com/Glassyiris/honk", rev = "00c5988fe443966997170e305c6d817c8f96dd7f", default-features = false, features = ["socket-protect"] }
 jni = { version = "=0.22.4", default-features = false }
 libc = "0.2"
 log = "0.4"
@@ -45,7 +45,37 @@ panic = "unwind"
 [profile.release.package.honk-netstack]
 opt-level = 3
 
-[profile.release.package.honk-outbound]
+[profile.release.package.aes]
+opt-level = 3
+
+[profile.release.package.aes-gcm]
+opt-level = 3
+
+[profile.release.package.ghash]
+opt-level = 3
+
+[profile.release.package.polyval]
+opt-level = 3
+
+[profile.release.package.ctr]
+opt-level = 3
+
+[profile.release.package.chacha20]
+opt-level = 3
+
+[profile.release.package.chacha20poly1305]
+opt-level = 3
+
+[profile.release.package.poly1305]
+opt-level = 3
+
+[profile.release.package.blake3]
+opt-level = 3
+
+[profile.release.package.sha2]
+opt-level = 3
+
+[profile.release.package.ring]
 opt-level = 3
 
 [profile.ci-release]

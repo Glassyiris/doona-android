@@ -1300,7 +1300,7 @@ dependencies = [
 [[package]]
 name = "honk-config"
 version = "0.1.0"
-source = "git+https://github.com/Glassyiris/honk?rev=2e04edcd7e870b4c8b3c9bc658f65b01165b2ece#2e04edcd7e870b4c8b3c9bc658f65b01165b2ece"
+source = "git+https://github.com/Glassyiris/honk?rev=00c5988fe443966997170e305c6d817c8f96dd7f#00c5988fe443966997170e305c6d817c8f96dd7f"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -1324,7 +1324,7 @@ dependencies = [
 [[package]]
 name = "honk-core"
 version = "0.1.0"
-source = "git+https://github.com/Glassyiris/honk?rev=2e04edcd7e870b4c8b3c9bc658f65b01165b2ece#2e04edcd7e870b4c8b3c9bc658f65b01165b2ece"
+source = "git+https://github.com/Glassyiris/honk?rev=00c5988fe443966997170e305c6d817c8f96dd7f#00c5988fe443966997170e305c6d817c8f96dd7f"
 dependencies = [
  "aes-gcm",
  "aho-corasick",
@@ -1388,7 +1388,7 @@ dependencies = [
 [[package]]
 name = "honk-datapath"
 version = "0.1.0"
-source = "git+https://github.com/Glassyiris/honk?rev=2e04edcd7e870b4c8b3c9bc658f65b01165b2ece#2e04edcd7e870b4c8b3c9bc658f65b01165b2ece"
+source = "git+https://github.com/Glassyiris/honk?rev=00c5988fe443966997170e305c6d817c8f96dd7f#00c5988fe443966997170e305c6d817c8f96dd7f"
 dependencies = [
  "honk-netstack",
 ]
@@ -1396,7 +1396,7 @@ dependencies = [
 [[package]]
 name = "honk-ebpf-common"
 version = "0.1.0"
-source = "git+https://github.com/Glassyiris/honk?rev=2e04edcd7e870b4c8b3c9bc658f65b01165b2ece#2e04edcd7e870b4c8b3c9bc658f65b01165b2ece"
+source = "git+https://github.com/Glassyiris/honk?rev=00c5988fe443966997170e305c6d817c8f96dd7f#00c5988fe443966997170e305c6d817c8f96dd7f"
 dependencies = [
  "aya-ebpf-bindings",
  "network-types",
@@ -1405,7 +1405,7 @@ dependencies = [
 [[package]]
 name = "honk-io"
 version = "0.1.0"
-source = "git+https://github.com/Glassyiris/honk?rev=2e04edcd7e870b4c8b3c9bc658f65b01165b2ece#2e04edcd7e870b4c8b3c9bc658f65b01165b2ece"
+source = "git+https://github.com/Glassyiris/honk?rev=00c5988fe443966997170e305c6d817c8f96dd7f#00c5988fe443966997170e305c6d817c8f96dd7f"
 dependencies = [
  "honk-netstack",
  "libc",
@@ -1417,7 +1417,7 @@ dependencies = [
 [[package]]
 name = "honk-netstack"
 version = "0.1.0"
-source = "git+https://github.com/Glassyiris/honk?rev=2e04edcd7e870b4c8b3c9bc658f65b01165b2ece#2e04edcd7e870b4c8b3c9bc658f65b01165b2ece"
+source = "git+https://github.com/Glassyiris/honk?rev=00c5988fe443966997170e305c6d817c8f96dd7f#00c5988fe443966997170e305c6d817c8f96dd7f"
 dependencies = [
  "blake3",
  "thiserror",
@@ -1426,7 +1426,7 @@ dependencies = [
 [[package]]
 name = "honk-outbound"
 version = "0.1.0"
-source = "git+https://github.com/Glassyiris/honk?rev=2e04edcd7e870b4c8b3c9bc658f65b01165b2ece#2e04edcd7e870b4c8b3c9bc658f65b01165b2ece"
+source = "git+https://github.com/Glassyiris/honk?rev=00c5988fe443966997170e305c6d817c8f96dd7f#00c5988fe443966997170e305c6d817c8f96dd7f"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -1477,7 +1477,7 @@ dependencies = [
 [[package]]
 name = "honk-xsk"
 version = "0.1.0"
-source = "git+https://github.com/Glassyiris/honk?rev=2e04edcd7e870b4c8b3c9bc658f65b01165b2ece#2e04edcd7e870b4c8b3c9bc658f65b01165b2ece"
+source = "git+https://github.com/Glassyiris/honk?rev=00c5988fe443966997170e305c6d817c8f96dd7f#00c5988fe443966997170e305c6d817c8f96dd7f"
 dependencies = [
  "aya-obj",
  "honk-datapath",

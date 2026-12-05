@@ -184,6 +184,33 @@ fn waiters_observe_idle_and_late_failure_without_lifecycle_lock() {
     });
 }
 
+#[test]
+fn failed_epoch_does_not_hide_usage_flush_failure() {
+    isolated(|| {
+        let dir = TempDir::new("flush-failure");
+        let host = Host::default();
+        let core = host.open(|| Ok(seed(dir.path()))).unwrap();
+        let mut peer = running(core, Policy::new(true));
+        core.sample(true).unwrap();
+        exchange(&mut peer);
+        core.sample(true).unwrap();
+        let trigger = Command::new("sqlite3")
+            .arg(dir.path().join("state/honk.db"))
+            .arg("CREATE TRIGGER refuse_usage BEFORE INSERT ON traffic_usage_hourly BEGIN SELECT RAISE(ABORT, 'usage flush refused'); END;")
+            .output()
+            .unwrap();
+        assert!(trigger.status.success(), "{:?}", trigger.stderr);
+        drop(peer);
+        assert!(!core.await_failure(0).unwrap().is_empty());
+        let error = core.stop().unwrap_err();
+        // SQLite reports SQLITE_CONSTRAINT_TRIGGER without disclosing its message.
+        assert!(
+            error.to_string().contains("SQLite result code 1811"),
+            "{error}"
+        );
+    });
+}
+
 #[cfg(feature = "fault-hook")]
 #[test]
 fn injected_fault_stops_and_is_cleared_by_explicit_stop() {
