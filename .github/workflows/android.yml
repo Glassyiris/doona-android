@@ -175,7 +175,14 @@ jobs:
           set -euo pipefail
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --features fault-hook -- -D warnings
           cargo test --locked
+          cargo test --locked --features fault-hook
+      - name: Check that doona-core keeps no TUN I/O or netstack
+        run: |
+          set -euo pipefail
+          sh android/doona-android/tools/check-no-netstack.sh
+          sh android/doona-android/tools/test-check-no-netstack.sh
 
   doona-kotlin:
     needs: inputs
