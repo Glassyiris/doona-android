@@ -208,7 +208,10 @@ class DoonaVpnServiceTest {
         manager.setNetworkCapabilities(vpn, virtual)
         manager.setLinkProperties(vpn, dns("172.19.0.2"))
 
-        manager.networkCallbacks.forEach { it.onAvailable(wifi); it.onLinkPropertiesChanged(wifi, dns("192.0.2.53")) }
+        manager.networkCallbacks.forEach {
+            it.onAvailable(wifi)
+            it.onLinkPropertiesChanged(wifi, dns("192.0.2.53"))
+        }
         service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
         engine.awaitSession { it.status is Status.Running }
         assertEquals("192.0.2.53:53", app.core.starts.single().dns)
@@ -228,7 +231,10 @@ class DoonaVpnServiceTest {
         withService { service, _, engine ->
             service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
             val session = engine.awaitSession { it.status is Status.Running }
-            manager.networkCallbacks.forEach { it.onAvailable(cellular); it.onLinkPropertiesChanged(cellular, initial) }
+            manager.networkCallbacks.forEach {
+                it.onAvailable(cellular)
+                it.onLinkPropertiesChanged(cellular, initial)
+            }
 
             val wifi = ShadowNetwork.newInstance(100)
             val ipv6 = InetAddress.getByName("fe80::1")
@@ -259,7 +265,10 @@ class DoonaVpnServiceTest {
             engine.awaitSession { it.status == Status.Stopped }
         }
         // With no tunnel running honk hears of no network.
-        manager.networkCallbacks.forEach { it.onAvailable(cellular); it.onLinkPropertiesChanged(cellular, initial) }
+        manager.networkCallbacks.forEach {
+            it.onAvailable(cellular)
+            it.onLinkPropertiesChanged(cellular, initial)
+        }
         runBlocking {
             withContext(app.lane) {
                 assertEquals(2, app.core.networks.size)

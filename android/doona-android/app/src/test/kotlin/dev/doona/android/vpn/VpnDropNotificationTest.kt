@@ -3,8 +3,8 @@ package dev.doona.android.vpn
 import android.Manifest
 import android.app.Application
 import android.app.Notification
-import android.content.Intent
 import android.app.NotificationManager
+import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.doona.android.R

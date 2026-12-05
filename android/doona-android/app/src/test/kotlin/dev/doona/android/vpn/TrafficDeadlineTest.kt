@@ -99,5 +99,4 @@ class TrafficDeadlineTest {
         testScheduler.runCurrent()
         assertEquals(3, core.samples.count { it })
     }
-
 }

@@ -8,13 +8,12 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -58,14 +57,16 @@ class CoreOpenerTest {
     }
 
     @Test
-    fun `a missing geo file is copied before honk opens and one honk holds is kept`() {
-        val bundled = mapOf("geo/geoip.dat" to "ip bytes", "geo/geosite.dat" to "site bytes")
-        val geo = GeoAssets { (bundled[it] ?: throw FileNotFoundException(it)).byteInputStream() }
-        val data = folder.root.canonicalFile.resolve("honk").apply { mkdirs() }
-        data.resolve("geosite.dat").writeText("site updated by honk")
-        runBlocking { opener(HonkFiles(geo, head = { "" }, template = { "" })).open() }
-        assertEquals("ip bytes", data.resolve("geoip.dat").readText())
-        assertEquals("site updated by honk", data.resolve("geosite.dat").readText())
+    fun `a complete unmarked geo pair survives opening an upgraded app`() {
+        val data = folder.root.resolve("honk").apply { mkdirs() }
+        for (name in listOf("geoip.dat", "geosite.dat")) data.resolve(name).writeText("online-$name")
+        val geo = GeoAssets { path ->
+            check(path == "geo/pins.json")
+            ("""{"release_date":"2026-12-01","files":{"geoip.dat":{"size_bytes":1,"sha256":"${"0".repeat(64)}"},"geosite.dat":{"size_bytes":1,"sha256":"${"1".repeat(64)}"}}}""").byteInputStream()
+        }
+        assertEquals(CoreState.Ready, runBlocking { opener(HonkFiles(geo, head = { "" }, template = { "" })).open() })
+        for (name in listOf("geoip.dat", "geosite.dat")) assertEquals("online-$name", data.resolve(name).readText())
+        assertFalse(data.resolve(".geo-seed-marker").exists())
     }
 
     @Test

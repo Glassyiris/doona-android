@@ -2,9 +2,9 @@ package dev.doona.android.vpn
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.os.SystemClock
 import android.net.VpnService
 import android.os.Process
+import android.os.SystemClock
 import dev.doona.android.data.geo.GeoAssets
 import dev.doona.android.data.network.followBootstrapDns
 import dev.doona.android.data.network.networkState

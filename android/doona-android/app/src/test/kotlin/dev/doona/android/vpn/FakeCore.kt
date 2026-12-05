@@ -32,7 +32,9 @@ internal class FakeCore : HonkCore {
     @Volatile var stopThrows: Throwable? = null
 
     @Volatile var stopGate: CountDownLatch? = null
+
     @Volatile var failure = CompletableDeferred<String>()
+
     @Volatile var beforeWatcherExit: () -> Unit = {}
     val watchEntered = CountDownLatch(1)
     val startEntered = CountDownLatch(1)

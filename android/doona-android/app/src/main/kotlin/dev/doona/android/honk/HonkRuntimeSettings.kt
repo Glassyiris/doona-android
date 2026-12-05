@@ -16,8 +16,8 @@ internal class SubscriptionSettings(@SerialName("auto_update") val autoUpdate: B
 
 /** honk's `GeoDataSettings`, the part the app reads. */
 @Serializable
-internal class GeoDataSettings(@SerialName("auto_update") val autoUpdate: GeoDataAutoUpdate)
+internal class GeoDataSettings(@SerialName("auto_update") val autoUpdate: GeoDataAutoUpdate? = null)
 
 /** honk's `GeoDataAutoUpdate`: whether honk updates on a schedule, and every how many hours. */
 @Serializable
-internal class GeoDataAutoUpdate(val enabled: Boolean, @SerialName("interval_hours") val intervalHours: Int, val cron: String?)
+internal class GeoDataAutoUpdate(val enabled: Boolean, @SerialName("interval_hours") val intervalHours: Int = 0, val cron: String? = null)

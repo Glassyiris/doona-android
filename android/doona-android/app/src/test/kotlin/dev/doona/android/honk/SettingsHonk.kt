@@ -10,6 +10,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * honk's native API for 設定's tests and goldens: each `METHOD path` answers its queued replies in turn and then keeps
@@ -20,19 +21,22 @@ import kotlinx.serialization.json.put
 internal class SettingsHonk(private val others: NativeApi? = null) : NativeApi {
     data class Call(val method: String, val path: String, val body: String?)
 
-    val calls = mutableListOf<Call>()
+    val calls = CopyOnWriteArrayList<Call>()
     private val replies = mutableMapOf<String, ArrayDeque<NativeResponse>>()
 
     /** Queues [body] with [status] for [method] [path]. */
+    @Synchronized
     fun on(method: String, path: String, status: Int, body: String): SettingsHonk = apply {
         replies.getOrPut("$method $path") { ArrayDeque() }.addLast(NativeResponse(status, body))
     }
 
     /** From now on [method] [path] answers [body] with [status], whatever was queued. */
+    @Synchronized
     fun now(method: String, path: String, status: Int, body: String): SettingsHonk = apply {
         replies["$method $path"] = ArrayDeque(listOf(NativeResponse(status, body)))
     }
 
+    @Synchronized
     override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse {
         calls += Call(method, path, body)
         val queue = replies["$method $path"] ?: return others?.call(method, path, body, headers) ?: error("honk is not running")

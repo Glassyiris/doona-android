@@ -212,7 +212,10 @@ class TunnelControllerTest {
         assertTrue(core.watchEntered.await(3, TimeUnit.SECONDS))
         val exit = CountDownLatch(1)
         val stopped = CountDownLatch(1)
-        core.beforeWatcherExit = { stopped.countDown(); exit.await() }
+        core.beforeWatcherExit = {
+            stopped.countDown()
+            exit.await()
+        }
         try {
             controller.rebuild()
             assertTrue(stopped.await(3, TimeUnit.SECONDS))

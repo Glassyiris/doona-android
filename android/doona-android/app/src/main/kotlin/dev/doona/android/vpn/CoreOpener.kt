@@ -136,9 +136,9 @@ internal class HonkFiles(
     private val template: () -> String = { HonkTemplates.text("cn-direct") },
 ) {
     /** Blocking. Returns `initial.dae`, written through a temporary file and a rename, so it is whole or absent. */
-    fun prepare(dataDir: File): File {
+    suspend fun prepare(dataDir: File): File {
         Files.createDirectories(dataDir.toPath())
-        geo.install(dataDir)
+        geo.seed(dataDir)
         val config = dataDir.resolve(INITIAL)
         val temp = dataDir.resolve("$INITIAL.tmp")
         temp.writeText(head().replace("@DATA_DIR@", dataDir.path) + "\n" + template())
