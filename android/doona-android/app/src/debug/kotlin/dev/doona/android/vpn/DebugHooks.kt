@@ -10,7 +10,6 @@ import dev.doona.android.report.ReportExporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlin.concurrent.thread
 
 /**
  * Debug builds only: what adb may do to doona for a measurement or an acceptance check. The receiver requires `DUMP`,
@@ -18,10 +17,8 @@ import kotlin.concurrent.thread
  * (`src/release/.../TunMtu.kt`).
  *
  * - `adb shell am broadcast -n dev.doona.android/.vpn.DebugHooks -a dev.doona.android.debug.MTU --ei mtu 1400` sets the
- *   MTU of the tun and of the core's start config from the next start on; `--ei mtu 0` returns to the default. Each
+ *   MTU of the tun and of honk's start from the next start on; `--ei mtu 0` returns to the default. Each
  *   start logs `start N: mtu M` under the `doona.vpn` tag.
- * - `adb shell am broadcast -n dev.doona.android/.vpn.DebugHooks -a dev.doona.android.debug.FAULT` ends the running
- *   core's data path as a crash would; the health check must then show the tunnel failed within 10 s.
  * - `adb shell am broadcast -n dev.doona.android/.vpn.DebugHooks -a dev.doona.android.debug.EXPORT` writes the diagnostic
  *   report and opens its share sheet, as a report page will ([dev.doona.android.report.ReportExporter]); a pick there
  *   clears the crash files the zip holds. Android starts no activity for an app in the background, so open doona first.
@@ -31,7 +28,6 @@ internal class DebugHooks : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_MTU -> setMtu(context, intent.getIntExtra(EXTRA_MTU, 0))
-            ACTION_FAULT -> fault(goAsync())
             ACTION_EXPORT -> export(context.applicationContext as DoonaApplication, goAsync())
         }
     }
@@ -43,17 +39,6 @@ internal class DebugHooks : BroadcastReceiver() {
             else -> return VpnLog.warn("debug mtu $mtu refused: outside $MIN_MTU..$MAX_MTU")
         }
         VpnLog.info("debug mtu ${context.tunMtu()} from the next start")
-    }
-
-    /** Off the main thread, as every call into the core. */
-    private fun fault(pending: BroadcastReceiver.PendingResult) {
-        thread(name = "doona-debug-fault") {
-            try {
-                VpnLog.warn("debug fault: ${NativeCore.call("debugFault", "{}")}")
-            } finally {
-                pending.finish()
-            }
-        }
     }
 
     /** Exports on the main thread, as a page would; the export reads the disk on its own dispatcher. */
@@ -70,11 +55,10 @@ internal class DebugHooks : BroadcastReceiver() {
 
     companion object {
         const val ACTION_MTU = "dev.doona.android.debug.MTU"
-        const val ACTION_FAULT = "dev.doona.android.debug.FAULT"
         const val ACTION_EXPORT = "dev.doona.android.debug.EXPORT"
         const val EXTRA_MTU = "mtu"
 
-        /** The core refuses a smaller MTU; its start config holds 16 bits. */
+        /** IPv6's minimum link MTU; honk takes the MTU as 16 bits. */
         private const val MIN_MTU = 1280
         private const val MAX_MTU = 65_535
     }
@@ -96,8 +80,8 @@ internal suspend fun shareReport(exporter: ReportExporter, start: (Intent) -> Un
     VpnLog.info("debug export: share sheet started")
 }
 
-/** The tun's MTU: the one adb set through [DebugHooks], else [StartConfigDto.MTU]. */
-internal fun Context.tunMtu(): Int = debugPrefs().getInt(KEY_MTU, StartConfigDto.MTU)
+/** The tun's MTU: the one adb set through [DebugHooks], else [TunRoutes.MTU]. */
+internal fun Context.tunMtu(): Int = debugPrefs().getInt(KEY_MTU, TunRoutes.MTU)
 
 private fun Context.debugPrefs() = getSharedPreferences("doona.debug", Context.MODE_PRIVATE)
 

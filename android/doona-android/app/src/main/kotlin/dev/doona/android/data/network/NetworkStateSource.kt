@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.stateIn
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.NetworkInterface
 
 class NetworkStateSource internal constructor(
     val state: StateFlow<NetworkState>,
@@ -42,10 +43,14 @@ internal fun ConnectivityManager.activeBootstrapDns(): List<String> {
     return getLinkProperties(active)?.bootstrapServers().orEmpty()
 }
 
-internal suspend fun ConnectivityManager.followBootstrapDns(refresh: (List<String>) -> Unit) {
+/**
+ * Calls [refresh] with the default network's handle and its resolvers whenever either changes; a network lost with no
+ * other to take its place calls nothing.
+ */
+internal suspend fun ConnectivityManager.followBootstrapDns(refresh: (network: Long, servers: List<String>) -> Unit) {
     val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-            refresh(linkProperties.bootstrapServers())
+            refresh(network.networkHandle, linkProperties.bootstrapServers())
         }
     }
     // Use Android's network ranking without asking it to bring up a different connection. NOT_VPN
@@ -64,14 +69,24 @@ internal suspend fun ConnectivityManager.followBootstrapDns(refresh: (List<Strin
 private fun NetworkCapabilities.isBootstrapNetwork() =
     hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && !hasTransport(NetworkCapabilities.TRANSPORT_VPN)
 
-/** Keeps link-local interface names for the core to resolve when it consumes the snapshot. */
-private fun LinkProperties.bootstrapServers(): List<String> {
-    val iface = interfaceName
-    return dnsServers.mapNotNull { server ->
-        val address = server.hostAddress ?: return@mapNotNull null
-        if (server is Inet6Address && server.isLinkLocalAddress && iface != null) "${address.substringBefore('%')}%$iface" else address
+private fun LinkProperties.bootstrapServers(): List<String> =
+    honkDnsServers(dnsServers) { interfaceName?.let { name -> runCatching { NetworkInterface.getByName(name)?.index }.getOrNull() } }
+
+/**
+ * [servers] as honk reads its resolvers: socket addresses on port 53, IPv6 in brackets, a link-local IPv6 address with
+ * its scope as the numeric index of its interface (`[fe80::1%3]:53`), taken from the address or else from
+ * [interfaceIndex]. A link-local address with no scope is left out.
+ */
+internal fun honkDnsServers(servers: List<InetAddress>, interfaceIndex: () -> Int?): List<String> = servers.mapNotNull { server ->
+    val address = server.hostAddress?.substringBefore('%') ?: return@mapNotNull null
+    when {
+        server !is Inet6Address -> "$address:$DNS_PORT"
+        !server.isLinkLocalAddress -> "[$address]:$DNS_PORT"
+        else -> (server.scopeId.takeIf { it != 0 } ?: interfaceIndex())?.let { "[$address%$it]:$DNS_PORT" }
     }
 }
+
+private const val DNS_PORT = 53
 
 /**
  * [NetworkStateSource.state] runs for the life of [scope] and starts from the current default network, so its value is

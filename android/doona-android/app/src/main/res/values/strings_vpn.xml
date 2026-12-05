@@ -11,6 +11,7 @@
     <!-- Upload and download speeds; each argument is a size such as "1.2 MB". -->
     <string name="vpn_rates">Up %1$s/s, down %2$s/s</string>
     <string name="vpn_action_disconnect">Disconnect</string>
+    <string name="vpn_action_restore">Restore previous version</string>
     <string name="vpn_failed_title">VPN disconnected</string>
     <string name="vpn_drop_revoked">Another VPN app or the system settings turned off the VPN.</string>
     <string name="vpn_failure_no_allowed_apps">None of the listed apps is installed.</string>
@@ -18,7 +19,6 @@
     <string name="vpn_start_blocked_title">VPN blocked</string>
     <string name="vpn_failure_foreground_refused">Android did not let doona start the VPN in the background. Open doona and try again.</string>
     <string name="vpn_failure_core_stopped">The connection stopped unexpectedly.</string>
-    <string name="vpn_failure_incompatible_core">The VPN core does not match this version of doona.</string>
     <string name="vpn_failure_lockdown_enabled">doona cannot run while “Block connections without VPN” is on. Turn it off in the system VPN settings.</string>
     <string name="vpn_failure_not_established">Android did not establish the VPN. Open doona and try connecting again.</string>
     <!-- honk rejected the configuration; a tap goes back to the previous revision. -->

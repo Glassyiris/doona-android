@@ -1,83 +1,52 @@
 package dev.doona.android.data.geo
 
 import android.content.Context
-import dev.doona.android.vpn.VpnLog
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileNotFoundException
-import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
-import java.time.LocalDate
-import kotlin.coroutines.coroutineContext
+import java.nio.file.StandardCopyOption
 
-internal class GeoAssets(private val noBackupDir: () -> File, private val open: (String) -> InputStream) {
-    constructor(context: Context) : this({ context.noBackupFilesDir }, { context.assets.open(it) })
+/**
+ * The APK's GeoIP and GeoSite files (`assets/geo/`, their sizes in its `pins.json`), put where honk reads them before it
+ * opens. A file is copied when it is missing there or its size differs from the APK's, through a temporary file and a
+ * rename, so a copy cut short is repaired at the next start. Past that, honk's own geodata update owns the files.
+ */
+internal class GeoAssets(private val open: (String) -> InputStream) {
+    constructor(context: Context) : this(context.assets::open)
 
-    /** Called on the controller's IO lane, which serializes access to the staging directory. */
-    suspend fun prepare(activeRelease: () -> String?): File? = try {
-        stageBundle(activeRelease)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        VpnLog.warn("geo-assets: APK offer failed (${e.javaClass.simpleName})")
-        null
-    } catch (e: LinkageError) {
-        VpnLog.warn("geo-assets: APK offer failed (${e.javaClass.simpleName})")
-        null
-    }
-
-    private suspend fun stageBundle(activeRelease: () -> String?): File? {
-        val stage = noBackupDir().resolve("geo-apk-stage")
-        if (!stage.deleteRecursively()) throw IOException("cannot clear geo stage")
+    /** Blocking; call it on IO. */
+    fun install(dir: File) {
         val pins = try {
             open("geo/pins.json").use { it.readBytes() }
         } catch (_: FileNotFoundException) {
             // Offline builds can omit the generated assets with -Pdoona.skipGeo=true.
-            return null
+            return
         }
-        val apk = LocalDate.parse(json.decodeFromString<Pins>(pins.decodeToString()).releaseDate)
-        val active = activeRelease()?.let(LocalDate::parse)
-        if (active != null && apk <= active) return null
-
-        coroutineContext.ensureActive()
-        Files.createDirectory(stage.toPath())
-        try {
-            stage.resolve("pins.json").writeBytes(pins)
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            copy("geoip.dat", stage, buffer)
-            copy("geosite.dat", stage, buffer)
-            return stage
-        } catch (e: Exception) {
-            stage.deleteRecursively()
-            throw e
+        val sizes = json.decodeFromString<Pins>(pins.decodeToString()).files
+        for (name in NAMES) {
+            val target = dir.resolve(name)
+            if (!target.isFile || target.length() != sizes.getValue(name).sizeBytes) copy(name, target)
         }
     }
 
-    private suspend fun copy(name: String, stage: File, buffer: ByteArray) {
-        val context = coroutineContext
-        open("geo/$name").use { source ->
-            stage.resolve(name).outputStream().use { target ->
-                while (true) {
-                    context.ensureActive()
-                    val count = source.read(buffer)
-                    if (count < 0) break
-                    target.write(buffer, 0, count)
-                }
-            }
-        }
-    }
-
-    fun discard(stage: File) {
-        if (!stage.deleteRecursively()) VpnLog.warn("geo-assets: could not delete APK staging directory")
+    private fun copy(name: String, target: File) {
+        val temp = File(target.parentFile, "$name.tmp")
+        open("geo/$name").use { source -> temp.outputStream().use(source::copyTo) }
+        Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
     @Serializable
-    private data class Pins(@SerialName("release_date") val releaseDate: String)
+    private data class Pins(val files: Map<String, Pin>)
 
-    private val json = Json { ignoreUnknownKeys = true }
+    @Serializable
+    private data class Pin(@SerialName("size_bytes") val sizeBytes: Long)
+
+    private companion object {
+        val NAMES = listOf("geoip.dat", "geosite.dat")
+        val json = Json { ignoreUnknownKeys = true }
+    }
 }
