@@ -34,12 +34,24 @@ rusqlite = { version = "0.41", features = ["bundled"] }
 sha2 = "0.10"
 
 [profile.release]
-opt-level = 3
+# Size first; the crates that move packets keep full optimisation.
+opt-level = "z"
 lto = "fat"
 codegen-units = 1
 strip = true
 # Every JNI entry point catches panics; abort would turn a caught panic into a process kill.
 panic = "unwind"
+
+[profile.release.package.honk-netstack]
+opt-level = 3
+[profile.release.package.honk-io]
+opt-level = 3
+[profile.release.package.honk-datapath]
+opt-level = 3
+[profile.release.package.quiche]
+opt-level = 3
+[profile.release.package.honk-core]
+opt-level = "s"
 
 [profile.ci-release]
 inherits = "release"
