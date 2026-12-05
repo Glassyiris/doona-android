@@ -62,8 +62,8 @@ class NativeRevisionsTest {
         assertEquals(ConfigFailure("config.dae", 1), failure)
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals("目前設定無法使用", context.configUnusableTitle())
-        assertEquals("config.dae 第 1 行有錯誤。輕觸以復原上一份可用的設定檔。", context.configUnusableText(failure))
-        assertEquals("輕觸以復原上一份可用的設定檔。", context.configUnusableText(ConfigFailure(null, 1)))
+        assertEquals("config.dae 第 1 行有錯誤。", context.configUnusableText(failure))
+        assertEquals("目前的設定有錯誤。", context.configUnusableText(ConfigFailure(null, 1)))
     }
 
     @Test
@@ -84,20 +84,19 @@ class NativeRevisionsTest {
     fun eachStartFailureKindGetsItsOwnTextWithoutHonksFreeText() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         fun text(json: String) = context.startFailureText(json)
-        val restore = "輕觸以復原上一份可用的設定檔。"
         assertEquals(
-            "rules.dae 第 7 行有錯誤。$restore",
+            "rules.dae 第 7 行有錯誤。",
             text(
                 """{"kind":"config_invalid","revision":4,"summary":"/data/secret","diagnostics":[""" +
                     """{"code":"E1","category":"syntax","message":"bad","file":"rules.dae","line":7,"column":3,"hint":null},""" +
                     """{"code":"E2","category":"syntax","message":"bad","file":"other.dae","line":9,"column":1,"hint":null}]}""",
             ),
         )
-        assertEquals(restore, text("""{"kind":"config_invalid","revision":null,"summary":"x","diagnostics":[]}"""))
-        assertEquals("設定檔使用了 honk 不支援的 tproxy_port。$restore", text("""{"kind":"unsupported_feature","summary":"x","setting":"tproxy_port"}"""))
-        assertEquals("設定檔使用了 honk 不支援的功能。$restore", text("""{"kind":"unsupported_feature","summary":"x","setting":null}"""))
+        assertEquals("目前的設定有錯誤。", text("""{"kind":"config_invalid","revision":null,"summary":"x","diagnostics":[]}"""))
+        assertEquals("設定檔使用了 honk 不支援的 tproxy_port。", text("""{"kind":"unsupported_feature","summary":"x","setting":"tproxy_port"}"""))
+        assertEquals("設定檔使用了 honk 不支援的功能。", text("""{"kind":"unsupported_feature","summary":"x","setting":null}"""))
         assertEquals(
-            "設定檔需要的記憶體超過 VPN 可用的上限。$restore",
+            "設定檔需要的記憶體超過 VPN 可用的上限。",
             text("""{"kind":"resource_budget","summary":"x","requested_bytes":50331648,"limit_bytes":33554432}"""),
         )
         assertEquals("honk 無法使用 TUN 裝置。請重新連線。", text("""{"kind":"tunnel_io","summary":"x","os_errno":5}"""))
@@ -107,7 +106,7 @@ class NativeRevisionsTest {
     @Test
     fun anUnknownOrUnreadableStartFailureGetsTheGenericText() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val generic = "輕觸以復原上一份可用的設定檔。"
+        val generic = "目前的設定有錯誤。"
         listOf("""{"kind":"later_kind","summary":"x"}""", """{"summary":"x"}""", "[]", "not json", "").forEach {
             assertEquals(it, generic, context.startFailureText(it))
         }

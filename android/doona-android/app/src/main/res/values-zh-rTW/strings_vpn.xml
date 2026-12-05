@@ -22,12 +22,12 @@
     <!-- honk rejected the configuration; a tap goes back to the previous revision. -->
     <string name="vpn_config_unusable_title">目前設定無法使用</string>
     <!-- %1$s is a configuration file's path, %2$d a line number in it. -->
-    <string name="vpn_config_unusable_at">%1$s 第 %2$d 行有錯誤。輕觸以復原上一份可用的設定檔。</string>
-    <string name="vpn_config_unusable_restore">輕觸以復原上一份可用的設定檔。</string>
+    <string name="vpn_config_unusable_at">%1$s 第 %2$d 行有錯誤。</string>
+    <string name="vpn_config_unusable_generic">目前的設定有錯誤。</string>
     <!-- honk does not support a setting the configuration uses; %1$s is the setting's name. -->
-    <string name="vpn_config_unsupported_at">設定檔使用了 honk 不支援的 %1$s。輕觸以復原上一份可用的設定檔。</string>
-    <string name="vpn_config_unsupported">設定檔使用了 honk 不支援的功能。輕觸以復原上一份可用的設定檔。</string>
-    <string name="vpn_config_over_memory">設定檔需要的記憶體超過 VPN 可用的上限。輕觸以復原上一份可用的設定檔。</string>
+    <string name="vpn_config_unsupported_at">設定檔使用了 honk 不支援的 %1$s。</string>
+    <string name="vpn_config_unsupported">設定檔使用了 honk 不支援的功能。</string>
+    <string name="vpn_config_over_memory">設定檔需要的記憶體超過 VPN 可用的上限。</string>
     <string name="vpn_failure_tunnel_io">honk 無法使用 TUN 裝置。請重新連線。</string>
     <string name="vpn_failure_internal">honk 發生內部錯誤。請重新連線。</string>
 </resources>

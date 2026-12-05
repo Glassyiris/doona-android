@@ -24,12 +24,12 @@
     <!-- honk rejected the configuration; a tap goes back to the previous revision. -->
     <string name="vpn_config_unusable_title">Current settings can’t be used</string>
     <!-- %1$s is a configuration file's path, %2$d a line number in it. -->
-    <string name="vpn_config_unusable_at">Error in %1$s at line %2$d. Tap to switch back to the last settings that worked.</string>
-    <string name="vpn_config_unusable_restore">Tap to switch back to the last settings that worked.</string>
+    <string name="vpn_config_unusable_at">Error in %1$s at line %2$d.</string>
+    <string name="vpn_config_unusable_generic">The current settings have an error.</string>
     <!-- honk does not support a setting the configuration uses; %1$s is the setting's name. -->
-    <string name="vpn_config_unsupported_at">The settings use %1$s, which honk does not support. Tap to switch back to the last settings that worked.</string>
-    <string name="vpn_config_unsupported">The settings use a feature honk does not support. Tap to switch back to the last settings that worked.</string>
-    <string name="vpn_config_over_memory">The settings need more memory than the VPN may use. Tap to switch back to the last settings that worked.</string>
+    <string name="vpn_config_unsupported_at">The settings use %1$s, which honk does not support.</string>
+    <string name="vpn_config_unsupported">The settings use a feature honk does not support.</string>
+    <string name="vpn_config_over_memory">The settings need more memory than the VPN may use.</string>
     <string name="vpn_failure_tunnel_io">honk could not use the TUN device. Try connecting again.</string>
     <string name="vpn_failure_internal">honk hit an internal error. Try connecting again.</string>
 </resources>

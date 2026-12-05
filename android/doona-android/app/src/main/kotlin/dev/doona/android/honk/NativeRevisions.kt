@@ -115,7 +115,7 @@ internal fun configFailure(diagnostics: List<HonkDiagnostic>, sources: List<Honk
     return ConfigFailure(sources.firstOrNull { it.id == error.sourceId }?.path, error.line)
 }
 
-/** The notification's title and text for a configuration honk cannot use; a tap goes back to the previous revision. */
+/** The notification's title and text for a configuration honk cannot use; its 還原上一版 button goes back to an earlier revision. */
 internal fun Context.configUnusableTitle(): String = getString(R.string.vpn_config_unusable_title)
 
 internal fun Context.configUnusableText(failure: ConfigFailure?): String {
@@ -124,7 +124,7 @@ internal fun Context.configUnusableText(failure: ConfigFailure?): String {
     return if (path != null && line != null) {
         getString(R.string.vpn_config_unusable_at, path, line)
     } else {
-        getString(R.string.vpn_config_unusable_restore)
+        getString(R.string.vpn_config_unusable_generic)
     }
 }
 

@@ -148,8 +148,8 @@ class VpnDropNotificationTest {
             """{"kind":"resource_budget"}""" to context.getString(R.string.vpn_config_over_memory),
             """{"kind":"tunnel_io","message":"secret"}""" to context.getString(R.string.vpn_failure_tunnel_io),
             """{"kind":"internal"}""" to context.getString(R.string.vpn_failure_internal),
-            """{"kind":"from_a_newer_honk"}""" to context.getString(R.string.vpn_config_unusable_restore),
-            "not json" to context.getString(R.string.vpn_config_unusable_restore),
+            """{"kind":"from_a_newer_honk"}""" to context.getString(R.string.vpn_config_unusable_generic),
+            "not json" to context.getString(R.string.vpn_config_unusable_generic),
         )
         for ((error, text) in cases) assertEquals(error, text, context.startFailureText(error))
     }
