@@ -12,17 +12,20 @@ import dev.doona.android.R
 import dev.doona.android.app.DoonaApplication
 import dev.doona.android.app.MainActivity
 import dev.doona.android.data.settings.LanguageSettings
-import dev.doona.android.engine.Catalog
+import dev.doona.android.engine.Mode
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
-import dev.doona.android.feature.model.leafOf
+import dev.doona.android.honk.NativeApi
+import dev.doona.android.honk.NativeCatalog
+import dev.doona.android.honk.NativeRouting
+import dev.doona.android.honk.NativeRuntime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** Shows the current node or VPN status in Quick Settings; a tap connects or disconnects. */
@@ -42,14 +45,16 @@ class ToggleTileService : TileService() {
     }
 
     override fun onStartListening() {
+        listening?.cancel()
         listening = scope.launch {
             val engine = engine
             LanguageSettings.contexts(this@ToggleTileService).collectLatest { context ->
                 engine.status.collectLatest { status ->
+                    render(context, status, null)
                     if (status is Status.Running) {
-                        engine.catalog.map { it?.selectedNodeName() }.distinctUntilChanged().collect { render(context, status, it) }
-                    } else {
-                        render(context, status, null)
+                        val api = (application as DoonaApplication).container.nativeApi
+                        val node = withContext(Dispatchers.IO) { runCatching { selectedNodeName(api) }.getOrNull() }
+                        render(context, status, node)
                     }
                 }
             }
@@ -100,10 +105,26 @@ class ToggleTileService : TileService() {
         }
     }
 
-    private fun Catalog.selectedNodeName(): String? {
-        val group = groups.firstOrNull { it.id == mainGroupId } ?: return null
-        val selected = group.members.firstOrNull { it.id == group.selectedId } ?: return null
-        return if (selected.isGroup) leafOf(selected, groups.associateBy { it.id })?.name else selected.name
+    private fun selectedNodeName(api: NativeApi): String? {
+        val catalog = NativeCatalog(api)
+        val mode = NativeRuntime(api).mode()
+        val group = when (mode.engineMode) {
+            Mode.Direct -> return null
+            Mode.Global -> {
+                val target = mode.target?.takeIf { it.available } ?: return null
+                if (target.kind == "node") return target.name
+                if (target.kind != "group") return null
+                target.id
+            }
+            Mode.Rule -> {
+                val fallback = NativeRouting(api).rules().fallback.outbound
+                catalog.summaries().find { it.name == fallback }?.id ?: return catalog.nodes().find { it.name == fallback }?.name
+            }
+            null -> return null
+        }
+        val selected = catalog.group(group).runtime.selection.tcp ?: return null
+        val leaf = selected.resolvedLeafNodeId ?: selected.memberId
+        return catalog.nodes().find { it.id == leaf }?.name
     }
 
     private fun render(context: Context, status: Status, nodeName: String?) {

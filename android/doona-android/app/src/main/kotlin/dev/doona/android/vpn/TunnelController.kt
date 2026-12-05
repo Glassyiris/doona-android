@@ -1,14 +1,15 @@
 package dev.doona.android.vpn
 
 import android.os.SystemClock
-import dev.doona.android.data.geo.GeoAssets
-import dev.doona.android.engine.EngineException
+import dev.doona.android.data.network.UnderlyingNetwork
+import dev.doona.android.honk.nativeJson
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.PerApp
 import dev.doona.android.engine.Status
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -20,10 +21,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.builtins.serializer
-import java.io.File
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 
 /** Starting or running: a session the user has not ended. */
 internal val Status.active: Boolean get() = this is Status.Starting || this is Status.Running
@@ -37,6 +40,7 @@ internal data class Session(
     val status: Status,
     val startBlock: VpnStartBlock? = null,
     val recovering: Boolean = false,
+    val startErrorJson: String? = null,
 )
 
 /**
@@ -46,7 +50,7 @@ internal data class Session(
  * generation publishes, so each one ends with at most one terminal status.
  */
 internal class TunnelController(
-    private val core: CoreBridge,
+    private val core: EmbeddedCore,
     private val opener: CoreOpener,
     private val perApp: suspend () -> PerApp,
     /** Runs the stop watchdogs; must not share a thread with [run]. */
@@ -57,7 +61,6 @@ internal class TunnelController(
     private val startBoundMs: Long = START_BOUND_MS,
     private val stopDeadlineMs: Long = STOP_DEADLINE_MS,
     private val clock: () -> Long = SystemClock::elapsedRealtime,
-    private val geoAssets: GeoAssets? = null,
 ) {
     private val _status = MutableStateFlow<Status>(Status.Stopped)
     val status: StateFlow<Status> = _status.asStateFlow()
@@ -76,8 +79,9 @@ internal class TunnelController(
     private val commands = Channel<Command>(Channel.UNLIMITED)
 
     private var coreRunning = false // Touched only by run().
-    private var bootstrapDns = emptyList<String>() // Touched only by run(), like coreRunning.
-    private var pendingBootstrapDns: List<String>? = null // Touched only by run().
+    private var observedNetwork: UnderlyingNetwork? = null
+    private var appliedNetwork: UnderlyingNetwork? = null
+    private var lastEpoch = 0L // Guarded by lock, like the session that observed it.
 
     private var handled = 0L // Guarded by lock; written only by run(): the generation of the last command it finished.
 
@@ -91,18 +95,19 @@ internal class TunnelController(
 
     private suspend fun runCommands(): Unit = coroutineScope {
         launch {
-            if (opener.awaitSchema() == CORE_SCHEMA) commands.send(Command.CoreOpened)
+            opener.state.first { it == CoreOpenState.Live || it is CoreOpenState.Recovery }
+            commands.send(Command.CoreOpened)
         }
         for (command in commands) {
             val commandGeneration = when (command) {
                 is Command.RefreshDns -> {
-                    pendingBootstrapDns = command.servers
-                    applyPendingBootstrapDns()
+                    observedNetwork = command.network
+                    applyNetwork()
                     continue
                 }
 
                 Command.CoreOpened -> {
-                    applyPendingBootstrapDns()
+                    applyNetwork()
                     continue
                 }
 
@@ -159,10 +164,7 @@ internal class TunnelController(
         commands.trySend(Command.Open(g, host, startBlock))
     }
 
-    fun refreshBootstrapDns(servers: List<String>) {
-        // An empty list cannot replace the last working resolvers.
-        if (servers.isNotEmpty()) commands.trySend(Command.RefreshDns(servers))
-    }
+    fun networkChanged(network: UnderlyingNetwork) { commands.trySend(Command.RefreshDns(network)) }
 
     fun stop() = close(accept = { it.active || cancelSystemRestart != null }, Status.Stopped)
 
@@ -237,7 +239,7 @@ internal class TunnelController(
     }
 
     /** A failed retry and a new core death both consume the next delay for this system session. */
-    private fun scheduleRecovery(g: Long, failure: Status) {
+    private fun scheduleRecovery(g: Long, failure: Status, error: String? = null) {
         val wait = recoveryDelayMs
         recoveryDelayMs = (wait * 2).coerceAtMost(MAX_RECOVERY_DELAY_MS)
         recovery = scope.launch {
@@ -246,7 +248,7 @@ internal class TunnelController(
                 if (generation == g) retryNow()
             }
         }
-        show(g, failure, recovering = true)
+        show(g, failure, recovering = true, error = error)
     }
 
     /** Called under lock, either by the timer or a Connect tap during its wait. */
@@ -269,32 +271,32 @@ internal class TunnelController(
     private fun isCurrent(g: Long) = synchronized(lock) { g == generation }
 
     /** Publishes [status] only if [g] is still the latest generation. */
-    private fun publish(g: Long, status: Status, startBlock: VpnStartBlock? = null): Boolean = synchronized(lock) {
+    private fun publish(g: Long, status: Status, startBlock: VpnStartBlock? = null, error: String? = null): Boolean = synchronized(lock) {
         (g == generation).also { current ->
             if (current) {
                 if (status is Status.Failed && startBlock == null && cancelSystemRestart != null &&
                     status.reason != FailureReason.IncompatibleCore && status.reason != FailureReason.NoAllowedApps &&
                     status.reason != FailureReason.LockdownEnabled && status.reason != FailureReason.VpnNotEstablished
                 ) {
-                    scheduleRecovery(g, status)
+                    scheduleRecovery(g, status, error)
                 } else {
                     if (status.ended) {
                         host = null
                         cancelSystemRestart = null
                     }
                     if (status is Status.Running) runningSinceMs = clock()
-                    show(g, status, startBlock)
+                    show(g, status, startBlock, error = error)
                 }
             }
         }
     }
 
     /** The caller holds [lock]. */
-    private fun show(g: Long, status: Status, startBlock: VpnStartBlock? = null, recovering: Boolean = false) {
+    private fun show(g: Long, status: Status, startBlock: VpnStartBlock? = null, recovering: Boolean = false, error: String? = null) {
         // A flow collector may miss a short-lived session or its terminal status before the next start.
         if (status.ended && !_status.value.ended) endDebugCapture()
         _status.value = status
-        _session.value = Session(g, status, startBlock, recovering)
+        _session.value = Session(g, status, startBlock, recovering, error)
     }
 
     private suspend fun open(command: Command.Open) {
@@ -311,9 +313,14 @@ internal class TunnelController(
                 .also { currentCoroutineContext().ensureActive() }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: StartFailure) {
+            VpnLog.action("start", "complete", "failed", e.kind)
+            publish(g, Status.Failed(FailureReason.StartFailed, ErrorCode.Internal), error = e.safe)
+            return
         } catch (e: Exception) {
             Status.Failed(FailureReason.StartFailed)
         } catch (e: LinkageError) {
+            opener.disable()
             Status.Failed(FailureReason.StartFailed)
         }
         val ms = (System.nanoTime() - begun) / 1_000_000
@@ -323,7 +330,11 @@ internal class TunnelController(
                 publish(g, failure)
             }
 
-            publish(g, Status.Running(System.currentTimeMillis())) -> VpnLog.action("start", "complete", "ok", "ok", ms)
+            publish(g, Status.Running(System.currentTimeMillis())) -> {
+                val session = _session.value
+                if (session.generation == g && session.status is Status.Running) watch(session)
+                VpnLog.action("start", "complete", "ok", "ok", ms)
+            }
 
             else -> {
                 VpnLog.action("start", "complete", "superseded", "ok", ms)
@@ -335,66 +346,71 @@ internal class TunnelController(
     /** Null once the core runs the tunnel, or when a newer command superseded [g] before the tun was built. */
     private suspend fun startCore(g: Long, host: TunHost): Status.Failed? {
         if (host.lockdownEnabled) return Status.Failed(FailureReason.LockdownEnabled)
-        val schema = opener.schema() ?: return Status.Failed(FailureReason.StartFailed)
-        if (schema != CORE_SCHEMA) return Status.Failed(FailureReason.IncompatibleCore)
+        when (val opened = opener.ensureOpen()) {
+            is CoreOpenState.Failed -> throw StartFailure(opened.structuredErrorJson)
+            is CoreOpenState.Recovery -> throw StartFailure("""{"kind":"config_invalid","diagnostics":[]}""")
+            CoreOpenState.Live -> Unit
+        }
         val routing = AppRouting.resolve(perApp(), host.selfPackage, host::installed) ?: return Status.Failed(FailureReason.NoAllowedApps)
         val mtu = host.mtu
         expireDebugCapture()?.join()
         if (!isCurrent(g)) return null
-        val servers = host.bootstrapDns().ifEmpty { pendingBootstrapDns ?: bootstrapDns }
-        val stage = geoAssets?.prepare(::activeGeoRelease)
-        return startWithTun(g, host, routing, mtu, servers, stage)
-    }
-
-    private fun activeGeoRelease(): String? {
-        val args = CoreJson.encode(ConfigAssetsArgs.serializer(), ConfigAssetsArgs("status"))
-        return CoreJson.result(core.call("configAssets", args), ConfigAssetsDto.serializer()).release
-    }
-
-    private fun startWithTun(g: Long, host: TunHost, routing: AppRouting, mtu: Int, servers: List<String>, stage: File?): Status.Failed? {
-        if (!isCurrent(g)) return null
-        val config = CoreJson.encode(StartConfigDto.serializer(), StartConfigDto.of(servers, mtu, stage?.path))
+        val network = observedNetwork ?: host.underlyingNetwork()
         val tun = host.establish(routing, mtu) ?: return Status.Failed(FailureReason.VpnNotEstablished)
         // The core duplicates the borrowed fd; ours is closed whether start returns or throws.
         tun.use {
             try {
-                core.start(it.fd, config)
+                core.start(it.fd, mtu, network.dnsJson, host.protector)
                 coreRunning = true
             } catch (e: IllegalStateException) {
-                // Only the core speaks in codes: it reports its own as the message of this exception. The log takes the
-                // code it maps to, never the message itself, which the diagnostic report carries (ARCH D21).
-                val code = errorCodeOf(e.message.orEmpty())
-                return Status.Failed(FailureReason.StartFailed, code)
+                throw StartFailure(safeStartError(e.message))
             }
         }
-        // A timed-out start may still be reading the files. The next start reaps its stage.
-        if (stage != null) geoAssets?.discard(stage)
-        bootstrapDns = servers
-        pendingBootstrapDns = null
+        appliedNetwork = network
         return null
     }
 
-    private fun applyPendingBootstrapDns() {
-        val servers = pendingBootstrapDns ?: return
-        if (opener.openedSchema != CORE_SCHEMA) return
-        pendingBootstrapDns = null
-        if (servers != bootstrapDns) applyBootstrapDns(servers)
+    private class StartFailure(val safe: String) : Exception() {
+        val kind get() = nativeJson.parseToJsonElement(safe).jsonObject.getValue("kind").jsonPrimitive.content
     }
 
-    private fun applyBootstrapDns(servers: List<String>) {
-        val name = BootstrapDnsArgs.COMMAND
+    private fun applyNetwork() {
+        val network = observedNetwork ?: return
+        val state = opener.state.value
+        if (state == null || state is CoreOpenState.Failed || network == appliedNetwork) return
         try {
-            val args = CoreJson.encode(BootstrapDnsArgs.serializer(), BootstrapDnsArgs(servers))
-            CoreJson.result(core.call(name, args), Unit.serializer())
-            bootstrapDns = servers
-        } catch (e: EngineException) {
-            VpnLog.action(name, "complete", "failed", e.code.name)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            VpnLog.warn("$name failed: ${e.javaClass.simpleName}")
-        } catch (e: LinkageError) {
-            VpnLog.warn("$name failed: ${e.javaClass.simpleName}")
+            core.networkChanged(network.dnsJson)
+            appliedNetwork = network
+        } catch (_: Exception) {
+            VpnLog.warn("networkChanged failed")
+        } catch (_: LinkageError) {
+            opener.disable()
+        }
+    }
+
+    private fun watch(session: Session) {
+        val since = synchronized(lock) { lastEpoch }
+        scope.launch(Dispatchers.IO) {
+            val epoch = try {
+                val reply = core.awaitTunnelFailure(since)
+                if (reply.isEmpty()) return@launch
+                nativeJson.parseToJsonElement(reply).jsonObject.getValue("epoch").jsonPrimitive.long
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                coreStopped(session)
+                return@launch
+            } catch (_: LinkageError) {
+                opener.disable()
+                coreStopped(session)
+                return@launch
+            }
+            synchronized(lock) {
+                if (_session.value == session && epoch > lastEpoch) {
+                    lastEpoch = epoch
+                    coreStopped(session)
+                }
+            }
         }
     }
 
@@ -409,6 +425,7 @@ internal class TunnelController(
             killProcess()
         }
         val failure = try {
+            runCatching { core.sampleTraffic(includeUsage = true) }
             core.stop()
             null
         } catch (e: Exception) {
@@ -432,7 +449,7 @@ internal class TunnelController(
 
         data class Close(val generation: Long, val terminal: Status, val recover: Boolean) : Command
 
-        data class RefreshDns(val servers: List<String>) : Command
+        data class RefreshDns(val network: UnderlyingNetwork) : Command
 
         data object CoreOpened : Command
     }

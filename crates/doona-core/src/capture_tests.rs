@@ -177,7 +177,8 @@ fn waiters_observe_idle_and_late_failure_without_lifecycle_lock() {
         );
         std::thread::scope(|scope| {
             let waiter = scope.spawn(|| core.await_failure(2).unwrap());
-            assert!(core.stop().is_err());
+            core.stop()
+                .expect("a reclaimed failed epoch must not trigger the host kill deadline");
             assert_eq!(waiter.join().unwrap(), "");
         });
     });

@@ -1,5 +1,6 @@
 package dev.doona.android.vpn
 
+import dev.doona.android.data.network.UnderlyingNetwork
 import java.io.Closeable
 
 /** A tun descriptor the controller lends to the core and closes once `start` returns. */
@@ -16,12 +17,13 @@ internal interface TunHost {
 
     /** Whether Android blocks connections outside the VPN; non-Android test hosts have no such policy. */
     val lockdownEnabled: Boolean get() = false
+    val protector: SocketProtector
 
     /** The subset of [packages] installed for this user and visible to doona. */
     fun installed(packages: Set<String>): Set<String>
 
     /** The default network's resolvers, read before [establish]. */
-    fun bootstrapDns(): List<String>
+    fun underlyingNetwork(): UnderlyingNetwork
 
     /** Null when the service is not in the foreground or VPN consent is missing. */
     fun establish(routing: AppRouting, mtu: Int): Tun?

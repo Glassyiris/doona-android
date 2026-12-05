@@ -33,6 +33,7 @@ open class DoonaApplication : Application() {
     protected open fun createEngine(): Engine = ServiceEngine.create(
         this,
         container.embedded, container.opener,
+        container.foregroundActive,
         endDebugCapture = { container.logLevels.endCapture() },
         expireDebugCapture = { container.logLevels.expireIfDue() },
     )
