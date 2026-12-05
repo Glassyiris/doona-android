@@ -198,11 +198,19 @@ class ServiceEngine internal constructor(
                 }
                 if (outcome == RestoreOutcome.Restored || outcome == RestoreOutcome.Moved) notices().dismissUnusable()
                 if (outcome != RestoreOutcome.Restored) return@launch
-                opener.refresh()
-                _ready.value = opener.state.value != CoreState.Recovery
+                refreshReady()
                 reconnect(request)
             }
         }
+    }
+
+    override fun revisionActivated() {
+        scope.launch { refreshReady() }
+    }
+
+    private suspend fun refreshReady() {
+        opener.refresh()
+        _ready.value = opener.state.value != CoreState.Recovery
     }
 
     /** The restore stays done when Android refuses the foreground start: the VPN stays off and the user is told to connect. */

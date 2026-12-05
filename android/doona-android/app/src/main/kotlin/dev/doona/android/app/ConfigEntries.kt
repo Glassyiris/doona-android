@@ -1,6 +1,7 @@
 package dev.doona.android.app
 
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.doona.android.feature.config.ConfigDiffRoute
@@ -46,5 +47,11 @@ internal fun EntryProviderScope<NavKey>.configEntries(backStack: MutableList<Nav
         })
     }
     entry<ConfigHistoryKey> { key -> ConfigHistoryRoute(nativeApi(), onBack = { backStack.pop(key) }, routes) }
-    entry<ConfigRevisionKey> { key -> ConfigRevisionRoute(nativeApi(), key.rev, onBack = { backStack.pop(key) }, onRestored = { backStack.pop(key) }) }
+    entry<ConfigRevisionKey> { key ->
+        val engine = (LocalContext.current.applicationContext as DoonaApplication).container.engine
+        ConfigRevisionRoute(nativeApi(), key.rev, onBack = { backStack.pop(key) }, onRestored = {
+            engine.revisionActivated()
+            backStack.pop(key)
+        })
+    }
 }

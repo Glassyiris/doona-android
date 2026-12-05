@@ -44,6 +44,9 @@ interface Engine {
      * tunnel could not be rebuilt with it.
      */
     suspend fun setPerApp(perApp: PerApp): Result<Unit>
+
+    /** Reads honk's state again after a page activated a revision, which can take it out of recovery. */
+    fun revisionActivated() {}
 }
 
 /**
