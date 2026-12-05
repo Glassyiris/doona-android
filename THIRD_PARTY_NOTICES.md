@@ -51,7 +51,7 @@ artwork · [OFL-1.1](android/doona-android/app/src/main/assets/licenses/notices.
 
 Latin subset, fixed weights and optical sizes.
 
-- [inter-OFL.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L36436) Upstream wording does not match a complete declared SPDX body.
+- [inter-OFL.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L36373) Upstream wording does not match a complete declared SPDX body.
 
 ### Material Symbols Rounded 10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7
 
@@ -59,7 +59,7 @@ artwork · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notic
 
     Copyright Google LLC. From google/material-design-icons at commit
 
-- [NOTICE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37164) Upstream NOTICE; retain with this component.
+- [NOTICE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37274) Upstream NOTICE; retain with this component.
 
 ### Noto Sans TC @fontsource-variable/noto-sans-tc 5.3.0
 
@@ -69,7 +69,7 @@ artwork · [OFL-1.1](android/doona-android/app/src/main/assets/licenses/notices.
 
 Subset and fixed-weight instances. Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 
-- [noto-sans-tc-OFL.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L36533) Upstream wording does not match a complete declared SPDX body.
+- [noto-sans-tc-OFL.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L36470) Upstream wording does not match a complete declared SPDX body.
 
 ### Simple Icons brand marks 16.38.1
 
@@ -92,7 +92,14 @@ artwork · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#
     Copyright (c) 2026 HatScripts
     Copyright (c) 2026 HatScripts. From HatScripts/circle-flags at commit
 
-- [NOTICE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37189) Upstream NOTICE; retain with this component.
+- [NOTICE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37299) Upstream NOTICE; retain with this component.
+
+### aead 0.5.2
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/aead/0.5.2)
+
+    Copyright (c) 2019 The RustCrypto Project Developers
+    Copyright (c) 2019 MobileCoin, LLC
 
 ### aead 0.6.1
 
@@ -120,7 +127,7 @@ cargo · [Unlicense](android/doona-android/app/src/main/assets/licenses/notices.
 
     Copyright (c) 2015 Andrew Gallant
 
-- [COPYING](android/doona-android/app/src/main/assets/licenses/notices.txt#L37210) Upstream wording does not match a complete declared SPDX body.
+- [COPYING](android/doona-android/app/src/main/assets/licenses/notices.txt#L37309) Upstream wording does not match a complete declared SPDX body.
 
 ### alloc-no-stdlib 3.0.0
 
@@ -136,24 +143,6 @@ cargo · [BSD-3-Clause](android/doona-android/app/src/main/assets/licenses/notic
     Copyright (c) 2016 Dropbox, Inc.
     All rights reserved.
 
-### android_log-sys 0.3.2
-
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/android_log-sys/0.3.2)
-
-    Copyright 2016 The android_log_sys Developers
-    Copyright (c) 2016 The android_log_sys Developers
-
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35847) Upstream wording does not match a complete declared SPDX body.
-
-### android_logger 0.15.1
-
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/android_logger/0.15.1)
-
-    Copyright 2016 The android_logger Developers
-    Copyright (c) 2016 The android_logger Developers
-
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36052) Upstream wording does not match a complete declared SPDX body.
-
 ### android_system_properties 0.1.6
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/android_system_properties/0.1.6)
@@ -161,7 +150,40 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
     Copyright 2016 Nicolas Silva
     Copyright (c) 2013 Nicolas Silva
 
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37147) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37257) Upstream wording does not match a complete declared SPDX body.
+
+### anstream 1.0.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/anstream/1.0.1)
+
+       Copyright Individual contributors
+    Copyright (c) Individual contributors
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35961) Upstream wording does not match a complete declared SPDX body.
+
+### anstyle 1.0.15
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/anstyle/1.0.15)
+
+    Copyright (c) Individual contributors
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1722) Upstream wording does not match a complete declared SPDX body.
+
+### anstyle-parse 1.0.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/anstyle-parse/1.0.1)
+
+    Copyright (c) Individual contributors
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1722) Upstream wording does not match a complete declared SPDX body.
+
+### anstyle-query 1.1.6
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/anstyle-query/1.1.6)
+
+    Copyright (c) Individual contributors
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1722) Upstream wording does not match a complete declared SPDX body.
 
 ### anyhow 1.0.105
 
@@ -176,12 +198,6 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) Ulrik Sverdrup "bluss" 2015-2023
 
-### assert_matches 1.5.0
-
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/assert_matches/1.5.0)
-
-    Copyright (c) 2016 Murarth
-
 ### atomic-waker 1.1.2
 
 cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/atomic-waker/1.1.2)
@@ -189,14 +205,43 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
     Copyright (c) 2016 Alex Crichton
     Copyright (c) 2017 The Tokio Authors
 
-- [LICENSE-THIRD-PARTY](android/doona-android/app/src/main/assets/licenses/notices.txt#L36809) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-THIRD-PARTY](android/doona-android/app/src/main/assets/licenses/notices.txt#L36815) Upstream wording does not match a complete declared SPDX body.
 
-### aya 0.16.0
+### aws-lc-rs 1.19.0
 
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/aya/0.16.0)
+cargo · [ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L1053) AND ([Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L1053)) · [Source](https://crates.io/crates/aws-lc-rs/1.19.0)
 
-    Copyright 2021 Alessandro Decina
-    Copyright (c) 2021 Alessandro Decina
+
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36167) Upstream wording does not match a complete declared SPDX body.
+
+### aws-lc-sys 0.47.0
+
+cargo · [ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L1053) AND ([Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L1053)) AND [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) AND [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) AND [BSD-3-Clause](android/doona-android/app/src/main/assets/licenses/notices.txt#L332) AND ([Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L1053) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264)) AND ([Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L1053) OR [MIT-0](android/doona-android/app/src/main/assets/licenses/notices.txt#L1286)) · [Source](https://crates.io/crates/aws-lc-sys/0.47.0)
+
+    Copyright (c) 2014-2024 Google Inc.
+    Copyright (c) 2025-2026 Google Inc.
+    Copyright (c) 1998-2011 The OpenSSL Project. All rights reserved.
+    Copyright (c) 1995-1998 Eric Young (eay@cryptsoft.com). All rights reserved.
+    Copyright (c) The mlkem-native project authors.
+    Copyright (c) The mldsa-native project authors.
+    Copyright (c) 2015-2020 the fiat-crypto authors.
+    Copyright (C) 2017 - 2025, Stephan Mueller <smueller@chronox.de>.
+    Copyright 2008 Google Inc.
+    Copyright (c) The Go Authors. All rights reserved.
+
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L32915) Upstream wording does not match a complete declared SPDX body.
+
+### axum 0.8.9
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/axum/0.8.9)
+
+    Copyright (c) 2019 axum Contributors
+
+### axum-core 0.5.6
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/axum-core/0.5.6)
+
+    Copyright (c) 2019–2025 axum Contributors
 
 ### aya-ebpf-bindings 0.3.0
 
@@ -217,6 +262,12 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
     Copyright 2021 Alessandro Decina
     Copyright (c) 2021 Alessandro Decina
 
+### base64 0.22.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/base64/0.22.1)
+
+    Copyright (c) 2015 Alice Maz
+
 ### base64 0.23.1
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/base64/0.23.1)
@@ -229,6 +280,13 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2014 The Rust Project Developers
 
+### blake2 0.10.6
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/blake2/0.10.6)
+
+    Copyright (c) 2015-2016 The blake2-rfc Developers, Cesar Barros
+    Copyright (c) 2017 Artyom Pavlov
+
 ### blake3 1.8.7
 
 cargo · [CC0-1.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L532) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) WITH [LLVM-exception](android/doona-android/app/src/main/assets/licenses/notices.txt#L1245) · [Source](https://crates.io/crates/blake3/1.8.7)
@@ -236,7 +294,13 @@ cargo · [CC0-1.0](android/doona-android/app/src/main/assets/licenses/notices.tx
        Copyright 2019 Jack O'Connor and Samuel Neves
         Copyright 2019 Jack O'Connor and Samuel Neves
 
-- [LICENSE_A2LLVM](android/doona-android/app/src/main/assets/licenses/notices.txt#L35213) Upstream includes additional text after the Apache-2.0 body.
+- [LICENSE_A2LLVM](android/doona-android/app/src/main/assets/licenses/notices.txt#L35533) Upstream includes additional text after the Apache-2.0 body.
+
+### block-buffer 0.10.4
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/block-buffer/0.10.4)
+
+    Copyright (c) 2018-2019 The RustCrypto Project Developers
 
 ### block-buffer 0.12.1
 
@@ -253,7 +317,7 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
               2013-2014 Steven Fackler
               2020 Ivan Nikulin <ifaaan@gmail.com>
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37108) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37218) Upstream wording does not match a complete declared SPDX body.
 
 ### boring-sys 5.2.0
 
@@ -261,6 +325,12 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2014 Alex Crichton
     Copyright (c) 2020 Ivan Nikulin <ifaaan@gmail.com>
+
+### boringtun 0.7.1
+
+cargo · [BSD-3-Clause](android/doona-android/app/src/main/assets/licenses/notices.txt#L332) · [Source](https://crates.io/crates/boringtun/0.7.1)
+
+    Copyright (c) 2019 Cloudflare, Inc. All rights reserved.
 
 ### brotli 9.1.3
 
@@ -295,6 +365,18 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2019-2026 The RustCrypto Project Developers
 
+### chacha20 0.9.1
+
+cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/chacha20/0.9.1)
+
+    Copyright (c) 2019-2023 The RustCrypto Project Developers
+
+### chacha20poly1305 0.10.1
+
+cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/chacha20poly1305/0.10.1)
+
+    Copyright (c) 2019 The RustCrypto Project Developers
+
 ### chacha20poly1305 0.11.0
 
 cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/chacha20poly1305/0.11.0)
@@ -307,7 +389,13 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2014, Kang Seonghoon.
 
-- [LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L34969) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L35289) Upstream wording does not match a complete declared SPDX body.
+
+### cipher 0.4.4
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/cipher/0.4.4)
+
+    Copyright (c) 2016-2020 RustCrypto Developers
 
 ### cipher 0.5.2
 
@@ -315,11 +403,46 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2016-2025 RustCrypto Developers
 
+### clap 4.6.10
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/clap/4.6.10)
+
+       Copyright Individual contributors
+    Copyright (c) Individual contributors
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35961) Upstream wording does not match a complete declared SPDX body.
+
+### clap_builder 4.6.10
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/clap_builder/4.6.10)
+
+       Copyright Individual contributors
+    Copyright (c) Individual contributors
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35961) Upstream wording does not match a complete declared SPDX body.
+
+### clap_lex 1.1.2
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/clap_lex/1.1.2)
+
+       Copyright Individual contributors
+    Copyright (c) Individual contributors
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35961) Upstream wording does not match a complete declared SPDX body.
+
 ### cmov 0.5.4
 
 cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/cmov/0.5.4)
 
     Copyright (c) 2022-2026 The RustCrypto Project Developers
+
+### colorchoice 1.0.6
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/colorchoice/1.0.6)
+
+    Copyright (c) Individual contributors
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1722) Upstream wording does not match a complete declared SPDX body.
 
 ### combine 4.6.9
 
@@ -340,7 +463,7 @@ cargo · [CC0-1.0](android/doona-android/app/src/main/assets/licenses/notices.tx
 
 - [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L2952) Upstream omits the end of the SPDX Apache-2.0 text.
 
-- [LICENSE-MIT0](android/doona-android/app/src/main/assets/licenses/notices.txt#L37015) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-MIT0](android/doona-android/app/src/main/assets/licenses/notices.txt#L37125) Upstream wording does not match a complete declared SPDX body.
 
 ### cpubits 0.1.1
 
@@ -354,13 +477,17 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2020-2026 The RustCrypto Project Developers
 
-### crc32fast 1.5.5
+### crossbeam-utils 0.8.23
 
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/crc32fast/1.5.5)
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/crossbeam-utils/0.8.23)
 
-    Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors
+    Copyright (c) 2019 The Crossbeam Project Developers
 
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1722) Upstream wording does not match a complete declared SPDX body.
+### crypto-common 0.1.7
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/crypto-common/0.1.7)
+
+    Copyright (c) 2021 RustCrypto Developers
 
 ### crypto-common 0.2.2
 
@@ -381,12 +508,40 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
     Copyright (c) 2025-2026 The RustCrypto Project Developers
 
+### curve25519-dalek 4.1.3
+
+cargo · [BSD-3-Clause](android/doona-android/app/src/main/assets/licenses/notices.txt#L332) · [Source](https://crates.io/crates/curve25519-dalek/4.1.3)
+
+    Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
+    Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
+    Copyright (c) 2012 The Go Authors. All rights reserved.
+
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36567) Upstream includes additional text after the BSD-3-Clause body.
+
+### dashmap 6.2.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/dashmap/6.2.1)
+
+    Copyright (c) 2019 Acrimon
+
 ### data-encoding 2.11.1
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/data-encoding/2.11.1)
 
     Copyright (c) 2015-2020 Julien Cretin
     Copyright (c) 2017-2020 Google Inc.
+
+### debug_panic 0.2.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/debug_panic/0.2.1)
+
+    Copyright (c) 2020 Kelly Thomas Kline & Contributors
+
+### digest 0.10.7
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/digest/0.10.7)
+
+    Copyright (c) 2017 Artyom Pavlov
 
 ### digest 0.11.3
 
@@ -395,13 +550,11 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
     Copyright (c) 2017-2025 RustCrypto Developers
     Copyright (c) 2017 Artyom Pavlov
 
-### env_filter 0.1.4
+### either 1.19.0
 
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/env_filter/0.1.4)
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/either/1.19.0)
 
-    Copyright (c) Individual contributors
-
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1722) Upstream wording does not match a complete declared SPDX body.
+    Copyright (c) 2015
 
 ### equivalent 1.0.3
 
@@ -415,13 +568,21 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2014 Chris Wong
 
-### fastbloom 0.17.0
+### fallible-iterator 0.3.0
 
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/fastbloom/0.17.0)
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/fallible-iterator/0.3.0)
 
-    Copyright (c) 2023 Thomas Pendock
+    Copyright (c) 2015 The rust-openssl-verify Developers
 
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36257) Upstream omits the end of the SPDX Apache-2.0 text.
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1722) Upstream wording does not match a complete declared SPDX body.
+
+### fallible-streaming-iterator 0.1.9
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/fallible-streaming-iterator/0.1.9)
+
+    Copyright (c) 2016 The fallible-streaming-iterator Developers
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1722) Upstream wording does not match a complete declared SPDX body.
 
 ### fnv 1.0.7
 
@@ -457,9 +618,37 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2013-2016 The rust-url developers
 
+### futures 0.3.34
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/futures/0.3.34)
+
+    Copyright (c) 2016 Alex Crichton
+    Copyright (c) 2017 The Tokio Authors
+
+### futures-channel 0.3.34
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/futures-channel/0.3.34)
+
+    Copyright (c) 2016 Alex Crichton
+    Copyright (c) 2017 The Tokio Authors
+
 ### futures-core 0.3.34
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/futures-core/0.3.34)
+
+    Copyright (c) 2016 Alex Crichton
+    Copyright (c) 2017 The Tokio Authors
+
+### futures-executor 0.3.34
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/futures-executor/0.3.34)
+
+    Copyright (c) 2016 Alex Crichton
+    Copyright (c) 2017 The Tokio Authors
+
+### futures-io 0.3.34
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/futures-io/0.3.34)
 
     Copyright (c) 2016 Alex Crichton
     Copyright (c) 2017 The Tokio Authors
@@ -484,6 +673,12 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2016 Alex Crichton
     Copyright (c) 2017 The Tokio Authors
+
+### generic-array 0.14.7
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/generic-array/0.14.7)
+
+    Copyright (c) 2015 Bartłomiej Kamiński
 
 ### getrandom 0.2.17
 
@@ -521,11 +716,33 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2017 h2 authors
 
+### hashbrown 0.14.5
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/hashbrown/0.14.5)
+
+    Copyright (c) 2016 Amanieu d'Antras
+
 ### hashbrown 0.17.2
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/hashbrown/0.17.2)
 
     Copyright (c) 2016 Amanieu d'Antras
+
+### hashlink 0.12.2
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/hashlink/0.12.2)
+
+
+- [LICENSE-MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L37046) Upstream wording does not match a complete declared SPDX body.
+
+### hex 0.4.3
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/hex/0.4.3)
+
+    Copyright (c) 2013-2014 The Rust Project Developers.
+    Copyright (c) 2015-2020 The rust-hex Developers
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1722) Upstream wording does not match a complete declared SPDX body.
 
 ### hkdf 0.13.0
 
@@ -533,6 +750,12 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2015-2018 Vlad Filippov
     Copyright (c) 2018-2021 RustCrypto Developers
+
+### hmac 0.12.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/hmac/0.12.1)
+
+    Copyright (c) 2017 Artyom Pavlov
 
 ### hmac 0.13.0
 
@@ -542,7 +765,25 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
 ### honk-config 0.1.0
 
-cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/daeuniverse/honk/tree/63de98ba32f871ac6a779e7462a0a79f8a595153)
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
+
+     Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
+        Copyright (C) <year>  <name of author>
+
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L31066) Upstream wording does not match a complete declared SPDX body.
+
+### honk-core 0.1.0
+
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
+
+     Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
+        Copyright (C) <year>  <name of author>
+
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L31066) Upstream wording does not match a complete declared SPDX body.
+
+### honk-datapath 0.1.0
+
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>
@@ -551,7 +792,16 @@ cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notic
 
 ### honk-ebpf-common 0.1.0
 
-cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/daeuniverse/honk/tree/63de98ba32f871ac6a779e7462a0a79f8a595153)
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
+
+     Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
+        Copyright (C) <year>  <name of author>
+
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L31066) Upstream wording does not match a complete declared SPDX body.
+
+### honk-io 0.1.0
+
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>
@@ -560,7 +810,7 @@ cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notic
 
 ### honk-netstack 0.1.0
 
-cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/92211429afea6abb6ee834350d6ff9a5d8d331d2)
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>
@@ -569,7 +819,7 @@ cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notic
 
 ### honk-outbound 0.1.0
 
-cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/daeuniverse/honk/tree/63de98ba32f871ac6a779e7462a0a79f8a595153)
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>
@@ -583,17 +833,62 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
     Copyright 2017 http-rs authors
     Copyright (c) 2017 http-rs authors
 
+### http-body 1.1.0
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/http-body/1.1.0)
+
+    Copyright (c) 2019-2026 Sean McArthur & Hyper Contributors
+
+### http-body-util 0.1.5
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/http-body-util/0.1.5)
+
+    Copyright (c) 2019-2026 Sean McArthur & Hyper Contributors
+
+### http-range-header 0.4.2
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/http-range-header/0.4.2)
+
+    Copyright (c) 2021 MarcusGrass
+
 ### httparse 1.10.1
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/httparse/1.10.1)
 
     Copyright (c) 2015-2025 Sean McArthur
 
+### httpdate 1.0.3
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/httpdate/1.0.3)
+
+    Copyright (c) 2016 Pyfisch
+
 ### hybrid-array 0.4.15
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/hybrid-array/0.4.15)
 
     Copyright (c) 2022-2026 The RustCrypto Project Developers
+
+### hyper 1.13.0
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/hyper/1.13.0)
+
+    Copyright (c) 2014-2026 Sean McArthur
+
+### hyper-rustls 0.27.10
+
+cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L1053) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/hyper-rustls/0.27.10)
+
+    Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com>
+    Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
+
+- [LICENSE-ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L37143) Upstream wording does not match a complete declared SPDX body.
+
+### hyper-util 0.1.21
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/hyper-util/0.1.21)
+
+    Copyright (c) 2023-2025 Sean McArthur
 
 ### iana-time-zone 0.1.65
 
@@ -608,7 +903,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### icu_locale_core 2.4.0
 
@@ -616,7 +911,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### icu_normalizer 2.4.0
 
@@ -624,7 +919,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### icu_normalizer_data 2.4.0
 
@@ -632,7 +927,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### icu_properties 2.4.0
 
@@ -640,7 +935,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### icu_properties_data 2.4.0
 
@@ -648,7 +943,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### icu_provider 2.4.0
 
@@ -656,7 +951,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### idna 1.1.0
 
@@ -676,12 +971,47 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
     Copyright (c) 2016--2017
 
+### inout 0.1.4
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/inout/0.1.4)
+
+    Copyright (c) 2022 The RustCrypto Project Developers
+    Copyright (c) 2022 Artyom Pavlov
+
 ### inout 0.2.6
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/inout/0.2.6)
 
     Copyright (c) 2022-2025 The RustCrypto Project Developers
     Copyright (c) 2022 Artyom Pavlov
+
+### intrusive-collections 0.10.3
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/intrusive-collections/0.10.3)
+
+    Copyright (c) 2016 Amanieu d'Antras
+
+### ip_network 0.4.1
+
+cargo · [BSD-2-Clause](android/doona-android/app/src/main/assets/licenses/notices.txt#L319) · [Source](https://crates.io/crates/ip_network/0.4.1)
+
+    Copyright (c) 2017, Jakub Onderka
+
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36998) Upstream wording does not match a complete declared SPDX body.
+
+### ip_network_table 0.2.0
+
+cargo · [BSD-2-Clause](android/doona-android/app/src/main/assets/licenses/notices.txt#L319) · [Source](https://crates.io/crates/ip_network_table/0.2.0)
+
+    Copyright (c) 2018, Jakub Onderka
+
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37022) Upstream wording does not match a complete declared SPDX body.
+
+### ip_network_table-deps-treebitmap 0.5.0
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/ip_network_table-deps-treebitmap/0.5.0)
+
+    Copyright (c) 2016 Hroi Sigurdsson
 
 ### ipnet 2.12.2
 
@@ -690,7 +1020,15 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
        Copyright 2017 Juniper Networks, Inc.
     Copyright 2017 Juniper Networks, Inc.
 
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35436) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35756) Upstream wording does not match a complete declared SPDX body.
+
+### is_terminal_polyfill 1.70.2
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/is_terminal_polyfill/1.70.2)
+
+    Copyright (c) Individual contributors
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1722) Upstream wording does not match a complete declared SPDX body.
 
 ### itoa 1.0.19
 
@@ -719,6 +1057,11 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
     Copyright (c) 2018-2026 The RustCrypto Project Developers
 
+### lazy_static 1.5.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/lazy_static/1.5.1)
+
+
 ### libc 0.2.191
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/libc/0.2.191)
@@ -740,7 +1083,13 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
     Copyright © 2008 Stephen L. Moshier or
     Copyright © 2017-2018 Arm Limited
 
-- [LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L34707) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L35027) Upstream wording does not match a complete declared SPDX body.
+
+### libsqlite3-sys 0.39.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/libsqlite3-sys/0.39.1)
+
+    Copyright (c) 2014 The rusqlite developers
 
 ### litemap 0.8.3
 
@@ -748,7 +1097,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### lock_api 0.4.14
 
@@ -774,11 +1123,19 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2016 Jerome Froelich
 
-### lru-slab 0.1.3
+### matchers 0.2.0
 
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [Zlib](android/doona-android/app/src/main/assets/licenses/notices.txt#L1425) · [Source](https://crates.io/crates/lru-slab/0.1.3)
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/matchers/0.2.0)
 
-    Copyright (c) 2024 The lru-slab Developers
+    Copyright (c) 2019 Eliza Weisman
+
+### matchit 0.8.4
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) AND [BSD-3-Clause](android/doona-android/app/src/main/assets/licenses/notices.txt#L332) · [Source](https://crates.io/crates/matchit/0.8.4)
+
+    Copyright (c) 2022 Ibraheem Ahmed
+    Copyright (c) 2013, Julien Schmidt
+    All rights reserved.
 
 ### md-5 0.11.0
 
@@ -795,7 +1152,25 @@ cargo · [Unlicense](android/doona-android/app/src/main/assets/licenses/notices.
 
     Copyright (c) 2015 Andrew Gallant
 
-- [COPYING](android/doona-android/app/src/main/assets/licenses/notices.txt#L37210) Upstream wording does not match a complete declared SPDX body.
+- [COPYING](android/doona-android/app/src/main/assets/licenses/notices.txt#L37309) Upstream wording does not match a complete declared SPDX body.
+
+### memoffset 0.9.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/memoffset/0.9.1)
+
+    Copyright (c) 2017 Gilad Naaman
+
+### mime 0.3.18
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/mime/0.3.18)
+
+    Copyright (c) 2014 Sean McArthur
+
+### mime_guess 2.0.5
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/mime_guess/2.0.5)
+
+    Copyright (c) 2015 Austin Bonander
 
 ### mio 1.2.5
 
@@ -809,6 +1184,19 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2022 Michal Rostecki
 
+### nix 0.31.4
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/nix/0.31.4)
+
+    Copyright (c) 2015 Carl Lerche + nix-rust Authors
+
+### nu-ansi-term 0.50.3
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/nu-ansi-term/0.50.3)
+
+    Copyright (c) 2014 Benjamin Sago
+    Copyright (c) 2021-2022 The Nushell Project Developers
+
 ### num-traits 0.2.19
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/num-traits/0.2.19)
@@ -821,10 +1209,25 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
     Copyright (c) 2015 The Gimli Developers
 
+### octets 0.3.7
+
+cargo · [BSD-2-Clause](android/doona-android/app/src/main/assets/licenses/notices.txt#L319) · [Source](https://github.com/Glassyiris/quiche/tree/d5434960371af57b5494ff1719211f4c96acf2cf)
+
+    Copyright (C) 2018-2019, Cloudflare, Inc.
+    All rights reserved.
+
+- [COPYING](android/doona-android/app/src/main/assets/licenses/notices.txt#L36971) Upstream wording does not match a complete declared SPDX body.
+
 ### once_cell 1.21.4
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/once_cell/1.21.4)
 
+
+### opaque-debug 0.3.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/opaque-debug/0.3.1)
+
+    Copyright (c) 2018-2024 The RustCrypto Project Developers
 
 ### parking_lot 0.12.5
 
@@ -863,6 +1266,12 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
 - [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
 
+### poly1305 0.8.0
+
+cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/poly1305/0.8.0)
+
+    Copyright (c) 2015-2019 RustCrypto Developers
+
 ### poly1305 0.9.1
 
 cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/poly1305/0.9.1)
@@ -888,25 +1297,16 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
-### quinn 0.11.12
+### quiche 0.30.1
 
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://github.com/Glassyiris/quinn/tree/d98acc02b8c26417a84180a366e1eb5b22af2b24)
+cargo · [BSD-2-Clause](android/doona-android/app/src/main/assets/licenses/notices.txt#L319) · [Source](https://github.com/Glassyiris/quiche/tree/d5434960371af57b5494ff1719211f4c96acf2cf)
 
-    Copyright (c) 2018 The quinn Developers
+    Copyright (C) 2018-2019, Cloudflare, Inc.
+    All rights reserved.
 
-### quinn-proto 0.11.19
-
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://github.com/Glassyiris/quinn/tree/d98acc02b8c26417a84180a366e1eb5b22af2b24)
-
-    Copyright (c) 2018 The quinn Developers
-
-### quinn-udp 0.5.16
-
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://github.com/Glassyiris/quinn/tree/d98acc02b8c26417a84180a366e1eb5b22af2b24)
-
-    Copyright (c) 2018 The quinn Developers
+- [COPYING](android/doona-android/app/src/main/assets/licenses/notices.txt#L36971) Upstream wording does not match a complete declared SPDX body.
 
 ### rand 0.10.4
 
@@ -929,12 +1329,12 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
 - [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L9607) Upstream wording does not match a complete declared SPDX body.
 
-### rand_pcg 0.10.3
+### rand_core 0.6.4
 
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/rand_pcg/0.10.3)
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/rand_core/0.6.4)
 
-    Copyright (c) 2014-2017 Melissa O'Neill and PCG Project contributors
     Copyright 2018 Developers of the Rand project
+    Copyright (c) 2014 The Rust Project Developers
 
 - [COPYRIGHT](android/doona-android/app/src/main/assets/licenses/notices.txt#L18067) Upstream wording does not match a complete declared SPDX body.
 
@@ -958,6 +1358,13 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2014 The Rust Project Developers
 
+### reqwest 0.13.5
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/reqwest/0.13.5)
+
+    Copyright 2016 Sean McArthur
+    Copyright (c) 2016-2026 Sean McArthur
+
 ### ring 0.17.14
 
 cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) AND [ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L1053) · [Source](https://crates.io/crates/ring/0.17.14)
@@ -967,22 +1374,21 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
     Copyright 2015-2025 Brian Smith.
     Copyright 2015-2020 the fiat-crypto authors (see the AUTHORS file)
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37128) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37238) Upstream wording does not match a complete declared SPDX body.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37176) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37286) Upstream wording does not match a complete declared SPDX body.
 
-- [LICENSE-BoringSSL](android/doona-android/app/src/main/assets/licenses/notices.txt#L34321) Upstream includes additional text after the Apache-2.0 body.
+- [LICENSE-BoringSSL](android/doona-android/app/src/main/assets/licenses/notices.txt#L34641) Upstream includes additional text after the Apache-2.0 body.
 
-- [LICENSE-MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L36965) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L37075) Upstream wording does not match a complete declared SPDX body.
 
-- [LICENSE-other-bits](android/doona-android/app/src/main/assets/licenses/notices.txt#L37091) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-other-bits](android/doona-android/app/src/main/assets/licenses/notices.txt#L37201) Upstream wording does not match a complete declared SPDX body.
 
-### rustc-hash 2.1.3
+### rusqlite 0.41.1
 
-cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/rustc-hash/2.1.3)
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/rusqlite/0.41.1)
 
-
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L2952) Upstream omits the end of the SPDX Apache-2.0 text.
+    Copyright (c) 2014 The rusqlite developers
 
 ### rustls 0.23.46
 
@@ -991,7 +1397,7 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
     Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com>
     Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
 
-- [LICENSE-ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L37033) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L37143) Upstream wording does not match a complete declared SPDX body.
 
 ### rustls-pki-types 1.16.0
 
@@ -1012,7 +1418,7 @@ cargo · [ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright 2015 Brian Smith.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36992) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L37102) Upstream wording does not match a complete declared SPDX body.
 
 ### ryu 1.0.23
 
@@ -1062,7 +1468,15 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
        Copyright Individual contributors
     Copyright (c) Individual contributors
 
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35641) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35961) Upstream wording does not match a complete declared SPDX body.
+
+### serde_urlencoded 0.7.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/serde_urlencoded/0.7.1)
+
+    Copyright (c) 2016 Anthony Ramine
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L2952) Upstream omits the end of the SPDX Apache-2.0 text.
 
 ### serde_yaml 0.9.34+deprecated
 
@@ -1089,7 +1503,7 @@ cargo · [BSD-3-Clause](android/doona-android/app/src/main/assets/licenses/notic
     Copyright (c) 2006-2009 Graydon Hoare
     Copyright (c) 2009-2013 Mozilla Foundation
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36630) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36636) Upstream wording does not match a complete declared SPDX body.
 
 ### sha2 0.11.1
 
@@ -1116,6 +1530,12 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2026 The RustCrypto Project Developers
 
+### sharded-slab 0.1.7
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/sharded-slab/0.1.7)
+
+    Copyright (c) 2019 Eliza Weisman
+
 ### signal-hook-registry 1.4.8
 
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/signal-hook-registry/1.4.8)
@@ -1133,15 +1553,6 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
 
 - [LICENSE-Apache](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
-
-### siphasher 1.0.4
-
-cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/siphasher/1.0.4)
-
-    Copyright 2012-2016 The Rust Project Developers.
-    Copyright 2016-2026 Frank Denis.
-
-- [COPYING](android/doona-android/app/src/main/assets/licenses/notices.txt#L37199) Upstream wording does not match a complete declared SPDX body.
 
 ### slab 0.4.12
 
@@ -1173,12 +1584,27 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     Copyright (c) 2017 Robert Grosse
 
+### strsim 0.11.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/strsim/0.11.1)
+
+    Copyright (c) 2015 Danny Guo
+    Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>
+    Copyright (c) 2018 Akash Kurdekar
+
 ### subtle 2.6.1
 
 cargo · [BSD-3-Clause](android/doona-android/app/src/main/assets/licenses/notices.txt#L332) · [Source](https://crates.io/crates/subtle/2.6.1)
 
     Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.
     Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved.
+
+### sync_wrapper 1.0.2
+
+cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/sync_wrapper/1.0.2)
+
+
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1721) Upstream omits the end of the SPDX Apache-2.0 text.
 
 ### thiserror 2.0.21
 
@@ -1187,19 +1613,19 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
 - [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L2952) Upstream omits the end of the SPDX Apache-2.0 text.
 
+### thread_local 1.1.10
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/thread_local/1.1.10)
+
+    Copyright (c) 2016 The Rust Project Developers
+
 ### tinystr 0.8.5
 
 cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L1353) · [Source](https://crates.io/crates/tinystr/0.8.5)
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
-
-### tinyvec 1.13.3
-
-cargo · [Zlib](android/doona-android/app/src/main/assets/licenses/notices.txt#L1425) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/tinyvec/1.13.3)
-
-    Copyright (c) 2019 Daniel "Lokathor" Gee.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### tokio 1.54.1
 
@@ -1214,6 +1640,13 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
     Copyright 2016 Tokio contributors
     Copyright (c) 2016 Tokio contributors
     Copyright (c) 2020 Ivan Nikulin <ifaaan@gmail.com>
+
+### tokio-rustls 0.26.6
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/tokio-rustls/0.26.6)
+
+    Copyright 2017 quininer kel
+    Copyright (c) 2017 quininer kel
 
 ### tokio-tungstenite 0.30.0
 
@@ -1235,7 +1668,7 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
        Copyright Individual contributors
     Copyright (c) Individual contributors
 
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35641) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35961) Upstream wording does not match a complete declared SPDX body.
 
 ### toml_datetime 1.1.3+spec-1.1.0
 
@@ -1244,7 +1677,7 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
        Copyright Individual contributors
     Copyright (c) Individual contributors
 
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35641) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35961) Upstream wording does not match a complete declared SPDX body.
 
 ### toml_parser 1.1.6+spec-1.1.0
 
@@ -1253,7 +1686,7 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
        Copyright Individual contributors
     Copyright (c) Individual contributors
 
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35641) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35961) Upstream wording does not match a complete declared SPDX body.
 
 ### toml_writer 1.2.0+spec-1.1.0
 
@@ -1262,7 +1695,37 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
        Copyright Individual contributors
     Copyright (c) Individual contributors
 
-- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35641) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L35961) Upstream wording does not match a complete declared SPDX body.
+
+### tower 0.5.3
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/tower/0.5.3)
+
+    Copyright (c) 2019 Tower Contributors
+
+### tower-http 0.6.11
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/tower-http/0.6.11)
+
+    Copyright (c) 2019-2021 Tower Contributors
+
+### tower-http 0.7.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/tower-http/0.7.1)
+
+    Copyright (c) 2019-2021 Tower Contributors
+
+### tower-layer 0.3.3
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/tower-layer/0.3.3)
+
+    Copyright (c) 2019 Tower Contributors
+
+### tower-service 0.3.3
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/tower-service/0.3.3)
+
+    Copyright (c) 2019 Tower Contributors
 
 ### tracing 0.1.44
 
@@ -1275,6 +1738,31 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/tracing-core/0.1.36)
 
     Copyright (c) 2019 Tokio Contributors
+
+### tracing-log 0.2.0
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/tracing-log/0.2.0)
+
+    Copyright (c) 2019 Tokio Contributors
+
+### tracing-serde 0.2.0
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/tracing-serde/0.2.0)
+
+    Copyright (c) 2019 Tokio Contributors
+
+### tracing-subscriber 0.3.23
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/tracing-subscriber/0.3.23)
+
+    Copyright (c) 2019 Tokio Contributors
+
+### try-lock 0.2.5
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/try-lock/0.2.5)
+
+    Copyright (c) 2018-2023 Sean McArthur
+    Copyright (c) 2016 Alex Crichton
 
 ### tungstenite 0.30.0
 
@@ -1291,6 +1779,18 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
     Copyright (c) 2014 Paho Lurie-Gregg
 
 - [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L1714) Upstream wording does not match a complete declared SPDX body.
+
+### unicase 2.10.0
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/unicase/2.10.0)
+
+    Copyright (c) 2014-2026 Sean McArthur
+
+### universal-hash 0.5.1
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) OR [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) · [Source](https://crates.io/crates/universal-hash/0.5.1)
+
+    Copyright (c) 2019-2020 RustCrypto Developers
 
 ### universal-hash 0.6.1
 
@@ -1309,7 +1809,7 @@ cargo · [ISC](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
     // Copyright 2015-2016 Brian Smith.
 
-- [LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L37052) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L37162) Upstream wording does not match a complete declared SPDX body.
 
 ### url 2.5.9
 
@@ -1323,7 +1823,15 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
     Copyright Mozilla Foundation
 
-- [COPYRIGHT](android/doona-android/app/src/main/assets/licenses/notices.txt#L36858) Upstream wording does not match a complete declared SPDX body.
+- [COPYRIGHT](android/doona-android/app/src/main/assets/licenses/notices.txt#L36864) Upstream wording does not match a complete declared SPDX body.
+
+### utf8parse 0.2.2
+
+cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L242) OR [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/utf8parse/0.2.2)
+
+    Copyright (c) 2016 Joe Wilm
+
+- [LICENSE-APACHE](android/doona-android/app/src/main/assets/licenses/notices.txt#L2952) Upstream omits the end of the SPDX Apache-2.0 text.
 
 ### utf_types 1.0.0
 
@@ -1331,7 +1839,7 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
     Copyright Mozilla Foundation
 
-- [COPYRIGHT](android/doona-android/app/src/main/assets/licenses/notices.txt#L36858) Upstream wording does not match a complete declared SPDX body.
+- [COPYRIGHT](android/doona-android/app/src/main/assets/licenses/notices.txt#L36864) Upstream wording does not match a complete declared SPDX body.
 
 ### uuid 1.29.3
 
@@ -1340,12 +1848,18 @@ cargo · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
     Copyright (c) 2014 The Rust Project Developers
     Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
 
+### want 0.3.2
+
+cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1264) · [Source](https://crates.io/crates/want/0.3.2)
+
+    Copyright (c) 2018-2019 Sean McArthur
+
 ### webpki-root-certs 1.0.12
 
 cargo · [CDLA-Permissive-2.0](android/doona-android/app/src/main/assets/licenses/notices.txt#L657) · [Source](https://crates.io/crates/webpki-root-certs/1.0.12)
 
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36694) Upstream wording does not match a complete declared SPDX body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36700) Upstream wording does not match a complete declared SPDX body.
 
 ### wincode 0.5.5
 
@@ -1363,7 +1877,14 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
+
+### x25519-dalek 2.0.1
+
+cargo · [BSD-3-Clause](android/doona-android/app/src/main/assets/licenses/notices.txt#L332) · [Source](https://crates.io/crates/x25519-dalek/2.0.1)
+
+    Copyright (c) 2017-2021 isis agora lovecruft. All rights reserved.
+    Copyright (c) 2019-2021 DebugSteven. All rights reserved.
 
 ### yoke 0.8.4
 
@@ -1371,7 +1892,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### zerofrom 0.1.8
 
@@ -1379,7 +1900,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### zeroize 1.9.2
 
@@ -1393,7 +1914,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### zerovec 0.11.9
 
@@ -1401,7 +1922,7 @@ cargo · [Unicode-3.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright © 2020-2024 Unicode, Inc.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36759) Upstream includes additional text after the Unicode-3.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L36765) Upstream includes additional text after the Unicode-3.0 body.
 
 ### zmij 1.0.23
 
@@ -1426,9 +1947,9 @@ This product includes GeoLite Data created by MaxMind, available from https://ww
 
 - [GPL-3.0-only.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L31066) Upstream wording does not match a complete declared SPDX body.
 
-- [geo-cc.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L32915) Upstream wording does not match a complete declared SPDX body.
+- [geo-cc.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L33235) Upstream wording does not match a complete declared SPDX body.
 
-- [maxmind-eula.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L34597) Upstream wording does not match a complete declared SPDX body.
+- [maxmind-eula.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L34917) Upstream wording does not match a complete declared SPDX body.
 
 ### geosite.dat a2d2ba3b94194416725aec849e9b5d74c4209f82
 
@@ -1448,11 +1969,11 @@ MetaCubeX compiles v2fly/domain-list-community with Loyalsoldier/domain-list-cus
 
 - [GPL-3.0-only.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L31066) Upstream wording does not match a complete declared SPDX body.
 
-- [geo-dnsmasq.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L37069) Upstream wording does not match a complete declared SPDX body.
+- [geo-dnsmasq.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L37179) Upstream wording does not match a complete declared SPDX body.
 
 - [geo-gfwlist.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L32409) Upstream wording does not match a complete declared SPDX body.
 
-- [geo-ios.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L33346) Upstream wording does not match a complete declared SPDX body.
+- [geo-ios.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L33666) Upstream wording does not match a complete declared SPDX body.
 
 ### androidx.activity:activity 1.13.0
 
@@ -1742,7 +2263,7 @@ maven · [BSD-3-Clause](android/doona-android/app/src/main/assets/licenses/notic
 
 Copyright 2008 Google Inc. All rights reserved.
 
-- [META-INF/androidx/datastore/datastore-preferences-external-protobuf/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L36937) Upstream wording does not match a complete declared SPDX body.
+- [META-INF/androidx/datastore/datastore-preferences-external-protobuf/LICENSE.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L36943) Upstream wording does not match a complete declared SPDX body.
 
 ### androidx.datastore:datastore-preferences-proto 1.3.0
 
@@ -1967,7 +2488,7 @@ maven · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notices
 
 Copyright 2010-2024 JetBrains s.r.o. and Kotlin Programming Language contributors. Collections: GWT, copyright 2007-08 Google Inc. UnsignedLongs: copyright 2011 The Guava Authors. Time: copyright 2007-present Stephen Colebourne and Michael Nascimento Santos. Special math functions: copyright Eric Ford and Hubert Holin 2001.
 
-- [kotlin-time.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L36904) Upstream wording does not match a complete declared SPDX body.
+- [kotlin-time.txt](android/doona-android/app/src/main/assets/licenses/notices.txt#L36910) Upstream wording does not match a complete declared SPDX body.
 
 ### org.jetbrains.kotlinx:atomicfu-jvm 0.28.0
 
@@ -2010,7 +2531,7 @@ native · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notice
 
     Copyright (c) 2009 The Go Authors. All rights reserved.
 
-- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L34321) Upstream includes additional text after the Apache-2.0 body.
+- [LICENSE](android/doona-android/app/src/main/assets/licenses/notices.txt#L34641) Upstream includes additional text after the Apache-2.0 body.
 
 ### LLVM libc++ and libc++abi 30.0.16248370
 
@@ -2022,9 +2543,9 @@ native · [Apache-2.0](android/doona-android/app/src/main/assets/licenses/notice
 
 See the NDK notices for legacy licence options.
 
-- [NOTICE.toolchain](android/doona-android/app/src/main/assets/licenses/notices.txt#L34005) Upstream NOTICE; retain with this component.
+- [NOTICE.toolchain](android/doona-android/app/src/main/assets/licenses/notices.txt#L34325) Upstream NOTICE; retain with this component.
 
-- [NOTICE.toolchain](android/doona-android/app/src/main/assets/licenses/notices.txt#L33689) Upstream NOTICE; retain with this component.
+- [NOTICE.toolchain](android/doona-android/app/src/main/assets/licenses/notices.txt#L34009) Upstream NOTICE; retain with this component.
 
 ### LibYAML (Rust translation) 2c891fc7a770e8ba2fec34fc6b545c672beb37e6
 
