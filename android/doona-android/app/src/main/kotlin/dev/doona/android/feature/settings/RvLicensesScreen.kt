@@ -29,7 +29,6 @@ import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.feature.nodes.rememberRowsComposed
 import org.json.JSONObject
-import java.io.DataInputStream
 
 /** A component or family in the release index, or the localized brand notice. */
 @Immutable
@@ -64,15 +63,11 @@ internal data class RvLicense(
         }
         val paragraphs = components.toMutableList()
         val spans = texts.map { (key, label) -> label to checkNotNull(ranges).getJSONArray(key) }.sortedBy { it.second.getInt(0) }
-        DataInputStream(assets.open("licenses/notices.txt")).use { input ->
-            var position = 0
-            for ((label, span) in spans) {
-                val skip = span.getInt(0) - position
-                check(input.skipBytes(skip) == skip)
-                paragraphs.add(label)
-                paragraphs.add(ByteArray(span.getInt(1)).also(input::readFully).toString(Charsets.UTF_8))
-                position = span.getInt(0) + span.getInt(1)
-            }
+        // A text the generator found inside another one shares its bytes, so the ranges can nest: slice them, don't stream.
+        val bundle = assets.open("licenses/notices.txt").use { it.readBytes() }
+        for ((label, span) in spans) {
+            paragraphs.add(label)
+            paragraphs.add(String(bundle, span.getInt(0), span.getInt(1), Charsets.UTF_8))
         }
         return paragraphs.joinToString("\n\n")
     }
