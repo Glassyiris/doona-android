@@ -12,7 +12,6 @@ class GeoAssetsTest {
     val folder = TemporaryFolder()
 
     private val bundled = mapOf(
-        "geo/pins.json" to """{"release_date":"2026-11-23","files":{"geoip.dat":{"size_bytes":8},"geosite.dat":{"size_bytes":10}}}""",
         "geo/geoip.dat" to "ip bytes",
         "geo/geosite.dat" to "site bytes",
     )
@@ -31,12 +30,11 @@ class GeoAssetsTest {
     }
 
     @Test
-    fun aFileCutShortIsCopiedAgainAndOneOfTheRightSizeIsLeftAlone() {
-        folder.root.resolve("geoip.dat").writeText("ip")
-        // The right size: honk's own update may have replaced it with other bytes.
-        folder.root.resolve("geosite.dat").writeText("site newer")
+    fun aFileHonkHoldsIsNeverReplaced() {
+        // honk's own update replaced it, with another size than the APK's.
+        folder.root.resolve("geosite.dat").writeText("site newer and longer")
         assets.install(folder.root)
-        assertEquals(mapOf("geoip.dat" to "ip bytes", "geosite.dat" to "site newer"), files())
+        assertEquals(mapOf("geoip.dat" to "ip bytes", "geosite.dat" to "site newer and longer"), files())
         assertFalse("geo/geosite.dat" in read)
     }
 

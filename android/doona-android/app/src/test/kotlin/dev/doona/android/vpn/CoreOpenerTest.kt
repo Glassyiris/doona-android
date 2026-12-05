@@ -57,15 +57,14 @@ class CoreOpenerTest {
     }
 
     @Test
-    fun `a geo file that is missing or cut short is copied again before honk opens`() {
-        val pins = """{"files":{"geoip.dat":{"size_bytes":8},"geosite.dat":{"size_bytes":10}}}"""
-        val bundled = mapOf("geo/pins.json" to pins, "geo/geoip.dat" to "ip bytes", "geo/geosite.dat" to "site bytes")
+    fun `a missing geo file is copied before honk opens and one honk holds is kept`() {
+        val bundled = mapOf("geo/geoip.dat" to "ip bytes", "geo/geosite.dat" to "site bytes")
         val geo = GeoAssets { (bundled[it] ?: throw FileNotFoundException(it)).byteInputStream() }
         val data = folder.root.resolve("honk").apply { mkdirs() }
-        data.resolve("geosite.dat").writeText("site")
+        data.resolve("geosite.dat").writeText("site updated by honk")
         runBlocking { opener(HonkFiles(geo, head = { "" }, template = { "" })).open() }
         assertEquals("ip bytes", data.resolve("geoip.dat").readText())
-        assertEquals("site bytes", data.resolve("geosite.dat").readText())
+        assertEquals("site updated by honk", data.resolve("geosite.dat").readText())
     }
 
     @Test
