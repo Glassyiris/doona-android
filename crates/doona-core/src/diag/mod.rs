@@ -25,3 +25,5 @@ mod tests;
 mod tests_crash;
 #[cfg(test)]
 mod tests_dir;
+#[cfg(all(test, target_os = "linux"))]
+mod tests_process;

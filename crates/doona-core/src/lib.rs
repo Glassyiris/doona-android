@@ -11,6 +11,11 @@ mod panics;
 mod protect;
 mod request;
 
+#[cfg(all(test, target_os = "linux"))]
+mod bridge_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod capture_tests;
+
 #[cfg(test)]
 mod testutil;
 
