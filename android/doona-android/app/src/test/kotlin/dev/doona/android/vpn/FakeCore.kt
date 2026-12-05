@@ -82,5 +82,5 @@ internal open class FakeCore : EmbeddedCore {
     }
 }
 
-internal fun testOpener(core: EmbeddedCore, dir: File, io: CoroutineDispatcher, seed: suspend () -> Unit = {}, performance: suspend () -> Boolean = { false }) =
+internal fun testOpener(core: EmbeddedCore, dir: File, io: CoroutineDispatcher, seed: suspend (File) -> Unit = {}, performance: suspend () -> Boolean = { false }) =
     CoreOpener(core, { dir }, io, seed, { UnderlyingNetwork(1, listOf("192.0.2.53:53")) }, performance)

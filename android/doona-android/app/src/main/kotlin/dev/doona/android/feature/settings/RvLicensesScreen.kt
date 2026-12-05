@@ -29,7 +29,6 @@ import dev.doona.android.designsystem.rv.RvSpace
 import dev.doona.android.designsystem.rv.RvText
 import dev.doona.android.feature.nodes.rememberRowsComposed
 import org.json.JSONObject
-import java.io.DataInputStream
 
 /** A component or family in the release index, or the localized brand notice. */
 @Immutable
@@ -64,21 +63,25 @@ internal data class RvLicense(
         }
         val paragraphs = components.toMutableList()
         val spans = texts.map { (key, label) -> label to checkNotNull(ranges).getJSONArray(key) }.sortedBy { it.second.getInt(0) }
-        DataInputStream(assets.open("licenses/notices.txt")).use { input ->
-            var position = 0
-            for ((label, span) in spans) {
-                val skip = span.getInt(0) - position
-                check(input.skipBytes(skip) == skip)
-                paragraphs.add(label)
-                paragraphs.add(ByteArray(span.getInt(1)).also(input::readFully).toString(Charsets.UTF_8))
-                position = span.getInt(0) + span.getInt(1)
-            }
+        val bytes = RvLicenses.notices(assets)
+        for ((label, span) in spans) {
+            val offset = span.getInt(0)
+            val length = span.getInt(1)
+            require(offset >= 0 && length >= 0 && offset <= bytes.size - length)
+            paragraphs.add(label)
+            paragraphs.add(String(bytes, offset, length, Charsets.UTF_8))
         }
         return paragraphs.joinToString("\n\n")
     }
 }
 
 internal object RvLicenses {
+    @Volatile private var noticeBytes: ByteArray? = null
+
+    fun notices(assets: AssetManager): ByteArray = noticeBytes ?: synchronized(this) {
+        noticeBytes ?: assets.open("licenses/notices.txt").use { it.readBytes() }.also { noticeBytes = it }
+    }
+
     /** The curated rows, each a component or family: its name on the page, and the index names it covers. */
     private val CURATED = mapOf(
         "AndroidX" to "androidx.*",

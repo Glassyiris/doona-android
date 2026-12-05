@@ -9,6 +9,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.FileNotFoundException
+import java.nio.file.Files
 import java.security.MessageDigest
 
 class GeoAssetsTest {
@@ -21,7 +22,7 @@ class GeoAssetsTest {
         }
         return """{"release_date":"$date","files":{$rows}}"""
     }
-    private fun assets(manifest: String) = GeoAssets({ folder.root }) { path ->
+    private fun assets(manifest: String) = GeoAssets { path ->
         (if (path == "geo/pins.json") manifest else data.getValue(path.substringAfter('/'))).byteInputStream()
     }
 
@@ -30,14 +31,14 @@ class GeoAssetsTest {
         val manifest = pins("2026-12-01")
         for (corrupt in listOf("bad", "wrong-dat")) {
             data["geosite.dat"] = corrupt
-            assertThrows(IllegalStateException::class.java) { runBlocking { assets(manifest).seed() } }
+            assertThrows(IllegalStateException::class.java) { runBlocking { assets(manifest).seed(folder.root) } }
             assertTrue(folder.root.list().orEmpty().isEmpty())
         }
         data["geosite.dat"] = "site-data"
         folder.root.resolve(".geo-seed-tmp").mkdir()
         folder.root.resolve(".geo-seed-pending").writeText("2026-12-01")
         folder.root.resolve("geoip.dat").writeText("partial")
-        assets(manifest).seed()
+        assets(manifest).seed(folder.root)
         for ((name, bytes) in data) assertEquals(bytes, folder.root.resolve(name).readText())
         assertFalse(folder.root.resolve(".geo-seed-pending").exists())
         assertTrue(folder.root.resolve(".geo-seed-marker").readText().contains("2026-12-01"))
@@ -45,22 +46,31 @@ class GeoAssetsTest {
 
     @Test
     fun olderApkAndOnlineReplacementAreNotDowngraded() = runBlocking {
-        assets(pins("2026-12-01")).seed()
+        assets(pins("2026-12-01")).seed(folder.root)
         val old = folder.root.resolve("geoip.dat").readText()
         data["geoip.dat"] = "older"
-        assets(pins("2026-11-01")).seed()
+        assets(pins("2026-11-01")).seed(folder.root)
         assertEquals(old, folder.root.resolve("geoip.dat").readText())
         for (name in data.keys) folder.root.resolve(name).apply {
             writeText("online-$name")
             setLastModified(folder.root.resolve(".geo-seed-marker").lastModified() + 1_000)
         }
-        assets(pins("2026-12-02")).seed()
+        assets(pins("2026-12-02")).seed(folder.root)
         assertEquals("online-geoip.dat", folder.root.resolve("geoip.dat").readText())
     }
 
     @Test
+    fun aSymlinkToTheDataDirectorySeedsTheSameBundle() = runBlocking {
+        val target = folder.newFolder("user")
+        val alias = Files.createSymbolicLink(folder.root.resolve("data").toPath(), target.toPath()).toFile()
+        assets(pins("2026-12-01")).seed(alias.canonicalFile)
+        for ((name, bytes) in data) assertEquals(bytes, target.resolve(name).readText())
+        assertTrue(alias.resolve(".geo-seed-marker").isFile)
+    }
+
+    @Test
     fun skipGeoDoesNotCreateAnyFiles() = runBlocking {
-        GeoAssets({ folder.root }) { throw FileNotFoundException(it) }.seed()
+        GeoAssets { throw FileNotFoundException(it) }.seed(folder.root)
         assertTrue(folder.root.list().orEmpty().isEmpty())
     }
 }

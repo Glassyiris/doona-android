@@ -16,10 +16,10 @@ import java.time.LocalDate
 import kotlin.coroutines.coroutineContext
 
 /** The single open barrier calls seed before honk can observe either file. A marker commits the pair. */
-internal class GeoAssets(private val noBackupDir: () -> File, private val open: (String) -> InputStream) {
-    constructor(context: Context) : this({ context.noBackupFilesDir }, { context.assets.open(it) })
+internal class GeoAssets(private val open: (String) -> InputStream) {
+    constructor(context: Context) : this({ context.assets.open(it) })
 
-    suspend fun seed() {
+    suspend fun seed(dir: File) {
         val pins = try {
             open("geo/pins.json").bufferedReader().use { codec.decodeFromString<Pins>(it.readText()) }
         } catch (_: FileNotFoundException) {
@@ -27,7 +27,6 @@ internal class GeoAssets(private val noBackupDir: () -> File, private val open: 
         }
         val release = LocalDate.parse(pins.releaseDate)
         require(pins.files.keys == names && pins.files.values.all { it.valid() }) { "Invalid Geo pins" }
-        val dir = noBackupDir()
         val stage = dir.resolve(".geo-seed-tmp")
         val marker = dir.resolve(".geo-seed-marker")
         // A kill between the two renames must never look like an online update. Until the marker

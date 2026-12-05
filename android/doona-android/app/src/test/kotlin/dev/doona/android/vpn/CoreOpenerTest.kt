@@ -9,7 +9,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
 
 class CoreOpenerTest {
@@ -28,6 +30,26 @@ class CoreOpenerTest {
         }.awaitAll()
         assertEquals(1, seeds.get())
         assertEquals(listOf(4 to """["192.0.2.53:53"]"""), core.opens)
+    }
+
+    @Test
+    fun symlinkedAncestorUsesOneCanonicalDirectoryForSeedConfigAndCore() = runBlocking {
+        val parent = folder.newFolder("user")
+        val alias = Files.createSymbolicLink(folder.root.resolve("data").toPath(), parent.toPath()).toFile()
+        val expected = parent.resolve("no_backup").canonicalFile
+        val core = object : FakeCore() {
+            override fun open(dataDir: String, initialConfigPath: String, workerThreads: Int, fallbackDnsJson: String): String {
+                assertEquals(expected.path, dataDir)
+                assertEquals(expected.resolve("initial.dae").path, initialConfigPath)
+                assertTrue("data_dir: '${expected.path}'" in File(initialConfigPath).readText())
+                return super.open(dataDir, initialConfigPath, workerThreads, fallbackDnsJson)
+            }
+        }
+        val opener = testOpener(core, alias.resolve("no_backup"), Dispatchers.IO, seed = { dir ->
+            assertEquals(expected, dir)
+            assertTrue(dir.isDirectory)
+        })
+        assertEquals(CoreOpenState.Live, opener.ensureOpen())
     }
 
     @Test

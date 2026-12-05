@@ -26,7 +26,7 @@ internal class CoreOpener(
     private val core: EmbeddedCore,
     private val dataDir: () -> File,
     private val io: CoroutineDispatcher,
-    private val seed: suspend () -> Unit,
+    private val seed: suspend (File) -> Unit,
     private val network: () -> UnderlyingNetwork,
     private val performanceMode: suspend () -> Boolean,
 ) {
@@ -52,8 +52,9 @@ internal class CoreOpener(
 
     private suspend fun open(): CoreOpenState = try {
         withContext(io) {
-            seed()
-            val dir = dataDir()
+            val dir = dataDir().canonicalFile
+            check(dir.isDirectory || dir.mkdirs()) { "Cannot create core data directory" }
+            seed(dir)
             val config = InitialConfig.prepare(dir)
             val workers = if (storedPerformanceMode()) 4 else 2
             val json = nativeJson.parseToJsonElement(core.open(dir.path, config.path, workers, network().dnsJson)).jsonObject

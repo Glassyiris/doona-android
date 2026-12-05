@@ -21,6 +21,7 @@ internal object InitialConfig {
                 |    udp_warm_node_count: 0
                 |    check_interval: 300s
                 |}
+                |assets { route: direct }
                 |experimental {
                 |    native_api {
                 |        record_traffic: true
