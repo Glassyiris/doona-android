@@ -350,10 +350,7 @@ class AppRvSubsShotTest {
         content = content,
     )
 
-    /**
-     * [label]'s click, through its semantics: 下載路由 runs the page's 訂閱 card under 立即更新, which a touch there
-     * would press instead. The page stays where it was, under the sheet the click opens.
-     */
+    /** [label]'s click through its semantics: 下載路由 puts the 訂閱 card under 立即更新, which a touch would press. */
     private fun ComposeContentTestRule.tap(label: Int) = onNodeWithText(string(label)).performSemanticsAction(SemanticsActions.OnClick)
 
     /** A long press where the prototype's finger held Harbor Cloud's card. */
@@ -402,8 +399,8 @@ class AppRvSubsShotTest {
 
     /**
      * 新增訂閱 with [RV_LAN_LINK] typed and 新增 tapped, while the local network is not allowed: the import asks before it
-     * adds to honk, and with [refused] the system's question is refused. The import waits on the
-     * prompt, so the busy bar runs under it: the clock stops at the tap and runs [LAN_FRAMES] frames for each step.
+     * adds to honk, and with [refused] the system's question is refused. The import waits on the prompt, so the busy
+     * bar runs under it: the clock stops at the tap and runs [LAN_FRAMES] frames for each step.
      */
     private fun lan(name: String, refused: Boolean, dark: Boolean = false) {
         val access = LocalNetworkAccess { false }
@@ -588,10 +585,8 @@ class AppRvSubsShotTest {
         val MENU_X = 136.dp
         val MENU_Y = 210.dp
 
-        /** A subscription's page is taller than the phone, as in the prototype's golden. */
+        /** A subscription's page, taller than the phone as in the prototype's golden; then with the delete-failure banner. */
         const val WHOLE_DETAIL = "+h1169dp"
-
-        /** The same page with the delete-failure banner over its stats, 173.5 dp taller (its reason takes two lines). */
         const val WHOLE_DETAIL_BANNER = "+h1342dp"
 
         /** The welcome page in English is 58 dp taller than the phone, as `proto-rv-welcome-en`'s window. */
