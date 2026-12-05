@@ -1,151 +1,29 @@
-//! The ring, its level, and the crash files: their cap, their order, a repeated location, and
-//! what a formatted message keeps.
+//! Published crash files: naming, redaction, bounds and panic-hook safety.
 
 use super::crash::{self, MAX_BYTES, MAX_FILES};
 use super::place::{Module, Place, place, version_of};
-use super::report::Level;
 use super::*;
-use crate::testutil::{TempDir, alloc, logs};
+use crate::testutil::TempDir;
 use std::fs;
+use std::io::ErrorKind;
 use std::sync::Arc;
-use std::time::Duration;
-
-fn names(diag: &Diag, at_least: Option<Level>) -> Vec<&'static str> {
-    diag.events(at_least).0.iter().map(|e| e.name).collect()
-}
-
-#[test]
-fn the_ring_keeps_the_newest_events_and_counts_the_others() {
-    let diag = Diag::default();
-    for i in 0..CAPACITY + 5 {
-        diag.record(Event::info("probeRound").count(Count::Probes, i));
-    }
-    let (events, overwritten) = diag.events(None);
-    assert_eq!((events.len(), overwritten), (CAPACITY, 5));
-    assert_eq!(events[0].counts[0], Some((Count::Probes, 5)));
-    let last = u32::try_from(CAPACITY + 4).unwrap();
-    assert_eq!(events[CAPACITY - 1].counts[0], Some((Count::Probes, last)));
-    assert!(events.iter().all(|e| e.at_ms > 0));
-}
-
-#[test]
-fn the_level_decides_what_is_kept_and_a_filter_what_is_returned() {
-    let diag = Diag::default();
-    assert_eq!(diag.level(), Level::Info);
-    diag.record(Event::debug("usage"));
-    diag.record(Event::info("select"));
-    diag.record(Event::warn("start"));
-    diag.record(Event::error("died"));
-    diag.set_level(Level::Debug);
-    diag.record(Event::debug("nodes"));
-    assert_eq!(names(&diag, None), ["select", "start", "died", "nodes"]);
-    assert_eq!(names(&diag, Some(Level::Warn)), ["start", "died"]);
-    assert_eq!(names(&diag, Some(Level::Error)), ["died"]);
-    diag.set_level(Level::Error);
-    diag.record(Event::warn("start"));
-    diag.try_record(Event::info("select"));
-    assert_eq!(
-        names(&diag, None).len(),
-        4,
-        "kept events stay, new ones below error go"
-    );
-    for level in [Level::Error, Level::Warn, Level::Info, Level::Debug] {
-        assert_eq!(Level::of_rank(level.rank()), level);
-    }
-}
-
-#[test]
-fn an_event_holds_two_counts_a_code_and_its_duration() {
-    let begun = Instant::now()
-        .checked_sub(Duration::from_millis(30))
-        .unwrap();
-    let event = Event::warn("stopped")
-        .count(Count::Tasks, 3_usize)
-        .count(Count::Generation, 7_i64)
-        .count(Count::Nodes, 1_u32)
-        .io(ErrorKind::StorageFull)
-        .detail("detached")
-        .since(begun);
-    assert_eq!(
-        event.counts,
-        [Some((Count::Tasks, 3)), Some((Count::Generation, 7))]
-    );
-    assert_eq!(event.code, Some("storage_full"));
-    let ms = event.ms.unwrap();
-    assert!(ms >= 30, "{ms}");
-    let shown = format!("stopped: storage_full detached tasks=3 generation=7 {ms} ms");
-    assert_eq!(event.to_string(), shown);
-    let huge = Event::info("init").count(Count::Nodes, u64::MAX);
-    assert_eq!(huge.counts[0], Some((Count::Nodes, u32::MAX)));
-    assert_eq!(Event::died().code, Some("internal"));
-    assert_eq!(Event::warning(true).code, Some("local_network"));
-    assert_eq!(Event::warning(false).detail, Some("cleared"));
-    assert_eq!(Event::stopped(None, true).level, Level::Info);
-    let detached = Event::stopped(Some(2), true);
-    assert_eq!(
-        (detached.level, detached.detail),
-        (Level::Warn, Some("detached"))
-    );
-    assert_eq!(detached.counts[0], Some((Count::Tasks, 2)));
-}
-
-/// The cost of the ring: one allocation when the core starts, none per event; and its size full.
-#[test]
-fn recording_allocates_nothing_and_a_full_ring_is_its_one_buffer() {
-    let (diag, _, held) = alloc::peak(Diag::default);
-    let ((), allocated) = alloc::allocated(|| {
-        for i in 0..CAPACITY * 2 {
-            let event = Event::warn("statsWrite").io(ErrorKind::StorageFull);
-            diag.record(event.detail("stats.json").count(Count::Generation, i));
-        }
-    });
-    assert_eq!(allocated, 0);
-    assert_eq!(diag.events(None).0.len(), CAPACITY);
-    let event = std::mem::size_of::<Event>();
-    println!("a full ring: {held} bytes, {event} bytes an event, {CAPACITY} events");
-    assert!(
-        held >= CAPACITY * event && held <= CAPACITY * event + 1024,
-        "{held}"
-    );
-    assert!(held <= 192 * 1024, "{held}");
-}
-
-/// While any test watches the log for a text, the test logger formats every record on the thread
-/// that logs it; that formatting is the logger's, so a record still allocates nothing.
-#[test]
-fn recording_allocates_nothing_while_another_thread_watches_the_log() {
-    let diag = Diag::default();
-    let (watching, watched) = std::sync::mpsc::channel();
-    let (done, ended) = std::sync::mpsc::channel::<()>();
-    let watcher = std::thread::spawn(move || {
-        logs::mentioning("ringWatchedElsewhere", || {
-            watching.send(()).unwrap();
-            ended.recv().unwrap();
-        })
-        .1
-    });
-    watched.recv().unwrap();
-    let ((), allocated) = alloc::allocated(|| diag.record(Event::warn("ringWatchedElsewhere")));
-    done.send(()).unwrap();
-    assert_eq!(watcher.join().unwrap(), 1, "the watch saw the record");
-    assert_eq!(allocated, 0);
-}
 
 /// Panics on a thread whose panics go to `diag`, and waits for it.
-pub(super) fn panic_on(diag: &Arc<Diag>, panic: fn()) {
+pub(super) fn panic_on(diag: &Arc<Crashes>, panic: fn()) -> Result<bool, ErrorKind> {
     crate::panics::install();
-    let target = Arc::downgrade(diag);
-    let ended = std::thread::spawn(move || {
+    let target = Arc::clone(diag);
+    std::thread::spawn(move || {
         crash::report_here(&target);
-        panic();
+        assert!(std::panic::catch_unwind(panic).is_err());
+        crash::OUTCOME.with(|o| o.get().unwrap())
     })
-    .join();
-    assert!(ended.is_err());
+    .join()
+    .unwrap()
 }
 
-pub(super) fn crashes(tag: &str) -> (TempDir, Arc<Diag>) {
+pub(super) fn crashes(tag: &str) -> (TempDir, Arc<Crashes>) {
     let dir = TempDir::new(tag);
-    let diag = Arc::new(Diag::new(Some(dir.path().join(crash::DIR))));
+    let diag = Arc::new(Crashes::new(dir.path().join(crash::DIR)));
     (dir, diag)
 }
 
@@ -157,9 +35,9 @@ pub(super) fn read(dir: &TempDir, name: &str) -> String {
 fn a_panic_writes_its_message_location_and_build_once_per_location() {
     let (dir, diag) = crashes("diag-crash");
     let literal: fn() = || panic!("a literal message");
-    panic_on(&diag, literal);
-    panic_on(&diag, literal);
-    let files = diag.crashes().unwrap().list();
+    assert_eq!(panic_on(&diag, literal), Ok(true));
+    assert_eq!(panic_on(&diag, literal), Ok(false));
+    let files = diag.list();
     assert_eq!(files.len(), 1, "{files:?}");
     let text = read(&dir, &files[0].name);
     assert_eq!(files[0].bytes, u64::try_from(text.len()).unwrap());
@@ -170,18 +48,6 @@ fn a_panic_writes_its_message_location_and_build_once_per_location() {
     assert!(text.contains("\nlocation: src/diag/tests.rs:"), "{text}");
     let message = "\nmessage: panic in doonacore::diag::tests\n\nbacktrace:\n0 ";
     assert!(text.contains(message), "{text}");
-    let panics: Vec<_> = diag
-        .events(None)
-        .0
-        .into_iter()
-        .filter(|e| e.name == "panic")
-        .collect();
-    assert_eq!(panics.len(), 2);
-    assert_eq!(panics[0].code, Some("internal"));
-    assert_eq!(
-        (panics[0].detail, panics[1].detail),
-        (None, Some("repeated"))
-    );
 }
 
 #[test]
@@ -203,12 +69,10 @@ fn the_directory_keeps_the_newest_five_files() {
     };
     let mut written = Vec::new();
     for panic in panics {
-        panic_on(&diag, panic);
-        written.push(location(
-            &diag.crashes().unwrap().list().last().unwrap().name,
-        ));
+        assert_eq!(panic_on(&diag, panic), Ok(true));
+        written.push(location(&diag.list().last().unwrap().name));
     }
-    let files = diag.crashes().unwrap().list();
+    let files = diag.list();
     assert_eq!(files.len(), MAX_FILES);
     let kept: Vec<String> = files.iter().map(|f| location(&f.name)).collect();
     assert_eq!(kept, written[2..]);
@@ -217,7 +81,7 @@ fn the_directory_keeps_the_newest_five_files() {
 #[test]
 fn files_are_ordered_by_their_number_and_removed_by_name() {
     let (dir, diag) = crashes("diag-crash-order");
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     let names =
         |c: &crash::Crashes| -> Vec<String> { c.list().into_iter().map(|f| f.name).collect() };
     assert_eq!(
@@ -302,12 +166,12 @@ fn a_file_holds_at_most_its_cap() {
 /// Panics on a thread named `name` whose panics go to `diag`; answers what the hook allocated and
 /// how many records the thread logged meanwhile.
 fn panic_measured(
-    diag: &Arc<Diag>,
+    diag: &Arc<Crashes>,
     name: &str,
     panic: impl FnOnce() + Send + std::panic::UnwindSafe + 'static,
 ) -> (usize, usize) {
     crate::panics::install();
-    let target = Arc::downgrade(diag);
+    let target = Arc::clone(diag);
     let thread = std::thread::Builder::new().name(name.to_owned());
     let run = move || {
         crash::report_here(&target);
@@ -336,7 +200,7 @@ fn a_dependency_s_message_and_a_thread_s_name_stay_out() {
         let (token, node, port) = ("abc123", "Paris", 443);
         panic!("token {token} node {node} port {port}")
     });
-    let files = diag.crashes().unwrap().list();
+    let files = diag.list();
     assert_eq!(files.len(), 2, "{files:?}");
     for file in files {
         let text = read(&dir, &file.name);
@@ -365,9 +229,9 @@ fn the_core_s_own_literal_messages_are_kept() {
         || unreachable!("stream_transport returned an unknown transport"),
     ];
     for site in sites {
-        panic_on(&diag, site);
+        assert_eq!(panic_on(&diag, site), Ok(true));
     }
-    let files = diag.crashes().unwrap().list();
+    let files = diag.list();
     let messages: Vec<String> = files
         .iter()
         .map(|f| message(&read(&dir, &f.name)).to_owned())
@@ -401,13 +265,7 @@ fn only_crash_file_names_are_listed() {
     ] {
         fs::write(at.join(name), name).unwrap();
     }
-    let names: Vec<String> = diag
-        .crashes()
-        .unwrap()
-        .list()
-        .into_iter()
-        .map(|f| f.name)
-        .collect();
+    let names: Vec<String> = diag.list().into_iter().map(|f| f.name).collect();
     assert_eq!(names, ["20.txt", "100.txt"]);
 }
 
@@ -415,8 +273,8 @@ fn only_crash_file_names_are_listed() {
 #[test]
 fn a_backtrace_holds_module_offsets_and_no_path() {
     let (dir, diag) = crashes("diag-crash-offsets");
-    panic_on(&diag, || panic!("traced"));
-    let text = read(&dir, &diag.crashes().unwrap().list()[0].name);
+    assert_eq!(panic_on(&diag, || panic!("traced")), Ok(true));
+    let text = read(&dir, &diag.list()[0].name);
     println!("{text}");
     let trace = text.split("\n\nbacktrace:\n").nth(1).unwrap();
     let frames: Vec<&str> = trace.lines().collect();
@@ -437,7 +295,7 @@ fn a_backtrace_holds_module_offsets_and_no_path() {
 #[test]
 fn concurrent_publishes_keep_five_files() {
     let (dir, diag) = crashes("diag-crash-race");
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     for round in 0..20 {
         let barrier = std::sync::Barrier::new(8);
         std::thread::scope(|s| {
@@ -467,10 +325,10 @@ fn a_failed_write_leaves_no_file_and_is_tried_again() {
     for name in old {
         fs::write(at.join(name), name).unwrap();
     }
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     crashes.full_after.store(10, Relaxed);
     let site: fn() = || panic!("debugFault");
-    panic_on(&diag, site);
+    assert_eq!(panic_on(&diag, site), Err(ErrorKind::StorageFull));
     let mut present: Vec<String> = fs::read_dir(&at)
         .unwrap()
         .map(|e| e.unwrap().file_name().into_string().unwrap())
@@ -478,11 +336,8 @@ fn a_failed_write_leaves_no_file_and_is_tried_again() {
         .collect();
     present.sort();
     assert_eq!(present, old, "nothing evicted, no part left");
-    let last = |diag: &Diag| *diag.events(None).0.last().unwrap();
-    assert_eq!(last(&diag).detail, Some("storage_full"));
     crashes.full_after.store(0, Relaxed);
-    panic_on(&diag, site);
-    assert_eq!(last(&diag).detail, None, "not taken for a repeat");
+    assert_eq!(panic_on(&diag, site), Ok(true));
     let names: Vec<String> = crashes.list().into_iter().map(|f| f.name).collect();
     assert_eq!(names[..4], old[1..]);
     assert_eq!(message(&read(&dir, &names[4])), "debugFault");
@@ -503,21 +358,7 @@ fn the_hook_logs_nothing() {
     let (_dir, diag) = crashes("diag-crash-quiet");
     let (_, logged) = panic_measured(&diag, "doona-core", || panic!("debugFault"));
     assert_eq!(logged, 0);
-    assert!(diag.events(None).0.iter().any(|e| e.name == "panic"));
-}
-
-/// An event stamped first but kept second comes back first.
-#[test]
-fn the_events_come_back_in_time_order() {
-    let diag = Diag::default();
-    for (at, name) in [(5, "d"), (3, "a"), (4, "c"), (3, "b")] {
-        let event = Event {
-            at_ms: at,
-            ..Event::info(name)
-        };
-        push(&mut lock(&diag.ring), event);
-    }
-    assert_eq!(names(&diag, None), ["a", "b", "c", "d"]);
+    assert_eq!(diag.list().len(), 1);
 }
 
 /// A panic raised while its thread holds the crash files writes none, and does not wait on them.
@@ -525,15 +366,13 @@ fn the_events_come_back_in_time_order() {
 fn a_panic_holding_the_files_writes_none() {
     let (_dir, diag) = crashes("diag-crash-held");
     crate::panics::install();
-    let target = Arc::downgrade(&diag);
+    let target = Arc::clone(&diag);
     let inner = Arc::clone(&diag);
     let ended = std::thread::spawn(move || {
         crash::report_here(&target);
-        inner.crashes().unwrap().holding(|| panic!("debugFault"));
+        inner.holding(|| panic!("debugFault"));
     })
     .join();
     assert!(ended.is_err());
-    assert!(diag.crashes().unwrap().list().is_empty());
-    let panic = diag.events(None).0.into_iter().find(|e| e.name == "panic");
-    assert_eq!(panic.unwrap().detail, Some("repeated"));
+    assert!(diag.list().is_empty());
 }

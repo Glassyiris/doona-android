@@ -23,7 +23,7 @@ fn slots_tests() -> std::sync::MutexGuard<'static, ()> {
 }
 
 /// Six files, as an earlier version could leave them, in the crash directory of a new core.
-fn six(tag: &str) -> (TempDir, Arc<super::Diag>, PathBuf) {
+fn six(tag: &str) -> (TempDir, Arc<super::Crashes>, PathBuf) {
     let (dir, diag) = crashes(tag);
     let at = dir.path().join(crash::DIR);
     fs::create_dir_all(&at).unwrap();
@@ -40,7 +40,7 @@ fn a_listing_that_cannot_take_the_lock_fails() {
     let (_dir, diag, at) = six("diag-dir-unlocked");
     // The lock's name is a directory: it cannot be opened.
     fs::create_dir(at.join(".lock")).unwrap();
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     assert!(crashes.listing().is_err());
     fs::remove_dir(at.join(".lock")).unwrap();
     assert_eq!(crashes.list().len(), 5);
@@ -51,7 +51,7 @@ fn a_listing_that_cannot_take_the_lock_fails() {
 fn a_listing_that_cannot_trim_to_five_fails() {
     let (_dir, diag, at) = six("diag-dir-untrimmed");
     fs::write(at.join(".lock"), "").unwrap();
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     // No file goes from a directory that cannot be written.
     fs::set_permissions(&at, fs::Permissions::from_mode(0o500)).unwrap();
     let untrimmed = crashes.listing();
@@ -68,7 +68,7 @@ fn a_listing_that_cannot_trim_to_five_fails() {
 fn a_listing_that_cannot_scan_the_directory_fails() {
     use std::sync::atomic::Ordering::Relaxed;
     let (_dir, diag, _at) = six("diag-dir-unscanned");
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     crashes.unscanned.store(true, Relaxed);
     assert!(crashes.listing().is_err());
     crashes.unscanned.store(false, Relaxed);

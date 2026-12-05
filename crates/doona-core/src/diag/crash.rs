@@ -20,14 +20,12 @@
 //! file had (the mark), which a clear never lowers and saves for the next start. The app writes
 //! into the same directory by the same rules, and both take the directory's lock (`crash_dir.rs`).
 
+use super::CrashFile;
 use super::crash_dir::{self, DirLock, Listed, MARK, PANIC_WAIT, RETRY};
 pub(crate) use super::crash_dir::{MAX_NUMBER, MIN_NUMBER, number};
+use super::now_ms;
 use super::place::{Module, Place, place, version_of};
-use super::report::{self, CrashFile};
 use super::stack::Stack;
-use super::{Diag, Event, now_ms};
-use crate::api::lock;
-use crate::dto::ErrorCode;
 use std::cell::{Cell, OnceCell};
 use std::fmt;
 use std::fs;
@@ -36,7 +34,7 @@ use std::io::{self, ErrorKind, Read as _, Write as _};
 use std::panic::{Location, PanicHookInfo};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use std::sync::{Mutex, MutexGuard, OnceLock, TryLockError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, TryLockError};
 use std::time::Instant;
 
 /// The directory under `dataDir`.
@@ -51,58 +49,57 @@ const PART: &str = ".part-core";
 /// The mark ([`MARK`]) is written here first.
 const MARK_PART: &str = ".core.tmp";
 
-/// The messages of the core's own panic sites outside the tests, which name no data and are kept
-/// as they are: the `unreachable!()` of `structured/clash.rs` and `json/sing_box.rs`, that of
-/// `json/sing_box/tls.rs`, and [`FAULT`].
+/// Previously whitelisted literal messages, retained in the on-disk protocol.
 const OWN: [&str; 2] = [
     "internal error: entered unreachable code",
     "internal error: entered unreachable code: stream_transport returned an unknown transport",
 ];
-/// The fault hook's message (`tunnel/mod.rs`), only in the builds that have the hook: a release
-/// library holds no `debugFault`, which the app's release check looks for.
+/// A release library must not contain the debug hook's name.
 #[cfg(any(test, feature = "fault-hook"))]
 const FAULT: Option<&str> = Some("debugFault");
 #[cfg(not(any(test, feature = "fault-hook")))]
 const FAULT: Option<&str> = None;
-/// The names the core gives its runtimes' threads (`api.rs`, `outbounds.rs`).
-const THREADS: [&str; 2] = ["doona-core", "doona-carrier"];
+/// Only audited runtime thread names may appear in a crash report.
+const THREADS: [&str; 2] = ["honk-embed", "honk-tun-pump"];
 
 thread_local! {
     /// The core whose runtime runs this thread.
-    static HERE: OnceCell<Weak<Diag>> = const { OnceCell::new() };
+    static HERE: OnceCell<Arc<Crashes>> = const { OnceCell::new() };
     /// Whether this thread holds a core's crash files: a panic it raises meanwhile writes no file,
     /// as taking them again would wait forever.
     static HOLDING: Cell<bool> = const { Cell::new(false) };
 }
 /// The app's core, for panics on threads no runtime of a core runs.
-static OTHERWISE: OnceLock<Weak<Diag>> = OnceLock::new();
+static OTHERWISE: OnceLock<Arc<Crashes>> = OnceLock::new();
 
-/// Sends the calling thread's panics to `diag`; for a runtime's `on_thread_start`.
-pub(crate) fn report_here(diag: &Weak<Diag>) {
+/// Route worker panics before the embedded runtime finishes opening.
+pub(crate) fn report_here(crashes: &Arc<Crashes>) {
     HERE.with(|h| {
-        let _ = h.set(Weak::clone(diag));
+        let _ = h.set(Arc::clone(crashes));
     });
 }
 
-/// Sends the panics of threads no core's runtime runs to `diag`; once per process, by `jni.rs`.
-pub(crate) fn report_otherwise(diag: &Weak<Diag>) {
-    let _ = OTHERWISE.set(Weak::clone(diag));
+/// Route JNI and packet-thread panics after successful open, for the singleton's lifetime.
+pub(crate) fn report_otherwise(crashes: &Arc<Crashes>) {
+    let _ = OTHERWISE.set(Arc::clone(crashes));
 }
 
-/// For the panic hook: writes the crash file and records the panic in the ring, without logging.
+/// Write a redacted file without logging; allocation and I/O outcome are observable in tests.
 pub(crate) fn on_panic(info: &PanicHookInfo<'_>) {
     #[cfg(test)]
     {
-        let ((), n) = crate::testutil::alloc::allocated(|| on_panic_here(info));
+        let (outcome, n) = crate::testutil::alloc::allocated(|| on_panic_here(info));
         HOOK_ALLOCATED.with(|a| a.set(n));
+        OUTCOME.with(|o| o.set(outcome));
     }
     #[cfg(not(test))]
-    on_panic_here(info);
+    let _ = on_panic_here(info);
 }
 
 #[cfg(test)]
 thread_local! {
     static HOOK_ALLOCATED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(super) static OUTCOME: Cell<Option<Result<bool, ErrorKind>>> = const { Cell::new(None) };
 }
 
 #[cfg(test)]
@@ -129,34 +126,14 @@ pub(super) fn hook_allocated() -> usize {
     HOOK_ALLOCATED.with(std::cell::Cell::get)
 }
 
-fn on_panic_here(info: &PanicHookInfo<'_>) {
-    // A thread being torn down may have lost its slot; then the app's core takes the panic.
+fn on_panic_here(info: &PanicHookInfo<'_>) -> Option<Result<bool, ErrorKind>> {
     let here = HERE.try_with(|h| h.get().cloned()).ok().flatten();
-    let Some(diag) = here
-        .or_else(|| OTHERWISE.get().cloned())
-        .and_then(|d| d.upgrade())
-    else {
-        return;
-    };
-    let event = Event::error("panic").code(ErrorCode::Internal);
-    let event = match diag.crashes().map(|c| c.write(info)) {
-        Some(Written::Repeated) => event.detail("repeated"),
-        Some(Written::Failed(kind)) => event.detail(super::io_code(kind)),
-        _ => event,
-    };
-    diag.try_record(event);
-}
-
-pub(crate) enum Written {
-    File,
-    /// This process wrote a file for the location already, or gave up on it, or wrote one for as
-    /// many locations as it may.
-    Repeated,
-    Failed(ErrorKind),
+    let crashes = here.as_ref().or_else(|| OTHERWISE.get())?;
+    Some(crashes.write(info).map_err(|e| e.kind()))
 }
 
 /// A core's crash files.
-pub(crate) struct Crashes {
+pub struct Crashes {
     dir: PathBuf,
     /// The locations this process wrote a file for, or gave up on.
     written: Locations,
@@ -212,7 +189,7 @@ impl Crashes {
     /// given up on counts as written too, as a panic repeated in every flow would wait each time.
     /// The locations are kept apart from the files, so a panic that could not have the files,
     /// which a clear may hold while it waits for the directory, still notes its own.
-    pub(crate) fn write(&self, info: &PanicHookInfo<'_>) -> Written {
+    fn write(&self, info: &PanicHookInfo<'_>) -> io::Result<bool> {
         let until = Some(Instant::now() + PANIC_WAIT);
         let key = info.location().map_or(1, |at| {
             let mut h = DefaultHasher::new();
@@ -221,21 +198,21 @@ impl Crashes {
         });
         // A thread that panicked holding the files writes none: taking them again would wait.
         if self.written.has(key) || HOLDING.try_with(Cell::get).unwrap_or(false) {
-            return Written::Repeated;
+            return Ok(false);
         }
         // Taken before the files are (`stack.rs`); the location is checked again after, as
         // another thread may have written it meanwhile.
         let (stack, thread) = (Stack::capture(), thread());
         let mut files = match self.hold(until) {
             Ok(Some(files)) => files,
-            Ok(None) => return Written::Repeated,
+            Ok(None) => return Ok(false),
             Err(e) => {
                 self.written.add(key);
-                return Written::Failed(e.kind());
+                return Err(e);
             }
         };
         if self.written.has(key) {
-            return Written::Repeated;
+            return Ok(false);
         }
         let Files { text, mark } = &mut *files.0;
         text.clear();
@@ -243,13 +220,13 @@ impl Crashes {
         match self.publish(text, mark, until) {
             Ok(_) => {
                 self.written.add(key);
-                Written::File
+                Ok(true)
             }
             Err(e) => {
                 if e.kind() == ErrorKind::TimedOut {
                     self.written.add(key);
                 }
-                Written::Failed(e.kind())
+                Err(e)
             }
         }
     }
@@ -276,7 +253,7 @@ impl Crashes {
             return Ok(None);
         }
         let files = match until {
-            None => lock(&self.files),
+            None => self.files.lock().unwrap_or_else(|p| p.into_inner()),
             Some(until) => loop {
                 match self.files.try_lock() {
                     Ok(files) => break files,
@@ -529,7 +506,12 @@ fn describe(
     writeln!(w, "atEpochMs: {}", now_ms())?;
     let (arch, os) = (std::env::consts::ARCH, std::env::consts::OS);
     let version = env!("CARGO_PKG_VERSION");
-    writeln!(w, "version: {version} {} {arch}-{os}", report::profile())?;
+    let profile = if cfg!(debug_assertions) {
+        "debug"
+    } else {
+        "release"
+    };
+    writeln!(w, "version: {version} {profile} {arch}-{os}")?;
     writeln!(w, "thread: {thread}")?;
     let place = info
         .location()

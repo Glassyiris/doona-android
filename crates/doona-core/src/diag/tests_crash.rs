@@ -27,13 +27,14 @@ fn past_the_largest_number_nothing_is_written() {
     fs::create_dir_all(&at).unwrap();
     let max = format!("{}.txt", crash::MAX_NUMBER);
     fs::write(at.join(&max), "x").unwrap();
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     assert!(crashes.save("source: core\n").is_err());
     assert_eq!(left(&dir), std::slice::from_ref(&max));
-    panic_on(&diag, || panic!("debugFault"));
+    assert_eq!(
+        panic_on(&diag, || panic!("debugFault")),
+        Err(std::io::ErrorKind::InvalidData)
+    );
     assert_eq!(left(&dir), [max]);
-    let last = *diag.events(None).0.last().unwrap();
-    assert_eq!((last.name, last.detail), ("panic", Some("invalid_data")));
 }
 
 /// A cleared name is never taken again, though the clock stands still or comes back, nor after
@@ -42,7 +43,7 @@ fn past_the_largest_number_nothing_is_written() {
 fn a_cleared_name_is_never_taken_again() {
     const T: u64 = 1_795_300_000_000;
     let (dir, diag) = crashes("diag-crash-replay");
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     crashes.clock.store(T, Relaxed);
     let first = crashes.save("source: core\n").unwrap();
     assert_eq!(first, format!("{T}.txt"));
@@ -89,7 +90,7 @@ fn a_cleared_name_is_never_taken_again() {
 fn the_stack_is_taken_before_the_crash_files() {
     let (_dir, diag) = crashes("diag-crash-order-of-locks");
     crate::panics::install();
-    let target = Arc::downgrade(&diag);
+    let target = Arc::clone(&diag);
     let under_lock = std::thread::spawn(move || {
         crash::report_here(&target);
         assert!(std::panic::catch_unwind(|| panic!("debugFault")).is_err());
@@ -98,7 +99,7 @@ fn the_stack_is_taken_before_the_crash_files() {
     .join()
     .unwrap();
     assert_eq!(under_lock, 0);
-    assert_eq!(diag.crashes().unwrap().list().len(), 1);
+    assert_eq!(diag.list().len(), 1);
 }
 
 /// A frame names only this library and the system's objects JNI calls pass through; any other
@@ -106,8 +107,8 @@ fn the_stack_is_taken_before_the_crash_files() {
 #[test]
 fn a_frame_names_only_known_objects() {
     let (dir, diag) = crashes("diag-crash-objects");
-    panic_on(&diag, || panic!("debugFault"));
-    let text = read(&dir, &diag.crashes().unwrap().list()[0].name);
+    assert_eq!(panic_on(&diag, || panic!("debugFault")), Ok(true));
+    let text = read(&dir, &diag.list()[0].name);
     let trace = text.split("\n\nbacktrace:\n").nth(1).unwrap();
     let names: Vec<&str> = trace
         .lines()
@@ -136,7 +137,7 @@ fn the_app_writing_at_once_takes_no_name_twice_and_five_remain() {
     let (dir, diag) = crashes("diag-crash-race");
     let at = dir.path().join(crash::DIR);
     fs::create_dir_all(&at).unwrap();
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     // A clock that stands still makes both sides want the same next number.
     crashes.clock.store(T, Relaxed);
     let app = std::thread::spawn({
@@ -231,7 +232,7 @@ fn the_core_waits_for_the_apps_lock_and_reads_the_mark_then() {
     let (dir, diag) = crashes("diag-crash-lock");
     let at = dir.path().join(crash::DIR);
     fs::create_dir_all(&at).unwrap();
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     crashes.clock.store(1_795_300_000_000, Relaxed);
     let held = app_lock(&at);
     std::thread::scope(|s| {
@@ -251,7 +252,7 @@ fn the_core_waits_for_the_apps_lock_and_reads_the_mark_then() {
 #[test]
 fn a_core_takes_no_name_another_cleared() {
     let (dir, diag) = crashes("diag-crash-two-cores");
-    let first = diag.crashes().unwrap();
+    let first = &*diag;
     let second = crash::Crashes::new(dir.path().join(crash::DIR));
     first.clock.store(1_795_300_000_000, Relaxed);
     second.clock.store(1_795_300_000_000, Relaxed);
@@ -266,7 +267,7 @@ fn a_core_takes_no_name_another_cleared() {
 #[test]
 fn a_name_has_thirteen_digits_however_early_the_clock() {
     let (_dir, diag) = crashes("diag-crash-floor");
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     crashes.clock.store(946_684_800_000, Relaxed);
     assert_eq!(crashes.save("source: core\n").unwrap(), "1000000000000.txt");
 }
@@ -289,7 +290,7 @@ fn a_write_removes_what_ended_writes_left_at_once() {
     for name in left_over.into_iter().chain(["1795300000000.txt"]) {
         fs::write(at.join(name), "x").unwrap();
     }
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     crashes.clock.store(1_795_300_000_300, Relaxed);
     let new = crashes.save("source: core\n").unwrap();
     assert_eq!(left(&dir), ["1795300000000.txt".to_owned(), new]);
@@ -305,7 +306,7 @@ fn the_oldest_file_goes_before_the_new_one_is_published() {
     for n in 1..=5 {
         fs::write(at.join(format!("179530000000{n}.txt")), "x").unwrap();
     }
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     crashes.clock.store(1_795_300_000_100, Relaxed);
     // A directory holds the new name, so the rename fails.
     fs::create_dir(at.join("1795300000100.txt")).unwrap();
@@ -330,7 +331,7 @@ fn a_file_that_will_not_go_stops_the_write() {
     for name in &old {
         fs::write(at.join(name), "x").unwrap();
     }
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     crashes.stuck.store(true, Relaxed);
     let failed = crashes.save("source: core\n").unwrap_err();
     assert_eq!(failed.kind(), std::io::ErrorKind::PermissionDenied);
@@ -342,21 +343,18 @@ fn a_file_that_will_not_go_stops_the_write() {
 
 /// Runs a panic on a core's thread while `hold` keeps the crash directory, and answers whether the
 /// panic ended within two seconds. If not, `hold` is dropped, so a hook that waits ends.
-fn panics_while<H>(diag: &Arc<super::Diag>, hold: &mut Option<H>) -> bool {
+fn panics_while<H>(diag: &Arc<super::Crashes>, hold: &mut Option<H>) -> std::io::Result<bool> {
     let (done, ended) = std::sync::mpsc::channel();
     let target = Arc::clone(diag);
     let panicking = std::thread::spawn(move || {
-        panic_on(&target, || panic!("debugFault"));
-        let _ = done.send(());
+        let _ = done.send(panic_on(&target, || panic!("debugFault")));
     });
-    let ended = ended
-        .recv_timeout(std::time::Duration::from_secs(2))
-        .is_ok();
-    if !ended {
+    let ended = ended.recv_timeout(std::time::Duration::from_secs(2));
+    if ended.is_err() {
         *hold = None;
     }
     panicking.join().unwrap();
-    ended
+    ended.expect("panic hook blocked").map_err(Into::into)
 }
 
 /// A panic while the app holds the directory waits about 100 ms for it, then writes no file: a
@@ -368,19 +366,16 @@ fn a_panic_gives_up_on_a_directory_the_app_holds() {
     let at = dir.path().join(crash::DIR);
     fs::create_dir_all(&at).unwrap();
     let mut held = Some(app_lock(&at));
-    assert!(
-        panics_while(&diag, &mut held),
-        "the panic waited for the lock"
+    assert_eq!(
+        panics_while(&diag, &mut held).unwrap_err().kind(),
+        std::io::ErrorKind::TimedOut
     );
     assert!(
-        panics_while(&diag, &mut held),
+        !panics_while(&diag, &mut held).unwrap(),
         "the same panic waited again"
     );
     drop(held);
     assert!(numbers(&at).is_empty(), "{:?}", entries(&dir));
-    let events = diag.events(None).0;
-    let details: Vec<_> = events.iter().rev().take(2).map(|e| e.detail).collect();
-    assert_eq!(details, [Some("repeated"), Some("timed_out")]);
 }
 
 /// A clear holds the core's files while it waits for the directory, which it may; a panic on
@@ -393,13 +388,13 @@ fn a_panic_gives_up_while_a_clear_waits_for_the_directory() {
     let held = app_lock(&at);
     let clearing = std::thread::spawn({
         let diag = Arc::clone(&diag);
-        move || diag.crashes().unwrap().remove(&[], 0).map(|_| ())
+        move || diag.remove(&[], 0).map(|_| ())
     });
     std::thread::sleep(std::time::Duration::from_millis(100));
     let mut held = Some(held);
-    assert!(
-        panics_while(&diag, &mut held),
-        "the panic waited for the clear"
+    assert_eq!(
+        panics_while(&diag, &mut held).unwrap_err().kind(),
+        std::io::ErrorKind::TimedOut
     );
     drop(held);
     clearing.join().unwrap().unwrap();
@@ -414,13 +409,7 @@ fn an_empty_file_is_no_crash_file() {
     fs::create_dir_all(&at).unwrap();
     fs::write(at.join("1795300000000.txt"), "x").unwrap();
     fs::write(at.join("1795300000001.txt"), "").unwrap();
-    let names: Vec<String> = diag
-        .crashes()
-        .unwrap()
-        .list()
-        .into_iter()
-        .map(|f| f.name)
-        .collect();
+    let names: Vec<String> = diag.list().into_iter().map(|f| f.name).collect();
     assert_eq!(names, ["1795300000000.txt"]);
 }
 
@@ -439,7 +428,7 @@ fn the_lock_removes_placeholders_and_trims_what_earlier_versions_left() {
         fs::write(at.join("1795300000009.txt"), "").unwrap();
     };
     earlier();
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     crashes.clock.store(1_795_300_000_000, Relaxed);
     assert_eq!(crashes.save("source: core\n").unwrap(), "1795300000010.txt");
     let kept = ["3", "4", "5", "6"].map(|n| format!("179530000000{n}.txt"));
@@ -471,7 +460,7 @@ fn a_mark_or_directory_that_cannot_be_read_stops_writes_and_clears() {
     let (dir, diag) = crashes("diag-crash-unread");
     let at = dir.path().join(crash::DIR);
     fs::create_dir_all(at.join(".core.mark")).unwrap();
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     assert!(
         crashes.save("source: core\n").is_err(),
         "a mark that is a directory"
@@ -504,7 +493,7 @@ fn a_listing_trims_what_earlier_versions_left_to_the_newest_five() {
     for n in 1..=6 {
         fs::write(at.join(format!("179530000000{n}.txt")), "x").unwrap();
     }
-    let listed = diag.crashes().unwrap().list();
+    let listed = diag.list();
     let names: Vec<String> = listed.into_iter().map(|f| f.name).collect();
     let newest: Vec<String> = (2..=6).map(|n| format!("179530000000{n}.txt")).collect();
     assert_eq!(names, newest);
@@ -520,7 +509,7 @@ fn a_mark_with_more_after_its_number_stops_writes_and_clears() {
     fs::create_dir_all(&at).unwrap();
     let mark = format!("1795300000000{}x", " ".repeat(11));
     fs::write(at.join(".core.mark"), mark).unwrap();
-    let crashes = diag.crashes().unwrap();
+    let crashes = &*diag;
     assert!(crashes.save("source: core\n").is_err());
     assert!(crashes.remove(&[], 0).is_err());
     assert!(numbers(&at).is_empty());
@@ -536,17 +525,20 @@ fn a_panic_given_up_on_the_files_is_not_waited_for_again() {
     let held = app_lock(&at);
     let clearing = std::thread::spawn({
         let diag = Arc::clone(&diag);
-        move || diag.crashes().unwrap().remove(&[], 0).map(|_| ())
+        move || diag.remove(&[], 0).map(|_| ())
     });
     std::thread::sleep(std::time::Duration::from_millis(100));
     let mut held = Some(held);
-    assert!(panics_while(&diag, &mut held), "the panic waited");
-    assert!(panics_while(&diag, &mut held), "the same panic waited");
+    assert_eq!(
+        panics_while(&diag, &mut held).unwrap_err().kind(),
+        std::io::ErrorKind::TimedOut
+    );
+    assert!(
+        !panics_while(&diag, &mut held).unwrap(),
+        "the same panic waited"
+    );
     drop(held);
     clearing.join().unwrap().unwrap();
-    let events = diag.events(None).0;
-    let details: Vec<_> = events.iter().rev().take(2).map(|e| e.detail).collect();
-    assert_eq!(details, [Some("repeated"), Some("timed_out")]);
 }
 
 /// A try of the directory's lock that a signal interrupts gives up once a panic's time is up, as

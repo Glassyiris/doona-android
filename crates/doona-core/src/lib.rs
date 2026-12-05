@@ -1,29 +1,17 @@
-//! doona-Android's Rust core: the JNI surface of `dev.doona.android.vpn.NativeCore`
-//! (`plans/v1/core-api.md`, schema 3) over a plain Rust API, [`api::Core`], that host tests drive
-//! without a JVM.
+//! Android JNI host for honk's embedded runtime. The same bridge runs in Linux host tests.
+#![cfg(any(target_os = "linux", target_os = "android"))]
+// Proving Sync for the process singleton traverses honk's nested flow observers.
+#![recursion_limit = "256"]
 
-pub mod api;
-mod bootstrap;
-mod catalog;
-mod diag;
-mod dns;
-pub mod dto;
-mod groups;
-pub mod honkconf;
-mod ids;
+mod bridge;
+mod capture;
+pub mod diag;
 mod jni;
-mod localnet;
-pub mod outbounds;
 mod panics;
-mod probe;
-mod regions;
-mod rules;
-mod score;
-pub mod state;
-mod stats;
-mod subscription;
-pub mod sys;
-pub mod tunnel;
+mod protect;
+mod request;
 
 #[cfg(test)]
-pub(crate) mod testutil;
+mod testutil;
+
+type Result<T, E = Box<dyn std::error::Error + Send + Sync>> = std::result::Result<T, E>;

@@ -44,7 +44,7 @@ abstract class RvShortcuts : DefaultTask() {
 
 val coreDir = rootProject.file("../../crates/doona-core")
 val coreNdk = "30.0.16248370"
-val coreSymbols = listOf("init", "start", "stop", "snapshot", "call")
+val coreSymbols = listOf("open", "api", "start", "stop", "networkChanged", "sampleTraffic", "awaitTunnelFailure")
     .map { "Java_dev_doona_android_vpn_NativeCore_$it" }
     .toSet()
 val cargoBin = (System.getenv("CARGO_HOME") ?: "${System.getProperty("user.home")}/.cargo") + "/bin"
@@ -71,7 +71,7 @@ val profileBuildTypes = setOf("profile", "nonMinifiedProfile", "benchmarkProfile
 androidComponents {
     onVariants { variant ->
         if (skipCore && variant.buildType != "release") return@onVariants
-        // The debug variant's core also takes `call("debugFault")`, the fault the core-failure check uses; release has none.
+        // Only the debug variant exports the separate DebugNativeFault class's native hook.
         val features = if (variant.buildType == "debug") listOf("--features", "fault-hook") else emptyList()
         // One target directory per feature set: in a shared one, a build of the other set would overwrite the library
         // that cargo-ndk copies, and each switch between debug and release would rebuild the core.
@@ -193,8 +193,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"
-        // The core's subscription download bound, from the file its fetch reads, for 新增訂閱's 太大 notice.
-        val maxBody = providers.fileContents(rootProject.layout.projectDirectory.file("../../crates/doona-core/src/subscription/max-body-bytes"))
+        // Mirror honk-core's subscription download bound for 新增訂閱's 太大 notice.
+        val maxBody = providers.fileContents(rootProject.layout.projectDirectory.file("../../crates/doona-core/subscription-max-body-bytes"))
         buildConfigField("long", "SUBSCRIPTION_MAX_BODY_BYTES", maxBody.asText.get().trim() + "L")
         ndk {
             abiFilters += "arm64-v8a"
