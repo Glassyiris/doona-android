@@ -13,6 +13,7 @@ import dev.doona.android.data.settings.LanguageSettings
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
 import dev.doona.android.engine.Traffic
+import dev.doona.android.honk.RestoreOffer
 import dev.doona.android.honk.configUnusableText
 import dev.doona.android.honk.configUnusableTitle
 import dev.doona.android.honk.startFailureText
@@ -30,8 +31,20 @@ import java.io.IOException
 internal fun launchIntent(context: Context): Intent =
     checkNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
 
+/** The notifications [ServiceEngine] posts itself, apart from the service's. */
+internal interface EngineNotices {
+    /** 設定無法使用 for honk opened in recovery (plan D7), offering [offer] when there is one. */
+    fun showRecovery(offer: RestoreOffer?)
+
+    /** Takes 設定無法使用 away once its restore ran, or its offer no longer matches honk's revisions. */
+    fun dismissUnusable()
+
+    /** Android refused the foreground start a restore asked for: the VPN stays off until the user connects. */
+    fun showStartRefused()
+}
+
 /** The VPN notification: status and live rates while a session lasts, and the reason when one fails. */
-internal class VpnNotifications(private val base: Context) {
+internal class VpnNotifications(private val base: Context) : EngineNotices {
     private var context = LanguageSettings.localized(base)
     private val manager = context.getSystemService(NotificationManager::class.java)
 
@@ -74,13 +87,13 @@ internal class VpnNotifications(private val base: Context) {
 
     /**
      * Tells why [session] ended. A start honk refused shows 設定無法使用 instead, whatever the drop setting, offering
-     * 還原上一版 when [restorable] finds an earlier revision.
+     * 還原上一版 when [offer] finds an earlier revision.
      */
-    suspend fun showDrop(session: Session, settings: DropNoticeSettings, restorable: suspend () -> Boolean, isCurrent: () -> Boolean) {
+    suspend fun showDrop(session: Session, settings: DropNoticeSettings, offer: suspend () -> RestoreOffer?, isCurrent: () -> Boolean) {
         val reason = (session.status as? Status.Failed)?.reason ?: return
         session.startError?.let { error ->
-            val restore = session.generation.takeIf { restorable() }
-            if (isCurrent()) showUnusable(context.startFailureText(error), restore)
+            val restore = offer()
+            if (isCurrent()) showUnusable(context.startFailureText(error), restore, session.request)
             return
         }
         val blocked = session.startBlock != null || reason == FailureReason.LockdownEnabled || reason == FailureReason.VpnNotEstablished
@@ -103,14 +116,32 @@ internal class VpnNotifications(private val base: Context) {
         manager.notify(DROP_ID, notification)
     }
 
-    /** honk opened in recovery (plan D7): it gives no reason, so the text is the generic one. */
-    fun showRecovery(restorable: Boolean) {
+    /** honk gives no reason for a recovery, so the text is the generic one; no start of the user's is waiting on it. */
+    override fun showRecovery(offer: RestoreOffer?) {
         createChannel()
-        showUnusable(context.configUnusableText(null), NO_SESSION.takeIf { restorable })
+        showUnusable(context.configUnusableText(null), offer, NO_REQUEST)
     }
 
-    /** 設定無法使用 saying [text]; [restore] is the session whose start honk refused, or [NO_SESSION], when there is a revision to go back to. */
-    private fun showUnusable(text: String, restore: Long?) {
+    override fun dismissUnusable() = cancelDrop()
+
+    override fun showStartRefused() {
+        createChannel()
+        val body = context.getString(R.string.vpn_failure_foreground_refused)
+        val notification = builder(DROP_CHANNEL)
+            .setContentTitle(context.getString(R.string.vpn_start_blocked_title))
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setOnlyAlertOnce(false)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(DROP_ID, notification)
+    }
+
+    /**
+     * 設定無法使用 saying [text], with 還原上一版 for [restore] when there is one; [request] is the user's start honk
+     * refused, which the restore starts again, or [NO_REQUEST].
+     */
+    private fun showUnusable(text: String, restore: RestoreOffer?, request: Long) {
         val builder = builder(DROP_CHANNEL)
             .setContentTitle(context.configUnusableTitle())
             .setContentText(text)
@@ -121,7 +152,7 @@ internal class VpnNotifications(private val base: Context) {
             val action = PendingIntent.getService(
                 context,
                 RESTORE_REQUEST,
-                DoonaVpnService.restoreIntent(context, restore),
+                DoonaVpnService.restoreIntent(context, restore, request),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             builder.addAction(Notification.Action.Builder(null, context.getString(R.string.vpn_action_restore), action).build())
@@ -185,7 +216,7 @@ internal class VpnNotifications(private val base: Context) {
         private const val MIN_UPDATE_MS = 2_000L
         private const val RESTORE_REQUEST = 1
 
-        /** A restore that names no session, as for honk opened in recovery: it connects nothing. */
-        const val NO_SESSION = 0L
+        /** A restore that names no start of the user's, as for honk opened in recovery: it connects nothing. */
+        const val NO_REQUEST = 0L
     }
 }

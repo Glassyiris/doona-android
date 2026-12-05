@@ -21,6 +21,8 @@ import dev.doona.android.engine.Traffic
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeRevisions
 import dev.doona.android.honk.NativeRuntime
+import dev.doona.android.honk.RestoreOffer
+import dev.doona.android.honk.RestoreOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -60,10 +62,10 @@ class ServiceEngine internal constructor(
     private val startService: (Long) -> Boolean,
     /** honk's native API; asked for on IO only, as its first use loads the library. */
     private val api: () -> NativeApi,
-    /** Shows 設定無法使用 for honk opened in recovery; true offers the restore. */
-    private val notifyRecovery: (restorable: Boolean) -> Unit,
+    /** The notifications the engine posts itself, made for each post so that they follow the app's language. */
+    private val notices: () -> EngineNotices,
     private val io: CoroutineDispatcher,
-    /** Owns the engine's own work: polling, and restores the user started. */
+    /** Owns the engine's own work: polling, and restores the user started, one at a time. */
     private val scope: CoroutineScope,
     /** The pause before the settings read a per-app policy again after a read failed. */
     private val perAppRetryMs: Long = PER_APP_RETRY_MS,
@@ -80,6 +82,7 @@ class ServiceEngine internal constructor(
     override val settings: StateFlow<Settings> = _settings.asStateFlow()
     private val _perAppLoaded = MutableStateFlow(false)
     override val perAppLoaded: StateFlow<Boolean> = _perAppLoaded.asStateFlow()
+    private val restores = Mutex()
 
     internal fun updateLockdown(enabled: Boolean) {
         _settings.update { if (it.lockdownEnabled == enabled) it else it.copy(lockdownEnabled = enabled) }
@@ -99,14 +102,18 @@ class ServiceEngine internal constructor(
         scope.launch { sampleTraffic() }
     }
 
-    /** Opens honk. One that cannot open is shown failed, so the UI does not wait for it; one in recovery says so. */
+    /**
+     * Opens honk. One that cannot open is shown failed, so the UI does not wait for it; one in recovery says so and stays
+     * not ready until a restore takes it out.
+     */
     private suspend fun open() {
-        when (opener.open()) {
+        val state = opener.open()
+        when (state) {
             CoreState.Ready -> Unit
-            CoreState.Recovery -> notifyRecovery(restorable())
+            CoreState.Recovery -> notices().showRecovery(restoreOffer())
             is CoreState.Failed -> controller.unavailable(FailureReason.StartFailed)
         }
-        _ready.value = true
+        _ready.value = state != CoreState.Recovery
     }
 
     /**
@@ -132,7 +139,11 @@ class ServiceEngine internal constructor(
     }
 
     override fun connect() {
-        val generation = controller.requestStart() ?: return
+        dispatch(controller.requestStart() ?: return)
+    }
+
+    /** Sends the start [generation] to the service; a start the system refused or found no service for ends. */
+    private fun dispatch(generation: Long) {
         var sent = false
         try {
             sent = startService(generation)
@@ -151,38 +162,57 @@ class ServiceEngine internal constructor(
         // Stored, shown and rebuilt as one unit in the engine's scope: a caller that leaves the page cannot split them.
         scope.async { savePerApp(perApp) }.await()
 
-    /** Whether honk holds a revision older than the active one to go back to; a failed read offers none. */
-    internal suspend fun restorable(): Boolean = withContext(io) {
+    /** The restore to offer when honk holds a revision older than the active one; a failed read offers none. */
+    internal suspend fun restoreOffer(): RestoreOffer? = withContext(io) {
         try {
-            NativeRevisions(api()).revisions().previous != null
+            NativeRevisions(api()).restoreOffer()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             VpnLog.warn("revisions unreadable: ${e.javaClass.simpleName}")
-            false
+            null
         }
     }
 
     /**
-     * 還原上一版, from the notification's action only: activates the previous revision and reads honk's state again. The
-     * session [failed] reconnects only while it is still the latest and failed, so a VPN the user had off, or stopped
-     * since, stays off; 0 names no session.
+     * 還原上一版, from the notification's action only, once honk has opened: goes back as [offer] says, then reads
+     * honk's state again and starts again the user's start [request] honk refused while it is still the last one asked
+     * for (0 names none). A restore whose head moved since the offer only takes the notification away, as one that ran.
      */
-    internal fun restorePrevious(failed: Long) {
+    internal fun restore(offer: RestoreOffer, request: Long) {
         scope.launch {
-            val restored = try {
-                withContext(io) { NativeRevisions(api()).restorePrevious() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                VpnLog.warn("restore failed: ${e.javaClass.simpleName}")
-                false
+            restores.withLock {
+                if (opener.await() is CoreState.Failed) return@launch
+                val outcome = try {
+                    withContext(io) { NativeRevisions(api()).restore(offer) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    VpnLog.warn("restore failed: ${e.javaClass.simpleName}")
+                    null
+                }
+                when (outcome) {
+                    RestoreOutcome.Restored -> VpnLog.action("restore", "complete", "ok", "ok")
+                    RestoreOutcome.Moved -> VpnLog.action("restore", "complete", "superseded", "ok")
+                    RestoreOutcome.Refused, null -> VpnLog.action("restore", "complete", "failed", ErrorCode.Internal.name)
+                }
+                if (outcome == RestoreOutcome.Restored || outcome == RestoreOutcome.Moved) notices().dismissUnusable()
+                if (outcome != RestoreOutcome.Restored) return@launch
+                opener.refresh()
+                _ready.value = opener.state.value != CoreState.Recovery
+                reconnect(request)
             }
-            VpnLog.action("restore", "complete", if (restored) "ok" else "failed", if (restored) "ok" else ErrorCode.Internal.name)
-            if (!restored) return@launch
-            opener.refresh()
-            val session = controller.session.value
-            if (failed != 0L && session.generation == failed && session.status is Status.Failed) connect()
+        }
+    }
+
+    /** The restore stays done when Android refuses the foreground start: the VPN stays off and the user is told to connect. */
+    private fun reconnect(request: Long) {
+        val generation = controller.restartAfterRestore(request) ?: return
+        try {
+            dispatch(generation)
+        } catch (e: RuntimeException) {
+            VpnLog.warn("restart after restore threw ${e.javaClass.simpleName}")
+            notices().showStartRefused()
         }
     }
 
@@ -302,7 +332,7 @@ class ServiceEngine internal constructor(
                 networkState(app, scope).state,
                 { DoonaVpnService.start(app, it) },
                 api,
-                { restorable -> VpnNotifications(app).showRecovery(restorable) },
+                { VpnNotifications(app) },
                 Dispatchers.IO,
                 scope,
             )

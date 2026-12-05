@@ -1,6 +1,7 @@
 package dev.doona.android.vpn
 
 import dev.doona.android.data.geo.GeoAssets
+import dev.doona.android.honk.RestoreOffer
 import java.io.FileNotFoundException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -82,3 +83,12 @@ internal fun testHonkFiles() = HonkFiles(
     head = { "global { data_dir: '@DATA_DIR@' }" },
     template = { "routing { fallback: direct }" },
 )
+
+/** Engine notices nobody reads. */
+internal object NoNotices : EngineNotices {
+    override fun showRecovery(offer: RestoreOffer?) = Unit
+
+    override fun dismissUnusable() = Unit
+
+    override fun showStartRefused() = Unit
+}

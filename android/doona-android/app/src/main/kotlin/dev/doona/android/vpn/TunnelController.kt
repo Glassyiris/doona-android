@@ -29,7 +29,8 @@ internal val Status.ended: Boolean get() = this is Status.Stopped || this is Sta
 
 /**
  * A status and the generation that set it: a later session that repeats a status is still a new value. [startError] is
- * honk's `EmbedStartError` JSON when honk refused the start.
+ * honk's `EmbedStartError` JSON when honk refused the start. [request] is the generation of the start the user asked
+ * for last, 0 after a stop.
  */
 internal data class Session(
     val generation: Long,
@@ -37,6 +38,7 @@ internal data class Session(
     val startBlock: VpnStartBlock? = null,
     val recovering: Boolean = false,
     val startError: String? = null,
+    val request: Long = 0,
 )
 
 /**
@@ -67,6 +69,7 @@ internal class TunnelController(
 
     private val lock = Any()
     private var generation = 0L // Guarded by lock.
+    private var request = 0L // Guarded by lock; see Session.request.
     private var host: TunHost? = null // Guarded by lock; set while a session is in progress.
     private var cancelSystemRestart: (() -> Unit)? = null // Guarded by lock; null for app starts.
     private var recovery: Job? = null // Guarded by lock; set only while waiting to retry.
@@ -124,8 +127,18 @@ internal class TunnelController(
         if (_status.value.active) return null
         generation++
         host = null
+        request = generation
         show(generation, Status.Starting)
         generation
+    }
+
+    /**
+     * After a restore: starts again the user's start [requested] that failed, while it is still the last one asked for
+     * and nothing runs, as [requestStart] does; null otherwise, as after a stop or a newer start.
+     */
+    fun restartAfterRestore(requested: Long): Long? = synchronized(lock) {
+        if (requested == 0L || requested != request || !_status.value.ended || _session.value.recovering) return null
+        requestStart()
     }
 
     /** Takes a system start without an app request. Only the system-owned session can recover after core death. */
@@ -133,7 +146,8 @@ internal class TunnelController(
         if (!_status.value.ended || _session.value.recovering) return null
         cancelSystemRestart = cancelRestart
         recoveryDelayMs = FIRST_RECOVERY_DELAY_MS
-        enqueueStart(++generation, host, startBlock)
+        request = ++generation
+        enqueueStart(generation, host, startBlock)
         generation
     }
 
@@ -155,7 +169,11 @@ internal class TunnelController(
         commands.trySend(Command.RefreshDns(BootstrapDns(network, servers)))
     }
 
-    fun stop() = close(accept = { it.active || cancelSystemRestart != null }, Status.Stopped)
+    /** The user's stop: also after a start failed, so a restore started before it does not connect again. */
+    fun stop() {
+        synchronized(lock) { request = 0 }
+        close(accept = { it.active || cancelSystemRestart != null }, Status.Stopped)
+    }
 
     /** Revocation stops only the tunnel owned by this service, and cannot turn a user's stop into a drop. */
     fun revoke(host: TunHost) = close(
@@ -285,7 +303,7 @@ internal class TunnelController(
         // A flow collector may miss a short-lived session or its terminal status before the next start.
         if (status.ended && !_status.value.ended) endDebugCapture()
         _status.value = status
-        _session.value = Session(g, status, startBlock, recovering, startError)
+        _session.value = Session(g, status, startBlock, recovering, startError, request)
     }
 
     private suspend fun open(command: Command.Open) {

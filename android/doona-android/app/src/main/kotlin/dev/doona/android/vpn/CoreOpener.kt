@@ -57,11 +57,6 @@ internal class CoreOpener(
         if (now != HonkState.RECOVERY) _state.value = CoreState.Ready
     }
 
-    /** A native function failed to link: honk counts as one that did not open from now on. */
-    fun disable() {
-        _state.value = CoreState.Failed(null)
-    }
-
     private suspend fun openCore(): CoreState {
         val dir = noBackupDir()
         val dataDir = dir.resolve(DATA_DIR)

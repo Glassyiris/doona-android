@@ -15,6 +15,8 @@ import dev.doona.android.engine.Status
 import dev.doona.android.engine.Traffic
 import dev.doona.android.honk.FakeHonk
 import dev.doona.android.honk.HonkFixtures
+import dev.doona.android.honk.RestoreOffer
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,7 @@ import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,6 +47,7 @@ import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 // A plain application: DoonaApplication would open an engine of its own.
@@ -52,7 +56,9 @@ class ServiceEngineTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** What escaped the engine's coroutines: a crash on the phone. */
+    private val uncaught = CopyOnWriteArrayList<Throwable>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> uncaught += e })
     private val core = FakeCore()
     private val requested = CopyOnWriteArrayList<Long>()
     private val honk = FakeHonk().apply {
@@ -62,8 +68,25 @@ class ServiceEngineTest {
         on("GET", "/api/v1/runtime", 200, HonkFixtures.body("runtime/runtime-sample"))
     }
 
-    /** Each 設定無法使用 for honk opened in recovery: whether it offered the restore. */
-    private val recoveries = CopyOnWriteArrayList<Boolean>()
+    /** Each 設定無法使用 for honk opened in recovery, with the restore it offered. */
+    private val recoveries = CopyOnWriteArrayList<RestoreOffer?>()
+
+    /** How often 設定無法使用 was taken away, and how often a refused foreground start was told. */
+    private val dismissed = AtomicInteger()
+    private val startsRefused = AtomicInteger()
+    private val notices = object : EngineNotices {
+        override fun showRecovery(offer: RestoreOffer?) {
+            recoveries += offer
+        }
+
+        override fun dismissUnusable() {
+            dismissed.incrementAndGet()
+        }
+
+        override fun showStartRefused() {
+            startsRefused.incrementAndGet()
+        }
+    }
 
     /** Sends a requested start to the service; the system may find none or refuse it. */
     @Volatile
@@ -113,7 +136,7 @@ class ServiceEngineTest {
             MutableStateFlow(NetworkState()),
             { dispatch(it) },
             { honk },
-            { recoveries += it },
+            { notices },
             Dispatchers.IO,
             scope,
             perAppRetryMs = 50,
@@ -175,56 +198,116 @@ class ServiceEngineTest {
         assertEquals(Status.Failed(FailureReason.StartFailed), engine.status.value)
     }
 
-    @Test
-    fun honkOpenedInRecoveryOffersTheRestoreOnlyWithAnEarlierRevision() = runBlocking {
+    /** honk opened in recovery with revision 2 to go back to; the engine is not ready. */
+    private fun openedInRecovery() {
         core.state = HonkState.RECOVERY
         engine.launch(Dispatchers.IO.limitedParallelism(1))
-        withTimeout(5_000) { engine.ready.first { it } }
-        assertEquals(listOf(true), recoveries)
+        eventually({ recoveries.size }, 1)
+        core.state = HonkState.STANDBY
+    }
+
+    /** A start honk refused, as the user asked for it; returns the request its notification names. */
+    private suspend fun refusedStart(): Long {
+        engine.launch(Dispatchers.IO.limitedParallelism(1))
+        core.startError = REFUSAL
+        connected()
+        val refused = engine.controller.session.value
+        assertEquals(REFUSAL, refused.startError)
+        core.startError = null
+        return refused.request
+    }
+
+    private fun activations() = honk.calls.count { it.method == "POST" }
+
+    @Test
+    fun honkOpenedInRecoveryOffersTheRestoreOnlyWithAnEarlierRevision() = runBlocking {
+        openedInRecovery()
+        assertEquals(listOf(OFFER), recoveries)
         assertEquals(Status.Stopped, engine.status.value)
+        assertFalse("not ready while in recovery", engine.ready.value)
         assertTrue("recovery activates nothing by itself", honk.calls.none { it.method == "POST" })
 
         honk.on("GET", REVISIONS, 200, HonkFixtures.body("revisions/list").replace("\"active\": 3", "\"active\": 1"))
-        assertFalse(engine.restorable())
+        assertNull(engine.restoreOffer())
     }
 
     @Test
-    fun aRestoreAtColdStartWithTheVpnOffDoesNotConnect() = runBlocking {
-        core.state = HonkState.RECOVERY
-        engine.launch(Dispatchers.IO.limitedParallelism(1))
+    fun aRestoreAtColdStartWithTheVpnOffDoesNotConnectAndMakesTheEngineReady() = runBlocking {
+        openedInRecovery()
+        engine.restore(OFFER, VpnNotifications.NO_REQUEST)
         withTimeout(5_000) { engine.ready.first { it } }
-        core.state = HonkState.STANDBY
-        engine.restorePrevious(VpnNotifications.NO_SESSION)
-        eventually({ honk.calls.any { it.path == "$REVISIONS/2/activate" } }, true)
+        assertEquals(1, activations())
+        assertEquals(1, dismissed.get())
         delay(200)
         assertTrue(requested.isEmpty())
         assertEquals(Status.Stopped, engine.status.value)
     }
 
     @Test
-    fun aRestoreReconnectsTheStartHonkRefusedWhileItIsTheLatest() = runBlocking {
+    fun aRestoreWaitsForHonkToOpen() = runBlocking {
+        engine.restore(OFFER, VpnNotifications.NO_REQUEST)
+        delay(200)
+        assertTrue("nothing read before honk opened", honk.calls.isEmpty())
         engine.launch(Dispatchers.IO.limitedParallelism(1))
-        core.startError = REFUSAL
-        val failed = connected()
-        assertEquals(REFUSAL, engine.controller.session.value.startError)
-        core.startError = null
-        engine.restorePrevious(failed)
-        eventually({ requested.size }, 2)
+        eventually({ activations() }, 1)
     }
 
     @Test
-    fun aRestoreForASessionTheUserReplacedDoesNotConnect() = runBlocking {
-        engine.launch(Dispatchers.IO.limitedParallelism(1))
-        core.startError = REFUSAL
-        val failed = connected()
+    fun aRestoreReconnectsTheStartHonkRefusedWhileItIsTheLatest() = runBlocking {
+        val request = refusedStart()
+        engine.restore(OFFER, request)
+        eventually({ requested.size }, 2)
+        assertEquals(1, dismissed.get())
+    }
+
+    @Test
+    fun aSecondTapAfterARestoreActivatesNothing() = runBlocking {
+        val request = refusedStart()
+        engine.restore(OFFER, request)
+        eventually({ requested.size }, 2)
+        // The restore made revision 4 active.
+        honk.on("GET", REVISIONS, 200, HonkFixtures.body("revisions/list").replace("\"active\": 3", "\"active\": 4"))
+        engine.restore(OFFER, request)
+        eventually({ dismissed.get() }, 2)
+        assertEquals(1, activations())
+        assertEquals(2, requested.size)
+    }
+
+    @Test
+    fun aStopAfterTheRefusedStartCancelsTheReconnect() = runBlocking {
+        val request = refusedStart()
+        engine.disconnect()
+        engine.restore(OFFER, request)
+        eventually({ dismissed.get() }, 1)
+        delay(200)
+        assertEquals(1, activations())
+        assertEquals(1, requested.size)
+        assertEquals(Status.Failed(FailureReason.StartFailed), engine.status.value)
+    }
+
+    @Test
+    fun aRestoreForAStartTheUserReplacedDoesNotConnect() = runBlocking {
+        val request = refusedStart()
         engine.connect()
         engine.disconnect()
         withTimeout(5_000) { engine.status.first { it == Status.Stopped } }
-        engine.restorePrevious(failed)
-        eventually({ honk.calls.any { it.path == "$REVISIONS/2/activate" } }, true)
+        engine.restore(OFFER, request)
+        eventually({ dismissed.get() }, 1)
         delay(200)
+        assertEquals(1, activations())
         assertEquals(2, requested.size)
         assertEquals(Status.Stopped, engine.status.value)
+    }
+
+    @Test
+    fun aForegroundStartAndroidRefusesAfterARestoreLeavesTheVpnOffAndSaysSo() = runBlocking {
+        val request = refusedStart()
+        dispatch = { throw IllegalStateException("startForegroundService() not allowed") }
+        engine.restore(OFFER, request)
+        eventually({ startsRefused.get() }, 1)
+        assertEquals(1, activations())
+        withTimeout(5_000) { engine.status.first { it == Status.Stopped } }
+        assertTrue(uncaught.isEmpty())
     }
 
     @Test
@@ -374,5 +457,6 @@ class ServiceEngineTest {
     private companion object {
         const val REVISIONS = "/api/v1/x-honk/config/revisions"
         const val REFUSAL = """{"kind":"config_invalid","message":"bad"}"""
+        val OFFER = RestoreOffer(head = 3, target = 2)
     }
 }

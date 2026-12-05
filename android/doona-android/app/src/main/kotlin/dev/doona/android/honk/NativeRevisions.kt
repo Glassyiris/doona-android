@@ -2,6 +2,7 @@ package dev.doona.android.honk
 
 import android.content.Context
 import dev.doona.android.R
+import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -39,11 +40,29 @@ internal class NativeRevisions(private val api: NativeApi) {
         api.changed(nativeJson.decodeFromString(OperationAccepted.serializer(), accepted).href)
     }
 
-    /** Goes back to the newest revision older than the active one; false when there is none. */
-    suspend fun restorePrevious(): Boolean {
-        val previous = revisions().previous ?: return false
-        activate(previous.revision)
-        return true
+    /** What 還原上一版 offers now: from the active revision to the newest one older than it; null when there is none. */
+    fun restoreOffer(): RestoreOffer? {
+        val list = revisions()
+        val previous = list.previous ?: return null
+        return RestoreOffer(checkNotNull(list.active), previous.revision)
+    }
+
+    /**
+     * 還原上一版 as [offer] made it: nothing once the active revision is not its head any more. Otherwise activates its
+     * target, or after honk refuses one the next older revision, until honk accepts one or none is left.
+     */
+    suspend fun restore(offer: RestoreOffer): RestoreOutcome {
+        val list = revisions()
+        if (list.active != offer.head) return RestoreOutcome.Moved
+        for (candidate in list.revisions.map { it.revision }.filter { it <= offer.target }.sortedDescending()) {
+            try {
+                activate(candidate)
+                return RestoreOutcome.Restored
+            } catch (e: EngineException) {
+                if (e.code != ErrorCode.InvalidArgument) throw e
+            }
+        }
+        return RestoreOutcome.Refused
     }
 
     /**
@@ -56,6 +75,12 @@ internal class NativeRevisions(private val api: NativeApi) {
         return configFailure(reload.error?.details?.diagnostics.orEmpty(), NativeConfig(api).config().sources)
     }
 }
+
+/** 還原上一版 from the active revision [head] to [target], as the notification offered it. */
+internal data class RestoreOffer(val head: Long, val target: Long)
+
+/** Restored: honk accepted a revision. Moved: the active revision changed since the offer. Refused: honk took none. */
+internal enum class RestoreOutcome { Restored, Moved, Refused }
 
 @Serializable
 internal class HonkRevisions(

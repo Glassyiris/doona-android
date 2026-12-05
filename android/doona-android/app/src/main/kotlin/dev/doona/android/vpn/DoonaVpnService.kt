@@ -16,6 +16,7 @@ import dev.doona.android.data.network.activeBootstrapDns
 import dev.doona.android.data.settings.AppSettings
 import dev.doona.android.engine.Status
 import dev.doona.android.engine.Traffic
+import dev.doona.android.honk.RestoreOffer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -92,7 +93,10 @@ internal class DoonaVpnService :
 
             ACTION_STOP -> engine.disconnect()
 
-            ACTION_RESTORE -> engine.restorePrevious(intent.getLongExtra(EXTRA_GENERATION, VpnNotifications.NO_SESSION))
+            ACTION_RESTORE -> engine.restore(
+                RestoreOffer(intent.getLongExtra(EXTRA_HEAD, 0), intent.getLongExtra(EXTRA_TARGET, 0)),
+                intent.getLongExtra(EXTRA_REQUEST, VpnNotifications.NO_REQUEST),
+            )
         }
         // Nothing of ours to follow: a stop with no session, or a start that a disconnect replaced on its way here.
         if (!session.open) stopSelfResult(startId)
@@ -131,7 +135,7 @@ internal class DoonaVpnService :
         val startId = lastStartId
         scope.launch {
             try {
-                notifications.showDrop(ended, AppSettings.get(this@DoonaVpnService), engine::restorable) {
+                notifications.showDrop(ended, AppSettings.get(this@DoonaVpnService), engine::restoreOffer) {
                     engine.controller.session.value == ended
                 }
             } finally {
@@ -209,6 +213,9 @@ internal class DoonaVpnService :
         private const val ACTION_STOP = "dev.doona.android.vpn.STOP"
         private const val ACTION_RESTORE = "dev.doona.android.vpn.RESTORE"
         private const val EXTRA_GENERATION = "generation"
+        private const val EXTRA_HEAD = "head"
+        private const val EXTRA_TARGET = "target"
+        private const val EXTRA_REQUEST = "request"
 
         /**
          * Takes the start [TunnelController.requestStart] returned [generation] for; false when the system finds no service
@@ -221,8 +228,11 @@ internal class DoonaVpnService :
 
         internal fun stopIntent(context: Context): Intent = Intent(context, DoonaVpnService::class.java).setAction(ACTION_STOP)
 
-        /** 還原上一版 for the session [generation] honk refused, or [VpnNotifications.NO_SESSION]. */
-        internal fun restoreIntent(context: Context, generation: Long): Intent =
-            Intent(context, DoonaVpnService::class.java).setAction(ACTION_RESTORE).putExtra(EXTRA_GENERATION, generation)
+        /** 還原上一版 as [offer] made it, for the user's start [request] honk refused, or [VpnNotifications.NO_REQUEST]. */
+        internal fun restoreIntent(context: Context, offer: RestoreOffer, request: Long): Intent = Intent(context, DoonaVpnService::class.java)
+            .setAction(ACTION_RESTORE)
+            .putExtra(EXTRA_HEAD, offer.head)
+            .putExtra(EXTRA_TARGET, offer.target)
+            .putExtra(EXTRA_REQUEST, request)
     }
 }

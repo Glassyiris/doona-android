@@ -9,7 +9,10 @@ import kotlinx.coroutines.flow.StateFlow
  * tests. Every flow holds a complete snapshot: a change replaces the whole value.
  */
 interface Engine {
-    /** False until honk has opened, or failed to: until then its answers do not say what the user saved. */
+    /**
+     * False until honk has opened, or failed to, and while it is in recovery until a restore takes it out: until then its
+     * answers do not say what the user saved. Pages that read honk once read it again when this turns true.
+     */
     val ready: StateFlow<Boolean>
     val status: StateFlow<Status>
 

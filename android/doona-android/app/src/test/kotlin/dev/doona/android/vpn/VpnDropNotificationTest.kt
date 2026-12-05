@@ -11,6 +11,7 @@ import dev.doona.android.data.settings.AppSettings
 import dev.doona.android.data.settings.LanguageSettings
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
+import dev.doona.android.honk.RestoreOffer
 import dev.doona.android.honk.startFailureText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +80,7 @@ class VpnDropNotificationTest {
 
     @Test
     fun unexpectedFailureIsDismissibleAndKeepsTheFailureReason() = runBlocking {
-        notifications.showDrop(Session(1, Status.Failed(FailureReason.CoreStopped)), settings, { false }) { true }
+        notifications.showDrop(Session(1, Status.Failed(FailureReason.CoreStopped)), settings, { null }) { true }
         val posted = manager.activeNotifications.single()
         assertNotEquals(VpnNotifications.ID, posted.id)
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, manager.getNotificationChannel(posted.notification.channelId).importance)
@@ -89,11 +90,11 @@ class VpnDropNotificationTest {
 
     @Test
     fun explicitStopAndSupersededDropAreSilentButRevocationAlerts() = runBlocking {
-        notifications.showDrop(Session(1, Status.Stopped), settings, { false }) { true }
+        notifications.showDrop(Session(1, Status.Stopped), settings, { null }) { true }
         val revoked = Session(2, Status.Failed(FailureReason.Revoked))
-        notifications.showDrop(revoked, settings, { false }) { false }
+        notifications.showDrop(revoked, settings, { null }) { false }
         assertTrue(manager.activeNotifications.isEmpty())
-        notifications.showDrop(revoked, settings, { false }) { true }
+        notifications.showDrop(revoked, settings, { null }) { true }
         assertEquals(
             context.getString(R.string.vpn_drop_revoked),
             manager.activeNotifications.single().notification.extras.getString(Notification.EXTRA_TEXT),
@@ -104,18 +105,18 @@ class VpnDropNotificationTest {
     fun turningOffThePreferenceSuppressesUnexpectedDrops() = runBlocking {
         settings.setNotifyOnDrop(false)
         val failure = Session(1, Status.Failed(FailureReason.CoreStopped))
-        notifications.showDrop(failure, settings, { false }) { true }
+        notifications.showDrop(failure, settings, { null }) { true }
         assertTrue(manager.activeNotifications.isEmpty())
 
         settings.setNotifyOnDrop(true)
-        notifications.showDrop(failure, settings, { false }) { true }
+        notifications.showDrop(failure, settings, { null }) { true }
         assertEquals(context.getString(R.string.vpn_failed_title), manager.activeNotifications.single().notification.extras.getString(Notification.EXTRA_TITLE))
     }
 
     @Test
     fun anUnreadablePreferenceDoesNotOptTheUserIn() = runBlocking {
         folder.root.resolve("settings.preferences_pb").writeBytes(ByteArray(8) { -1 })
-        notifications.showDrop(Session(1, Status.Failed(FailureReason.CoreStopped)), settings, { false }) { true }
+        notifications.showDrop(Session(1, Status.Failed(FailureReason.CoreStopped)), settings, { null }) { true }
         assertTrue(manager.activeNotifications.isEmpty())
     }
 
@@ -123,19 +124,19 @@ class VpnDropNotificationTest {
     @Config(qualifiers = "en")
     fun aStartHonkRefusedSaysWhyWhateverTheDropSettingAndOffersTheRestoreOnlyWithAnEarlierRevision() = runBlocking {
         settings.setNotifyOnDrop(false)
-        val refused = Session(4, Status.Failed(FailureReason.StartFailed), startError = """{"kind":"resource_budget","message":"/data/x"}""")
-        notifications.showDrop(refused, settings, { false }) { true }
+        val refused = Session(5, Status.Failed(FailureReason.StartFailed), startError = """{"kind":"resource_budget","message":"/data/x"}""", request = 4)
+        notifications.showDrop(refused, settings, { null }) { true }
         val plain = manager.activeNotifications.single().notification
         assertEquals(context.getString(R.string.vpn_config_unusable_title), plain.extras.getString(Notification.EXTRA_TITLE))
         assertEquals(context.getString(R.string.vpn_config_over_memory), plain.extras.getString(Notification.EXTRA_TEXT))
         assertNull(plain.actions)
 
-        notifications.showDrop(refused, settings, { true }) { true }
+        notifications.showDrop(refused, settings, { RestoreOffer(head = 3, target = 2) }) { true }
         val action = manager.activeNotifications.single().notification.actions.single()
         assertEquals(context.getString(R.string.vpn_action_restore), action.title)
         val sent = shadowOf(action.actionIntent).savedIntent
-        assertTrue(sent.filterEquals(DoonaVpnService.restoreIntent(context, 4)))
-        assertEquals(4L, sent.extras!!.getLong(sent.extras!!.keySet().single()))
+        assertTrue(sent.filterEquals(DoonaVpnService.restoreIntent(context, RestoreOffer(3, 2), 4)))
+        assertEquals(mapOf("head" to 3L, "target" to 2L, "request" to 4L), sent.extras!!.keySet().associateWith { sent.extras!!.getLong(it) })
     }
 
     @Test
@@ -155,12 +156,28 @@ class VpnDropNotificationTest {
     }
 
     @Test
-    fun recoveryAtOpenOffersTheRestoreForNoSession() {
-        notifications.showRecovery(restorable = true)
+    fun recoveryAtOpenOffersTheRestoreForNoStartOfTheUsers() {
+        notifications.showRecovery(RestoreOffer(head = 3, target = 2))
         val sent = shadowOf(manager.activeNotifications.single().notification.actions.single().actionIntent).savedIntent
-        assertEquals(VpnNotifications.NO_SESSION, sent.extras!!.getLong(sent.extras!!.keySet().single()))
+        assertEquals(VpnNotifications.NO_REQUEST, sent.getLongExtra("request", -1))
         manager.cancelAll()
-        notifications.showRecovery(restorable = false)
+        notifications.showRecovery(null)
         assertNull(manager.activeNotifications.single().notification.actions)
+    }
+
+    @Test
+    fun aRestoreThatRanTakesTheNotificationAway() {
+        notifications.showRecovery(RestoreOffer(head = 3, target = 2))
+        notifications.dismissUnusable()
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun aForegroundStartRefusedAfterARestoreAsksTheUserToConnect() {
+        notifications.showStartRefused()
+        val shown = manager.activeNotifications.single().notification
+        assertEquals(context.getString(R.string.vpn_start_blocked_title), shown.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(context.getString(R.string.vpn_failure_foreground_refused), shown.extras.getString(Notification.EXTRA_TEXT))
     }
 }
