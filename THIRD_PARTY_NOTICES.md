@@ -765,7 +765,7 @@ cargo · [MIT](android/doona-android/app/src/main/assets/licenses/notices.txt#L1
 
 ### honk-config 0.1.0
 
-cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/00c5988fe443966997170e305c6d817c8f96dd7f)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>
@@ -774,7 +774,7 @@ cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notic
 
 ### honk-core 0.1.0
 
-cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/00c5988fe443966997170e305c6d817c8f96dd7f)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>
@@ -783,7 +783,7 @@ cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notic
 
 ### honk-datapath 0.1.0
 
-cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/00c5988fe443966997170e305c6d817c8f96dd7f)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>
@@ -792,7 +792,7 @@ cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notic
 
 ### honk-ebpf-common 0.1.0
 
-cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/00c5988fe443966997170e305c6d817c8f96dd7f)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>
@@ -801,7 +801,7 @@ cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notic
 
 ### honk-io 0.1.0
 
-cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/00c5988fe443966997170e305c6d817c8f96dd7f)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>
@@ -810,7 +810,7 @@ cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notic
 
 ### honk-netstack 0.1.0
 
-cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/00c5988fe443966997170e305c6d817c8f96dd7f)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>
@@ -819,7 +819,7 @@ cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notic
 
 ### honk-outbound 0.1.0
 
-cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e)
+cargo · [GPL-3.0-only](android/doona-android/app/src/main/assets/licenses/notices.txt#L817) · [Source](https://github.com/Glassyiris/honk/tree/00c5988fe443966997170e305c6d817c8f96dd7f)
 
      Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
         Copyright (C) <year>  <name of author>

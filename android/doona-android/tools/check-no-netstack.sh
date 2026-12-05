@@ -9,6 +9,15 @@
 set -eu
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 crate=${1:-$root/crates/doona-core}
+if [ ! -d "$crate/src" ]; then
+    echo "check-no-netstack: missing source directory $crate/src" >&2
+    exit 1
+fi
+if [ ! -f "$crate/Cargo.toml" ]; then
+    echo "check-no-netstack: missing manifest $crate/Cargo.toml" >&2
+    exit 1
+fi
+
 fail=0
 
 report() {
@@ -16,14 +25,36 @@ report() {
     fail=1
 }
 
-modules=$(find "$crate/src" \( -path "$crate/src/tun" -o -path "$crate/src/tunnel" -o -path "$crate/src/tun.rs" -o -path "$crate/src/tunnel.rs" \) -print)
+modules=$(find "$crate/src" \( -name tun -o -name tunnel -o -name tun.rs -o -name tunnel.rs \) -print)
 [ -z "$modules" ] || report 'a tun or tunnel module' "$modules"
 
-io=$(grep -rnE 'libc::(read|write|readv|writev|recv|recvfrom|recvmsg|recvmmsg)\b|\bAsyncFd\b|from_raw_fd' --include='*.rs' "$crate" || true)
+set -- "$crate/src"
+for extra in tests benches examples; do
+    if [ -d "$crate/$extra" ]; then
+        set -- "$@" "$crate/$extra"
+    fi
+done
+if [ -f "$crate/build.rs" ]; then
+    set -- "$@" "$crate/build.rs"
+fi
+
+io=''
+io_rc=0
+io=$(grep -rnE --include='*.rs' 'libc::(read|write|readv|writev|recv|recvfrom|recvmsg|recvmmsg)\b|\bAsyncFd\b|from_raw_fd' -- "$@") || io_rc=$?
+if [ "$io_rc" -gt 1 ]; then
+    printf 'check-no-netstack: grep failed (%s)\n' "$io_rc" >&2
+    exit 2
+fi
 [ -z "$io" ] || report 'packet I/O on a descriptor' "$io"
 
 crates='smoltcp|lwip|ipstack|netstack-smoltcp|honk-netstack|tun2proxy|tun-rs|tun|tokio-tun|etherparse'
-deps=$(grep -nE "^[[:space:]]*($crates)[[:space:]]*(=|\.)|^\[.*dependencies\.($crates)\]|package[[:space:]]*=[[:space:]]*\"($crates)\"" "$crate/Cargo.toml" || true)
+deps=''
+deps_rc=0
+deps=$(grep -nE "^[[:space:]]*($crates)[[:space:]]*(=|\.)|^\[.*dependencies\.($crates)\]|package[[:space:]]*=[[:space:]]*[\"']($crates)[\"']" -- "$crate/Cargo.toml") || deps_rc=$?
+if [ "$deps_rc" -gt 1 ]; then
+    printf 'check-no-netstack: Cargo.toml scan failed (%s)\n' "$deps_rc" >&2
+    exit 2
+fi
 [ -z "$deps" ] || report 'a netstack or TUN dependency' "$deps"
 
 if [ "$fail" -ne 0 ]; then

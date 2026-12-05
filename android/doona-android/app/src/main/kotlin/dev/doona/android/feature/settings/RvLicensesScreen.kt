@@ -66,8 +66,11 @@ internal data class RvLicense(
         // A text the generator found inside another one shares its bytes, so the ranges can nest: slice them, don't stream.
         val bundle = assets.open("licenses/notices.txt").use { it.readBytes() }
         for ((label, span) in spans) {
+            val offset = span.getInt(0)
+            val length = span.getInt(1)
+            require(offset >= 0 && length >= 0 && offset <= bundle.size - length)
             paragraphs.add(label)
-            paragraphs.add(String(bundle, span.getInt(0), span.getInt(1), Charsets.UTF_8))
+            paragraphs.add(String(bundle, offset, length, Charsets.UTF_8))
         }
         return paragraphs.joinToString("\n\n")
     }

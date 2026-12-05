@@ -67,6 +67,9 @@ val coreProfile = providers.gradleProperty("doona.coreProfile").getOrElse("relea
 val profileBuildTypes = setOf("profile", "nonMinifiedProfile", "benchmarkProfile")
 
 androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        variant.hostTests.getValue(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE).enable = true
+    }
     onVariants { variant ->
         if (skipCore && variant.buildType != "release") return@onVariants
         val targetDir = coreTarget.resolve("android/$coreCheckout/core")
@@ -204,10 +207,10 @@ android {
     androidResources {
         localeFilters += listOf("en", "zh-rCN", "zh-rTW")
     }
-    // The fake engine and its sample data (src/fake) serve the previews, the debug samples and the unit tests (debug
-    // only), so no release build compiles them. The profile build gets them with the debug sources (androidComponents).
+    // The debug samples and host tests share their fixtures; the release APK does not contain them.
     sourceSets {
         getByName("debug").kotlin.directories += "src/fake/kotlin"
+        getByName("testRelease").kotlin.directories += "src/fake/kotlin"
     }
 
     buildTypes {
@@ -307,6 +310,7 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)
     testImplementation(libs.roborazzi.accessibility)
+    "testReleaseImplementation"(libs.compose.ui.test.manifest)
     debugImplementation(libs.compose.ui.test.manifest)
     debugImplementation(libs.compose.ui.tooling)
 }
