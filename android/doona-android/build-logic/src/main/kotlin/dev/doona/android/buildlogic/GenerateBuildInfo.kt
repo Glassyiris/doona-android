@@ -11,15 +11,15 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 
-private const val HONK_GIT = "https://github.com/daeuniverse/honk"
-private val inlineDependency = Regex("""^(honk-[a-z0-9-]+)\s*=\s*\{(.*)}$""")
+private const val HONK_GIT = "https://github.com/Glassyiris/honk"
+private val dependency = Regex("""^(honk-[a-z0-9-]+)\s*=\s*(.*)$""")
 private val gitKey = Regex("""\bgit\s*=\s*"([^"]*)"""")
 private val revKey = Regex("""\brev\s*=\s*"([^"]*)"""")
 private val fullRevision = Regex("[0-9a-f]{40}")
 
 /**
  * Generates `dev.doona.android.engine.BuildInfo` from what the build pins, so the app never carries a hand-copied
- * copy: the daeuniverse/honk revision of doona-core's Cargo.toml and geo-pins.json's `release_date`.
+ * copy: the embedded engine revision from doona-core's Cargo.toml and geo-pins.json's `release_date`.
  */
 @CacheableTask
 abstract class GenerateBuildInfo : DefaultTask() {
@@ -50,7 +50,7 @@ abstract class GenerateBuildInfo : DefaultTask() {
             |
             |/** What this build pins. */
             |object BuildInfo {
-            |    /** The full daeuniverse/honk commit doona-core builds honk-config and honk-outbound from. */
+            |    /** The full Glassyiris/honk commit used by all of doona-core's honk dependencies. */
             |    const val HONK_REVISION: String = "$honk"
             |
             |    /** The release date (yyyy-MM-dd) of the GeoIP and GeoSite data the APK carries: geo-pins.json's `release_date`. */
@@ -63,18 +63,19 @@ abstract class GenerateBuildInfo : DefaultTask() {
 }
 
 /**
- * The one revision every inline `honk-x = { git = "…", rev = "…" }` dependency on daeuniverse/honk in the Cargo.toml
- * [text] (named [source] in errors) pins. No such dependency, one without a full 40-hex `rev`, or two different
- * revisions fail the build.
+ * Every honk dependency must be an explicit inline table with the same repository and full revision.
+ * Other forms fail closed rather than disappearing from the comparison.
  */
 internal fun honkRevision(text: String, source: String): String {
     fun fail(reason: String): Nothing = throw GradleException("$source: $reason")
-    val honk = text.lines().map(String::trim).filterNot { it.startsWith("#") }.mapNotNull(inlineDependency::matchEntire)
-        .map { it.groupValues[1] to it.groupValues[2] }
-        .filter { (_, fields) -> gitKey.find(fields)?.groupValues?.get(1) == HONK_GIT }
-    if (honk.isEmpty()) fail("no honk-* dependency on $HONK_GIT written as honk-x = { git, rev }")
-    val revisions = honk.map { (name, fields) ->
+    val revisions = text.lineSequence().map { it.substringBefore('#').trim() }.mapNotNull { line ->
+        if (line.startsWith('[') && Regex("""dependencies\.honk-""").containsMatchIn(line)) fail("write honk dependencies inline")
+        val (name, fields) = dependency.matchEntire(line)?.destructured ?: return@mapNotNull null
+        if (!fields.startsWith('{') || !fields.endsWith('}') || gitKey.find(fields)?.groupValues?.get(1) != HONK_GIT) {
+            fail("$name must pin $HONK_GIT in an inline table")
+        }
         revKey.find(fields)?.groupValues?.get(1)?.takeIf(fullRevision::matches) ?: fail("$name pins no full 40-hex rev")
     }.toSet()
+    if (revisions.isEmpty()) fail("no honk-* dependency on $HONK_GIT")
     return revisions.singleOrNull() ?: fail("the $HONK_GIT dependencies pin different revs: ${revisions.sorted()}")
 }
