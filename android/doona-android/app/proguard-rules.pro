@@ -2,7 +2,7 @@
 # reaches by name.
 
 # The JNI entry points are bound by name from the native library.
--keepclasseswithmembernames class dev.doona.android.vpn.NativeCore {
+-keep class dev.doona.android.vpn.NativeCore {
     native <methods>;
 }
 

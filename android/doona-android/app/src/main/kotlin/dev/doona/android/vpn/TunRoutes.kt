@@ -67,7 +67,7 @@ internal object TunRoutes {
     ).map(Ipv4Prefix::parse)
 
     /** The tun's own /30 lies inside 172.16.0.0/12; routing it keeps the DNS address reachable on any device. */
-    val TUN: Ipv4Prefix = Ipv4Prefix.of(StartConfigDto.IPV4, StartConfigDto.IPV4_PREFIX)
+    val TUN: Ipv4Prefix = Ipv4Prefix.of(TunConfig.IPV4, TunConfig.IPV4_PREFIX)
 
     /**
      * The fewest prefixes that cover 0.0.0.0/0 minus [EXCLUDED], plus [TUN]. `excludeRoute` needs API 33 and minSdk is

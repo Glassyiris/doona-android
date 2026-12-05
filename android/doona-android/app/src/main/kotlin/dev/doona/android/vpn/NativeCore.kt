@@ -12,6 +12,8 @@ internal object NativeCore : CoreBridge, NativeApi {
         System.loadLibrary("doonacore")
     }
 
+    fun ensureLoaded() = Unit
+
     external override fun init(dataDir: String, optionsJson: String): String
 
     external override fun start(tunFd: Int, configJson: String)

@@ -20,13 +20,14 @@ class ReleaseHooksTest {
     fun theTunMtuIsTheDefaultWhateverTheDebugPreferenceHolds() {
         // What the debug build's MTU hook writes.
         context.getSharedPreferences("doona.debug", Context.MODE_PRIVATE).edit().putInt("mtu", 1400).commit()
-        assertEquals(StartConfigDto.MTU, context.tunMtu())
-        assertEquals(StartConfigDto.MTU, Robolectric.buildService(DoonaVpnService::class.java).get().mtu)
+        assertEquals(TunConfig.MTU, context.tunMtu())
+        assertEquals(TunConfig.MTU, Robolectric.buildService(DoonaVpnService::class.java).get().mtu)
     }
 
     @Test
     fun noReceiverTakesTheDebugActions() {
         assertThrows(ClassNotFoundException::class.java) { Class.forName("dev.doona.android.vpn.DebugHooks") }
+        assertThrows(ClassNotFoundException::class.java) { Class.forName("dev.doona.android.vpn.DebugNativeFault") }
         for (action in listOf("dev.doona.android.debug.MTU", "dev.doona.android.debug.FAULT", "dev.doona.android.debug.EXPORT")) {
             val intent = Intent(action).setPackage(context.packageName)
             assertTrue(action, context.packageManager.queryBroadcastReceivers(intent, 0).isEmpty())

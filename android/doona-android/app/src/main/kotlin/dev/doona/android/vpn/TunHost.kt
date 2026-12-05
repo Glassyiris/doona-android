@@ -12,7 +12,7 @@ internal interface TunHost {
     val selfPackage: String
 
     /** The tun's MTU, which the core's start config repeats; only a debug build may set another than the default. */
-    val mtu: Int get() = StartConfigDto.MTU
+    val mtu: Int get() = TunConfig.MTU
 
     /** Whether Android blocks connections outside the VPN; non-Android test hosts have no such policy. */
     val lockdownEnabled: Boolean get() = false

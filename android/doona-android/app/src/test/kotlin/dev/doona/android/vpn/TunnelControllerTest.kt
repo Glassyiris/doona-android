@@ -562,7 +562,7 @@ class TunnelControllerTest {
 
     private class FakeHost : TunHost {
         override val selfPackage = SELF
-        override var mtu = StartConfigDto.MTU
+        override var mtu = TunConfig.MTU
         val routings = CopyOnWriteArrayList<AppRouting>()
         val mtus = CopyOnWriteArrayList<Int>()
         val tuns = CopyOnWriteArrayList<FakeTun>()

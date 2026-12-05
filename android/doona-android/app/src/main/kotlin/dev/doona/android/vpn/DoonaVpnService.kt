@@ -179,8 +179,8 @@ internal class DoonaVpnService :
         val builder = Builder()
             .setSession(getString(R.string.app_name))
             .setMtu(mtu)
-            .addAddress(ipv4(StartConfigDto.IPV4), StartConfigDto.IPV4_PREFIX)
-            .addDnsServer(ipv4(StartConfigDto.DNS))
+            .addAddress(ipv4(TunConfig.IPV4), TunConfig.IPV4_PREFIX)
+            .addDnsServer(ipv4(TunConfig.DNS))
             // Since API 29 a VPN counts as metered unless told otherwise; this makes it follow the underlying network.
             .setMetered(false)
         // LAN, link-local, loopback and multicast stay outside the tunnel (Android 17 local-network permission).

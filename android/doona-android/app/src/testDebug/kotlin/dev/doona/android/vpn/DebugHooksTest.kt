@@ -18,13 +18,13 @@ class DebugHooksTest {
 
     @Test
     fun adbSetsTheTunMtuUntilItSetsZero() {
-        assertEquals(StartConfigDto.MTU, context.tunMtu())
+        assertEquals(TunConfig.MTU, context.tunMtu())
         setMtu(1400)
         assertEquals(1400, context.tunMtu())
         setMtu(1000)
         assertEquals("below the core's minimum: refused", 1400, context.tunMtu())
         setMtu(0)
-        assertEquals(StartConfigDto.MTU, context.tunMtu())
+        assertEquals(TunConfig.MTU, context.tunMtu())
     }
 
     @Test

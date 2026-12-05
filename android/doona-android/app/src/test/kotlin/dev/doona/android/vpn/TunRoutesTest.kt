@@ -31,8 +31,8 @@ class TunRoutesTest {
 
     @Test
     fun theTunsOwnSubnetAndDnsAreRouted() {
-        assertTrue(routed(StartConfigDto.IPV4))
-        assertTrue(routed(StartConfigDto.DNS))
+        assertTrue(routed(TunConfig.IPV4))
+        assertTrue(routed(TunConfig.DNS))
         assertTrue(Ipv4Prefix.parse("172.19.0.0/30") in TunRoutes.IPV4)
         assertFalse(routed("172.19.0.4"))
     }

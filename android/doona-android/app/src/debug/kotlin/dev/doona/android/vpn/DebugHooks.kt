@@ -49,7 +49,9 @@ internal class DebugHooks : BroadcastReceiver() {
     private fun fault(pending: BroadcastReceiver.PendingResult) {
         thread(name = "doona-debug-fault") {
             try {
-                VpnLog.warn("debug fault: ${NativeCore.call("debugFault", "{}")}")
+                DebugNativeFault.debugFault()
+            } catch (_: IllegalStateException) {
+                VpnLog.warn("debug fault: no running tunnel")
             } finally {
                 pending.finish()
             }
@@ -96,8 +98,8 @@ internal suspend fun shareReport(exporter: ReportExporter, start: (Intent) -> Un
     VpnLog.info("debug export: share sheet started")
 }
 
-/** The tun's MTU: the one adb set through [DebugHooks], else [StartConfigDto.MTU]. */
-internal fun Context.tunMtu(): Int = debugPrefs().getInt(KEY_MTU, StartConfigDto.MTU)
+/** The tun's MTU: the one adb set through [DebugHooks], else [TunConfig.MTU]. */
+internal fun Context.tunMtu(): Int = debugPrefs().getInt(KEY_MTU, TunConfig.MTU)
 
 private fun Context.debugPrefs() = getSharedPreferences("doona.debug", Context.MODE_PRIVATE)
 

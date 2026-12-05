@@ -44,9 +44,7 @@ abstract class RvShortcuts : DefaultTask() {
 
 val coreDir = rootProject.file("../../crates/doona-core")
 val coreNdk = "30.0.16248370"
-val coreSymbols = listOf("open", "api", "start", "stop", "networkChanged", "sampleTraffic", "awaitTunnelFailure")
-    .map { "Java_dev_doona_android_vpn_NativeCore_$it" }
-    .toSet()
+val nativeCoreSource = layout.projectDirectory.file("src/main/kotlin/dev/doona/android/vpn/NativeCore.kt")
 val cargoBin = (System.getenv("CARGO_HOME") ?: "${System.getProperty("user.home")}/.cargo") + "/bin"
 // rustup's default location when present, so a Gradle daemon started without cargo on PATH works.
 val cargo = File(cargoBin, "cargo").takeIf { it.canExecute() }?.path ?: "cargo"
@@ -97,6 +95,7 @@ androidComponents {
             // Everything that changes the library, so an unchanged crate is not rebuilt. The release profile and
             // the dependency pins live in Cargo.toml and Cargo.lock; the git dependencies are pinned by revision.
             inputs.dir(coreDir.resolve("src")).withPropertyName("sources").withPathSensitivity(PathSensitivity.RELATIVE)
+            inputs.file(nativeCoreSource).withPropertyName("nativeCore").withPathSensitivity(PathSensitivity.RELATIVE)
             inputs.files(
                 listOf("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml").map(coreDir::resolve),
             ).withPropertyName("manifests").withPathSensitivity(PathSensitivity.RELATIVE)
@@ -134,13 +133,16 @@ androidComponents {
                     runtime.copyTo(File(abiDir, "libc++_shared.so"), overwrite = true)
                 }
                 // A missing export only fails when Kotlin first calls it, on a phone: check here.
-                val exported = Regex("""\bJava_dev_doona_android_vpn_NativeCore_\w+""")
-                    .findAll(tool("llvm-nm", "-D", "--defined-only"))
-                    .map { it.value }
-                    .toSet()
-                if (exported != coreSymbols) {
-                    throw GradleException("libdoonacore.so exports $exported; NativeCore needs exactly $coreSymbols")
-                }
+                val symbols = tool("llvm-nm", "-D", "--defined-only").lineSequence().map { it.substringAfterLast(' ') }.toSet()
+                val prefix = "Java_dev_doona_android_vpn_NativeCore_"
+                val source = nativeCoreSource.asFile.readText().replace(Regex("""(?s)/\*.*?\*/|//[^\n]*"""), "")
+                val expected = Regex("""\bexternal\s+(?:(?:private|public|protected|internal|final|override)\s+)*fun\s+(\w+)\s*\(""")
+                    .findAll(source).map { prefix + it.groupValues[1] }.toSet()
+                val exported = symbols.filterTo(mutableSetOf()) { it.startsWith(prefix) }
+                check(expected.isNotEmpty() && expected == exported) { "NativeCore JNI mismatch: missing=${expected - exported}, extra=${exported - expected}" }
+                val debugExports = symbols.filter { it.startsWith("Java_dev_doona_android_vpn_DebugNativeFault_") }
+                val expectedDebug = if (features.isEmpty()) emptyList() else listOf("Java_dev_doona_android_vpn_DebugNativeFault_debugFault")
+                check(debugExports == expectedDebug) { "DebugNativeFault JNI mismatch: expected $expectedDebug, found $debugExports" }
             }
         }
         variant.sources.jniLibs?.addGeneratedSourceDirectory(buildCore, CargoNdk::outputDir)
