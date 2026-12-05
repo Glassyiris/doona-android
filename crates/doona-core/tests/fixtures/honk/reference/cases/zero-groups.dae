@@ -1,9 +1,0 @@
-node {
-    lone: 'socks5://10.10.6.1:1080'
-    spare: 'socks5://10.10.6.2:1080'
-}
-routing {
-    domain(suffix: lone.test) -> lone
-    domain(geosite:cn) -> direct
-    fallback: lone
-}

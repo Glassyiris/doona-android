@@ -7,12 +7,10 @@ publish = false
 
 [dependencies]
 anyhow = "1"
-honk-config = { git = "https://github.com/daeuniverse/honk", rev = "63de98ba32f871ac6a779e7462a0a79f8a595153" }
-honk-core = { git = "https://github.com/daeuniverse/honk", rev = "63de98ba32f871ac6a779e7462a0a79f8a595153", default-features = false }
+honk-config = { git = "https://github.com/Glassyiris/honk", rev = "31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e" }
+honk-core = { git = "https://github.com/Glassyiris/honk", rev = "31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e", default-features = false }
 tracing = "0.1"
 tracing-subscriber = "0.3"
 
 [patch.crates-io]
 boring-sys = { git = "https://github.com/Glassyiris/boring-sys", rev = "3beb573b65ecaa69b7eefe3c2fecd074b97facd2" }
-quinn = { git = "https://github.com/Glassyiris/quinn", rev = "d98acc02b8c26417a84180a366e1eb5b22af2b24" }
-quinn-proto = { git = "https://github.com/Glassyiris/quinn", rev = "d98acc02b8c26417a84180a366e1eb5b22af2b24" }

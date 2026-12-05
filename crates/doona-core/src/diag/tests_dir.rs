@@ -1,17 +1,12 @@
-//! The crash directory's lock: a listing never holds six nor hides a scan that failed, a lock
-//! that fails keeps no descriptor of its own, and a panic waits for the list of slots only until
-//! its deadline.
+//! The crash directory's lock: a lock that fails keeps no descriptor of its own, and a panic
+//! waits for the list of slots only until its deadline.
 
-use super::crash;
 use super::crash_dir::{DirLock, SLOTS};
-use super::tests::crashes;
-use super::tests_crash::{app_lock, numbers};
-use crate::testutil::TempDir;
+use super::tests::{DIR, crashes};
+use super::tests_crash::app_lock;
 use std::fs;
 use std::io::ErrorKind;
-use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError, mpsc};
+use std::sync::{Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 /// Taken by the tests that hold the list of slots or need it free: a try with no time to wait
@@ -22,59 +17,6 @@ fn slots_tests() -> std::sync::MutexGuard<'static, ()> {
     SLOTS_TESTS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Six files, as an earlier version could leave them, in the crash directory of a new core.
-fn six(tag: &str) -> (TempDir, Arc<super::Diag>, PathBuf) {
-    let (dir, diag) = crashes(tag);
-    let at = dir.path().join(crash::DIR);
-    fs::create_dir_all(&at).unwrap();
-    for n in 1..=6 {
-        fs::write(at.join(format!("179530000000{n}.txt")), "x").unwrap();
-    }
-    (dir, diag, at)
-}
-
-/// A listing that cannot take the directory's lock is an error: it never lists six, and the
-/// export takes the app's own listing instead.
-#[test]
-fn a_listing_that_cannot_take_the_lock_fails() {
-    let (_dir, diag, at) = six("diag-dir-unlocked");
-    // The lock's name is a directory: it cannot be opened.
-    fs::create_dir(at.join(".lock")).unwrap();
-    let crashes = diag.crashes().unwrap();
-    assert!(crashes.listing().is_err());
-    fs::remove_dir(at.join(".lock")).unwrap();
-    assert_eq!(crashes.list().len(), 5);
-}
-
-/// A listing that cannot remove the oldest file past five is an error, as a write is.
-#[test]
-fn a_listing_that_cannot_trim_to_five_fails() {
-    let (_dir, diag, at) = six("diag-dir-untrimmed");
-    fs::write(at.join(".lock"), "").unwrap();
-    let crashes = diag.crashes().unwrap();
-    // No file goes from a directory that cannot be written.
-    fs::set_permissions(&at, fs::Permissions::from_mode(0o500)).unwrap();
-    let untrimmed = crashes.listing();
-    fs::set_permissions(&at, fs::Permissions::from_mode(0o700)).unwrap();
-    assert!(untrimmed.is_err());
-    assert_eq!(numbers(&at).len(), 6);
-    assert_eq!(crashes.list().len(), 5);
-    assert_eq!(numbers(&at).len(), 5);
-}
-
-/// A listing whose scan fails is an error, never an empty list: `diagnostics` then fails and the
-/// app exports its own listing, instead of a report that holds no crash.
-#[test]
-fn a_listing_that_cannot_scan_the_directory_fails() {
-    use std::sync::atomic::Ordering::Relaxed;
-    let (_dir, diag, _at) = six("diag-dir-unscanned");
-    let crashes = diag.crashes().unwrap();
-    crashes.unscanned.store(true, Relaxed);
-    assert!(crashes.listing().is_err());
-    crashes.unscanned.store(false, Relaxed);
-    assert_eq!(crashes.list().len(), 5);
-}
-
 /// A lock that fails keeps no descriptor of its own: the directory's one serves every try, so a
 /// panic refused again and again does not use up the process's descriptors. None is closed, as
 /// that would drop the app's lock.
@@ -82,7 +24,7 @@ fn a_listing_that_cannot_scan_the_directory_fails() {
 fn refused_tries_of_the_lock_open_no_descriptor_each() {
     let _serial = slots_tests();
     let (dir, _diag) = crashes("diag-dir-fds");
-    let at = dir.path().join(crash::DIR);
+    let at = dir.path().join(DIR);
     fs::create_dir_all(&at).unwrap();
     let held = app_lock(&at);
     let lock = fs::canonicalize(at.join(".lock")).unwrap();
@@ -113,7 +55,7 @@ fn refused_tries_of_the_lock_open_no_descriptor_each() {
 fn a_panic_gives_up_while_another_thread_holds_the_slots() {
     let _serial = slots_tests();
     let (dir, _diag) = crashes("diag-dir-slots");
-    let at = dir.path().join(crash::DIR);
+    let at = dir.path().join(DIR);
     let (holding, held) = mpsc::channel();
     let (done, release) = mpsc::channel::<()>();
     let holder = std::thread::spawn(move || {

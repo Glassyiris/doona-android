@@ -1,40 +1,32 @@
-//! The JNI surface of `dev.doona.android.vpn.NativeCore` (`plans/v1/core-api.md`): five instance
-//! methods of a Kotlin `object`, so the second argument is that object, which is ignored. Each
-//! export only converts arguments and delegates to the process's one [`Core`].
+//! The JNI surface of `dev.doona.android.vpn.NativeCore`: six instance methods of a Kotlin
+//! `object`, so the second argument is that object, which is ignored. Each export only converts
+//! arguments and delegates to [`engine`].
 //!
 //! `native_method!` wraps every body in `catch_unwind`; [`ThrowInternal`] turns an escaped panic
 //! or JNI failure into `IllegalStateException("internal")`, a fixed message that never carries
-//! the payload. `start` throws its own error code the same way. The macro's ABI check in
-//! jni-macros 0.22.4 expands to `AtomicBool::fetch_update`, deprecated since Rust 1.99, hence
-//! `allow(deprecated)` on each declaration (<https://github.com/jni-rs/jni-rs/issues/846>).
+//! the payload. The macro's ABI check in jni-macros 0.22.4 expands to `AtomicBool::fetch_update`,
+//! deprecated since Rust 1.99, hence `allow(deprecated)` on each declaration
+//! (<https://github.com/jni-rs/jni-rs/issues/846>). The exports are bound by name, so a parameter
+//! or result typed `JObject` here is the Kotlin type the declaration names (`SocketProtector`,
+//! `NativeResponse`, `Map`).
 
-use crate::api::{self, Core};
-use crate::diag::{Event, crash};
-use crate::dto::ErrorCode;
-use crate::sys;
+use crate::engine::{self, JavaProtector, Options};
 use jni::errors::{ErrorPolicy, Result};
-use jni::objects::{JObject, JString};
-use jni::strings::JNIString;
-use jni::sys::{jint, jlong};
-use jni::{Env, NativeMethod, jni_str, native_method};
-use std::sync::{Mutex, Once, OnceLock};
+use jni::objects::{IntoAuto as _, JMap, JObject, JString, JValue};
+use jni::sys::jint;
+use jni::{Env, NativeMethod, jni_sig, jni_str, native_method};
+use std::os::fd::BorrowedFd;
+use std::path::PathBuf;
+use std::sync::{Arc, Once};
 
-static CORE: OnceLock<Core> = OnceLock::new();
-/// Serializes the first `init`, which builds the runtime and reads the state.
-static INIT: Mutex<()> = Mutex::new(());
-
-fn core() -> Option<&'static Core> {
-    CORE.get()
-}
-
-fn throw_code(env: &mut Env<'_>, code: ErrorCode) {
+fn throw_internal(env: &mut Env<'_>) {
     if env.exception_check() {
         return;
     }
     // Err(JavaException) is the thrown exception itself; nothing else may follow it.
     let _ = env.throw_new(
         jni_str!("java/lang/IllegalStateException"),
-        JNIString::new(code.as_str()),
+        jni_str!("internal"),
     );
 }
 
@@ -57,13 +49,8 @@ impl<T: Default, E: std::error::Error> ErrorPolicy<T, E> for ThrowInternal {
         _captures: &mut Self::Captures<'unowned_env_local, 'native_method>,
         _err: E,
     ) -> Result<T> {
-        match core() {
-            Some(c) => c
-                .diag()
-                .record(Event::error("jni").code(ErrorCode::Internal)),
-            None => log::error!("jni call failed"),
-        }
-        throw_code(env, ErrorCode::Internal);
+        log::error!("jni call failed");
+        throw_internal(env);
         Ok(T::default())
     }
 
@@ -73,162 +60,175 @@ impl<T: Default, E: std::error::Error> ErrorPolicy<T, E> for ThrowInternal {
         payload: Box<dyn std::any::Any + Send + 'static>,
     ) -> Result<T> {
         discard_panic_payload(payload);
-        throw_code(env, ErrorCode::Internal);
+        throw_internal(env);
         Ok(T::default())
     }
 }
 
 /// Replaces the default hook, which prints the payload, with one that does nothing: the payload
 /// may quote an address or a URL, and a hook that logged would wait forever on a logger that
-/// panicked while it held its lock. Once: the core installs its own hook over this one
-/// (`panics.rs`), which a second call would drop, and which writes the crash file and records the
-/// panic in the ring before it runs this one.
+/// panicked while it held its lock. Once, before `open` installs the crash hook over it
+/// (`panics.rs`), which a second call would drop.
 fn install_panic_hook() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| std::panic::set_hook(Box::new(|_| {})));
 }
 
-/// Only the core's own records reach logcat. honk's `tracing` events arrive as `log` records
-/// too (no subscriber is installed) and may name nodes, servers or URLs.
-fn init_logging() {
-    #[cfg(target_os = "android")]
-    android_logger::init_once(
-        android_logger::Config::default()
-            .with_tag("doona-core")
-            .with_max_level(log::LevelFilter::Info)
-            .with_filter(
-                android_logger::FilterBuilder::new()
-                    .filter_module("doonacore", log::LevelFilter::Info)
-                    .build(),
-            ),
-    );
+/// A new string, or Java `null` for none.
+fn null_or<'local>(env: &mut Env<'local>, text: Option<String>) -> Result<JString<'local>> {
+    match text {
+        Some(text) => env.new_string(text),
+        None => Ok(JString::null()),
+    }
 }
 
 #[allow(deprecated)]
 const _: NativeMethod = native_method! {
     java_type = "dev.doona.android.vpn.NativeCore",
-    fn init(data_dir: JString, options_json: JString) -> JString,
-    export = "Java_dev_doona_android_vpn_NativeCore_init",
+    fn open(data_dir: JString, crash_dir: JString, config_path: JString, worker_threads: jint) -> JString,
+    export = "Java_dev_doona_android_vpn_NativeCore_open",
     error_policy = ThrowInternal,
 };
 
-fn init<'local>(
+fn open<'local>(
     env: &mut Env<'local>,
     _this: JObject<'local>,
     data_dir: JString<'local>,
-    options_json: JString<'local>,
+    crash_dir: JString<'local>,
+    config_path: JString<'local>,
+    worker_threads: jint,
 ) -> Result<JString<'local>> {
-    if core().is_none() {
-        let dir = data_dir.try_to_string(env)?;
-        let options = options_json.try_to_string(env)?;
-        let _first = INIT.lock().unwrap_or_else(|e| e.into_inner());
-        if core().is_none() {
-            init_logging();
-            // Before the runtime's threads exist, so it sees every panic.
-            install_panic_hook();
-            match Core::init(&dir, &options) {
-                Ok(c) => {
-                    // The panics of threads no runtime of the core runs: JNI callers, carriers.
-                    crash::report_otherwise(&std::sync::Arc::downgrade(c.diag()));
-                    let _ = CORE.set(c);
-                }
-                Err(code) => {
-                    throw_code(env, code);
-                    return Ok(JString::null());
-                }
-            }
-        }
-    }
-    env.new_string(Core::schema())
+    let options = Options {
+        data_dir: PathBuf::from(data_dir.try_to_string(env)?),
+        crash_dir: PathBuf::from(crash_dir.try_to_string(env)?),
+        config: PathBuf::from(config_path.try_to_string(env)?),
+        worker_threads: usize::try_from(worker_threads).unwrap_or(0),
+        hooks: engine::attach_hooks(env.get_java_vm()?),
+    };
+    // Before honk's threads exist, so the crash hook sees every panic.
+    install_panic_hook();
+    let failed = engine::open(options);
+    null_or(env, failed)
 }
 
 #[allow(deprecated)]
 const _: NativeMethod = native_method! {
     java_type = "dev.doona.android.vpn.NativeCore",
-    fn start(tun_fd: jint, config_json: JString) -> void,
-    export = "Java_dev_doona_android_vpn_NativeCore_start",
+    fn state() -> JString,
+    export = "Java_dev_doona_android_vpn_NativeCore_state",
     error_policy = ThrowInternal,
 };
 
-fn start<'local>(
+fn state<'local>(env: &mut Env<'local>, _this: JObject<'local>) -> Result<JString<'local>> {
+    env.new_string(engine::state())
+}
+
+#[allow(deprecated)]
+const _: NativeMethod = native_method! {
+    java_type = "dev.doona.android.vpn.NativeCore",
+    fn start_tunnel(tun_fd: jint, mtu: jint, dns: JString, protector: JObject) -> JString,
+    export = "Java_dev_doona_android_vpn_NativeCore_startTunnel",
+    error_policy = ThrowInternal,
+};
+
+fn start_tunnel<'local>(
     env: &mut Env<'local>,
     _this: JObject<'local>,
     tun_fd: jint,
-    config_json: JString<'local>,
+    mtu: jint,
+    dns: JString<'local>,
+    protector: JObject<'local>,
+) -> Result<JString<'local>> {
+    let dns = dns.try_to_string(env)?;
+    let protector = Arc::new(JavaProtector::new(env, &protector)?);
+    let failed = if tun_fd < 0 {
+        Some(engine::internal("no tun descriptor"))
+    } else {
+        // SAFETY: the caller keeps `tun_fd` open for this call; honk gets its own duplicate.
+        let tun = unsafe { BorrowedFd::borrow_raw(tun_fd) };
+        engine::start_tunnel(tun, mtu, &dns, protector)
+    };
+    null_or(env, failed)
+}
+
+#[allow(deprecated)]
+const _: NativeMethod = native_method! {
+    java_type = "dev.doona.android.vpn.NativeCore",
+    fn stop_tunnel() -> JString,
+    export = "Java_dev_doona_android_vpn_NativeCore_stopTunnel",
+    error_policy = ThrowInternal,
+};
+
+fn stop_tunnel<'local>(env: &mut Env<'local>, _this: JObject<'local>) -> Result<JString<'local>> {
+    env.new_string(engine::stop_tunnel())
+}
+
+#[allow(deprecated)]
+const _: NativeMethod = native_method! {
+    java_type = "dev.doona.android.vpn.NativeCore",
+    fn network_changed(dns: JString) -> void,
+    export = "Java_dev_doona_android_vpn_NativeCore_networkChanged",
+    error_policy = ThrowInternal,
+};
+
+fn network_changed<'local>(
+    env: &mut Env<'local>,
+    _this: JObject<'local>,
+    dns: JString<'local>,
 ) -> Result<()> {
-    // First, so a failure anywhere below closes only the core's own copy.
-    let tun = match sys::dup_cloexec(tun_fd) {
-        Ok(fd) => fd,
-        Err(_) => {
-            throw_code(env, ErrorCode::Internal);
-            return Ok(());
-        }
-    };
-    let config = config_json.try_to_string(env)?;
-    let result = match core() {
-        Some(c) => c.start(tun, &config),
-        None => Err(ErrorCode::Internal),
-    };
-    if let Err(code) = result {
-        throw_code(env, code);
-    }
+    engine::network_changed(&dns.try_to_string(env)?);
     Ok(())
 }
 
 #[allow(deprecated)]
 const _: NativeMethod = native_method! {
     java_type = "dev.doona.android.vpn.NativeCore",
-    fn stop() -> void,
-    export = "Java_dev_doona_android_vpn_NativeCore_stop",
+    fn api(method: JString, path: JString, body: JString, headers: JMap) -> JObject,
+    export = "Java_dev_doona_android_vpn_NativeCore_api",
     error_policy = ThrowInternal,
 };
 
-fn stop<'local>(_env: &mut Env<'local>, _this: JObject<'local>) -> Result<()> {
-    if let Some(c) = core() {
-        c.stop();
+fn api<'local>(
+    env: &mut Env<'local>,
+    _this: JObject<'local>,
+    method: JString<'local>,
+    path: JString<'local>,
+    body: JString<'local>,
+    headers: JMap<'local>,
+) -> Result<JObject<'local>> {
+    let method = method.try_to_string(env)?;
+    let path = path.try_to_string(env)?;
+    let body = if body.is_null() {
+        None
+    } else {
+        Some(body.try_to_string(env)?)
+    };
+    let headers = pairs(env, &headers)?;
+    let Ok(reply) = engine::api(&method, &path, body, &headers) else {
+        throw_internal(env);
+        return Ok(JObject::null());
+    };
+    let text = env.new_string(reply.body)?;
+    env.new_object(
+        jni_str!("dev/doona/android/honk/NativeResponse"),
+        jni_sig!("(ILjava/lang/String;)V"),
+        &[JValue::Int(jint::from(reply.status)), JValue::Object(&text)],
+    )
+}
+
+/// A `Map<String, String>`'s entries; each iteration's references go before the next.
+fn pairs(env: &mut Env<'_>, map: &JMap<'_>) -> Result<Vec<(String, String)>> {
+    let mut pairs = Vec::new();
+    if map.is_null() {
+        return Ok(pairs);
     }
-    Ok(())
-}
-
-#[allow(deprecated)]
-const _: NativeMethod = native_method! {
-    java_type = "dev.doona.android.vpn.NativeCore",
-    fn snapshot(since_revision: jlong) -> JString,
-    export = "Java_dev_doona_android_vpn_NativeCore_snapshot",
-    error_policy = ThrowInternal,
-};
-
-fn snapshot<'local>(
-    env: &mut Env<'local>,
-    _this: JObject<'local>,
-    since_revision: jlong,
-) -> Result<JString<'local>> {
-    let json = match core() {
-        Some(c) => c.snapshot(since_revision),
-        None => api::snapshot_before_init(),
-    };
-    env.new_string(json)
-}
-
-#[allow(deprecated)]
-const _: NativeMethod = native_method! {
-    java_type = "dev.doona.android.vpn.NativeCore",
-    fn call(command: JString, args_json: JString) -> JString,
-    export = "Java_dev_doona_android_vpn_NativeCore_call",
-    error_policy = ThrowInternal,
-};
-
-fn call<'local>(
-    env: &mut Env<'local>,
-    _this: JObject<'local>,
-    command: JString<'local>,
-    args_json: JString<'local>,
-) -> Result<JString<'local>> {
-    let command = command.try_to_string(env)?;
-    let args = args_json.try_to_string(env)?;
-    let json = match core() {
-        Some(c) => c.call(&command, &args),
-        None => api::error_reply(ErrorCode::Internal),
-    };
-    env.new_string(json)
+    let mut entries = map.iter(env)?;
+    while let Some(entry) = entries.next(env)? {
+        let entry = entry.auto();
+        let (key, value) = (entry.key(env)?, entry.value(env)?);
+        let key = env.cast_local::<JString>(key)?.auto();
+        let value = env.cast_local::<JString>(value)?.auto();
+        pairs.push((key.try_to_string(env)?, value.try_to_string(env)?));
+    }
+    Ok(pairs)
 }

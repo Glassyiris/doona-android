@@ -1,29 +1,15 @@
-//! doona-Android's Rust core: the JNI surface of `dev.doona.android.vpn.NativeCore`
-//! (`plans/v1/core-api.md`, schema 3) over a plain Rust API, [`api::Core`], that host tests drive
-//! without a JVM.
+//! doona-Android's bridge to honk's embedded engine: the JNI surface of
+//! `dev.doona.android.vpn.NativeCore` (`jni.rs`) over a plain Rust API ([`engine`]) that host
+//! tests drive without a JVM, and the crash files of Rust panics (`diag`).
 
-pub mod api;
-mod bootstrap;
-mod catalog;
+// honk's engine types nest deeply enough to pass the default limit when checked for `Sync`, as in
+// honk-core itself.
+#![recursion_limit = "256"]
+
 mod diag;
-mod dns;
-pub mod dto;
-mod groups;
-pub mod honkconf;
-mod ids;
+pub mod engine;
 mod jni;
-mod localnet;
-pub mod outbounds;
 mod panics;
-mod probe;
-mod regions;
-mod rules;
-mod score;
-pub mod state;
-mod stats;
-mod subscription;
-pub mod sys;
-pub mod tunnel;
 
 #[cfg(test)]
 pub(crate) mod testutil;

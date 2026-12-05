@@ -1,4 +1,4 @@
-# Same compiler as honk main (its root rust-toolchain.toml). The pinned honk-netstack revision still pins 1.99.1 itself.
+# Same compiler as the pinned honk revision (its root rust-toolchain.toml).
 [toolchain]
 channel = "1.100.0"
 components = ["rustfmt", "clippy"]
