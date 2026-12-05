@@ -140,6 +140,7 @@ class ServiceEngineTest {
             Dispatchers.IO,
             scope,
             perAppRetryMs = 50,
+            foreground = MutableStateFlow(true),
         )
     }
 
@@ -192,7 +193,7 @@ class ServiceEngineTest {
     @Test
     fun aMissingLibraryFailsTheEngineInsteadOfCrashingIt() = runBlocking {
         // The JVM has no libdoonacore.so, as when packaging dropped it.
-        val engine = ServiceEngine.create(ApplicationProvider.getApplicationContext(), { honk }, endDebugCapture = {}, expireDebugCapture = { null })
+        val engine = ServiceEngine.create(ApplicationProvider.getApplicationContext(), { honk }, MutableStateFlow(false), endDebugCapture = {}, expireDebugCapture = { null })
         assertEquals(Status.Failed(FailureReason.IncompatibleCore), withTimeout(5_000) { engine.status.first { it is Status.Failed } })
         assertFalse(engine.ready.value)
     }

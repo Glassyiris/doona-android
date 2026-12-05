@@ -13,7 +13,7 @@
 use crate::engine::{self, JavaProtector, Options};
 use jni::errors::{ErrorPolicy, Result};
 use jni::objects::{IntoAuto as _, JMap, JObject, JString, JValue};
-use jni::sys::{jint, jlong};
+use jni::sys::{jboolean, jint, jlong};
 use jni::{Env, NativeMethod, jni_sig, jni_str, native_method};
 use std::os::fd::BorrowedFd;
 use std::path::PathBuf;
@@ -172,6 +172,21 @@ fn stop_tunnel<'local>(env: &mut Env<'local>, _this: JObject<'local>) -> Result<
 #[allow(deprecated)]
 const _: NativeMethod = native_method! {
     java_type = "dev.doona.android.vpn.NativeCore",
+    fn sample_traffic(usage: jboolean) -> void,
+    export = "Java_dev_doona_android_vpn_NativeCore_sampleTraffic",
+    error_policy = ThrowInternal,
+};
+
+fn sample_traffic(env: &mut Env, _this: JObject, usage: jboolean) -> Result<()> {
+    if engine::sample_traffic(usage).is_err() {
+        throw_internal(env);
+    }
+    Ok(())
+}
+
+#[allow(deprecated)]
+const _: NativeMethod = native_method! {
+    java_type = "dev.doona.android.vpn.NativeCore",
     fn await_tunnel_failure(last_epoch: jlong) -> JString,
     export = "Java_dev_doona_android_vpn_NativeCore_awaitTunnelFailure",
     error_policy = ThrowInternal,
@@ -204,7 +219,9 @@ fn network_changed<'local>(
     _this: JObject<'local>,
     dns: JString<'local>,
 ) -> Result<()> {
-    engine::network_changed(&dns.try_to_string(env)?);
+    if engine::network_changed(&dns.try_to_string(env)?).is_err() {
+        throw_internal(env);
+    }
     Ok(())
 }
 

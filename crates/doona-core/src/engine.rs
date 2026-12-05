@@ -14,7 +14,6 @@ use jni::objects::{Global, JObject, JValue};
 use jni::signature::{Primitive, ReturnType};
 use jni::{Env, JavaVM, jni_sig, jni_str};
 use std::io;
-use std::net::SocketAddr;
 use std::os::fd::{BorrowedFd, RawFd};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -113,7 +112,10 @@ pub fn start_tunnel(
         tun_fd: tun,
         mtu,
         protector,
-        fallback_dns: resolvers(dns),
+        fallback_dns: match crate::fallback_dns::servers(dns) {
+            Ok(servers) => servers,
+            Err(_) => return Some(internal("invalid fallback DNS")),
+        },
     };
     let started = e
         .runtime
@@ -134,6 +136,24 @@ pub fn stop_tunnel() -> io::Result<&'static str> {
         return Err(io::Error::other(error));
     }
     Ok(state())
+}
+
+/// Sample on the host's clock. Usage writes need only the slower session deadline.
+pub fn sample_traffic(usage: bool) -> io::Result<()> {
+    let e = ENGINE
+        .get()
+        .ok_or_else(|| io::Error::other("engine not open"))?;
+    let engine = e.runtime.engine();
+    e.runtime.handle().block_on(async {
+        engine
+            .sample_traffic_now()
+            .await
+            .map_err(io::Error::other)?;
+        if usage {
+            engine.sample_usage_now().await.map_err(io::Error::other)?;
+        }
+        Ok(())
+    })
 }
 
 /// Waits on honk's retained failure epoch, never on its lifecycle lock. An idle capture ends the wait.
@@ -161,17 +181,16 @@ pub fn await_tunnel_failure(last_epoch: i64) -> io::Result<String> {
     })
 }
 
-/// Tells honk the default network changed, with its DNS servers.
-pub fn network_changed(dns: &str) {
+/// Notify only for a valid snapshot; malformed input must never clear existing resolvers.
+pub fn network_changed(dns: &str) -> io::Result<()> {
+    let servers = crate::fallback_dns::servers(dns).map_err(io::Error::other)?;
     if let Some(e) = ENGINE.get() {
-        let changed = e
-            .runtime
+        e.runtime
             .handle()
-            .block_on(e.runtime.engine().network_changed(resolvers(dns)));
-        if let Err(error) = changed {
-            log::warn!("network_changed failed: {error:#}");
-        }
+            .block_on(e.runtime.engine().network_changed(servers))
+            .map_err(io::Error::other)?;
     }
+    Ok(())
 }
 
 /// One call of honk's in-process API. Before the engine is published it answers 503 with honk's
@@ -223,14 +242,6 @@ fn unavailable() -> Reply {
         status: StatusCode::SERVICE_UNAVAILABLE.as_u16(),
         body: serde_json::to_string(&error).unwrap_or_default(),
     }
-}
-
-/// The DNS servers Kotlin lists: comma-separated socket addresses (`8.8.8.8:53`,
-/// `[fe80::1%3]:53`). An entry that does not parse is skipped.
-pub fn resolvers(list: &str) -> Vec<SocketAddr> {
-    list.split(',')
-        .filter_map(|a| a.trim().parse().ok())
-        .collect()
 }
 
 /// An `internal` start error as JSON.

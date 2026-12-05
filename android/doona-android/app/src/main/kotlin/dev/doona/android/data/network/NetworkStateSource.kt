@@ -48,12 +48,24 @@ internal fun ConnectivityManager.activeBootstrapDns(): BootstrapDns {
 
 /**
  * Calls [refresh] with the default network's handle and its resolvers whenever either changes; a network lost with no
- * other to take its place calls nothing.
+ * other to take its place explicitly clears the resolvers.
  */
-internal suspend fun ConnectivityManager.followBootstrapDns(refresh: (network: Long, servers: List<String>) -> Unit) {
+internal suspend fun ConnectivityManager.followBootstrapDns(refresh: (network: Long?, servers: List<String>) -> Unit) {
     val callback = object : ConnectivityManager.NetworkCallback() {
+        private var current: Network? = null
+
+        override fun onAvailable(network: Network) {
+            current = network
+        }
+
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-            refresh(network.networkHandle, linkProperties.bootstrapServers())
+            if (network == current) refresh(network.networkHandle, linkProperties.bootstrapServers())
+        }
+
+        override fun onLost(network: Network) {
+            if (network != current) return
+            current = null
+            refresh(null, emptyList())
         }
     }
     // Use Android's network ranking without asking it to bring up a different connection. NOT_VPN

@@ -203,11 +203,4 @@ data class PerApp(val policy: AppPolicy = AppPolicy.All, val packages: Set<Strin
 
 enum class AppPolicy { All, OnlyListed, ExceptListed }
 
-data class Settings(
-    val perApp: PerApp = PerApp(),
-    /**
-     * Whether Android blocks traffic outside this VPN. False when the VPN service is not running;
-     * while connecting or reconnecting it keeps the last reading taken while running.
-     */
-    val lockdownEnabled: Boolean = false,
-)
+data class Settings(val perApp: PerApp = PerApp())

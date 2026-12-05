@@ -2,11 +2,21 @@ global {
     data_dir: '@DATA_DIR@'
     nfqueue_enable: false
     dial_mode: ip
+    preconnect_node_count: 0
+    udp_warm_node_count: 0
+    check_interval: 300s
 }
 
 # Subscriptions, geodata and the UI are downloaded directly unless they name a route:
 # before the first subscription, the template's proxy group has no node.
 assets {
     route: direct
+}
+
+experimental {
+    native_api {
+        record_traffic: true
+        record_memory: false
+    }
 }
 

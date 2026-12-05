@@ -41,7 +41,7 @@ class ServiceEngineRebuildTest {
         val opener = CoreOpener(core, { folder.root }, Dispatchers.IO, testHonkFiles())
         val perAppSettings = PerAppSettings(PerAppSettings.store(scope) { folder.root.resolve("per_app.preferences_pb") })
         val controller = TunnelController(core, opener, { perAppSettings.perApp.first() }, scope, killProcess = {}, endDebugCapture = {}, expireDebugCapture = { null })
-        ServiceEngine(core, opener, controller, perAppSettings, MutableStateFlow(NetworkState()), { requested.add(it) }, { FakeHonk() }, { NoNotices }, Dispatchers.IO, scope, perAppRetryMs = 50)
+        ServiceEngine(core, opener, controller, perAppSettings, MutableStateFlow(NetworkState()), { requested.add(it) }, { FakeHonk() }, { NoNotices }, Dispatchers.IO, scope, perAppRetryMs = 50, foreground = MutableStateFlow(false))
     }
 
     @After

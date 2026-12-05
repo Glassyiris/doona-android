@@ -35,6 +35,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -51,6 +53,15 @@ class AppContainer(
     createNativeApi: () -> NativeApi,
     private val io: CoroutineDispatcher,
 ) {
+    private val visible = MutableStateFlow(false)
+    internal val foregroundActive = visible.asStateFlow()
+    private var startedActivities = 0 // Activity callbacks run on the main thread.
+
+    internal fun activityVisible(started: Boolean) {
+        startedActivities += if (started) 1 else -1
+        visible.value = startedActivities > 0
+    }
+
     /** Created once: [startEngine] builds it with the process, which opens honk. */
     val engine: Engine by lazy(createEngine)
 

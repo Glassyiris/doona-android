@@ -171,7 +171,7 @@ internal class TunnelController(
     }
 
     /** The default [network] or its [servers] changed; while a tunnel runs honk hears of it even when the list is the same. */
-    fun refreshBootstrapDns(network: Long, servers: List<String>) {
+    fun refreshBootstrapDns(network: Long?, servers: List<String>) {
         commands.trySend(Command.RefreshDns(BootstrapDns(network, servers)))
     }
 
@@ -446,6 +446,13 @@ internal class TunnelController(
             killProcess()
         }
         val state = try {
+            try {
+                core.sampleTraffic(true)
+            } catch (_: Exception) {
+                VpnLog.warn("final traffic sample unavailable")
+            } catch (_: LinkageError) {
+                opener.disable()
+            }
             core.stopTunnel().also {
                 withContext(NonCancellable) { watcherJob?.join() }
                 watcherJob = null

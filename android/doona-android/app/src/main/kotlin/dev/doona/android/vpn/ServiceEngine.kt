@@ -2,6 +2,7 @@ package dev.doona.android.vpn
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.os.SystemClock
 import android.os.Process
 import dev.doona.android.data.geo.GeoAssets
 import dev.doona.android.data.network.followBootstrapDns
@@ -36,8 +37,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
@@ -49,8 +48,8 @@ import java.io.IOException
 
 /**
  * The process-wide [Engine] behind the UI, the tile and the notification (ARCH D2). The tunnel status is the
- * [TunnelController]'s; honk opens at app start and the controller observes each capture’s failure epoch. We read
- * its rates every second while running and someone collects [traffic].
+ * [TunnelController]'s; honk opens at app start and the controller observes each capture’s failure epoch. Only a running session
+ * samples traffic, each second in the foreground or once per minute in the background.
  */
 class ServiceEngine internal constructor(
     private val core: HonkCore,
@@ -69,6 +68,8 @@ class ServiceEngine internal constructor(
     private val scope: CoroutineScope,
     /** The pause before the settings read a per-app policy again after a read failed. */
     private val perAppRetryMs: Long = PER_APP_RETRY_MS,
+    private val foreground: StateFlow<Boolean>,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
 ) : Engine {
     internal val openedApi = OpenedNativeApi(opener, api)
     private val _ready = MutableStateFlow(false)
@@ -84,10 +85,6 @@ class ServiceEngine internal constructor(
     override val perAppLoaded: StateFlow<Boolean> = _perAppLoaded.asStateFlow()
     private val restores = Mutex()
 
-    internal fun updateLockdown(enabled: Boolean) {
-        _settings.update { if (it.lockdownEnabled == enabled) it else it.copy(lockdownEnabled = enabled) }
-    }
-
     /** [lane] is the controller's single thread. */
     internal fun launch(lane: CoroutineDispatcher, connectivity: ConnectivityManager? = null) {
         scope.launch(lane) { controller.run() }
@@ -98,7 +95,7 @@ class ServiceEngine internal constructor(
             }
         }
         scope.launch { followPerApp() }
-        scope.launch { sampleTraffic() }
+        scope.launch(io) { sampleTraffic() }
     }
 
     /**
@@ -250,41 +247,52 @@ class ServiceEngine internal constructor(
     }
 
     private suspend fun sampleTraffic() {
-        combine(controller.status, _traffic.subscriptionCount) { status, watchers -> (status is Status.Running) to (watchers > 0) }
-            .distinctUntilChanged()
-            .collectLatest { (running, watched) ->
-                when {
-                    !running -> _traffic.value = null
-                    watched -> sampleRates()
+        controller.session.collectLatest { session ->
+            if (session.status !is Status.Running) {
+                _traffic.value = null
+                return@collectLatest
+            }
+            var lastUsageAtMs = clock()
+            foreground.collectLatest { visible ->
+                while (true) {
+                    val remaining = USAGE_INTERVAL_MS - (clock() - lastUsageAtMs)
+                    delay(if (visible) minOf(SAMPLE_INTERVAL_MS, remaining) else remaining)
+                    if (session != controller.session.value) break
+                    val now = clock()
+                    val due = now - lastUsageAtMs >= USAGE_INTERVAL_MS
+                    if (due) lastUsageAtMs = now
+                    sample(session, due, !visible || _traffic.subscriptionCount.value > 0)
                 }
             }
+        }
     }
 
-    /** honk's `/runtime` rates, as 活動 reads them; a read that fails or has no rates shows none. */
-    private suspend fun sampleRates() {
-        while (true) {
-            _traffic.value = withContext(io) {
-                try {
-                    val now = NativeRuntime(openedApi).traffic()
-                    val up = now.upRate
-                    val down = now.downRate
-                    if (up != null && down != null) Traffic(up.toLong(), down.toLong()) else null
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
+    private fun sample(session: Session, usage: Boolean, readRates: Boolean) {
+        try {
+            core.sampleTraffic(usage)
+            if (readRates) {
+                val now = NativeRuntime(openedApi).traffic()
+                val up = now.upRate
+                val down = now.downRate
+                if (session == controller.session.value) _traffic.value = if (up != null && down != null) Traffic(up.toLong(), down.toLong()) else null
             }
-            delay(SAMPLE_INTERVAL_MS)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (session == controller.session.value) _traffic.value = null
+        } catch (_: LinkageError) {
+            opener.disable()
+            controller.coreStopped(session, FailureReason.IncompatibleCore)
         }
     }
 
     companion object {
+        private const val USAGE_INTERVAL_MS = 60_000L
         private const val SAMPLE_INTERVAL_MS = 1_000L
         private const val PER_APP_RETRY_MS = 5_000L
 
         /** The process-wide engine. The app opens honk through it at start; the core library loads later, on IO. */
-        fun create(context: Context, api: () -> NativeApi, endDebugCapture: () -> Unit, expireDebugCapture: () -> Job?): ServiceEngine {
+        fun create(context: Context, api: () -> NativeApi, foreground: StateFlow<Boolean>, endDebugCapture: () -> Unit, expireDebugCapture: () -> Job?): ServiceEngine {
             val app = context.applicationContext
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val core = DeferredCore { NativeCore }
@@ -313,6 +321,7 @@ class ServiceEngine internal constructor(
                 { VpnNotifications(app) },
                 Dispatchers.IO,
                 scope,
+                foreground = foreground,
             )
             engine.launch(Dispatchers.IO.limitedParallelism(1), app.getSystemService(ConnectivityManager::class.java))
             return engine

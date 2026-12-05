@@ -43,6 +43,7 @@ internal class FakeCore : HonkCore {
     val starts = CopyOnWriteArrayList<Start>()
 
     /** Each `networkChanged` list. */
+    val samples = CopyOnWriteArrayList<Boolean>()
     val networks = CopyOnWriteArrayList<String>()
 
     data class Open(val dataDir: String, val crashDir: String, val configPath: String, val workerThreads: Int)
@@ -76,6 +77,10 @@ internal class FakeCore : HonkCore {
         events += "stop"
         stopThrows?.let { throw it }
         return stopState
+    }
+
+    override fun sampleTraffic(includeUsage: Boolean) {
+        samples += includeUsage
     }
 
     override suspend fun awaitFailure(lastEpoch: Long): String {

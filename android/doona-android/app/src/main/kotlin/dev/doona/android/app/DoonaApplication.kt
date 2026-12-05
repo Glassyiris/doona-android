@@ -35,6 +35,7 @@ open class DoonaApplication : Application() {
     protected open fun createEngine(): Engine = ServiceEngine.create(
         this,
         api = { NativeCore },
+        foreground = container.foregroundActive,
         endDebugCapture = { container.logLevels.endCapture() },
         expireDebugCapture = { container.logLevels.expireIfDue() },
     )

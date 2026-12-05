@@ -14,8 +14,9 @@ internal class NativeRuntime(private val api: NativeApi) {
     fun traffic(): RuntimeTraffic = api.read("GET", "/api/v1/runtime", RuntimeDto.serializer()).traffic.toTraffic()
 
     /**
-     * honk's samples of the last [seconds] (at most [HISTORY_SECONDS], all it keeps), oldest first: one a second, thinned
-     * by honk to at most [MAX_POINTS], with each way's peak over the whole window.
+     * Samples in the last [seconds] (at most [HISTORY_SECONDS]), oldest first, thinned to [MAX_POINTS] with each
+     * direction's peak. Android samples a running tunnel every second in the foreground and every minute in the
+     * background; Standby adds no samples. Use the returned timestamps rather than assuming one sample per second.
      */
     fun history(seconds: Int): TrafficHistory =
         api.read("GET", "/api/v1/runtime/traffic/history?window_seconds=$seconds&max_points=${minOf(seconds, MAX_POINTS)}", TrafficHistoryDto.serializer()).toHistory()

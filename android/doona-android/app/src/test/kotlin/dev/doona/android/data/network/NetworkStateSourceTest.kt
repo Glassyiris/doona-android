@@ -73,6 +73,13 @@ class NetworkStateSourceTest {
         callback.onCapabilitiesChanged(wifi, wifiInternet)
         callback.onLinkPropertiesChanged(wifi, LinkProperties().apply { setDnsServers(listOf(InetAddress.getByName("192.0.2.53"))) })
         assertEquals(listOf(listOf("192.0.2.53:53")), seen)
+        val next = ShadowNetwork.newInstance(101)
+        callback.onAvailable(next)
+        callback.onLost(wifi)
+        callback.onLinkPropertiesChanged(wifi, LinkProperties())
+        assertEquals(1, seen.size)
+        callback.onLost(next)
+        assertEquals(listOf(listOf("192.0.2.53:53"), emptyList()), seen)
         follow.cancelAndJoin()
     }
 

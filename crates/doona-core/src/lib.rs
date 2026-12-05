@@ -8,6 +8,7 @@
 
 mod diag;
 pub mod engine;
+mod fallback_dns;
 mod jni;
 mod panics;
 
