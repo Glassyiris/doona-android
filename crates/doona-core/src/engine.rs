@@ -13,7 +13,6 @@ use honk_outbound::util::SocketProtector;
 use jni::objects::{Global, JObject, JValue};
 use jni::signature::{Primitive, ReturnType};
 use jni::{Env, JavaVM, jni_sig, jni_str};
-use std::cell::Cell;
 use std::io;
 use std::net::SocketAddr;
 use std::os::fd::{BorrowedFd, RawFd};
@@ -272,36 +271,17 @@ impl SocketProtector for JavaProtector {
     }
 }
 
-thread_local! {
-    /// Whether the hooks attached this thread.
-    static ATTACHED: Cell<bool> = const { Cell::new(false) };
-}
-
-/// Hooks that attach each honk thread to the JVM as a daemon once, when it starts, and detach it
-/// when it stops. The jni crate has no daemon attach, so they call the invocation interface.
+/// Hooks that attach each honk thread to the JVM once, when it starts. The jni crate's permanent
+/// attach detaches the thread when it exits, so nothing runs when it stops.
 pub(crate) fn attach_hooks(vm: JavaVM) -> ThreadHooks {
-    let stop = vm.clone();
     ThreadHooks {
         on_start: Some(Arc::new(move || attach(&vm))),
-        on_stop: Some(Arc::new(move || detach(&stop))),
+        on_stop: None,
     }
 }
 
 fn attach(vm: &JavaVM) {
-    let raw = vm.get_raw();
-    let mut env = std::ptr::null_mut();
-    // SAFETY: `raw` is the process's VM, which outlives every thread; JNI 1.4 takes a null
-    // argument block (no name, no group).
-    let result = unsafe {
-        ((*(*raw)).v1_4.AttachCurrentThreadAsDaemon)(raw, &mut env, std::ptr::null_mut())
-    };
-    let _ = ATTACHED.try_with(|a| a.set(result == jni::sys::JNI_OK));
-}
-
-fn detach(vm: &JavaVM) {
-    if ATTACHED.try_with(|a| a.replace(false)).unwrap_or(false) {
-        let raw = vm.get_raw();
-        // SAFETY: this thread attached itself in `attach` and holds no JNI frame now.
-        unsafe { ((*(*raw)).v1_1.DetachCurrentThread)(raw) };
+    if let Err(e) = vm.attach_current_thread(|_| Ok::<_, jni::errors::Error>(())) {
+        log::warn!("attaching a honk thread failed: {e}");
     }
 }
