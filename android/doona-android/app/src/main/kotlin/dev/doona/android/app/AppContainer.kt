@@ -39,6 +39,7 @@ import dev.doona.android.vpn.GeoUpdateScheduler
 import dev.doona.android.vpn.NativeCore
 import dev.doona.android.vpn.OpenedNativeApi
 import dev.doona.android.vpn.QuickTile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -118,7 +119,15 @@ class AppContainer(
     }
 
     internal val logLevels: LogLevelController by lazy {
-        LogLevelController({ level -> runCatching { withContext(io) { nativeSettings.setLogLevel(level) } } }, uiScope, SystemClock::elapsedRealtime)
+        LogLevelController({ level ->
+            try {
+                Result.success(withContext(io) { nativeSettings.setLogLevel(level) })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }, uiScope, SystemClock::elapsedRealtime)
     }
 
     /** What the user refused on the way to connecting; [MainActivity] sets it, 活動 shows it. */

@@ -3,9 +3,9 @@ package dev.doona.android.vpn
 import dev.doona.android.data.network.UnderlyingNetwork
 import dev.doona.android.honk.HonkExamples
 import dev.doona.android.honk.NativeResponse
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import java.io.File
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 
@@ -24,7 +24,9 @@ internal open class FakeCore : EmbeddedCore {
 
     @Volatile var startGate: CountDownLatch? = null
 
-    @Volatile var failure = CompletableFuture<String>()
+    @Volatile var failure = CompletableDeferred<String>()
+
+    @Volatile var beforeWatcherExit: () -> Unit = {}
     val startEntered = CountDownLatch(1)
     val watchEntered = CountDownLatch(1)
     val opens = CopyOnWriteArrayList<Pair<Int, String>>()
@@ -35,7 +37,8 @@ internal open class FakeCore : EmbeddedCore {
     val samples = CopyOnWriteArrayList<Boolean>()
     val epochs = CopyOnWriteArrayList<Long>()
     val requests = CopyOnWriteArrayList<String>()
-    var protector: SocketProtector? = null
+
+    @Volatile var protector: SocketProtector? = null
 
     override fun open(dataDir: String, initialConfigPath: String, workerThreads: Int, fallbackDnsJson: String): String {
         check(File(initialConfigPath).isFile)
@@ -53,7 +56,7 @@ internal open class FakeCore : EmbeddedCore {
         this.protector = protector
         onStart()
         startError?.let { throw it }
-        failure = CompletableFuture()
+        failure = CompletableDeferred()
     }
 
     override fun stop() {
@@ -69,11 +72,11 @@ internal open class FakeCore : EmbeddedCore {
     override fun sampleTraffic(includeUsage: Boolean) {
         samples += includeUsage
     }
-    override fun awaitTunnelFailure(lastEpoch: Long): String {
+    override suspend fun awaitFailure(lastEpoch: Long): String {
         val current = failure
         epochs += lastEpoch
         watchEntered.countDown()
-        return current.get()
+        return current.await().also { beforeWatcherExit() }
     }
 
     override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse {

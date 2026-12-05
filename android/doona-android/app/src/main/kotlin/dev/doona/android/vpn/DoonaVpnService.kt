@@ -81,7 +81,8 @@ internal class DoonaVpnService :
 
             ACTION_RESTORE -> {
                 val failed = intent.getLongExtra(EXTRA_GENERATION, -1)
-                if (intent.identifier == restoreId(failed)) restore(failed)
+                val target = RestoreTarget(intent.getLongExtra(EXTRA_ACTIVE, -1), intent.getLongExtra(EXTRA_TARGET, -1))
+                if (intent.identifier == restoreId(failed, target)) restore(failed, target)
             }
         }
         // Nothing of ours to follow: a stop with no session, or a start that a disconnect replaced on its way here.
@@ -89,20 +90,31 @@ internal class DoonaVpnService :
         return restart
     }
 
-    private fun restore(failed: Long) {
+    private fun restore(failed: Long, target: RestoreTarget) {
         restoreJobs++
         scope.launch {
             try {
-                engine.configRestore.restore(failed, { engine.controller.session.value }) { generation ->
+                engine.configRestore.restore(failed, target, { engine.controller.session.value }) { generation ->
                     engine.controller.onCurrentFailure(generation) {
                         notifications.cancelDrop()
-                        if (prepare(this@DoonaVpnService) == null) engine.connect()
+                        reconnectAfterRestore()
                     }
                 }
             } finally {
                 restoreJobs--
                 if (restoreJobs == 0 && !session.open && engine.status.value != Status.Starting) stopSelfResult(lastStartId)
             }
+        }
+    }
+
+    private fun reconnectAfterRestore() {
+        try {
+            if (prepare(this) == null) engine.connect()
+        } catch (_: IllegalStateException) {
+            // Includes ForegroundServiceStartNotAllowedException. The configuration was already restored.
+            VpnLog.warn("reconnect after restore: service start refused")
+        } catch (_: SecurityException) {
+            VpnLog.warn("reconnect after restore: permission denied")
         }
     }
 
@@ -215,11 +227,14 @@ internal class DoonaVpnService :
         private const val ACTION_RESTORE = "dev.doona.android.vpn.RESTORE"
         private val processId = java.util.UUID.randomUUID()
 
-        private fun restoreId(generation: Long) = "$processId:$generation"
+        private fun restoreId(generation: Long, target: RestoreTarget) = "$processId:$generation:${target.expectedActive}:${target.targetRevision}"
 
-        internal fun restoreIntent(context: Context, generation: Long): Intent = Intent(context, DoonaVpnService::class.java)
-            .setAction(ACTION_RESTORE).setIdentifier(restoreId(generation)).putExtra(EXTRA_GENERATION, generation)
+        internal fun restoreIntent(context: Context, generation: Long, target: RestoreTarget): Intent = Intent(context, DoonaVpnService::class.java)
+            .setAction(ACTION_RESTORE).setIdentifier(restoreId(generation, target)).putExtra(EXTRA_GENERATION, generation)
+            .putExtra(EXTRA_ACTIVE, target.expectedActive).putExtra(EXTRA_TARGET, target.targetRevision)
         private const val EXTRA_GENERATION = "generation"
+        private const val EXTRA_ACTIVE = "expectedActive"
+        private const val EXTRA_TARGET = "targetRevision"
 
         /**
          * Takes the start [TunnelController.requestStart] returned [generation] for; false when the system finds no service

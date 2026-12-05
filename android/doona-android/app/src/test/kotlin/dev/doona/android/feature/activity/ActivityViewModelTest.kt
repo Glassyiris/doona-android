@@ -252,13 +252,27 @@ class ActivityViewModelTest {
     }
 
     @Test
-    fun `the page waits while the engine is not ready`() = runTest {
+    fun loadedProfileStillWaitsForEngineReadiness() = runTest {
+        val engine = FakeEngine().apply { ready.value = false }
+        val page = shown(engine = engine)
+        assertTrue(page.ui.value.loading)
+        engine.ready.value = true
+        assertFalse(page.ui.value.loading)
+    }
+
+    @Test
+    fun failedProfileReloadsWhenTheEngineBecomesReady() = runTest {
         val engine = FakeEngine()
         engine.ready.value = false
-        val vm = shown(engine = engine)
-        assertTrue(vm.ui.value.loading)
+        val honk = ActivityHonkFixtures.sample().apply { on("GET", "/api/v1/nodes", 503, HonkExamples.UNAVAILABLE) }
+        val vm = shown(honk, engine = engine)
+        assertEquals(ErrorCode.Busy, vm.ui.value.readError)
+        assertTrue(vm.ui.value.nodes.isEmpty())
+        honk.on("GET", "/api/v1/nodes", 200, HonkFixtures.body("nodes/rv-sample"))
         engine.ready.value = true
         assertFalse(vm.ui.value.loading)
+        assertNull(vm.ui.value.readError)
+        assertEquals(48, vm.ui.value.nodes.size)
     }
 
     private companion object {

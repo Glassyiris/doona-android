@@ -294,7 +294,16 @@ class DoonaVpnServiceTest {
     @Test
     fun restoringWithoutConsentCancelsTheNoticeButDoesNotStartAVpn() = exerciseRestore(consent = false)
 
-    private fun exerciseRestore(consent: Boolean) {
+    @Test
+    fun foregroundStartDenialDoesNotUndoACompletedRestore() = exerciseRestore(true, ForegroundServiceStartNotAllowedException("private"))
+
+    @Test
+    fun illegalStateDuringReconnectDoesNotUndoACompletedRestore() = exerciseRestore(true, IllegalStateException("private"))
+
+    @Test
+    fun securityDenialDuringReconnectDoesNotUndoACompletedRestore() = exerciseRestore(true, SecurityException("private"))
+
+    private fun exerciseRestore(consent: Boolean, startError: RuntimeException? = null) {
         val app = ApplicationProvider.getApplicationContext<LifecycleApplication>()
         app.core.opened = """{"mode":"recovery","error":{"code":"invalid_active_revision"}}"""
         app.revisions.on("GET", "/api/v1/x-honk/config/revisions", 200, HonkFixtures.body("revisions/list"))
@@ -312,11 +321,16 @@ class DoonaVpnServiceTest {
                 manager.activeNotifications.single { it.notification.actions?.singleOrNull()?.title == app.getString(R.string.rv_config_restore) }
             }
             if (!consent) ShadowVpnService.setPrepareResult(Intent("test.CONSENT"))
+            app.reconnectError = startError
             service.onStartCommand(shadowOf(notice.notification.contentIntent).savedIntent, 0, 2)
             // Reconnecting may already have posted the new session's ongoing notification.
             runBlockingWithMainLooper { while (manager.activeNotifications.any { it.id == notice.id }) kotlinx.coroutines.delay(5) }
             val dispatched = shadowOf(app).nextStartedService
-            if (consent) {
+            if (startError != null) {
+                assertNull(dispatched)
+                engine.awaitSession { it.status == Status.Stopped }
+                assertTrue(engine.ready.value)
+            } else if (consent) {
                 assertEquals(Status.Starting, engine.status.value)
                 service.onStartCommand(checkNotNull(dispatched), 0, 3)
                 engine.awaitSession { it.status is Status.Running }
@@ -402,6 +416,12 @@ class DoonaVpnServiceTest {
         }
         val lane = Dispatchers.IO.limitedParallelism(1)
         var establishCalls = 0
+        var reconnectError: RuntimeException? = null
+
+        override fun startForegroundService(service: Intent): ComponentName? {
+            reconnectError?.let { throw it }
+            return super.startForegroundService(service)
+        }
 
         override fun createEngine(): ServiceEngine {
             val io = Dispatchers.IO

@@ -19,7 +19,7 @@ import java.io.File
 internal sealed interface CoreOpenState {
     data object Live : CoreOpenState
     data class Recovery(val code: String) : CoreOpenState
-    data class Failed(val structuredErrorJson: String) : CoreOpenState
+    data class Failed(val structuredErrorJson: String, val incompatible: Boolean = false) : CoreOpenState
 }
 
 internal class CoreOpener(
@@ -34,20 +34,16 @@ internal class CoreOpener(
     private val result = MutableStateFlow<CoreOpenState?>(null)
     val state = result.asStateFlow()
 
-    @Volatile private var disabled = false
+    private val incompatible = CoreOpenState.Failed(INTERNAL_FAILURE, incompatible = true)
 
     fun disable() {
-        disabled = true
-        result.value = CoreOpenState.Failed(INTERNAL_FAILURE)
+        result.value = incompatible
     }
 
-    suspend fun ensureOpen(): CoreOpenState {
-        val cached = result.value
-        if (cached != null && (disabled || cached !is CoreOpenState.Failed)) return cached
-        return mutex.withLock {
-            val existing = result.value
-            if (existing != null && (disabled || existing !is CoreOpenState.Failed)) existing else open().also { result.value = it }
-        }
+    private fun cached() = result.value?.takeUnless { it is CoreOpenState.Failed && !it.incompatible }
+
+    suspend fun ensureOpen(): CoreOpenState = cached() ?: mutex.withLock {
+        cached() ?: open().also { result.value = it }
     }
 
     private suspend fun open(): CoreOpenState = try {
@@ -67,8 +63,7 @@ internal class CoreOpener(
     } catch (e: CancellationException) {
         throw e
     } catch (_: LinkageError) {
-        disable()
-        CoreOpenState.Failed(INTERNAL_FAILURE)
+        incompatible
     } catch (e: Exception) {
         CoreOpenState.Failed(safeStartError(e.message))
     }
@@ -95,7 +90,7 @@ internal class OpenedNativeApi(private val opener: CoreOpener, private val core:
             core.call(method, path, body, headers)
         } catch (e: LinkageError) {
             opener.disable()
-            throw e
+            throw IllegalStateException(INTERNAL_FAILURE, e)
         }
         // The embedded recovery router installs the live plane before acknowledging activation.
         if (state is CoreOpenState.Recovery && method == "POST" && activation.matches(path) && response.status in 200..299) opener.recovered()

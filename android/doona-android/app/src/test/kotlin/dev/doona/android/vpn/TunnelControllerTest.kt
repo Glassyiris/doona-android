@@ -185,6 +185,16 @@ class TunnelControllerTest {
     }
 
     @Test
+    fun notificationCoordinatesRejectUnsafeBasenamesAndKeepTheLine() {
+        for (name in listOf("file name", "bad@name", "界.dae", "a".repeat(65))) {
+            val diagnostic = """{"kind":"config_invalid","diagnostics":[{"file":"/private/$name","line":2}]}"""
+            assertEquals("""{"kind":"config_invalid","diagnostics":[{"line":2}]}""", safeStartError(diagnostic))
+        }
+        val name = "x".repeat(60) + ".dae"
+        assertEquals("""{"kind":"config_invalid","diagnostics":[{"file":"$name"}]}""", safeStartError("""{"kind":"config_invalid","diagnostics":[{"file":"C:\\private\\$name"}]}"""))
+    }
+
+    @Test
     fun anAndroidFailureWhileBuildingTheTunCarriesNoCoreCode() {
         // The message is a core code, but it comes from the system, not from the core.
         host.establishError = IllegalStateException("no_nodes")
@@ -208,10 +218,10 @@ class TunnelControllerTest {
     }
 
     @Test
-    fun aMissingLibraryIsAStartFailure() {
+    fun aMissingLibraryIsIncompatible() {
         core.startError = UnsatisfiedLinkError("start")
         start()
-        assertEquals(Status.Failed(FailureReason.StartFailed), awaitStatus { it is Status.Failed })
+        assertEquals(Status.Failed(FailureReason.IncompatibleCore), awaitStatus { it is Status.Failed })
         assertTrue(host.tuns.single().closed)
     }
 
@@ -290,6 +300,28 @@ class TunnelControllerTest {
         assertEquals(listOf("start", "stop", "start"), core.events)
         assertEquals(AppRouting.Exclude(setOf(FIREFOX, SELF)), host.routings.last())
         assertTrue(host.tuns.all { it.closed })
+    }
+
+    @Test
+    fun rebuildNeverStartsWithThePreviousFailureWaiterStillUnwinding() {
+        val unwinding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        core.beforeWatcherExit = {
+            unwinding.countDown()
+            release.await()
+        }
+        startRunning()
+        assertTrue(core.watchEntered.await(3, TimeUnit.SECONDS))
+        controller.rebuild()
+        try {
+            assertTrue(unwinding.await(3, TimeUnit.SECONDS))
+            assertEquals(listOf("start", "stop"), core.events)
+            assertEquals(Status.Starting, controller.status.value)
+        } finally {
+            release.countDown()
+        }
+        awaitStatus { it is Status.Running }
+        assertEquals(listOf("start", "stop", "start"), core.events)
     }
 
     @Test

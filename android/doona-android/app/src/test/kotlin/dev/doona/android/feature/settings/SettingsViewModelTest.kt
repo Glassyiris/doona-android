@@ -17,6 +17,7 @@ import dev.doona.android.feature.model.RvSettingsState
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.NativeSettings
 import dev.doona.android.honk.SettingsHonk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -247,6 +248,32 @@ class SettingsViewModelTest {
         vm.checkUpdate("0.1.0")
         runCurrent()
         assertEquals(RvUpdate.Latest, vm.uiState.value.update)
+    }
+
+    @Test
+    fun readinessReloadsPreviouslyUnavailableSettingsWithoutResuming() = runTest {
+        val engine = FakeEngine().apply { ready.value = false }
+        val honk = SettingsHonk()
+        val page = vm(engine = engine, honk = honk)
+        assertNull(page.settings.geoInterval)
+        honk.now("GET", "/api/v1/geodata", 200, SettingsHonk.GEODATA)
+        honk.now("GET", "/api/v1/runtime/settings", 200, SettingsHonk.RUNTIME_SETTINGS)
+        engine.ready.value = true
+        assertEquals(RvGeoInterval.Daily, page.settings.geoInterval)
+        assertTrue(page.uiState.value.geoData.connected)
+    }
+
+    @Test
+    fun cancelledGeoUpdateDoesNotPublishAFailure() = runTest {
+        val cancelUpdate = object : dev.doona.android.honk.NativeApi {
+            override fun call(method: String, path: String, body: String?, headers: Map<String, String>): Nothing = throw CancellationException("update cancelled")
+        }
+        val honk = SettingsHonk(cancelUpdate).now("GET", "/api/v1/geodata", 200, SettingsHonk.GEODATA)
+            .now("GET", "/api/v1/runtime/settings", 200, SettingsHonk.RUNTIME_SETTINGS)
+        val page = vm(honk = honk)
+        page.updateGeo()
+        assertTrue(honk.calls.any { it.method == "POST" && it.path == "/api/v1/geodata/update" })
+        assertEquals(RvGeoUpdate.Idle, page.uiState.value.geoData.update)
     }
 
     @Test

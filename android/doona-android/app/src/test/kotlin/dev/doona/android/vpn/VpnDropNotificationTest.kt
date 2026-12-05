@@ -149,6 +149,8 @@ class VpnDropNotificationTest {
         assertEquals(notice.contentIntent, action.actionIntent)
         val intent = shadowOf(action.actionIntent).savedIntent
         assertEquals(7L, intent.getLongExtra("generation", -1))
+        assertEquals(3L, intent.getLongExtra("expectedActive", -1))
+        assertEquals(2L, intent.getLongExtra("targetRevision", -1))
         assertEquals(DoonaVpnService::class.java.name, intent.component?.className)
         assertTrue(action.actionIntent.isImmutable)
         assertTrue(notice.extras.getString(Notification.EXTRA_BIG_TEXT)!!.endsWith(context.getString(R.string.vpn_config_unusable_restore)))
@@ -203,23 +205,47 @@ class VpnDropNotificationTest {
         api.on("POST", activation, 202, HonkFixtures.body("config-replace/queued"))
         val operation = "/api/v1/operations/op-config-01"
         api.on("GET", operation, 200, HonkFixtures.body("operations/reload-complete"))
+        val target = checkNotNull(recovery.offer(null))
         var current = failed
-        val pending = async(start = CoroutineStart.UNDISPATCHED) { recovery.restore(7, { current }, reconnects::add) }
+        val pending = async(start = CoroutineStart.UNDISPATCHED) { recovery.restore(7, target, { current }, reconnects::add) }
         testScheduler.runCurrent()
         assertTrue(api.calls.any { it.path == activation })
         current = failed.copy(generation = 8)
         pending.await()
         assertTrue(reconnects.isEmpty())
         current = failed
-        recovery.restore(7, { current }, reconnects::add)
+        recovery.restore(7, target, { current }, reconnects::add)
         assertEquals(listOf(7L), reconnects)
         api.on("POST", activation, 422, "{}")
-        recovery.restore(7, { current }, reconnects::add)
+        recovery.restore(7, target, { current }, reconnects::add)
         api.on("POST", activation, 202, HonkFixtures.body("config-replace/queued"))
         api.on("GET", operation, 200, HonkFixtures.body("operations/reload-running").replace("\"running\"", "\"failed\""))
-        recovery.restore(7, { current }, reconnects::add)
+        recovery.restore(7, target, { current }, reconnects::add)
         assertEquals(listOf(7L), reconnects)
         assertFalse(api.calls.any { it.path == "/api/v1/runtime" })
+    }
+
+    @Test
+    fun standbyEditRejectsTheOldNotificationWithoutActivatingAnyRevision() = runTest {
+        val failed = configFailure()
+        val list = HonkFixtures.body("revisions/list")
+        api.on("GET", REVISIONS, 200, list)
+        val target = checkNotNull(restore.offer(3))
+        api.on("GET", REVISIONS, 200, list.replace("\"active\": 3", "\"active\": 4"))
+        restore.restore(failed.generation, target, { failed }) { error("stale notification reconnected") }
+        assertTrue(api.calls.none { it.method == "POST" })
+        assertEquals(null, restore.offer(3))
+    }
+
+    @Test
+    fun prunedRestoreTargetIsNotReplacedByAnotherOlderRevision() = runTest {
+        val failed = configFailure()
+        val list = HonkFixtures.body("revisions/list")
+        api.on("GET", REVISIONS, 200, list)
+        val target = checkNotNull(restore.offer(null))
+        api.on("GET", REVISIONS, 200, list.replace("\"revision\": 2", "\"revision\": 1"))
+        restore.restore(failed.generation, target, { failed }) { error("pruned target reconnected") }
+        assertTrue(api.calls.none { it.method == "POST" })
     }
 
     private companion object {

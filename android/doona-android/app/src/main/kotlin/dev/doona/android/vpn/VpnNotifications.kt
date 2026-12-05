@@ -76,9 +76,9 @@ internal class VpnNotifications(private val base: Context, private val restore: 
         val config = problem?.configuration == true
         val blocked = session.startBlock != null || reason == FailureReason.LockdownEnabled || reason == FailureReason.VpnNotEstablished
         if (!config && !blocked && !dropEnabled(settings)) return
-        val recoverable = config && restore.canOffer()
+        val target = if (config) restore.offer(problem.revision) else null
         if (!isCurrent()) return // Disk reads or the history lookup may have outlived this failure.
-        val body = problem?.text(context, recoverable) ?: context.getString(
+        val body = problem?.text(context, target != null) ?: context.getString(
             if (session.startBlock == VpnStartBlock.ForegroundStartNotAllowed) R.string.vpn_failure_foreground_refused else reasonText(reason),
         )
         val title = when {
@@ -91,9 +91,9 @@ internal class VpnNotifications(private val base: Context, private val restore: 
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setOnlyAlertOnce(false)
-            .setAutoCancel(!recoverable)
-        if (recoverable) {
-            val action = PendingIntent.getService(context, 0, DoonaVpnService.restoreIntent(context, session.generation), PendingIntent.FLAG_IMMUTABLE)
+            .setAutoCancel(target == null)
+        if (target != null) {
+            val action = PendingIntent.getService(context, 0, DoonaVpnService.restoreIntent(context, session.generation, target), PendingIntent.FLAG_IMMUTABLE)
             notification.setContentIntent(action).addAction(Notification.Action.Builder(null, context.getString(R.string.rv_config_restore), action).build())
         }
         manager.notify(DROP_ID, notification.build())

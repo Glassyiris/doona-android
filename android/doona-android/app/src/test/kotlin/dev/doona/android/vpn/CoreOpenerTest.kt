@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -68,9 +69,24 @@ class CoreOpenerTest {
     fun linkageErrorPermanentlyDisablesNativeCalls() = runBlocking {
         val core = FakeCore().apply { openError = UnsatisfiedLinkError() }
         val opener = testOpener(core, folder.root, Dispatchers.IO)
-        assertTrue(opener.ensureOpen() is CoreOpenState.Failed)
+        assertEquals(CoreOpenState.Failed(INTERNAL_FAILURE, incompatible = true), opener.ensureOpen())
         core.openError = null
         assertTrue(opener.ensureOpen() is CoreOpenState.Failed)
         assertEquals(1, core.opens.size)
+    }
+
+    @Test
+    fun managementLinkageErrorDisablesFutureCallsAndThrowsAnExceptionNotAnError() {
+        val core = object : FakeCore() {
+            override fun call(method: String, path: String, body: String?, headers: Map<String, String>): Nothing {
+                requests += path
+                throw UnsatisfiedLinkError("private path")
+            }
+        }
+        val opener = testOpener(core, folder.root, Dispatchers.IO)
+        val api = OpenedNativeApi(opener, core)
+        repeat(2) { assertEquals(INTERNAL_FAILURE, assertThrows(IllegalStateException::class.java) { api.call("GET", "/catalog", null) }.message) }
+        assertEquals(CoreOpenState.Failed(INTERNAL_FAILURE, incompatible = true), opener.state.value)
+        assertEquals(listOf("/catalog"), core.requests)
     }
 }

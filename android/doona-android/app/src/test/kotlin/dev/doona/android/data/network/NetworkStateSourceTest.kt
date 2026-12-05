@@ -69,7 +69,7 @@ class NetworkStateSourceTest {
         callback.onAvailable(wifi)
         callback.onCapabilitiesChanged(wifi, wifiInternet)
         callback.onLinkPropertiesChanged(wifi, LinkProperties().apply { setDnsServers(listOf(InetAddress.getByName("192.0.2.53"))) })
-        assertEquals(UnderlyingNetwork(wifi.networkHandle, listOf("192.0.2.53:53")), seen.last())
+        assertEquals(listOf(UnderlyingNetwork(wifi.networkHandle, listOf("192.0.2.53:53"))), seen)
         follow.cancelAndJoin()
     }
 
@@ -147,7 +147,6 @@ class NetworkStateSourceTest {
             setDnsServers(listOf(InetAddress.getByName("fe80::1"), InetAddress.getByName("192.0.2.53")))
         }
         for (network in listOf(wifi, cell)) {
-            manager.setLinkProperties(network, props)
             callback.onAvailable(network)
             callback.onLinkPropertiesChanged(network, props)
         }

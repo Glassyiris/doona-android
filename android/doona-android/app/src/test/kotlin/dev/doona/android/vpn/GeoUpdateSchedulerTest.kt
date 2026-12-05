@@ -109,6 +109,27 @@ class GeoUpdateSchedulerTest {
     }
 
     @Test
+    fun persistedAndManualUnchangedChecksMoveTheDeadlineButFailedChecksDoNot() = runTest {
+        val host = Host(this)
+        val modified = host.base.minusMillis(2 * DAY).toString()
+        fun checked(at: Instant) = SettingsHonk.geoData(checked = at.toString(), modified = modified)
+        host.api.now("GET", GEO, 200, checked(host.base))
+        host.run()
+        host.advance(DAY - HOUR)
+        assertEquals(0, host.posts)
+        host.api.now("GET", GEO, 200, checked(host.base.plusMillis(DAY - HOUR)))
+        host.advance(DAY - 1)
+        assertEquals(0, host.posts)
+        host.advance(1)
+        assertEquals(1, host.posts)
+        host.close()
+        val failed = Host(this)
+        failed.api.now("GET", GEO, 200, SettingsHonk.geoData(checked = failed.base.plusMillis(testScheduler.currentTime).toString(), modified = modified, error = SettingsHonk.GEODATA_ERROR))
+        failed.run()
+        assertEquals(1, failed.posts)
+    }
+
+    @Test
     fun stoppingCancelsTomorrowAndReconnectingFindsTheOverdueUpdate() = runTest {
         val host = Host(this)
         host.run()

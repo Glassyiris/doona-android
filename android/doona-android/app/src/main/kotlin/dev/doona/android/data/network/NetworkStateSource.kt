@@ -54,7 +54,6 @@ internal suspend fun ConnectivityManager.followUnderlyingNetwork(onChange: (Unde
 
         override fun onAvailable(network: Network) {
             current = network
-            emit(UnderlyingNetwork(network.networkHandle, getLinkProperties(network)?.bootstrapServers().orEmpty()))
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {

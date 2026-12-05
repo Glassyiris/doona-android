@@ -59,6 +59,23 @@ class ExportedCrashTest {
     }
 
     @Test
+    fun embeddedStartCodesSurviveBreadcrumbExportButUnrecognizedCodesDoNot() {
+        val before = head + version + rest + BREADCRUMBS
+        val prefix = "${BREADCRUMB}1795300150000 Warn command=start phase=complete outcome=failed code="
+        val valid = listOf("config_invalid", "unsupported_feature", "resource_budget", "tunnel_io", "internal").map { prefix + it }
+        assertEquals(file(before + valid), exported(before + valid + (prefix + "private")))
+    }
+
+    @Test
+    fun coreCrashKeepsOnlyAuditedThreadNames() {
+        val threads = listOf("honk-embed", "honk-tun-pump", "doona-core", "doona-carrier").map { "thread: $it" }
+        for (thread in threads) {
+            val raw = "source: core\n$thread\nthread: customer.example\nbacktrace:\n"
+            assertEquals("source: core\n$thread\nbacktrace:\n", scrubber.crash(raw.toByteArray(), KnownNames())!!.decodeToString())
+        }
+    }
+
+    @Test
     fun `native crash preserves crate locations and modules`() {
         for (location in listOf("src/api/diagnostics.rs:24:6", "tokio 1.47.1", "honk-outbound", "unknown")) {
             val text = "source: core\natEpochMs: 1795300140000\nlocation: $location\nmessage: panic in tokio::runtime::park\n\nbacktrace:\n0 libdoonacore.so 0x42\n"

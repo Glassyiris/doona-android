@@ -33,13 +33,6 @@ internal class NativeRevisions(private val api: NativeApi) {
         val accepted = api.expect("POST", "/api/v1/x-honk/config/revisions/$revision/activate", "{}")
         api.changed(nativeJson.decodeFromString(OperationAccepted.serializer(), accepted).href)
     }
-
-    /** Goes back to the newest revision older than the active one; false when there is none. */
-    suspend fun restorePrevious(): Boolean {
-        val previous = revisions().previous ?: return false
-        activate(previous.revision)
-        return true
-    }
 }
 
 @Serializable

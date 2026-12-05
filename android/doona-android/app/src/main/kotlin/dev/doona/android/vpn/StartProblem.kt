@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /** The public projection of a start failure. No rendering path reads a diagnostic message or summary. */
-internal class StartProblem private constructor(val kind: String, private val file: String?, private val line: Long?, private val setting: String?) {
+internal class StartProblem private constructor(val kind: String, val revision: Long?, private val file: String?, private val line: Long?, private val setting: String?) {
     val configuration: Boolean get() = kind == "config_invalid" || kind == "unsupported_feature" || kind == "resource_budget"
 
     fun text(context: Context, restore: Boolean): String {
@@ -30,7 +30,7 @@ internal class StartProblem private constructor(val kind: String, private val fi
             // Session.startErrorJson has already crossed safeStartError's allowlist.
             val row = nativeJson.parseToJsonElement(error) as JsonObject
             val first = (row["diagnostics"] as? JsonArray)?.firstOrNull() as? JsonObject
-            return StartProblem(row.text("kind") ?: "internal", first.text("file"), first.text("line")?.toLongOrNull(), row.text("setting"))
+            return StartProblem(row.text("kind") ?: "internal", row.text("revision")?.toLongOrNull(), first.text("file"), first.text("line")?.toLongOrNull(), row.text("setting"))
         }
 
         private fun JsonObject?.text(key: String) = (this?.get(key) as? JsonPrimitive)?.contentOrNull

@@ -2,6 +2,8 @@ package dev.doona.android.vpn
 
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeResponse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal interface EmbeddedCore : NativeApi {
     fun open(dataDir: String, initialConfigPath: String, workerThreads: Int, fallbackDnsJson: String): String
@@ -9,7 +11,7 @@ internal interface EmbeddedCore : NativeApi {
     fun stop()
     fun networkChanged(fallbackDnsJson: String)
     fun sampleTraffic(includeUsage: Boolean)
-    fun awaitTunnelFailure(lastEpoch: Long): String
+    suspend fun awaitFailure(lastEpoch: Long): String
 }
 
 /** Instance methods: JNI's second argument is the Kotlin singleton, not a Class. */
@@ -25,8 +27,10 @@ internal object NativeCore : EmbeddedCore {
     external override fun stop()
     external override fun networkChanged(fallbackDnsJson: String)
     external override fun sampleTraffic(includeUsage: Boolean)
-    external override fun awaitTunnelFailure(lastEpoch: Long): String
+    private external fun awaitTunnelFailure(lastEpoch: Long): String
     private external fun api(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse
+
+    override suspend fun awaitFailure(lastEpoch: Long): String = withContext(Dispatchers.IO) { awaitTunnelFailure(lastEpoch) }
 
     override fun call(method: String, path: String, body: String?, headers: Map<String, String>) = api(method, path, body, headers)
 }
@@ -40,6 +44,6 @@ internal class DeferredCore(load: () -> EmbeddedCore) : EmbeddedCore {
     override fun stop() = core.stop()
     override fun networkChanged(fallbackDnsJson: String) = core.networkChanged(fallbackDnsJson)
     override fun sampleTraffic(includeUsage: Boolean) = core.sampleTraffic(includeUsage)
-    override fun awaitTunnelFailure(lastEpoch: Long) = core.awaitTunnelFailure(lastEpoch)
+    override suspend fun awaitFailure(lastEpoch: Long) = core.awaitFailure(lastEpoch)
     override fun call(method: String, path: String, body: String?, headers: Map<String, String>) = core.call(method, path, body, headers)
 }

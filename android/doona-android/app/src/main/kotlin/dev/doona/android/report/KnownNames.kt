@@ -121,6 +121,8 @@ private val CORE_LINES = setOf(
     "",
     "thread: doona-core",
     "thread: doona-carrier",
+    "thread: honk-embed",
+    "thread: honk-tun-pump",
     "thread: other",
     "message: internal error: entered unreachable code",
     "message: internal error: entered unreachable code: stream_transport returned an unknown transport",

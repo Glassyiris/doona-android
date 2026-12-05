@@ -65,7 +65,8 @@ internal class GeoUpdateScheduler(
         if (before.updating) return before // Join a manual update; do not submit another.
         val now = clock()
         val modified = before.lastModified()
-        val reference = listOfNotNull(modified, completed).maxOrNull()
+        val checked = before.successfulCheck()
+        val reference = listOfNotNull(modified, checked, completed).maxOrNull()
         val due = policy.cron?.let { GeoCron.parse(it)?.nextAfter(reference ?: now, zone()) }
             ?: reference?.plus(Duration.ofHours(policy.intervalHours.takeIf { it > 0 }?.toLong() ?: 24L)) ?: now
         if (due <= now) return before
@@ -74,9 +75,11 @@ internal class GeoUpdateScheduler(
         delay(wait.toMillis() + if (wait.nano % 1_000_000 == 0) 0L else 1L)
         if (!current()) return null
         val latest = settings.api.geoData()
-        // A manual refresh may have replaced the files while we slept: observe its new deadline before posting.
-        return latest.takeIf { it.updating || it.lastModified() == modified }
+        // A manual check can advance its deadline without replacing either file.
+        return latest.takeIf { it.updating || (it.lastModified() == modified && it.successfulCheck() == checked) }
     }
+
+    private fun GeoData.successfulCheck(): Instant? = if (lastError == null) lastCheckedAt?.let(Instant::parse) else null
 
     private fun GeoData.lastModified(): Instant? = assets.maxOfOrNull { it.modifiedAt?.let(Instant::parse) ?: Instant.MIN }?.takeUnless { it == Instant.MIN }
 }

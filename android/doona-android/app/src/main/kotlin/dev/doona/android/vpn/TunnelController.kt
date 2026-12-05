@@ -9,7 +9,6 @@ import dev.doona.android.engine.Status
 import dev.doona.android.honk.nativeJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -79,6 +78,7 @@ internal class TunnelController(
     private val commands = Channel<Command>(Channel.UNLIMITED)
 
     private var coreRunning = false // Touched only by run().
+    private var watcherJob: Job? = null // Same command lane; stop joins before the next capture.
     private var observedNetwork: UnderlyingNetwork? = null
     private var appliedNetwork: UnderlyingNetwork? = null
     private var lastEpoch = 0L // Guarded by lock, like the session that observed it.
@@ -202,10 +202,10 @@ internal class TunnelController(
     fun rebuild() = submit(Status.Starting, accept = { it.active && host != null }) { g -> Command.Open(g, checkNotNull(host)) }
 
     /** Only the observed generation may fail; two generations may have the same running timestamp. */
-    fun coreStopped(observed: Session) = close(
+    fun coreStopped(observed: Session, reason: FailureReason = FailureReason.CoreStopped) = close(
         accept = { it is Status.Running && _session.value == observed },
-        terminal = Status.Failed(FailureReason.CoreStopped),
-        recover = true,
+        terminal = Status.Failed(reason),
+        recover = reason != FailureReason.IncompatibleCore,
     )
 
     private fun close(accept: (Status) -> Boolean, terminal: Status, recover: Boolean = false) {
@@ -329,7 +329,7 @@ internal class TunnelController(
             Status.Failed(FailureReason.StartFailed)
         } catch (e: LinkageError) {
             opener.disable()
-            Status.Failed(FailureReason.StartFailed)
+            Status.Failed(FailureReason.IncompatibleCore)
         }
         val ms = (System.nanoTime() - begun) / 1_000_000
         when {
@@ -355,8 +355,13 @@ internal class TunnelController(
     private suspend fun startCore(g: Long, host: TunHost): Status.Failed? {
         if (host.lockdownEnabled) return Status.Failed(FailureReason.LockdownEnabled)
         when (val opened = opener.ensureOpen()) {
-            is CoreOpenState.Failed -> throw StartFailure(opened.structuredErrorJson)
+            is CoreOpenState.Failed -> {
+                if (opened.incompatible) return Status.Failed(FailureReason.IncompatibleCore)
+                throw StartFailure(opened.structuredErrorJson)
+            }
+
             is CoreOpenState.Recovery -> throw StartFailure("""{"kind":"config_invalid","diagnostics":[]}""")
+
             CoreOpenState.Live -> Unit
         }
         val routing = AppRouting.resolve(perApp(), host.selfPackage, host::installed) ?: return Status.Failed(FailureReason.NoAllowedApps)
@@ -398,9 +403,9 @@ internal class TunnelController(
 
     private fun watch(session: Session) {
         val since = synchronized(lock) { lastEpoch }
-        scope.launch(Dispatchers.IO) {
+        watcherJob = scope.launch {
             val epoch = try {
-                val reply = core.awaitTunnelFailure(since)
+                val reply = core.awaitFailure(since)
                 if (reply.isEmpty()) return@launch
                 nativeJson.parseToJsonElement(reply).jsonObject.getValue("epoch").jsonPrimitive.long
             } catch (e: CancellationException) {
@@ -410,7 +415,7 @@ internal class TunnelController(
                 return@launch
             } catch (_: LinkageError) {
                 opener.disable()
-                coreStopped(session)
+                coreStopped(session, FailureReason.IncompatibleCore)
                 return@launch
             }
             synchronized(lock) {
@@ -435,6 +440,8 @@ internal class TunnelController(
         val failure = try {
             runCatching { core.sampleTraffic(includeUsage = true) }
             core.stop()
+            withContext(NonCancellable) { watcherJob?.join() }
+            watcherJob = null
             null
         } catch (e: Exception) {
             e

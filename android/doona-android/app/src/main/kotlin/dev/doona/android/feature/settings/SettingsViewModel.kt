@@ -18,18 +18,21 @@ import dev.doona.android.feature.policies.readDns
 import dev.doona.android.feature.rereads
 import dev.doona.android.honk.NativeConfig
 import dev.doona.android.honk.NativeSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -72,6 +75,7 @@ internal class SettingsViewModel(
 ) : ViewModel() {
     private val local = MutableStateFlow(Local(language = RvLanguage.of(store.languageTags())))
     private var geoJob: Job? = null
+    private var reading: Job? = null
 
     private val prefs = combine(store.notifyOnDrop, store.appearance, store.tileAdded, ::Prefs)
 
@@ -98,6 +102,10 @@ internal class SettingsViewModel(
         }.combine(levels.level) { state, level -> state.copy(logLevel = level) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialState())
 
     val failedNotification = MutableStateFlow<Boolean?>(null)
+
+    init {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { engine.ready.drop(1).collect { if (it) load() } }
+    }
 
     fun setNotification(value: Boolean) = store.setNotifyOnDrop(value) { saved -> failedNotification.value = value.takeUnless { saved } }
 
@@ -144,7 +152,14 @@ internal class SettingsViewModel(
         if (geoJob?.isActive == true) return
         geoJob = viewModelScope.launch {
             local.update { it.copy(geoAsked = RvGeoUpdate.Updating) }
-            val updated = runCatching { withTimeout(followFor) { withContext(io) { honk.updateGeo(poll) } } }.getOrNull()
+            val updated = try {
+                withTimeoutOrNull(followFor) { withContext(io) { honk.updateGeo(poll) } }
+            } catch (e: CancellationException) {
+                local.update { it.copy(geoAsked = null) }
+                throw e
+            } catch (_: Exception) {
+                null
+            }
             local.update { it.copy(geo = updated ?: it.geo, geoAsked = RvGeoUpdate.Failed.takeIf { updated == null }) }
         }
     }
@@ -169,24 +184,28 @@ internal class SettingsViewModel(
 
     /** Reads the DNS servers and honk's data and schedule; honk not answering shows as 未連線, with no data of its own. */
     private fun load() {
-        viewModelScope.launch {
-            val (dns, revision) = withContext(io) {
-                val config = runCatching { NativeConfig(honk.api).config() }.getOrNull()
-                val upstream = config?.let { runCatching { readDns(honk.api, it) }.getOrNull() }
-                upstream?.let { dnsShown(it.address) } to config?.revision
-            }
-            local.update { it.copy(dnsServer = dns, configRev = revision) }
-        }
-        viewModelScope.launch {
-            val read = runCatching { withContext(io) { honk.geoData() to honk.geoInterval() } }.getOrNull()
-            // An update under way keeps its own state until it ends.
-            if (geoJob?.isActive == true) return@launch
-            local.update { it.copy(geo = read?.first, geoInterval = read?.second, geoAsked = null) }
-        }
-        viewModelScope.launch {
-            val auto = runCatching { withContext(io) { honk.subscriptionAutoUpdate() } }.getOrNull()
+        reading?.cancel()
+        reading = viewModelScope.launch {
+            launch { readDnsAndRevision() }
+            launch { readGeo() }
+            val auto = withContext(io) { runCatching { honk.subscriptionAutoUpdate() }.getOrNull() }
             local.update { it.copy(subscriptionAutoUpdate = auto) }
         }
+    }
+
+    private suspend fun readDnsAndRevision() {
+        val (dns, revision) = withContext(io) {
+            val config = runCatching { NativeConfig(honk.api).config() }.getOrNull()
+            val upstream = config?.let { runCatching { readDns(honk.api, it) }.getOrNull() }
+            upstream?.let { dnsShown(it.address) } to config?.revision
+        }
+        local.update { it.copy(dnsServer = dns, configRev = revision) }
+    }
+
+    private suspend fun readGeo() {
+        val read = withContext(io) { runCatching { honk.geoData() to honk.geoInterval() }.getOrNull() }
+        // An update under way keeps its own state until it ends.
+        if (geoJob?.isActive != true) local.update { it.copy(geo = read?.first, geoInterval = read?.second, geoAsked = null) }
     }
 
     private fun geoData(local: Local): RvGeoData {

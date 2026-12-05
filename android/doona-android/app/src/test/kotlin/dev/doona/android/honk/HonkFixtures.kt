@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * honk response bodies under `src/test/resources/honk/<resource>/<name>.json`, each in the exact shape of honk's native
@@ -60,7 +61,7 @@ internal object HonkFixtures {
 internal class FakeHonk : NativeApi {
     data class Call(val method: String, val path: String, val body: String?, val headers: Map<String, String>)
 
-    val calls = mutableListOf<Call>()
+    val calls = CopyOnWriteArrayList<Call>()
     private val replies = mutableMapOf<String, NativeResponse>()
 
     @Synchronized

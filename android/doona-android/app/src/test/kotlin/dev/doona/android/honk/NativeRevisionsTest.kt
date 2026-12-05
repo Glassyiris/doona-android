@@ -8,7 +8,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,19 +24,12 @@ class NativeRevisionsTest {
     }
 
     @Test
-    fun restoringActivatesTheNewestRevisionOlderThanTheActiveOne() = runTest {
-        assertTrue(NativeRevisions(honk).restorePrevious())
+    fun activationWaitsForTheRequestedRevisionToFinishReloading() = runTest {
+        NativeRevisions(honk).activate(2)
         val post = honk.calls.single { it.method == "POST" }
         assertEquals("/api/v1/x-honk/config/revisions/2/activate", post.path)
         assertEquals("{}", post.body)
         assertEquals("GET /api/v1/operations/op-config-01", honk.calls.last().let { "${it.method} ${it.path}" })
-    }
-
-    @Test
-    fun withNothingOlderThanTheActiveRevisionNothingIsActivated() = runTest {
-        honk.on("GET", "/api/v1/x-honk/config/revisions", 200, HonkFixtures.body("revisions/list").replace("\"active\": 3", "\"active\": 1"))
-        assertFalse(NativeRevisions(honk).restorePrevious())
-        assertTrue(honk.calls.none { it.method == "POST" })
     }
 
     @Test

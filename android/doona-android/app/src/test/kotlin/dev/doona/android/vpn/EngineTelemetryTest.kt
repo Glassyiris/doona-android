@@ -112,6 +112,13 @@ class EngineTelemetryTest {
         assertPermanentSystemFailure(engine, FailureReason.NoAllowedApps)
     }
 
+    @Test
+    fun incompatibleCoreNeverEntersSystemBackoff() = runTest {
+        core.openError = UnsatisfiedLinkError()
+        assertPermanentSystemFailure(engine(), FailureReason.IncompatibleCore)
+        assertEquals(1, core.opens.size)
+    }
+
     private fun TestScope.assertPermanentSystemFailure(engine: ServiceEngine, reason: FailureReason) {
         assertTrue(engine.controller.startSystem(host) { error("The service stops after reporting the failure") } != null)
         runCurrent()
@@ -303,7 +310,7 @@ class EngineTelemetryTest {
             expireDebugCapture = expireDebugCapture,
             clock = { testScheduler.currentTime },
         )
-        return ServiceEngine(core, opener, controller, settings, MutableStateFlow(NetworkState()), { true }, dispatcher, backgroundScope, MutableStateFlow(false))
+        return ServiceEngine(core, opener, controller, settings, MutableStateFlow(NetworkState()), { true }, dispatcher, backgroundScope, MutableStateFlow(false), clock = { testScheduler.currentTime })
             .also {
                 activeEngine = it
                 it.launch(dispatcher, connectivity)

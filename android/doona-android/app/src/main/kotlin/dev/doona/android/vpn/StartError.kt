@@ -11,6 +11,7 @@ import kotlinx.serialization.json.put
 
 internal const val INTERNAL_FAILURE = "{\"kind\":\"internal\"}"
 private val identifier = Regex("[A-Za-z0-9_.-]{1,128}")
+private val filename = Regex("[A-Za-z0-9_.-]{1,64}")
 
 /** Never retain Throwable.message, unknown keys, summary, hints or diagnostic prose in a session. */
 internal fun safeStartError(message: String?): String {
@@ -38,7 +39,7 @@ internal fun safeStartError(message: String?): String {
 
 private fun diagnostic(row: JsonObject) = buildJsonObject {
     for (key in listOf("code", "category")) row.token(key)?.let { put(key, it) }
-    (row["file"] as? JsonPrimitive)?.contentOrNull?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotEmpty() && it.none(Char::isISOControl) }?.let { put("file", it) }
+    (row["file"] as? JsonPrimitive)?.contentOrNull?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf(filename::matches)?.let { put("file", it) }
     for (key in listOf("line", "column")) row.number(key)?.let { put(key, it) }
 }
 

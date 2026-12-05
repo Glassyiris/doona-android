@@ -23,6 +23,7 @@ import dev.doona.android.honk.NativeProbes
 import dev.doona.android.honk.NativeRouting
 import dev.doona.android.honk.NativeRuntime
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -138,6 +140,10 @@ class ActivityViewModel internal constructor(
         combine(lists, traffic, flags) { (lists, error), (status, traffic), flags ->
             activityModel(lists, status, traffic, flags.crash, flags.ready, flags.failure, flags.signals, error, flags.testing)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial(crashOffered.value))
+
+    init {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { engine.ready.drop(1).collect { if (it) load() } }
+    }
 
     /** Reads honk's profile, a failed read keeping the last one, and its mode, which an applied configuration resets. */
     fun load() {

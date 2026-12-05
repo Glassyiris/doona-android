@@ -3,6 +3,7 @@ package dev.doona.android.vpn
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Process
+import android.os.SystemClock
 import dev.doona.android.data.network.followUnderlyingNetwork
 import dev.doona.android.data.network.networkState
 import dev.doona.android.data.settings.PerAppSettings
@@ -31,7 +32,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
@@ -51,6 +51,7 @@ class ServiceEngine internal constructor(
     private val scope: CoroutineScope,
     private val foreground: StateFlow<Boolean>,
     private val perAppRetryMs: Long = 5_000,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
 ) : Engine {
     private val _ready = MutableStateFlow(false)
     override val ready = _ready.asStateFlow()
@@ -69,8 +70,11 @@ class ServiceEngine internal constructor(
     internal fun launch(lane: CoroutineDispatcher, connectivity: ConnectivityManager? = null) {
         scope.launch(lane) { controller.run() }
         scope.launch(io) {
-            if (opener.ensureOpen() is CoreOpenState.Failed) controller.unavailable(FailureReason.StartFailed)
-            _ready.value = true
+            opener.ensureOpen()
+            opener.state.collect { state ->
+                _ready.value = state == CoreOpenState.Live
+                if (state is CoreOpenState.Failed) controller.unavailable(if (state.incompatible) FailureReason.IncompatibleCore else FailureReason.StartFailed)
+            }
         }
         if (connectivity != null) scope.launch(start = CoroutineStart.UNDISPATCHED) { connectivity.followUnderlyingNetwork(controller::networkChanged) }
         scope.launch { followPerApp() }
@@ -78,17 +82,22 @@ class ServiceEngine internal constructor(
     }
 
     private suspend fun sampleTraffic() {
-        combine(controller.session, foreground) { session, visible -> session to visible }.collectLatest { (session, visible) ->
+        controller.session.collectLatest { session ->
             if (session.status !is Status.Running) {
                 _traffic.value = Traffic()
                 return@collectLatest
             }
-            var tick = 0
-            while (true) {
-                delay(if (visible) 1_000L else 60_000L)
-                if (controller.session.value != session) return@collectLatest
-                tick++
-                sample(session, !visible || tick % 60 == 0, !visible || _traffic.subscriptionCount.value > 0)
+            var lastUsageAtMs = clock()
+            foreground.collectLatest { visible ->
+                while (true) {
+                    val untilUsage = USAGE_MS - (clock() - lastUsageAtMs)
+                    delay(if (visible) minOf(1_000L, untilUsage) else untilUsage)
+                    if (controller.session.value != session) break
+                    val now = clock()
+                    val due = now - lastUsageAtMs >= USAGE_MS
+                    if (due) lastUsageAtMs = now
+                    sample(session, due, !visible || _traffic.subscriptionCount.value > 0)
+                }
             }
         }
     }
@@ -105,7 +114,7 @@ class ServiceEngine internal constructor(
             VpnLog.warn("traffic sample unavailable")
         } catch (_: LinkageError) {
             opener.disable()
-            controller.coreStopped(session)
+            controller.coreStopped(session, FailureReason.IncompatibleCore)
         }
     }
 
@@ -153,6 +162,8 @@ class ServiceEngine internal constructor(
     }
 
     companion object {
+        private const val USAGE_MS = 60_000L
+
         internal fun create(context: Context, core: EmbeddedCore, opener: CoreOpener, foreground: StateFlow<Boolean>, endDebugCapture: () -> Unit, expireDebugCapture: () -> Job?): ServiceEngine {
             val app = context.applicationContext
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
