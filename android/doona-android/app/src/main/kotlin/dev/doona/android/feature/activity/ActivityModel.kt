@@ -222,7 +222,6 @@ private fun failureNotice(status: Status.Failed): RvActivityNotice = when (statu
         FailureFix.Retry -> RvActivityNotice.StartFailed
         FailureFix.AddSubscription -> RvActivityNotice.StartNoNodes
         FailureFix.EditList -> RvActivityNotice.StartNoApps
-        FailureFix.CheckUpdate -> RvActivityNotice.StartIncompatible
         FailureFix.VpnSettings -> RvActivityNotice.Lockdown
     }
 }

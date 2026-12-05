@@ -8,14 +8,13 @@ import dev.doona.android.engine.FailureReason
 /**
  * The one action a notice about a tunnel that is down offers: what can mend its cause (owner, q-startfail, 2026-11-24
  * 22:57). Only a cause a second try may get past is tried again ([Retry]); no node leads to 新增訂閱 ([AddSubscription]),
- * none of the listed apps installed to the per-app list ([EditList]), a core this doona does not match to the update
- * check ([CheckUpdate]), the system's lockdown to its VPN settings ([VpnSettings]).
+ * none of the listed apps installed to the per-app list ([EditList]), the system's lockdown to its VPN settings
+ * ([VpnSettings]).
  */
 internal enum class FailureFix(@StringRes val label: Int) {
     Retry(R.string.rv_retry),
     AddSubscription(R.string.rv_add_subscription),
     EditList(R.string.rv_edit_app_list),
-    CheckUpdate(R.string.rv_settings_check_update),
     VpnSettings(R.string.rv_open_vpn_settings),
 }
 
@@ -33,6 +32,5 @@ internal fun failureWords(reason: FailureReason?, code: ErrorCode?): FailureWord
     FailureReason.CoreStopped -> FailureWords(R.string.rv_core_stopped_reason, FailureFix.Retry)
     FailureReason.Revoked -> FailureWords(R.string.rv_vpn_taken_reason, FailureFix.Retry)
     FailureReason.NoAllowedApps -> FailureWords(R.string.vpn_failure_no_allowed_apps, FailureFix.EditList)
-    FailureReason.IncompatibleCore -> FailureWords(R.string.vpn_failure_incompatible_core, FailureFix.CheckUpdate)
     FailureReason.LockdownEnabled -> FailureWords(R.string.vpn_failure_lockdown_enabled, FailureFix.VpnSettings)
 }

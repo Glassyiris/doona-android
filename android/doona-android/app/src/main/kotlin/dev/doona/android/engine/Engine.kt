@@ -3,39 +3,25 @@ package dev.doona.android.engine
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The UI's only view of the VPN engine. The service-backed implementation lives in `vpn/`; FakeEngine (app/src/fake,
- * built into debug and the unit tests only) serves previews and screenshot tests. Every flow holds a complete snapshot:
- * a change replaces the whole value.
- * Actions fail with [EngineException]; the UI turns its code into localized text.
+ * The UI's only view of the VPN engine: the tunnel's state and the settings doona keeps itself. Everything honk holds,
+ * subscriptions, nodes, groups and rules, the pages read through honk's native API. The service-backed implementation
+ * lives in `vpn/`; FakeEngine (app/src/fake, built into debug and the unit tests only) serves previews and screenshot
+ * tests. Every flow holds a complete snapshot: a change replaces the whole value.
  */
 interface Engine {
-    /** False until the saved subscriptions and groups are loaded, so an empty list is not mistaken for a first run. */
+    /** False until honk has opened, or failed to: until then its answers do not say what the user saved. */
     val ready: StateFlow<Boolean>
     val status: StateFlow<Status>
-    val traffic: StateFlow<Traffic>
-    val today: StateFlow<TodayTraffic>
-    val groups: StateFlow<List<Group>>
-    val subscriptions: StateFlow<List<Subscription>>
+
+    /** honk's rates while the tunnel runs and this is collected; null while honk has none to give. */
+    val traffic: StateFlow<Traffic?>
     val settings: StateFlow<Settings>
 
     /**
      * False until the stored per-app policy has been read, or found unreadable: until then `settings.perApp` is the
-     * default, not what the user saved, and an edit that starts from it would overwrite the saved policy. Apart from
-     * [ready], which waits for the core's catalog.
+     * default, not what the user saved, and an edit that starts from it would overwrite the saved policy.
      */
     val perAppLoaded: StateFlow<Boolean>
-
-    /**
-     * The core's catalog, published whole, so a reader never sees part of one catalog beside part of another. Null until
-     * it is read. [groups], [subscriptions] and [Settings.mode] repeat parts of it for the screens that read them alone.
-     */
-    val catalog: StateFlow<Catalog?>
-
-    /**
-     * A problem the running tunnel reports without stopping: [ErrorCode.LocalNetwork] once a connection through a node on
-     * the local network failed in this run (ARCH D26). Null otherwise, and whenever the tunnel is not running.
-     */
-    val warning: StateFlow<ErrorCode?>
 
     /**
      * The default network with internet capability as Android reports it to doona, which stays outside its own tunnel;
@@ -49,123 +35,12 @@ interface Engine {
     fun disconnect()
 
     /**
-     * Pins [memberId] in [groupId] on [network], or on both networks when [network] is null. A null [memberId] clears
-     * the affected pins. This and [testLatency] reach the core in call order, even if the caller stops waiting.
-     */
-    suspend fun select(groupId: String, memberId: String?, network: Network? = null): Result<Unit>
-
-    /**
-     * Starts probing the members of the group [groupId], or of every group when null, and returns once started.
-     * [Group.testing] stays true until the last probe ends; results arrive through [groups].
-     */
-    suspend fun testLatency(groupId: String? = null): Result<Unit>
-
-    /**
-     * Fetches [url], decodes its nodes and adds them to the group template. Its fetches send [userAgent] as the
-     * User-Agent, or the core's default when null; a value must be 1 to 256 bytes of printable ASCII and not blank, else
-     * [ErrorCode.InvalidArgument] before anything is fetched. A null [name] takes the URL host; a name follows [renameSubscription].
-     */
-    suspend fun addSubscription(url: String, name: String?, userAgent: String?): Result<Subscription>
-
-    suspend fun updateSubscription(id: String): Result<Subscription>
-
-    /** Saves a trimmed name of 1 to 64 Unicode code points. Controls and line separators are invalid. Names may repeat. */
-    suspend fun renameSubscription(id: String, name: String): Result<Subscription>
-
-    /** Returns the original URI only for a share_links node. */
-    suspend fun nodeShareLink(nodeId: String): Result<ShareLink>
-
-    suspend fun removeSubscription(id: String): Result<Unit>
-
-    /**
-     * Sets the User-Agent the next fetches of subscription [id] send, or the default when [userAgent] is null, under the
-     * same rules as [addSubscription]; nothing is fetched now. Returns the subscription as the catalog shows it.
-     */
-    suspend fun setSubscriptionUserAgent(id: String, userAgent: String?): Result<Subscription>
-
-    /** Validates drafts without saving or reserving their IDs. Results are in input order. */
-    suspend fun previewStaticNodes(rows: List<StaticNodeDraft>): Result<List<StaticNodeResult>>
-
-    /** Commits accepted drafts together and returns a result for each input row, in order. */
-    suspend fun addStaticNodes(rows: List<StaticNodeDraft>): Result<List<StaticNodeResult>>
-
-    /** Reads the private editor record, not a catalog or telemetry entry. */
-    suspend fun readStaticNode(id: String): Result<StaticNode>
-
-    /** An edit based on a changed record fails with [ErrorCode.Busy]; a missing record fails with [ErrorCode.NotFound]. */
-    suspend fun updateStaticNode(expected: StaticNode, node: StaticNodeDraft): Result<StaticNodeUpdateResult>
-
-    /** Uses the same stale-record check as [updateStaticNode]; [confirmed] must be true to remove the node. */
-    suspend fun removeStaticNode(expected: StaticNode, confirmed: Boolean): Result<Unit>
-
-    suspend fun setMode(mode: Mode): Result<Unit>
-
-    /**
-     * Up to [limit] rows of the rule source, 1 to 500, from the row [offset]; none past the end. A page whose
-     * [RulePage.rulesRevision] differs from the [catalog]'s rule source is stale: read it again. This and the other reads
-     * below run in the caller's job: a caller that leaves first stops them.
-     */
-    suspend fun rules(offset: Int, limit: Int): Result<RulePage>
-
-    /**
-     * Makes the template [template] with [options] the rule source; new flows use it at once. Fails with
-     * [ErrorCode.NotFound] for a template the core does not have.
-     */
-    suspend fun setRuleSource(template: String, options: RuleOptions): Result<Unit>
-
-    /** The templates the core builds, in the order it lists them; [setRuleSource] takes their ids. */
-    suspend fun ruleTemplates(): Result<List<RuleTemplate>>
-
-    /** Whether 封鎖廣告 is on: the entry file rejects the DNS names of `geosite:category-ads-all` before any other rule. */
-    suspend fun adBlock(): Result<Boolean>
-
-    /** Turns 封鎖廣告 on or off; new flows follow it at once. */
-    suspend fun setAdBlock(on: Boolean): Result<Unit>
-
-    /** Saves 1 to 4 IP literals, optionally with a port (default 53). New UDP queries and TCP DNS connections use them immediately. */
-    suspend fun setDnsUpstreams(servers: List<String>): Result<Unit>
-
-    /** What routes flows and DNS now, with the rules as text for the read-only 生效設定 page. */
-    suspend fun effectiveConfig(): Result<EffectiveConfig>
-
-    /** Today's and yesterday's bytes by the hour, by outbound and by rule, and the totals of the last 31 days. */
-    suspend fun usage(): Result<Usage>
-
-    /** The last [seconds] (1 to 3600) of rates, including data before disconnect. */
-    suspend fun trafficSeries(seconds: Long): Result<TrafficSeries>
-
-    /** All nodes in catalog order when [ids] is null; otherwise in request order, omitting unknown ids. */
-    suspend fun nodes(ids: List<String>? = null): Result<List<NodeInfo>>
-
-    /** Live TCP and UDP Score evidence, independent of the catalog revision; reading starts no trial. */
-    suspend fun scoreState(): Result<ScoreState>
-
-    /**
      * Stores [perApp] and applies it: a running tunnel is rebuilt, which drops open connections, and the call returns
      * once the rebuilt tunnel is up or failed. The policy is committed whatever the caller does meanwhile. Fails with
      * an [EngineException] when it could not be stored, and with a [RebuildFailedException] when it was stored but the
      * tunnel could not be rebuilt with it.
      */
     suspend fun setPerApp(perApp: PerApp): Result<Unit>
-
-    /**
-     * Reads the core's event ring, with the events of [level] and the more severe, or all of them when null, together
-     * with the build, the last snapshot's codes, the stats and the crash files. Works while the tunnel is stopped.
-     */
-    suspend fun diagnostics(level: LogLevel? = null): Result<CoreDiagnostics>
-
-    /** The running tunnel's recent connections, newest first. Empty when the core has no running tunnel. */
-    suspend fun recentFlows(): Result<List<RecentFlow>>
-
-    /** Sets the level the core's ring keeps from now on. The core does not save it; works while stopped. */
-    suspend fun setLogLevel(level: LogLevel): Result<Unit>
-
-    /**
-     * Deletes the crash files [names], sent after an export that included them succeeded, with the [mark] of the
-     * [CoreDiagnostics] that listed them. Only these go, and only at or below [mark]: a crash written since the export
-     * stays for the next one, even when the same call is sent again.
-     */
-    suspend fun clearCrashes(names: List<String>, mark: Long): Result<Unit>
 }
 
 /**
@@ -234,14 +109,11 @@ enum class FailureReason {
     /** `OnlyListed` resolved to no installed app; connecting would capture doona itself. */
     NoAllowedApps,
 
-    /** The tunnel or the core did not start. */
+    /** The tunnel or honk did not start. */
     StartFailed,
 
-    /** The core's data path stopped on its own after starting. */
+    /** honk's data path stopped on its own after starting. */
     CoreStopped,
-
-    /** The bundled core speaks another contract schema. */
-    IncompatibleCore,
 
     /** Android revoked VPN authorization, for example when another VPN took over. */
     Revoked,
@@ -253,18 +125,8 @@ enum class FailureReason {
     VpnNotEstablished,
 }
 
-/** Rates in bytes per second; totals in bytes since connect; histories hold the last 60 one-second rates, oldest first. */
-data class Traffic(
-    val upRate: Long = 0,
-    val downRate: Long = 0,
-    val upTotal: Long = 0,
-    val downTotal: Long = 0,
-    val upHistory: List<Long> = emptyList(),
-    val downHistory: List<Long> = emptyList(),
-    val activeFlows: Int = 0,
-    val upPeak: Long = 0,
-    val downPeak: Long = 0,
-)
+/** honk's rates over its last sample, in bytes per second. */
+data class Traffic(val upRate: Long, val downRate: Long)
 
 /**
  * Global sends every flow through the main group and Direct sends every flow straight out. Rule sends each new flow
@@ -374,7 +236,6 @@ data class PerApp(val policy: AppPolicy = AppPolicy.All, val packages: Set<Strin
 enum class AppPolicy { All, OnlyListed, ExceptListed }
 
 data class Settings(
-    val mode: Mode = Mode.Global,
     val perApp: PerApp = PerApp(),
     /**
      * Whether Android blocks traffic outside this VPN. False when the VPN service is not running;

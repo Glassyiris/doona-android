@@ -240,6 +240,14 @@ internal fun readHonkProfile(catalog: NativeCatalog, routing: NativeRouting): Ho
     )
 }
 
+/** The main node 活動's outbound card names, read from honk: none in Direct, nor when honk names none. Blocks. */
+internal fun readMainNodeName(api: NativeApi, places: NodePlaces = CoreNodePlaces): String? {
+    val mode = NativeRuntime(api).mode()
+    val profile = readHonkProfile(NativeCatalog(api), NativeRouting(api))
+    val data = ActivityData(profile, mode.engineMode, rules = null, nowEpochMs = 0, nowHour = 0f, pin = mode.target)
+    return activityCatalog(data, honkActivityNodes(profile, places)).node?.name
+}
+
 /** Where [epochMs] falls in its local day in [zone], in hours from midnight. */
 internal fun hourOf(epochMs: Long, zone: ZoneId): Float {
     val time = Instant.ofEpochMilli(epochMs).atZone(zone).toLocalTime()

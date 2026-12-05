@@ -15,7 +15,6 @@ import dev.doona.android.engine.Engine
 import dev.doona.android.engine.InstalledApps
 import dev.doona.android.feature.activity.ConnectRefusals
 import dev.doona.android.feature.localnetwork.LocalNetworkAccess
-import dev.doona.android.feature.localnetwork.watchLocalNetwork
 import dev.doona.android.feature.settings.SettingsStore
 import dev.doona.android.feature.subscriptions.SubscriptionImports
 import dev.doona.android.honk.NativeApi
@@ -52,7 +51,7 @@ class AppContainer(
     createNativeApi: () -> NativeApi,
     private val io: CoroutineDispatcher,
 ) {
-    /** Created on first use, so a process started for the tile or the service builds it once. */
+    /** Created once: [startEngine] builds it with the process, which opens honk. */
     val engine: Engine by lazy(createEngine)
 
     /** honk's native API, the one instance every page reads and writes the catalog through. */
@@ -63,6 +62,11 @@ class AppContainer(
 
     /** Whether the quick settings tile is added; the tile reports it, and the settings page offers the tile until it is. */
     val quickTile: QuickTile by lazy { QuickTile.create(application) }
+
+    /** Builds [engine] with the process, which opens honk off the main thread, so pages read it while the VPN is off (plan D2). */
+    internal fun startEngine() {
+        engine
+    }
 
     /** Starts [quickTile] with the process, so its state is read from the store before 設定 is first opened. */
     internal fun startQuickTile() {
@@ -88,11 +92,8 @@ class AppContainer(
     /** The local network permission, asked for only when something on the local network failed (ARCH D26). */
     val localNetwork: LocalNetworkAccess by lazy { LocalNetworkAccess(::localNetworkGranted) }
 
-    /**
-     * The engine the screens use: [engine], which from the screens' first use on asks for the local network permission
-     * when the running tunnel reports a failure on the local network.
-     */
-    val uiEngine: Engine by lazy { engine.also { watchLocalNetwork(it, localNetwork, uiScope) } }
+    // honk-gap:local-network honk reports no per-connection local-network cause, so a connection through the running
+    // tunnel that failed on the local network asks for nothing; imports, refreshes and probes still ask.
 
     /** The subscription import in flight, above every screen that can start one: a slow fetch survives leaving the page. */
     internal val imports: SubscriptionImports by lazy { SubscriptionImports(nativeApi, localNetwork, uiScope, io) }

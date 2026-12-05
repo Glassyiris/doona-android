@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                 // votes nothing.
                 Box(Modifier.fillMaxSize().preferredFrameRate(FrameRateCategory.High), propagateMinConstraints = true) {
                     DoonaApp(
-                        container.uiEngine,
+                        container.engine,
                         container.installedApps,
                         onConnect = ::connect,
                         imports = container.imports,

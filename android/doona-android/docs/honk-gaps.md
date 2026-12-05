@@ -15,7 +15,7 @@ The owner approved these capabilities. A proposed route or payload below is not 
 
 | ID | Sites | Current behavior and wiring condition |
 | --- | --- | --- |
-| local-network | `feature/subscriptions/SubscriptionImports.kt` `feature/nodes/NodesViewModel.kt` `feature/policies/PoliciesViewModel.kt` `feature/policies/GroupViewModel.kt` | Literal addresses can be checked before import, and before a manual refresh of a subscription fetched by the `direct` route. Native imports and refreshes need a `local_network` denial for hostnames and routes through a group; probes need that cause per member. After a grant, retry only the affected import, refresh or probe. |
+| local-network | `feature/subscriptions/SubscriptionImports.kt` `feature/nodes/NodesViewModel.kt` `feature/policies/PoliciesViewModel.kt` `feature/policies/GroupViewModel.kt` `app/AppContainer.kt` | Literal addresses can be checked before import, and before a manual refresh of a subscription fetched by the `direct` route. Native imports and refreshes need a `local_network` denial for hostnames and routes through a group; probes need that cause per member. After a grant, retry only the affected import, refresh or probe. The running tunnel asks for nothing: honk reports no per-connection local-network cause, so a connection through a node on the local network that Android refused cannot prompt the permission. |
 | daily-usage | `feature/model/RvUsage.kt` `feature/stats/RvStatsScreen.kt` | 今日用量, 已用流量 and the 下載 and 上傳 tiles draw honk's bytes per hour (`/x-honk/runtime/usage`, `granularity=hour`) by the phone's local hour. honk keeps no per-hour connection count, so 連線次數 keeps its empty state and 「—」. Fill it when an hour bucket carries one. |
 
 ## Deferred

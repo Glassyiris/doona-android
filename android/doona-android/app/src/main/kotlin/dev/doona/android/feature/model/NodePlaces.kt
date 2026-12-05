@@ -18,13 +18,12 @@ internal fun interface NodePlaces {
 }
 
 /**
- * The default [NodePlaces]: doona-core's region table (`crates/doona-core/src/regions.rs`, generated into
- * [NODE_PLACE_ALIASES] and its siblings) read in Kotlin, because the engine does not carry the core's `region` and `city`
- * per member yet (a wiring point for P2a). The rules follow the core's: a flag that comes first wins (one of a country
+ * The default [NodePlaces]: the region table in [NODE_PLACE_ALIASES] and its siblings, kept by hand since honk replaced
+ * doona-core, which it was first copied from. honk names no region or city per node. The rules: a flag that comes first wins (one of a country
  * the app has no place for gives 其他); otherwise the alias that starts first, the longer one on a tie, then the
  * table's order. A Latin alias stands as a word of its own; a two-letter code the core keeps for capitals must be in
  * capitals; a short city code needs its context (alone, in capitals, or numbered). The city is the first one the name
- * gives in that country. Relay names (`A via B`, entry and exit) are the core's alone and are not read here.
+ * gives in that country. Relay names (`A via B`, entry and exit) are not read here.
  */
 internal object CoreNodePlaces : NodePlaces {
     private val keys: List<Key> = buildList {

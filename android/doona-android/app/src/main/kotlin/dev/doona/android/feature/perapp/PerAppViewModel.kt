@@ -41,9 +41,6 @@ internal sealed interface PerAppAction {
     /** 調整清單 on the rebuild notice when none of the listed apps is installed: the notice goes, and the list is there. */
     data object EditList : PerAppAction
 
-    /** 檢查更新 on the rebuild notice of a core this doona does not match: the notice goes, and the route opens the releases. */
-    data object CheckUpdate : PerAppAction
-
     /** 開啟 VPN 設定 on the rebuild notice of the system's lockdown: the notice goes, and the route opens the VPN settings. */
     data object VpnSettings : PerAppAction
 
@@ -96,7 +93,7 @@ internal class PerAppViewModel(private val engine: Engine, private val installed
 
             PerAppAction.Save -> save()
 
-            PerAppAction.Reconnect, PerAppAction.AddSubscription, PerAppAction.EditList, PerAppAction.CheckUpdate, PerAppAction.VpnSettings ->
+            PerAppAction.Reconnect, PerAppAction.AddSubscription, PerAppAction.EditList, PerAppAction.VpnSettings ->
                 local.update { it.copy(rebuildFailure = null) }
 
             PerAppAction.Reload, PerAppAction.Resume -> readApps()
