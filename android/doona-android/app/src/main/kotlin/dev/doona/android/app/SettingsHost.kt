@@ -219,10 +219,10 @@ private val PREVIEW_ROUTES = RvActivityRoutes(
 internal val APP_RELEASES = ReleaseCheck { UpdateCheck.latestRelease() }
 
 /**
- * The honk revision the core is built on (`honk-config` and `honk-outbound`'s `rev` in `crates/doona-core/Cargo.toml`),
- * short, for 關於. A test checks it against that file.
+ * The honk revision the core is built on (the `rev` of `honk-core`, `honk-config` and `honk-outbound` in
+ * `crates/doona-core/Cargo.toml`), short, for 關於. A test checks it against that file.
  */
-internal const val HONK_REVISION = "63de98b"
+internal const val HONK_REVISION = "31d1d37"
 
 /**
  * 設定 and the pages it opens, as the app's back stack entries: 回報問題, 日誌等級, GeoIP/GeoSite's 自動更新, 關於, 主題,

@@ -12,9 +12,9 @@ class BuildInfoTest {
 
     @Test
     fun honkRevisionIsTheCoresPin() {
-        val pin = Regex("""honk-config = \{ git = "https://github.com/daeuniverse/honk", rev = "([0-9a-f]{40})"""")
+        val pin = Regex("""honk-core = \{ git = "https://github.com/Glassyiris/honk", rev = "([0-9a-f]{40})"""")
             .find(core.resolve("Cargo.toml").readText())
-            ?: throw AssertionError("crates/doona-core/Cargo.toml has no inline honk-config pin with a full rev")
+            ?: throw AssertionError("crates/doona-core/Cargo.toml has no inline honk-core pin with a full rev")
         assertEquals(pin.groupValues[1], BuildInfo.HONK_REVISION)
     }
 
