@@ -334,7 +334,7 @@ internal class TunnelController(
         val ms = (System.nanoTime() - begun) / 1_000_000
         when {
             failure != null -> {
-                VpnLog.action("start", "complete", "failed", failure.reason.name, ms)
+                VpnLog.action("start", "complete", "failed", failure.error?.let(::startErrorCode) ?: failure.reason.name, ms)
                 // A start that threw after honk took the fd: honk lets it go before the failure is shown.
                 stopCore()
                 publish(g, Status.Failed(failure.reason), startError = failure.error)
@@ -376,7 +376,7 @@ internal class TunnelController(
         val error = tun.use { core.startTunnel(it.fd, mtu, snapshot.servers.joinToString(","), host.protector) }
         if (error != null) {
             coreRunning = false
-            return StartFailure(FailureReason.StartFailed, error)
+            return StartFailure(FailureReason.StartFailed, safeStartError(error))
         }
         // Reports queued during the start come next and are compared with the network the start read.
         dns = snapshot

@@ -31,7 +31,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -151,7 +152,14 @@ internal class SettingsViewModel(
         if (geoJob?.isActive == true) return
         geoJob = viewModelScope.launch {
             local.update { it.copy(geoAsked = RvGeoUpdate.Updating) }
-            val updated = runCatching { withTimeout(followFor) { withContext(io) { honk.updateGeo(poll) } } }.getOrNull()
+            val updated = try {
+                withTimeoutOrNull(followFor) { withContext(io) { honk.updateGeo(poll) } }
+            } catch (e: CancellationException) {
+                local.update { it.copy(geoAsked = null) }
+                throw e
+            } catch (_: Exception) {
+                null
+            }
             local.update { it.copy(geo = updated ?: it.geo, geoAsked = RvGeoUpdate.Failed.takeIf { updated == null }) }
         }
     }

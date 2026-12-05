@@ -1,5 +1,7 @@
 package dev.doona.android.honk
 
+import java.util.concurrent.CopyOnWriteArrayList
+
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -60,7 +62,7 @@ internal object HonkFixtures {
 internal class FakeHonk : NativeApi {
     data class Call(val method: String, val path: String, val body: String?, val headers: Map<String, String>)
 
-    val calls = mutableListOf<Call>()
+    val calls = CopyOnWriteArrayList<Call>()
     private val replies = mutableMapOf<String, NativeResponse>()
 
     @Synchronized

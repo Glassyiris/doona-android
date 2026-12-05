@@ -68,6 +68,19 @@ class NativeRevisionsTest {
     }
 
     @Test
+    fun aHeadChangedAfterRefusalPreventsTheOlderFallback() = runTest {
+        val answers = activations(2L to 422, 1L to 202)
+        val changing = object : NativeApi by answers {
+            override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse =
+                answers.call(method, path, body, headers).also {
+                    if (method == "POST") answers.on("GET", REVISIONS, 200, HonkFixtures.body("revisions/list").replace("\"active\": 3", "\"active\": 4"))
+                }
+        }
+        assertEquals(RestoreOutcome.Moved, NativeRevisions(changing).restore(RestoreOffer(3, 2)))
+        assertEquals(listOf("$REVISIONS/2/activate"), answers.calls.filter { it.method == "POST" }.map { it.path })
+    }
+
+    @Test
     fun anOfferWhoseHeadMovedActivatesNothing() = runTest {
         assertEquals(RestoreOutcome.Moved, NativeRevisions(honk).restore(RestoreOffer(head = 2, target = 1)))
         assertTrue(honk.calls.none { it.method == "POST" })

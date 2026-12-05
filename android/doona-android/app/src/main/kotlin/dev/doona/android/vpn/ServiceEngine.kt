@@ -3,6 +3,7 @@ package dev.doona.android.vpn
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.SystemClock
+import android.net.VpnService
 import android.os.Process
 import dev.doona.android.data.geo.GeoAssets
 import dev.doona.android.data.network.followBootstrapDns
@@ -70,6 +71,7 @@ class ServiceEngine internal constructor(
     private val perAppRetryMs: Long = PER_APP_RETRY_MS,
     private val foreground: StateFlow<Boolean>,
     private val clock: () -> Long = SystemClock::elapsedRealtime,
+    private val hasConsent: () -> Boolean,
 ) : Engine {
     internal val openedApi = OpenedNativeApi(opener, api)
     private val _ready = MutableStateFlow(false)
@@ -215,7 +217,12 @@ class ServiceEngine internal constructor(
     private fun reconnect(request: Long) {
         val generation = controller.restartAfterRestore(request) ?: return
         try {
-            dispatch(generation)
+            if (hasConsent()) {
+                dispatch(generation)
+            } else {
+                controller.abandon(generation)
+                notices().showStartRefused()
+            }
         } catch (e: RuntimeException) {
             VpnLog.warn("restart after restore threw ${e.javaClass.simpleName}")
             notices().showStartRefused()
@@ -322,6 +329,7 @@ class ServiceEngine internal constructor(
                 Dispatchers.IO,
                 scope,
                 foreground = foreground,
+                hasConsent = { VpnService.prepare(app) == null },
             )
             engine.launch(Dispatchers.IO.limitedParallelism(1), app.getSystemService(ConnectivityManager::class.java))
             return engine

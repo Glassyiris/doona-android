@@ -153,7 +153,7 @@ internal class VpnNotifications(private val base: Context) : EngineNotices {
                 context,
                 RESTORE_REQUEST,
                 DoonaVpnService.restoreIntent(context, restore, request),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                PendingIntent.FLAG_IMMUTABLE,
             )
             builder.addAction(Notification.Action.Builder(null, context.getString(R.string.vpn_action_restore), action).build())
         }

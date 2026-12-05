@@ -4,6 +4,7 @@ import android.content.Context
 import dev.doona.android.R
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.vpn.safeDiagnosticFile
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -60,6 +61,7 @@ internal class NativeRevisions(private val api: NativeApi) {
                 return RestoreOutcome.Restored
             } catch (e: EngineException) {
                 if (e.code != ErrorCode.InvalidArgument) throw e
+                if (revisions().active != offer.head) return RestoreOutcome.Moved
             }
         }
         return RestoreOutcome.Refused
@@ -164,11 +166,11 @@ internal fun Context.startFailureText(error: String): String {
     return when (json.text("kind")) {
         "config_invalid" -> {
             val first = (json?.get("diagnostics") as? JsonArray)?.firstOrNull() as? JsonObject
-            configUnusableText(ConfigFailure(first.text("file"), first.text("line")?.toLongOrNull()))
+            configUnusableText(ConfigFailure(first.text("file")?.let(::safeDiagnosticFile), first.text("line")?.toLongOrNull()))
         }
 
         "unsupported_feature" ->
-            json.text("setting")?.let { getString(R.string.vpn_config_unsupported_at, it) } ?: getString(R.string.vpn_config_unsupported)
+            json.text("setting")?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]{1,128}")) }?.let { getString(R.string.vpn_config_unsupported_at, it) } ?: getString(R.string.vpn_config_unsupported)
 
         "resource_budget" -> getString(R.string.vpn_config_over_memory)
 

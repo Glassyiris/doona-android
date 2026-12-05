@@ -34,22 +34,22 @@ class CoreOpenerTest {
         val opener = opener()
         assertNull(opener.state.value)
         assertEquals(CoreState.Ready, runBlocking { opener.open() })
-        val data = folder.root.resolve("honk")
-        assertEquals(listOf(FakeCore.Open(data.path, folder.root.resolve("crash").path, data.resolve("initial.dae").path, 2)), core.opens)
+        val data = folder.root.canonicalFile.resolve("honk")
+        assertEquals(listOf(FakeCore.Open(data.path, folder.root.canonicalFile.resolve("crash").path, data.resolve("initial.dae").path, 2)), core.opens)
         assertEquals(CoreState.Ready, opener.state.value)
     }
 
     @Test
     fun `initial dae is the head with the data directory in it and then the template, with no temporary file left`() {
         runBlocking { opener().open() }
-        val data = folder.root.resolve("honk")
+        val data = folder.root.canonicalFile.resolve("honk")
         assertEquals("global { data_dir: '${data.path}' }\nrouting { fallback: direct }", data.resolve("initial.dae").readText())
         assertEquals(listOf("initial.dae"), data.list()!!.toList())
     }
 
     @Test
     fun `each open writes initial dae again`() {
-        val data = folder.root.resolve("honk").apply { mkdirs() }
+        val data = folder.root.canonicalFile.resolve("honk").apply { mkdirs() }
         data.resolve("initial.dae").writeText("left by an older build")
         data.resolve("initial.dae.tmp").writeText("cut short")
         runBlocking { opener().open() }
@@ -61,7 +61,7 @@ class CoreOpenerTest {
     fun `a missing geo file is copied before honk opens and one honk holds is kept`() {
         val bundled = mapOf("geo/geoip.dat" to "ip bytes", "geo/geosite.dat" to "site bytes")
         val geo = GeoAssets { (bundled[it] ?: throw FileNotFoundException(it)).byteInputStream() }
-        val data = folder.root.resolve("honk").apply { mkdirs() }
+        val data = folder.root.canonicalFile.resolve("honk").apply { mkdirs() }
         data.resolve("geosite.dat").writeText("site updated by honk")
         runBlocking { opener(HonkFiles(geo, head = { "" }, template = { "" })).open() }
         assertEquals("ip bytes", data.resolve("geoip.dat").readText())
@@ -91,7 +91,7 @@ class CoreOpenerTest {
     @Test
     fun `honk's refusal fails the open with its JSON and a missing library fails it with none`() {
         core.openError = """{"kind":"config_invalid","message":"bad"}"""
-        assertEquals(CoreState.Failed("""{"kind":"config_invalid","message":"bad"}"""), runBlocking { opener().open() })
+        assertEquals(CoreState.Failed("""{"kind":"config_invalid","diagnostics":[]}"""), runBlocking { opener().open() })
         core.openError = null
         core.openThrows = UnsatisfiedLinkError("open")
         val opener = opener()

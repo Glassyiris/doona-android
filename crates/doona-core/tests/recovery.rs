@@ -107,6 +107,6 @@ fn a_corrupt_only_revision_fails_open_with_json() {
     let failed = common::open_with(&dir, Default::default()).expect("open failed");
     let error: Value = serde_json::from_str(&failed).unwrap();
     assert!(error["kind"].is_string(), "{error}");
-    assert!(error["summary"].is_string(), "{error}");
+    assert!(error.get("summary").is_none(), "{error}");
     assert_eq!(engine::state(), "unopened");
 }

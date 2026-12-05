@@ -41,7 +41,7 @@ class ServiceEngineRebuildTest {
         val opener = CoreOpener(core, { folder.root }, Dispatchers.IO, testHonkFiles())
         val perAppSettings = PerAppSettings(PerAppSettings.store(scope) { folder.root.resolve("per_app.preferences_pb") })
         val controller = TunnelController(core, opener, { perAppSettings.perApp.first() }, scope, killProcess = {}, endDebugCapture = {}, expireDebugCapture = { null })
-        ServiceEngine(core, opener, controller, perAppSettings, MutableStateFlow(NetworkState()), { requested.add(it) }, { FakeHonk() }, { NoNotices }, Dispatchers.IO, scope, perAppRetryMs = 50, foreground = MutableStateFlow(false))
+        ServiceEngine(core, opener, controller, perAppSettings, MutableStateFlow(NetworkState()), { requested.add(it) }, { FakeHonk() }, { NoNotices }, Dispatchers.IO, scope, perAppRetryMs = 50, foreground = MutableStateFlow(false), hasConsent = { true })
     }
 
     @After
@@ -62,7 +62,7 @@ class ServiceEngineRebuildTest {
         val failure = savedOverARunningTunnel(PerApp(AppPolicy.ExceptListed, setOf("a"))) { core.startError = refusal }
         assertEquals(FailureReason.StartFailed to null, failure.reason to failure.code)
         assertEquals(Status.Failed(FailureReason.StartFailed), engine.status.value)
-        assertEquals(refusal, engine.controller.session.value.startError)
+        assertEquals("""{"kind":"config_invalid","diagnostics":[]}""", engine.controller.session.value.startError)
     }
 
     /** What the save of [perApp] answers on a running tunnel that the rebuild with it takes down. */

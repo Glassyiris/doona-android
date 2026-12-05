@@ -105,6 +105,8 @@ class ServiceEngineTest {
     @Volatile
     private var afterWrite: (() -> Unit)? = null
 
+    @Volatile private var consent = true
+
     private val engine by lazy {
         val opener = CoreOpener(core, { folder.root }, Dispatchers.IO, testHonkFiles())
         val store = object : DataStore<Preferences> by perAppStore {
@@ -141,6 +143,7 @@ class ServiceEngineTest {
             scope,
             perAppRetryMs = 50,
             foreground = MutableStateFlow(true),
+            hasConsent = { consent },
         )
     }
 
@@ -212,7 +215,7 @@ class ServiceEngineTest {
         core.startError = REFUSAL
         connected()
         val refused = engine.controller.session.value
-        assertEquals(REFUSAL, refused.startError)
+        assertEquals("""{"kind":"config_invalid","diagnostics":[]}""", refused.startError)
         core.startError = null
         return refused.request
     }
@@ -308,6 +311,16 @@ class ServiceEngineTest {
         assertEquals(1, activations())
         withTimeout(5_000) { engine.status.first { it == Status.Stopped } }
         assertTrue(uncaught.isEmpty())
+    }
+
+    @Test
+    fun lostConsentDoesNotUndoTheRequestedRepairOrDispatchAStart() = runBlocking {
+        val request = refusedStart()
+        consent = false
+        engine.restore(OFFER, request)
+        eventually({ startsRefused.get() }, 1)
+        assertEquals(1, activations())
+        assertEquals(1, requested.size)
     }
 
     @Test

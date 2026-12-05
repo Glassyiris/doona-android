@@ -81,7 +81,7 @@ internal class CoreOpener(
             val config = files.prepare(dataDir)
             val error = core.open(dataDir.path, dir.resolve(CRASH_DIR).path, config.path, workers)
             when {
-                error != null -> CoreState.Failed(error)
+                error != null -> CoreState.Failed(safeStartError(error))
                 core.state() == HonkState.RECOVERY -> CoreState.Recovery
                 else -> CoreState.Ready
             }

@@ -61,6 +61,7 @@ pub fn open(options: Options) -> Option<String> {
     crash::report_to(options.crash_dir);
     crate::panics::install();
     let mut embed = EmbedOptions::new(options.data_dir, options.config);
+    embed.logging.log_file = None;
     embed.worker_threads = options.worker_threads;
     embed.thread_hooks = options.hooks;
     let runtime = match EmbeddedRuntime::open(embed) {
@@ -252,7 +253,7 @@ pub(crate) fn internal(summary: &str) -> String {
 }
 
 fn error_json(error: &EmbedStartError) -> String {
-    serde_json::to_string(error).unwrap_or_else(|_| r#"{"kind":"internal","summary":""}"#.into())
+    crate::start_error::project(error).to_string()
 }
 
 /// Calls the app's `SocketProtector.protect(int)`, which calls `VpnService.protect`, on whatever

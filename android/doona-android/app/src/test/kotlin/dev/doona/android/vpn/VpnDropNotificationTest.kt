@@ -3,6 +3,7 @@ package dev.doona.android.vpn
 import android.Manifest
 import android.app.Application
 import android.app.Notification
+import android.content.Intent
 import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +27,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -163,6 +165,17 @@ class VpnDropNotificationTest {
         manager.cancelAll()
         notifications.showRecovery(null)
         assertNull(manager.activeNotifications.single().notification.actions)
+    }
+
+    @Test
+    fun restoreIdentityRejectsReplacedExtrasAndPreviousProcesses() {
+        val offer = RestoreOffer(5, 3)
+        val intent = DoonaVpnService.restoreIntent(context, offer, 2)
+        assertEquals(offer to 2L, DoonaVpnService.restoreRequest(intent))
+        assertFalse(intent.filterEquals(DoonaVpnService.restoreIntent(context, RestoreOffer(5, 2), 2)))
+        assertNull(DoonaVpnService.restoreRequest(Intent(intent).putExtra("request", 3L)))
+        assertNull(DoonaVpnService.restoreRequest(Intent(intent).putExtra("target", 2L)))
+        assertNull(DoonaVpnService.restoreRequest(Intent(intent).setIdentifier("another-process:5:3:2")))
     }
 
     @Test

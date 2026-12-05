@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import java.io.File
 
 internal const val ACTION_COMMANDS = "start|stop|restore|setLogLevel|export"
-internal val ACTION_CODES = ErrorCode.entries.map { it.name } + FailureReason.entries.map { it.name } + listOf("ok", "IOException")
+internal val ACTION_CODES = ErrorCode.entries.map { it.name } + FailureReason.entries.map { it.name } + listOf("ok", "IOException", "config_invalid", "unsupported_feature", "resource_budget", "tunnel_io", "internal")
 private val codes = ACTION_CODES.joinToString("|")
 
 // Allow values, not just characters: even a single-label host or token can be an ASCII identifier.

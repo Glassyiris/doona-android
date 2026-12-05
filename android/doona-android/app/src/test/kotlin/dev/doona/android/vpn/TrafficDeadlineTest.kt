@@ -34,7 +34,7 @@ class TrafficDeadlineTest {
         val opener = CoreOpener(core, { folder.root }, io, testHonkFiles())
         val perApp = PerAppSettings(PerAppSettings.store(backgroundScope) { folder.root.resolve("per_app.preferences_pb") })
         val controller = TunnelController(core, opener, { PerApp() }, backgroundScope, {}, {}, { null })
-        return ServiceEngine(core, opener, controller, perApp, MutableStateFlow(NetworkState()), { true }, { api }, { NoNotices }, io, backgroundScope, foreground = visible, clock = { testScheduler.currentTime }).also { it.launch(io) }
+        return ServiceEngine(core, opener, controller, perApp, MutableStateFlow(NetworkState()), { true }, { api }, { NoNotices }, io, backgroundScope, foreground = visible, clock = { testScheduler.currentTime }, hasConsent = { true }).also { it.launch(io) }
     }
 
     @Test

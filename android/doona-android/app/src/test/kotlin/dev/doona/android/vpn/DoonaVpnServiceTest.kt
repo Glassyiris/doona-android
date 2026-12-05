@@ -336,7 +336,7 @@ class DoonaVpnServiceTest {
             val opener = CoreOpener(core, { noBackupFilesDir }, io, testHonkFiles())
             val perApp = PerAppSettings.create(this)
             val controller = TunnelController(core, opener, { perApp.perApp.first() }, scope, killProcess = {}, endDebugCapture = {}, expireDebugCapture = { null })
-            return ServiceEngine(core, opener, controller, perApp, MutableStateFlow(NetworkState()), { DoonaVpnService.start(this, it) }, { FakeHonk() }, { NoNotices }, io, scope, foreground = MutableStateFlow(false))
+            return ServiceEngine(core, opener, controller, perApp, MutableStateFlow(NetworkState()), { DoonaVpnService.start(this, it) }, { FakeHonk() }, { NoNotices }, io, scope, foreground = MutableStateFlow(false), hasConsent = { VpnService.prepare(this) == null })
                 .also { it.launch(lane, getSystemService(ConnectivityManager::class.java)) }
         }
     }

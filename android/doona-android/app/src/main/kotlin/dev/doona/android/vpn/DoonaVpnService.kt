@@ -79,10 +79,7 @@ internal class DoonaVpnService :
 
             ACTION_STOP -> engine.disconnect()
 
-            ACTION_RESTORE -> engine.restore(
-                RestoreOffer(intent.getLongExtra(EXTRA_HEAD, 0), intent.getLongExtra(EXTRA_TARGET, 0)),
-                intent.getLongExtra(EXTRA_REQUEST, VpnNotifications.NO_REQUEST),
-            )
+            ACTION_RESTORE -> restoreRequest(intent)?.let { (offer, request) -> engine.restore(offer, request) }
         }
         // Nothing of ours to follow: a stop with no session, or a start that a disconnect replaced on its way here.
         if (!session.open) stopSelfResult(startId)
@@ -212,9 +209,19 @@ internal class DoonaVpnService :
 
         internal fun stopIntent(context: Context): Intent = Intent(context, DoonaVpnService::class.java).setAction(ACTION_STOP)
 
+        private val processId = java.util.UUID.randomUUID()
+
+        private fun restoreId(offer: RestoreOffer, request: Long) = "$processId:${offer.head}:${offer.target}:$request"
+
+        internal fun restoreRequest(intent: Intent): Pair<RestoreOffer, Long>? {
+            val offer = RestoreOffer(intent.getLongExtra(EXTRA_HEAD, 0), intent.getLongExtra(EXTRA_TARGET, 0))
+            val request = intent.getLongExtra(EXTRA_REQUEST, VpnNotifications.NO_REQUEST)
+            return if (intent.identifier == restoreId(offer, request)) offer to request else null
+        }
+
         /** 還原上一版 as [offer] made it, for the user's start [request] honk refused, or [VpnNotifications.NO_REQUEST]. */
         internal fun restoreIntent(context: Context, offer: RestoreOffer, request: Long): Intent = Intent(context, DoonaVpnService::class.java)
-            .setAction(ACTION_RESTORE)
+            .setAction(ACTION_RESTORE).setIdentifier(restoreId(offer, request))
             .putExtra(EXTRA_HEAD, offer.head)
             .putExtra(EXTRA_TARGET, offer.target)
             .putExtra(EXTRA_REQUEST, request)
