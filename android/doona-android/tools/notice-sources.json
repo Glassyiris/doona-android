@@ -1,6 +1,7 @@
 {
   "alloc-stdlib": "dropbox/rust-alloc-no-stdlib/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE",
   "aya-ebpf-bindings": "aya-rs/aya/9a79f8e8ea2bbdfd8f884e097d13fbaa894f5a3d/LICENSE-MIT",
+  "boringtun": "cloudflare/boringtun/051c9d47dc9c5cb36e461b7d36dcd673820dc98b/LICENSE.md",
   "jni": "jni-rs/jni-rs/5ae9458a4ec44c5318f37ddc7569c1d4ae8a69e7/LICENSE-MIT",
   "kotlin-gwt": "JetBrains/kotlin/9180ce6a7a7d3627f88b424717583f28ddca052d/license/third_party/gwt_license.txt",
   "kotlin-guava": "JetBrains/kotlin/9180ce6a7a7d3627f88b424717583f28ddca052d/license/third_party/guava_license.txt",
