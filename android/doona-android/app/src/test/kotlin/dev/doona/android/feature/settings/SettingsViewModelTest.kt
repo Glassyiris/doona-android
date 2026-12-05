@@ -99,6 +99,21 @@ class SettingsViewModelTest {
         assertNull(page.failedNotification.value)
     }
 
+    @Test
+    fun `honk is read again each time the engine turns ready, as after a restore`() = runTest {
+        val engine = FakeEngine()
+        engine.ready.value = false
+        val honk = SettingsHonk.running()
+        vm(engine = engine, honk = honk)
+        fun geoReads() = honk.calls.count { it.method == "GET" && it.path == "/api/v1/geodata" }
+        assertEquals(1, geoReads())
+        engine.ready.value = true
+        assertEquals(2, geoReads())
+        engine.ready.value = false
+        engine.ready.value = true
+        assertEquals(3, geoReads())
+    }
+
     /** The page's state once the store has answered. */
     private val SettingsViewModel.settings: RvSettingsState get() = checkNotNull(uiState.value.settings) { "the store has not answered" }
 

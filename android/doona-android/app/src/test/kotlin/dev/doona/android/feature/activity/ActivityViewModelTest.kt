@@ -261,6 +261,20 @@ class ActivityViewModelTest {
         assertFalse(vm.ui.value.loading)
     }
 
+    @Test
+    fun `honk is read again each time the engine turns ready, as after a restore`() = runTest {
+        val engine = FakeEngine()
+        engine.ready.value = false
+        val honk = ActivityHonkFixtures.sample()
+        shown(honk, engine)
+        assertEquals(1, honk.reads(HonkFixtures.MODE_PATH))
+        engine.ready.value = true
+        assertEquals(2, honk.reads(HonkFixtures.MODE_PATH))
+        engine.ready.value = false
+        engine.ready.value = true
+        assertEquals(3, honk.reads(HonkFixtures.MODE_PATH))
+    }
+
     private companion object {
         /** Noon UTC. */
         const val NOW = 12L * 3_600_000

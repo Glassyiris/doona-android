@@ -32,7 +32,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -138,6 +140,11 @@ class ActivityViewModel internal constructor(
         combine(lists, traffic, flags) { (lists, error), (status, traffic), flags ->
             activityModel(lists, status, traffic, flags.crash, flags.ready, flags.failure, flags.signals, error, flags.testing)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial(crashOffered.value))
+
+    init {
+        // A read made before honk opened, or while it was in recovery, failed: read again once it answers.
+        viewModelScope.launch { engine.ready.drop(1).filter { it }.collect { load() } }
+    }
 
     /** Reads honk's profile, a failed read keeping the last one, and its mode, which an applied configuration resets. */
     fun load() {
