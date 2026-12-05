@@ -37,7 +37,7 @@ open class DoonaApplication : Application() {
         container.foregroundActive,
         endDebugCapture = { container.logLevels.endCapture() },
         expireDebugCapture = { container.logLevels.expireIfDue() },
-    )
+    ).also { container.scheduleGeoUpdates(it.status) }
 
     protected open fun createInstalledApps(): InstalledApps = PackageInstalledApps(this)
 

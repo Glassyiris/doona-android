@@ -16,11 +16,10 @@ import kotlin.time.Duration
 /**
  * honk's GeoIP/GeoSite data and its runtime settings through the native API, decoded into honk's own types
  * ([dev.doona.android.honk]) and mapped to the pages' models: the loaded data and its update
- * (`/geodata`), the automatic update's schedule and the log level (`/runtime/settings`). honk downloads, verifies and
- * schedules the data itself; this class only reads and asks. Every call blocks in [NativeApi]: run them on
- * `Dispatchers.IO`.
+ * (`/geodata`), the automatic update schedule and the log level (`/runtime/settings`). honk downloads and verifies;
+ * the Android host schedules checks while a tunnel runs. Blocking API calls belong on `Dispatchers.IO`.
  */
-internal class NativeSettings(val api: NativeApi, private val zone: () -> ZoneId = ZoneId::systemDefault) {
+internal class NativeSettings(val api: NativeApi, private val onGeoScheduleChanged: () -> Unit = {}, private val zone: () -> ZoneId = ZoneId::systemDefault) {
     /**
      * The loaded data's date, null when honk reports none; [RvGeoUpdate.Updating] while honk runs an update, asked here
      * or scheduled, and [RvGeoUpdate.Failed] while honk's last attempt failed.
@@ -41,8 +40,10 @@ internal class NativeSettings(val api: NativeApi, private val zone: () -> ZoneId
      * no operation, so it is followed by reading the data every [poll] until honk no longer reports one `updating`; any
      * other refusal throws.
      */
-    suspend fun updateGeo(poll: Duration): RvGeoData {
-        val before = api.geoData()
+    suspend fun updateGeo(poll: Duration): RvGeoData = updateGeo(api.geoData(), poll)
+
+    suspend fun updateGeo(before: GeoData, poll: Duration): RvGeoData {
+        if (before.updating) return followGeoUpdate(before, poll)
         val reply = api.call("POST", "/api/v1/geodata/update", null)
         check(reply.status == 202 || reply.status == 409) { "geodata update refused with ${reply.status}" }
         if (reply.status == 202) {
@@ -56,6 +57,10 @@ internal class NativeSettings(val api: NativeApi, private val zone: () -> ZoneId
                 },
             )
         }
+        return followGeoUpdate(before, poll)
+    }
+
+    private suspend fun followGeoUpdate(before: GeoData, poll: Duration): RvGeoData {
         while (true) {
             delay(poll)
             val now = api.geoData()
@@ -70,12 +75,14 @@ internal class NativeSettings(val api: NativeApi, private val zone: () -> ZoneId
         }
     }
 
+    fun geoSchedule(): GeoDataAutoUpdate? = api.read("GET", SETTINGS, RuntimeSettings.serializer()).geodata?.autoUpdate
+
     /**
      * honk's automatic update as 自動更新's choice: off; 每天 for honk's default cron or 24 hours; 每週 for 168 hours;
      * 自訂 for any other cron or interval. Null when honk reports no schedule.
      */
     fun geoInterval(): RvGeoInterval? {
-        val auto = api.read("GET", SETTINGS, RuntimeSettings.serializer()).geodata?.autoUpdate ?: return null
+        val auto = geoSchedule() ?: return null
         return when {
             !auto.enabled -> RvGeoInterval.Off
             auto.cron == "0 3 * * *" -> RvGeoInterval.Daily
@@ -101,7 +108,7 @@ internal class NativeSettings(val api: NativeApi, private val zone: () -> ZoneId
                 }
             }
         },
-    )
+    ).also { onGeoScheduleChanged() }
 
     /**
      * Whether honk fetches subscriptions on their intervals; null when honk keeps no such switch, which needs its state

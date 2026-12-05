@@ -15,6 +15,7 @@ import dev.doona.android.data.settings.AppSettings
 import dev.doona.android.data.settings.LogLevelController
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.InstalledApps
+import dev.doona.android.engine.Status
 import dev.doona.android.feature.activity.ConnectRefusals
 import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.localnetwork.watchLocalNetwork
@@ -34,6 +35,7 @@ import dev.doona.android.report.connectionOwnerUid
 import dev.doona.android.report.reportDir
 import dev.doona.android.vpn.CoreOpener
 import dev.doona.android.vpn.DeferredCore
+import dev.doona.android.vpn.GeoUpdateScheduler
 import dev.doona.android.vpn.NativeCore
 import dev.doona.android.vpn.OpenedNativeApi
 import dev.doona.android.vpn.QuickTile
@@ -43,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -107,7 +110,12 @@ class AppContainer(
     internal val settingsStore: SettingsStore by lazy { AppSettingsStore(application, AppSettings.get(application), quickTile, uiScope) }
 
     /** honk's GeoIP/GeoSite data and runtime settings, which 設定 and 日誌等級 read and set. */
-    internal val nativeSettings by lazy { NativeSettings(nativeApi) }
+    internal val nativeSettings: NativeSettings by lazy { NativeSettings(nativeApi, onGeoScheduleChanged = { geoUpdates.reschedule() }) }
+    private val geoUpdates by lazy { GeoUpdateScheduler(nativeSettings) }
+
+    internal fun scheduleGeoUpdates(status: StateFlow<Status>) {
+        uiScope.launch(io) { geoUpdates.follow(status) }
+    }
 
     internal val logLevels: LogLevelController by lazy {
         LogLevelController({ level -> runCatching { withContext(io) { nativeSettings.setLogLevel(level) } } }, uiScope, SystemClock::elapsedRealtime)
