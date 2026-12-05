@@ -176,6 +176,8 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+      - name: doona-core keeps no data path of its own
+        run: android/doona-android/tools/check-no-netstack.sh crates/doona-core
 
   doona-kotlin:
     needs: inputs

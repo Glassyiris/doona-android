@@ -37,7 +37,7 @@ jobs:
           def dependencies(manifest):
               return tomllib.loads(Path(manifest).read_text(encoding="utf-8"))["dependencies"]
 
-          core = dependencies("crates/doona-core/Cargo.toml")["honk-config"]
+          core = dependencies("crates/doona-core/Cargo.toml")["honk-core"]
           verifier = dependencies("crates/doona-core/tools/geo-check/Cargo.toml")
           for name in ("honk-config", "honk-core"):
               if any(verifier[name][key] != core[key] for key in ("git", "rev")):
