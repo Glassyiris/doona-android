@@ -67,6 +67,7 @@ class ServiceEngine internal constructor(
     private val scope: CoroutineScope,
     /** The pause before the settings read a per-app policy again after a read failed. */
     private val perAppRetryMs: Long = PER_APP_RETRY_MS,
+    private val healthIntervalMs: Long = HEALTH_INTERVAL_MS,
 ) : Engine {
     private val _ready = MutableStateFlow(false)
     override val ready: StateFlow<Boolean> = _ready.asStateFlow()
@@ -214,7 +215,7 @@ class ServiceEngine internal constructor(
         controller.session.collectLatest { session ->
             if (session.status !is Status.Running) return@collectLatest
             while (true) {
-                delay(HEALTH_INTERVAL_MS)
+                delay(healthIntervalMs)
                 if (readState() == HonkState.FAILED) {
                     VpnLog.warn("health check: data path down")
                     controller.coreStopped(session)

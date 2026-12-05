@@ -361,7 +361,13 @@ internal class TunnelController(
         val next = pendingDns ?: return
         if (opener.state.value.let { it == null || it is CoreState.Failed }) return
         pendingDns = null
-        if (next == dns) return
+        val last = dns
+        if (next == last) return
+        // A start reads the default network's resolvers without its handle: the same list is that network, not a new one.
+        if (last != null && last.network == null && last.servers == next.servers) {
+            dns = next
+            return
+        }
         try {
             core.networkChanged(next.servers.joinToString(","))
             dns = next
