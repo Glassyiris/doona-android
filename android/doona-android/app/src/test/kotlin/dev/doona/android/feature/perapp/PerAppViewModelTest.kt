@@ -299,17 +299,6 @@ class PerAppViewModelTest {
     }
 
     @Test
-    fun `a core this doona does not match is sent to an update, not a retry, and the notice goes`() = runTest {
-        val vm = collected(RebuildFails(reason = FailureReason.IncompatibleCore))
-        vm.onAction(PerAppAction.SetPolicy(RvAppPolicy.Except))
-        vm.onAction(PerAppAction.Save)
-        assertEquals(R.string.vpn_failure_incompatible_core, vm.state.rebuildReason)
-        assertEquals(FailureFix.CheckUpdate, vm.state.rebuildFix)
-        vm.onAction(PerAppAction.CheckUpdate)
-        assertFalse(vm.state.rebuildFailed)
-    }
-
-    @Test
     fun `the system's lockdown is sent to the VPN settings, not a retry, and the notice goes`() = runTest {
         val vm = collected(RebuildFails(reason = FailureReason.LockdownEnabled))
         vm.onAction(PerAppAction.SetPolicy(RvAppPolicy.Except))

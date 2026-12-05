@@ -1,74 +1,84 @@
 package dev.doona.android.vpn
 
-import java.util.concurrent.ConcurrentLinkedQueue
+import dev.doona.android.data.geo.GeoAssets
+import java.io.FileNotFoundException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.atomic.AtomicInteger
 
-/** [ServiceEngineTest]'s core: it serves the contract fixtures, logs every call, and can hold, fail or refuse them. */
-internal class FakeCore : CoreBridge {
-    @Volatile var reply = """{"ok":{}}"""
+/** honk's JNI surface for the tests: it logs every call and can hold, fail or refuse one. */
+internal class FakeCore : HonkCore {
+    /** What `open` answers: null opens, a JSON string is honk's refusal. */
+    @Volatile var openError: String? = null
 
-    @Volatile var schema = CORE_SCHEMA
+    @Volatile var openThrows: Throwable? = null
 
-    @Volatile var initError: Exception? = null
+    /** What `state` answers. */
+    @Volatile var state = HonkState.STANDBY
 
-    @Volatile var callGate: CountDownLatch? = null
+    @Volatile var stateThrows: Throwable? = null
 
-    @Volatile var callError: Throwable? = null
+    /** What `startTunnel` answers: null runs the tunnel, a JSON string is honk's `EmbedStartError`. */
+    @Volatile var startError: String? = null
 
-    @Volatile var snapshotError: Throwable? = null
-    val callEntered = CountDownLatch(1)
+    @Volatile var startThrows: Throwable? = null
 
-    /** Every call that reached the core, logged before [callGate] holds it. */
-    val entered = CopyOnWriteArrayList<String>()
-    val calls = CopyOnWriteArrayList<Pair<String, String>>()
-    val configs = CopyOnWriteArrayList<String>()
-    val initOptions = CopyOnWriteArrayList<String>()
-    val snapshots = AtomicInteger()
+    @Volatile var startGate: CountDownLatch? = null
 
-    /** Served first, in order, before the fixtures. */
-    val snapshotReplies = ConcurrentLinkedQueue<() -> String>()
+    /** What `stopTunnel` answers. */
+    @Volatile var stopState = HonkState.STANDBY
 
-    @Volatile var snapshotReply: ((sinceRevision: Long) -> String)? = null
+    @Volatile var stopThrows: Throwable? = null
 
-    /** Whether the running fixture keeps its `local_network` warning. */
-    @Volatile var warns = true
+    @Volatile var stopGate: CountDownLatch? = null
+    val startEntered = CountDownLatch(1)
 
-    @Volatile var dataPathAlive = true
+    /** `start` and `stop`, in the order they returned. */
+    val events = CopyOnWriteArrayList<String>()
+    val opens = CopyOnWriteArrayList<Open>()
+    val starts = CopyOnWriteArrayList<Start>()
 
-    /** Runs as the core starts a generation. */
-    @Volatile var onStart: () -> Unit = {}
+    /** Each `networkChanged` list. */
+    val networks = CopyOnWriteArrayList<String>()
 
-    override fun init(dataDir: String, optionsJson: String): String {
-        initOptions += optionsJson
-        initError?.let { throw it }
-        return """{"schema":$schema}"""
+    data class Open(val dataDir: String, val crashDir: String, val configPath: String, val workerThreads: Int)
+
+    data class Start(val tunFd: Int, val mtu: Int, val dns: String)
+
+    override fun open(dataDir: String, crashDir: String, configPath: String, workerThreads: Int): String? {
+        opens += Open(dataDir, crashDir, configPath, workerThreads)
+        openThrows?.let { throw it }
+        return openError
     }
 
-    override fun start(tunFd: Int, configJson: String) {
-        configs += configJson
-        onStart()
+    override fun state(): String {
+        stateThrows?.let { throw it }
+        return state
     }
 
-    override fun stop() = Unit
-
-    // The catalog fixture is revision 7; the running fixture is the same revision without a catalog.
-    override fun snapshot(sinceRevision: Long): String {
-        snapshots.incrementAndGet()
-        snapshotError?.let { throw it }
-        snapshotReplies.poll()?.let { return it() }
-        snapshotReply?.let { return it(sinceRevision) }
-        val fixture = ContractFixtures.read(if (sinceRevision < 7 || !dataPathAlive) "snapshot-stopped-catalog.json" else "snapshot-running.json")
-        return if (warns) fixture else fixture.replace("\"warning\": \"local_network\"", "\"warning\": null")
+    override fun startTunnel(tunFd: Int, mtu: Int, dns: String, protector: SocketProtector): String? {
+        startEntered.countDown()
+        startGate?.await()
+        events += "start"
+        starts += Start(tunFd, mtu, dns)
+        startThrows?.let { throw it }
+        return startError
     }
 
-    override fun call(command: String, argsJson: String): String {
-        entered += command
-        callEntered.countDown()
-        callGate?.await()
-        calls += command to argsJson
-        callError?.let { throw it }
-        return reply
+    override fun stopTunnel(): String {
+        stopGate?.await()
+        events += "stop"
+        stopThrows?.let { throw it }
+        return stopState
+    }
+
+    override fun networkChanged(dns: String) {
+        networks += dns
     }
 }
+
+/** A [HonkFiles] that writes a stand-in `initial.dae` and installs no geo file. */
+internal fun testHonkFiles() = HonkFiles(
+    GeoAssets { throw FileNotFoundException(it) },
+    head = { "global { data_dir: '@DATA_DIR@' }" },
+    template = { "routing { fallback: direct }" },
+)

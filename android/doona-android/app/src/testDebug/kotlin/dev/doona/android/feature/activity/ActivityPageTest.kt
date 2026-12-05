@@ -84,16 +84,16 @@ class ActivityPageTest {
     }
 
     @Test
-    fun incompatibleCoreStillOffersUpdateWhenTheFirstProfileReadFails() {
-        val engine = rvSampleEngine().apply { status.value = Status.Failed(FailureReason.IncompatibleCore) }
+    fun aFailedStartStillOffersItsActionWhenTheFirstProfileReadFails() {
+        val engine = rvSampleEngine().apply { status.value = Status.Failed(FailureReason.NoAllowedApps) }
         val model = model(engine, ActivityHonkFixtures.sample().apply { on("GET", "/api/v1/rules", 503, HonkFixtures.body("errors/temporarily-unavailable-example")) })
         compose.rvContent(dark = false) { ActivityPage(model, crash = null, onConnect = {}, routes = activityTestRoutes(opened)) }
-        compose.onNodeWithText(rvText(R.string.rv_settings_check_update)).performClick()
-        assertEquals(listOf("checkUpdate"), opened)
+        compose.onNodeWithText(rvText(R.string.rv_edit_app_list)).performClick()
+        assertEquals(listOf("perApp"), opened)
         engine.status.value = Status.Running(1L)
         compose.onNodeWithText(rvText(R.string.rv_failed_read_profile)).assertExists()
         compose.onNodeWithText(rvText(R.string.ui_download)).performClick()
-        assertEquals(listOf("checkUpdate", "traffic"), opened)
+        assertEquals(listOf("perApp", "traffic"), opened)
     }
 
     /** 下載 opens 流量詳情 on 下載 and 上傳 on 上傳. */
@@ -112,7 +112,6 @@ class ActivityPageTest {
         val cases = listOf(
             Status.Failed(FailureReason.NoAllowedApps) to (R.string.rv_edit_app_list to "perApp"),
             Status.Failed(FailureReason.StartFailed, ErrorCode.NoNodes) to (R.string.rv_add_subscription to "addSubscription"),
-            Status.Failed(FailureReason.IncompatibleCore) to (R.string.rv_settings_check_update to "checkUpdate"),
             Status.Failed(FailureReason.LockdownEnabled) to (R.string.rv_open_vpn_settings to "vpnSettings"),
         )
         cases.forEach { (status, want) ->
@@ -244,7 +243,6 @@ internal fun activityTestRoutes(
         more = to("more"),
         addSubscription = to("addSubscription"),
         perApp = to("perApp"),
-        checkUpdate = to("checkUpdate"),
         exportReport = exportReport,
         networkSettings = to("networkSettings"),
         notifySettings = to("notifySettings"),

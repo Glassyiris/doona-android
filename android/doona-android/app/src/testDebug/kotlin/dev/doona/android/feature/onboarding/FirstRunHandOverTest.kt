@@ -66,7 +66,7 @@ class FirstRunHandOverTest {
     @get:Rule
     val utc = Utc()
 
-    private val engine = FakeEngine(subscriptions = emptyList())
+    private val engine = FakeEngine()
     private val honk = FakeHonk().apply {
         on("GET", "/api/v1/providers", 200, HonkFixtures.body("providers/empty"))
         on("GET", "/api/v1/nodes", 200, HonkFixtures.emptyNodes)

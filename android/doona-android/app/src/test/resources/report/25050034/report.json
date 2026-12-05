@@ -109,7 +109,7 @@
         {
             "atEpochMs": 1795300190000,
             "level": "info",
-            "text": "updateSubscription: ok after 1840 ms"
+            "text": "start: ok after 1840 ms"
         },
         {
             "atEpochMs": 1795300191000,

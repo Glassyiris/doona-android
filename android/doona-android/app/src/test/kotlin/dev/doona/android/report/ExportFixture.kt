@@ -3,18 +3,11 @@ package dev.doona.android.report
 import android.os.Process
 import dev.doona.android.data.settings.LogLevelController
 import dev.doona.android.engine.AppPolicy
-import dev.doona.android.engine.CoreDiagnostics
 import dev.doona.android.engine.Engine
-import dev.doona.android.engine.Group
-import dev.doona.android.engine.GroupKind
-import dev.doona.android.engine.LogLevel
-import dev.doona.android.engine.Member
 import dev.doona.android.engine.PerApp
 import dev.doona.android.engine.Status
-import dev.doona.android.engine.Subscription
-import dev.doona.android.engine.SubscriptionFetch
-import dev.doona.android.engine.SubscriptionFormat
 import dev.doona.android.engine.fake.FakeEngine
+import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.honk.NativeApi
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -60,14 +53,14 @@ abstract class ExportFixture {
         engine: Engine,
         now: Long = 1_795_300_200_000,
         scope: CoroutineScope = this,
-        logLevels: LogLevelController = LogLevelController({ engine.setLogLevel(LogLevel.valueOf(it.name)) }, scope) { testScheduler.currentTime },
+        logLevels: LogLevelController = LogLevelController(HonkLevel()::set, scope) { testScheduler.currentTime },
         ownAddresses: () -> List<InetAddress> = { emptyList() },
         flowEvents: FlowEvents = testFlowEvents(StandardTestDispatcher(testScheduler)),
         honk: NativeApi = ReportHonk.secrets(),
     ): ReportExport {
         val files = CrashFiles(crashDir)
         val dispatcher = StandardTestDispatcher(testScheduler)
-        return ReportExport(WithoutCore(engine), honk, files, CrashOffer(files, tmp.root.resolve("seen")), { outDir }, tokens, { app }, scope, dispatcher, logLevels, flowEvents, ownAddresses) { now }
+        return ReportExport(engine, honk, files, CrashOffer(files, tmp.root.resolve("seen")), { outDir }, tokens, { app }, scope, dispatcher, logLevels, flowEvents, ownAddresses) { now }
     }
 
     /** Every entry of the zip, by name. */
@@ -85,9 +78,13 @@ abstract class ExportFixture {
 
 internal fun testFlowEvents(io: CoroutineDispatcher): FlowEvents = FlowEvents(ReportHonk.down(), io, { _, _, _ -> Process.INVALID_UID }, { null })
 
-/** The engine as the export sees it now that the old core is going: its diagnostics and its crash clear fail the test. */
-internal class WithoutCore(engine: Engine) : Engine by engine {
-    override suspend fun diagnostics(level: LogLevel?): Result<CoreDiagnostics> = throw AssertionError("the export read the core's diagnostics")
+/** The level honk was last given, as a [LogLevelController] sets it; Info as honk opens. */
+internal class HonkLevel {
+    @Volatile var level = RvLogLevel.Info
 
-    override suspend fun clearCrashes(names: List<String>, mark: Long): Result<Unit> = throw AssertionError("the export cleared through the core")
+    @Suppress("RedundantSuspendModifier") // A LogLevelController's setter suspends.
+    suspend fun set(level: RvLogLevel): Result<Unit> {
+        this.level = level
+        return Result.success(Unit)
+    }
 }

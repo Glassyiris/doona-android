@@ -2,13 +2,10 @@ package dev.doona.android.vpn
 
 import android.app.Application
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.doona.android.data.geo.GeoAssets
 import dev.doona.android.engine.AppPolicy
-import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.PerApp
 import dev.doona.android.engine.Status
-import dev.doona.android.report.AppEventLevel
 import dev.doona.android.report.AppEvents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +21,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -32,10 +30,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
-import java.io.FileNotFoundException
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -46,17 +41,8 @@ import java.util.concurrent.TimeUnit
 // Keep native-core startup in DoonaApplication from adding unrelated entries to AppEvents.
 @Config(application = Application::class)
 class TunnelControllerTest {
-    private val validPins = """{"release_date":"2026-11-23"}"""
-
     @get:Rule
     val folder = TemporaryFolder()
-
-    private var pins: String? = null
-    private var dat: (String) -> String = { it }
-    private val geoAssets = GeoAssets({ folder.root }) { path ->
-        val contents = if (path == "geo/pins.json") pins ?: throw FileNotFoundException(path) else dat(path)
-        contents.byteInputStream()
-    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val core = FakeCore()
@@ -70,7 +56,7 @@ class TunnelControllerTest {
     private val killed = CountDownLatch(1)
     private val controller = TunnelController(
         core = core,
-        opener = CoreOpener(core, { "/data" }, Dispatchers.IO),
+        opener = CoreOpener(core, { folder.root }, Dispatchers.IO, testHonkFiles()),
         perApp = { perAppError?.let { throw it } ?: perApp },
         scope = scope,
         killProcess = { killed.countDown() },
@@ -78,7 +64,6 @@ class TunnelControllerTest {
         expireDebugCapture = { null },
         startBoundMs = 300,
         stopDeadlineMs = 200,
-        geoAssets = geoAssets,
     )
     private lateinit var lane: Job
     private val seen = CopyOnWriteArrayList<Status>()
@@ -111,76 +96,11 @@ class TunnelControllerTest {
         assertEquals(listOf("start"), core.events)
         assertEquals(listOf(AppRouting.Exclude(setOf(SELF))), host.routings)
         assertTrue(host.tuns.single().closed)
-        assertTrue("bootstrap DNS read before establish", core.configs.single().contains("192.168.8.1"))
-        assertFalse("geoAssetDir" in core.configs.single())
-    }
-
-    @Test
-    fun startHandsAnExtractedBundleToTheCoreAndThenRemovesIt() {
-        pins = validPins
-        val stage = folder.root.resolve("geo-apk-stage")
-        val release = CountDownLatch(1)
-        core.startGate = release
-        start()
-        try {
-            assertTrue(core.startEntered.await(5, TimeUnit.SECONDS))
-            assertEquals("geo/geoip.dat", stage.resolve("geoip.dat").readText())
-        } finally {
-            release.countDown()
-        }
-        awaitStatus { it is Status.Running }
-        assertTrue(core.configs.single().contains("\"geoAssetDir\":\"${stage.path}\""))
-        assertFalse(stage.exists())
-    }
-
-    @Test
-    fun geoStatusErrorDoesNotBlockVpnStart() {
-        pins = validPins
-        core.geoStatus = """{"error":{"code":"internal","message":"private path"}}"""
-        assertStartsWithoutGeo("EngineException")
-    }
-
-    @Test
-    fun malformedGeoPinsDoNotBlockVpnStart() {
-        pins = "{}"
-        assertStartsWithoutGeo("MissingFieldException")
-    }
-
-    @Test
-    fun invalidGeoDatesDoNotBlockVpnStart() {
-        pins = validPins
-        core.geoStatus = """{"ok":{"source":"apk","release":"2026-02-30","lastResult":"idle","reason":null,"updateWaitingForNextStart":false}}"""
-        assertStartsWithoutGeo("DateTimeParseException")
-    }
-
-    @Test
-    fun stagingWriteFailureDoesNotBlockVpnStart() {
-        pins = validPins
-        val full = Path.of("/dev/full")
-        val hasFullDevice = Files.isWritable(full)
-        dat = { path ->
-            if (path == "geo/geosite.dat") {
-                val target = folder.root.resolve("geo-apk-stage/geosite.dat")
-                if (hasFullDevice) Files.createSymbolicLink(target.toPath(), full) else assertTrue(target.mkdir())
-            }
-            path
-        }
-        assertStartsWithoutGeo(if (hasFullDevice) "IOException" else "FileNotFoundException")
-    }
-
-    private fun assertStartsWithoutGeo(exception: String) {
-        AppEvents.clear()
-        start()
-        assertTrue(awaitStatus { it is Status.Running || it is Status.Failed } is Status.Running)
-        assertFalse("geoAssetDir" in core.configs.single())
-        assertTrue(folder.root.listFiles()!!.isEmpty())
-        val warnings = AppEvents.snapshot().filter { it.level == AppEventLevel.Warn && it.text.startsWith("geo-assets:") }
-        assertEquals(listOf("geo-assets: APK offer failed ($exception)"), warnings.map { it.text })
+        assertEquals("bootstrap DNS read before establish", FakeCore.Start(40, TunRoutes.MTU, "192.168.8.1:53"), core.starts.single())
     }
 
     @Test
     fun cancellingWhileNativeStartReturnsSuccessStopsTheCore() = runBlocking {
-        pins = validPins
         val release = CountDownLatch(1)
         core.startGate = release
         start()
@@ -193,7 +113,6 @@ class TunnelControllerTest {
         withTimeout(5_000) { lane.join() }
         assertEquals(listOf("start", "stop"), core.events)
         assertTrue(host.tuns.single().closed)
-        assertFalse(folder.root.resolve("geo-apk-stage").exists())
     }
 
     @Test
@@ -201,7 +120,7 @@ class TunnelControllerTest {
         host.mtu = 1400
         startRunning()
         assertEquals(listOf(1400), host.mtus)
-        assertTrue(core.configs.single(), core.configs.single().contains("\"mtu\":1400"))
+        assertEquals(1400, core.starts.single().mtu)
     }
 
     @Test
@@ -241,30 +160,32 @@ class TunnelControllerTest {
     }
 
     @Test
-    fun startFailureIsReportedOnceAndClosesTheTun() {
-        pins = validPins
-        core.startError = IllegalStateException("internal")
+    fun aStartHonkRefusedIsReportedOnceWithItsErrorAndClosesTheTun() {
+        core.startError = REFUSAL
         start()
-        assertEquals(Status.Failed(FailureReason.StartFailed, ErrorCode.Internal), awaitStatus { it is Status.Failed })
+        assertEquals(Status.Failed(FailureReason.StartFailed), awaitStatus { it is Status.Failed })
+        assertEquals(REFUSAL, controller.session.value.startError)
         assertEquals(listOf("start"), core.events)
         assertTrue(host.tuns.single().closed)
-        val stage = folder.root.resolve("geo-apk-stage")
-        assertTrue(stage.resolve("geosite.dat").isFile)
         assertFalse(seen.any { it is Status.Running })
 
-        pins = null
         core.startError = null
         startRunning()
-        assertFalse(stage.exists())
-        assertFalse("geoAssetDir" in core.configs.last())
+        assertNull(controller.session.value.startError)
     }
 
     @Test
-    fun theCoresOwnErrorCodeSurvivesTheStartFailure() {
-        core.startError = IllegalStateException("no_nodes")
-        start()
-        assertEquals(Status.Failed(FailureReason.StartFailed, ErrorCode.NoNodes), awaitStatus { it is Status.Failed })
-        assertTrue(host.tuns.single().closed)
+    fun aSystemStartHonkRefusedIsNotRetriedButOneThatThrewIs() {
+        core.startError = REFUSAL
+        assertNotNull(controller.startSystem(host) {})
+        awaitStatus { it is Status.Failed }
+        assertFalse(controller.session.value.recovering)
+
+        core.startError = null
+        core.startThrows = IllegalStateException("internal")
+        assertNotNull(controller.startSystem(FakeHost()) {})
+        assertTrue(runBlocking { withTimeout(5_000) { controller.session.first { it.recovering } } }.status is Status.Failed)
+        controller.stop()
     }
 
     @Test
@@ -277,22 +198,8 @@ class TunnelControllerTest {
     }
 
     @Test
-    fun aCodeFromANewerCoreIsInternal() {
-        core.startError = IllegalStateException("from_the_future")
-        start()
-        assertEquals(Status.Failed(FailureReason.StartFailed, ErrorCode.Internal), awaitStatus { it is Status.Failed })
-    }
-
-    @Test
-    fun anExceptionThatIsNotACoreCodeCarriesNone() {
-        core.startError = IOException("socket")
-        start()
-        assertEquals(Status.Failed(FailureReason.StartFailed), awaitStatus { it is Status.Failed })
-    }
-
-    @Test
     fun aMissingLibraryIsAStartFailure() {
-        core.startError = UnsatisfiedLinkError("start")
+        core.startThrows = UnsatisfiedLinkError("start")
         start()
         assertEquals(Status.Failed(FailureReason.StartFailed), awaitStatus { it is Status.Failed })
         assertTrue(host.tuns.single().closed)
@@ -307,6 +214,47 @@ class TunnelControllerTest {
         assertTrue(killed.await(5, TimeUnit.SECONDS))
         release.countDown()
     }
+
+    @Test
+    fun aStopThatLeavesHonkFailedEndsTheProcess() {
+        startRunning()
+        core.stopState = HonkState.FAILED
+        controller.stop()
+        assertTrue(killed.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf("start", "stop"), core.events)
+        assertEquals(Status.Stopping, controller.status.value)
+    }
+
+    @Test
+    fun aStopDuringAStartWhoseNativeCallSucceedsLateStopsHonk() {
+        val release = CountDownLatch(1)
+        core.startGate = release
+        start()
+        assertTrue(core.startEntered.await(5, TimeUnit.SECONDS))
+        controller.stop()
+        release.countDown()
+        assertEquals(Status.Stopped, awaitStatus(Status::ended))
+        assertEquals(listOf("start", "stop"), core.events)
+        assertTrue(host.tuns.single().closed)
+        assertFalse(seen.any { it is Status.Running })
+        assertFalse(killed.await(700, TimeUnit.MILLISECONDS))
+    }
+
+    @Test
+    fun aNewDefaultNetworkReachesHonkEvenWithTheSameResolversAndALossSendsNothing() {
+        startRunning()
+        // The first network reported is the one the start read its resolvers from.
+        controller.refreshBootstrapDns(5, listOf("192.168.8.1:53"))
+        controller.refreshBootstrapDns(5, listOf("192.168.8.1:53"))
+        controller.refreshBootstrapDns(6, emptyList())
+        controller.refreshBootstrapDns(7, listOf("192.168.8.1:53"))
+        awaitNetworks(1)
+        controller.refreshBootstrapDns(8, listOf("[fe80::1%3]:53", "192.168.8.1:53"))
+        awaitNetworks(2)
+        assertEquals(listOf("192.168.8.1:53", "[fe80::1%3]:53,192.168.8.1:53"), core.networks)
+    }
+
+    private fun awaitNetworks(count: Int) = runBlocking { withTimeout(5_000) { while (core.networks.size < count) delay(10) } }
 
     @Test
     fun aPromptStopDoesNotEndTheProcess() {
@@ -345,7 +293,7 @@ class TunnelControllerTest {
     fun aThrowingStopEndsTheProcessInsteadOfReportingStopped() {
         startRunning()
         AppEvents.clear()
-        core.stopError = IllegalStateException("internal")
+        core.stopThrows = IllegalStateException("internal")
         controller.stop()
         assertTrue(killed.await(5, TimeUnit.SECONDS))
         assertEquals(Status.Stopping, controller.status.value)
@@ -392,14 +340,6 @@ class TunnelControllerTest {
         assertEquals(Status.Failed(FailureReason.StartFailed), awaitStatus { it is Status.Failed })
         assertTrue(host.routings.isEmpty())
         assertTrue(core.events.isEmpty())
-    }
-
-    @Test
-    fun anotherSchemaIsAnIncompatibleCore() {
-        core.schema = CORE_SCHEMA + 1
-        start()
-        assertEquals(Status.Failed(FailureReason.IncompatibleCore), awaitStatus { it is Status.Failed })
-        assertTrue(host.routings.isEmpty())
     }
 
     @Test
@@ -511,47 +451,6 @@ class TunnelControllerTest {
         assertEquals(List(2) { Status.Failed(FailureReason.NoAllowedApps) }, ended)
     }
 
-    private class FakeCore : CoreBridge {
-        @Volatile var geoStatus = ContractFixtures.read("call-ok-config-assets.json")
-
-        @Volatile var schema = CORE_SCHEMA
-
-        @Volatile var startError: Throwable? = null
-
-        @Volatile var startGate: CountDownLatch? = null
-
-        @Volatile var stopGate: CountDownLatch? = null
-
-        @Volatile var stopError: Throwable? = null
-        val startEntered = CountDownLatch(1)
-        val events = CopyOnWriteArrayList<String>()
-        val configs = CopyOnWriteArrayList<String>()
-
-        override fun init(dataDir: String, optionsJson: String) = """{"schema":$schema}"""
-
-        override fun start(tunFd: Int, configJson: String) {
-            startEntered.countDown()
-            startGate?.await()
-            events += "start"
-            configs += configJson
-            startError?.let { throw it }
-        }
-
-        override fun stop() {
-            stopGate?.await()
-            events += "stop"
-            stopError?.let { throw it }
-        }
-
-        override fun snapshot(sinceRevision: Long) = error("unused")
-
-        override fun call(command: String, argsJson: String): String {
-            check(command == "configAssets")
-            check(argsJson == """{"action":"status"}""")
-            return geoStatus
-        }
-    }
-
     private class FakeTun(override val fd: Int) : Tun {
         @Volatile var closed = false
 
@@ -562,7 +461,8 @@ class TunnelControllerTest {
 
     private class FakeHost : TunHost {
         override val selfPackage = SELF
-        override var mtu = StartConfigDto.MTU
+        override var mtu = TunRoutes.MTU
+        override val protector = SocketProtector { true }
         val routings = CopyOnWriteArrayList<AppRouting>()
         val mtus = CopyOnWriteArrayList<Int>()
         val tuns = CopyOnWriteArrayList<FakeTun>()
@@ -572,7 +472,7 @@ class TunnelControllerTest {
 
         override fun installed(packages: Set<String>) = packages intersect setOf(FIREFOX)
 
-        override fun bootstrapDns() = listOf("192.168.8.1")
+        override fun bootstrapDns() = listOf("192.168.8.1:53")
 
         override fun establish(routing: AppRouting, mtu: Int): Tun {
             establishError?.let { throw it }
@@ -585,15 +485,16 @@ class TunnelControllerTest {
     private companion object {
         const val SELF = "dev.doona.android"
         const val FIREFOX = "org.mozilla.firefox"
+        const val REFUSAL = """{"kind":"config_invalid","message":"fetch https://sub.example.net/api?token=tk_5ecret failed"}"""
     }
 
     @Test
     fun aRefusalIsLoggedByItsCodeAlone() {
         AppEvents.clear()
-        core.startError = IllegalStateException("fetch https://sub.example.net/api?token=tk_5ecret failed")
+        core.startError = REFUSAL
         start()
         awaitStatus { it is Status.Failed }
         val entries = AppEvents.snapshot().map { it.text.substringBefore(" elapsedMs=") }.filter { it.startsWith("command=") }
-        assertEquals(listOf("command=start phase=complete outcome=failed code=Internal"), entries)
+        assertEquals(listOf("command=start phase=complete outcome=failed code=StartFailed"), entries)
     }
 }

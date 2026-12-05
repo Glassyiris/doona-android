@@ -27,6 +27,7 @@ import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.NetworkState
 import dev.doona.android.engine.PerApp
 import dev.doona.android.engine.Status
+import dev.doona.android.honk.FakeHonk
 import dev.doona.android.testing.runBlockingWithMainLooper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,7 +79,7 @@ class DoonaVpnServiceTest {
     fun theTunRoutesThePublicSpaceOnly() {
         val service = Robolectric.buildService(DoonaVpnService::class.java).get()
         // No package: the builder checks each one with a package manager Robolectric leaves out of VpnService.
-        val builder = service.tunBuilder(AppRouting.Allow(emptySet()), StartConfigDto.MTU)
+        val builder = service.tunBuilder(AppRouting.Allow(emptySet()), TunRoutes.MTU)
         // The builder keeps its routes in a private field; the public API only hands them to the system.
         val field = builder.javaClass.getDeclaredField("mRoutes").apply { isAccessible = true }
         val routes = (field.get(builder) as List<*>).map { (it as RouteInfo).destination.toString() }
@@ -118,7 +119,7 @@ class DoonaVpnServiceTest {
 
         val ended = engine.awaitSession { it.status is Status.Failed }
         assertEquals(Status.Failed(FailureReason.NoAllowedApps), ended.status)
-        assertTrue(app.core.configs.isEmpty())
+        assertTrue(app.core.starts.isEmpty())
     }
 
     @Test
@@ -155,7 +156,7 @@ class DoonaVpnServiceTest {
     @Test
     fun aSystemIntentDoesNotTakeOverAnAppStartInProgress() = withService { service, app, engine ->
         val allowStart = CountDownLatch(1)
-        app.core.onStart = { allowStart.await() }
+        app.core.startGate = allowStart
         try {
             engine.connect()
             val intent = shadowOf(app).nextStartedService
@@ -251,7 +252,7 @@ class DoonaVpnServiceTest {
         manager.networkCallbacks.forEach { it.onLinkPropertiesChanged(wifi, dns("192.0.2.53")) }
         service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
         engine.awaitSession { it.status is Status.Running }
-        assertTrue(app.core.configs.single().contains("\"bootstrapDns\":[\"192.0.2.53\"]"))
+        assertEquals("192.0.2.53:53", app.core.starts.single().dns)
     }
 
     @Test
@@ -266,8 +267,6 @@ class DoonaVpnServiceTest {
         manager.setLinkProperties(cellular, initial)
 
         withService { service, _, engine ->
-            var starts = 0
-            app.core.onStart = { starts++ }
             service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
             val session = engine.awaitSession { it.status is Status.Running }
             manager.networkCallbacks.forEach { it.onLinkPropertiesChanged(cellular, initial) }
@@ -288,9 +287,10 @@ class DoonaVpnServiceTest {
 
             runBlocking {
                 withContext(app.lane) {
-                    val args = """{"servers":["${ipv6.hostAddress}%wlan0","198.51.100.53"]}"""
-                    assertEquals(listOf("setBootstrapDns" to args), app.core.calls)
-                    assertEquals(1, starts)
+                    // The same list from the network the start read stays put; another network hears it again.
+                    val next = "[${ipv6.hostAddress}%17]:53,198.51.100.53:53"
+                    assertEquals(listOf(next, next), app.core.networks)
+                    assertEquals(1, app.core.starts.size)
                     assertEquals(session, engine.controller.session.value)
                 }
             }
@@ -300,8 +300,8 @@ class DoonaVpnServiceTest {
         manager.networkCallbacks.forEach { it.onLinkPropertiesChanged(cellular, initial) }
         runBlocking {
             withContext(app.lane) {
-                assertEquals(2, app.core.calls.size)
-                assertEquals("setBootstrapDns" to """{"servers":["192.0.2.53"]}""", app.core.calls.last())
+                assertEquals(3, app.core.networks.size)
+                assertEquals("192.0.2.53:53", app.core.networks.last())
             }
         }
     }
@@ -372,10 +372,10 @@ class DoonaVpnServiceTest {
 
         override fun createEngine(): ServiceEngine {
             val io = Dispatchers.IO
-            val opener = CoreOpener(core, { noBackupFilesDir.path }, io)
+            val opener = CoreOpener(core, { noBackupFilesDir }, io, testHonkFiles())
             val perApp = PerAppSettings.create(this)
             val controller = TunnelController(core, opener, { perApp.perApp.first() }, scope, killProcess = {}, endDebugCapture = {}, expireDebugCapture = { null })
-            return ServiceEngine(core, opener, controller, perApp, MutableStateFlow(NetworkState()), { DoonaVpnService.start(this, it) }, io, scope, { null })
+            return ServiceEngine(core, opener, controller, perApp, MutableStateFlow(NetworkState()), { DoonaVpnService.start(this, it) }, { FakeHonk() }, {}, io, scope)
                 .also { it.launch(lane, getSystemService(ConnectivityManager::class.java)) }
         }
     }

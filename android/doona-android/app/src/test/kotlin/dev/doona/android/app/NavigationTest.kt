@@ -24,7 +24,6 @@ import dev.doona.android.engine.Mode
 import dev.doona.android.engine.Status
 import dev.doona.android.engine.fake.FakeEngine
 import dev.doona.android.engine.fake.FakeInstalledApps
-import dev.doona.android.engine.fake.FakeRuleMode
 import dev.doona.android.engine.fake.rvSampleEngine
 import dev.doona.android.honk.ActivityHonkFixtures.servingSample
 import dev.doona.android.honk.FakeHonk
@@ -115,7 +114,7 @@ class NavigationTest {
     @Test
     fun `the back stack survives saving and restoring`() {
         val restoration = StateRestorationTester(compose)
-        val engine = FakeEngine(FakeEngine.SAMPLE_GROUPS)
+        val engine = FakeEngine()
         restoration.setContent { SeedTheme { DoonaApp(engine, FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, PoliciesKey, GroupKey("g-Auto"))) } }
         appears(TEST_GROUP)
 
@@ -141,7 +140,7 @@ class NavigationTest {
 
     @Test
     fun `生效設定 on 設定 opens the effective config`() {
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, SettingsKey)) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, SettingsKey)) } }
         appears(string(R.string.rv_effective_open))
         compose.onNodeWithText(string(R.string.rv_effective_open)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         appears(string(R.string.rv_effective_title))
@@ -149,14 +148,14 @@ class NavigationTest {
 
     @Test
     fun `a subscription shows its unavailable schedule without offering to edit it`() {
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, SubscriptionsKey, SubDetailKey("s1"))) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, SubscriptionsKey, SubDetailKey("s1"))) } }
         appears(string(R.string.rv_sub_auto_update))
         compose.onNode(hasClickAction() and hasText(string(R.string.rv_sub_auto_update))).assertDoesNotExist()
     }
 
     @Test
     fun `匯出診斷 on 統計 opens 回報問題`() {
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, StatsKey)) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, StatsKey)) } }
         compose.onNode(hasClickAction() and hasText(string(R.string.rv_stats_export))).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         appears(string(R.string.rv_report_title))
     }
@@ -166,7 +165,7 @@ class NavigationTest {
         val crashes = CrashFiles(tmp.root.resolve("crash"))
         CrashHandler(crashes, "v", { _, _ -> }) { true }.uncaughtException(Thread.currentThread(), IllegalStateException())
         val offer = CrashOffer(crashes, tmp.root.resolve("crash-offered")).also { it.check() }
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}, crashOffer = offer) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, crashOffer = offer) } }
         appears(string(R.string.rv_crash_export))
         compose.onNode(hasClickAction() and hasText(string(R.string.rv_crash_export))).performSemanticsAction(SemanticsActions.OnClick)
         appears(string(R.string.rv_report_title))
@@ -175,7 +174,7 @@ class NavigationTest {
     @Test
     fun `統計 on 活動 opens the statistics page and back returns to 活動`() {
         val res = ApplicationProvider.getApplicationContext<Context>().resources
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}) } }
         compose.onNodeWithContentDescription(res.getString(R.string.rv_stats)).performClick()
         compose.onNodeWithText(res.getString(R.string.rv_stats_title)).assertExists()
 
@@ -190,7 +189,7 @@ class NavigationTest {
         // 活動 counts the rules honk runs: the app's honk serves the RV sample's.
         val rules = Json.parseToJsonElement(HonkFixtures.body("rules/rv-sample")).jsonObject.getValue("rules").jsonArray.size
         val seeAll = res.getQuantityString(R.plurals.rv_see_all_rules, rules, rules)
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS, mode = Mode.Rule), FakeInstalledApps(), onConnect = {}) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}) } }
         appears(seeAll)
         compose.onNode(hasClickAction() and hasText(seeAll)).performSemanticsAction(SemanticsActions.OnClick)
         appears(res.getString(R.string.rv_policy_rules))
@@ -203,7 +202,7 @@ class NavigationTest {
     @Test
     fun `新增訂閱 on a start without nodes opens the add page`() {
         val res = ApplicationProvider.getApplicationContext<Context>().resources
-        val engine = FakeEngine(FakeEngine.SAMPLE_GROUPS).apply { status.value = Status.Failed(FailureReason.StartFailed, ErrorCode.NoNodes) }
+        val engine = FakeEngine().apply { status.value = Status.Failed(FailureReason.StartFailed, ErrorCode.NoNodes) }
         compose.setContent { SeedTheme { DoonaApp(engine, FakeInstalledApps(), onConnect = {}) } }
         compose.onNode(hasClickAction() and hasText(res.getString(R.string.rv_add_subscription))).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText(res.getString(R.string.rv_add_import)).assertExists()
@@ -212,7 +211,7 @@ class NavigationTest {
     @Test
     fun `a traffic tile on 活動 opens 流量詳情`() {
         val download = ApplicationProvider.getApplicationContext<Context>().getString(R.string.ui_download)
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}) } }
         compose.onNode(hasClickAction() and hasText(download, substring = true)).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("This connection").assertExists()
     }
@@ -228,14 +227,14 @@ class NavigationTest {
 
     @Test
     fun `搜尋節點 on 活動 opens the node search`() {
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}) } }
         compose.onNode(hasClickAction() and hasText(string(R.string.rv_search_nodes))).performSemanticsAction(SemanticsActions.OnClick)
         searchOpens()
     }
 
     @Test
     fun `最快節點 on 活動 opens 節點`() {
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}) } }
         compose.onNode(hasClickAction() and hasText(string(R.string.rv_fastest_nodes))).performSemanticsAction(SemanticsActions.OnClick)
         appears(string(R.string.rv_nodes_spread))
     }
@@ -252,7 +251,7 @@ class NavigationTest {
 
     @Test
     fun `主節點 on 策略 opens the main node's picker`() {
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS, mode = Mode.Rule), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, PoliciesKey)) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, PoliciesKey)) } }
         appears(string(R.string.rv_main_node))
         compose.onNode(hasClickAction() and hasText(string(R.string.rv_main_node))).performSemanticsAction(SemanticsActions.OnClick)
         appears(string(R.string.rv_main_node_hint))
@@ -261,7 +260,7 @@ class NavigationTest {
 
     @Test
     fun `搜尋節點 on 策略 opens the node search`() {
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, PoliciesKey)) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, PoliciesKey)) } }
         appears(POLICIES)
         compose.onNode(hasClickAction() and hasText(string(R.string.rv_search_nodes))).performSemanticsAction(SemanticsActions.OnClick)
         searchOpens()
@@ -269,7 +268,7 @@ class NavigationTest {
 
     @Test
     fun `a second back while the page leaves does not pop the tab underneath`() {
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}, start = GROUP) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, start = GROUP) } }
         compose.mainClock.autoAdvance = false
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
@@ -285,7 +284,7 @@ class NavigationTest {
         val groups = Json.parseToJsonElement(HonkFixtures.body("groups/rv-sample")).jsonArray.filterNot { it.jsonObject.getValue("id").jsonPrimitive.content == "g-Auto" }
         honk.on("GET", "/api/v1/groups", 200, groups.toString())
         honk.on("GET", "/api/v1/groups/g-Auto", 404, HonkFixtures.body("errors/group-not-found"))
-        compose.setContent { SeedTheme { DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, PoliciesKey, GroupKey("g-Auto"))) } }
+        compose.setContent { SeedTheme { DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, PoliciesKey, GroupKey("g-Auto"))) } }
 
         appears(POLICIES)
         compose.onNodeWithContentDescription("Back").assertDoesNotExist()
@@ -293,11 +292,10 @@ class NavigationTest {
 
     @Test
     fun `a restored group page waits for the engine before it leaves`() {
-        val engine = FakeEngine(groups = emptyList()).apply { ready.value = false }
+        val engine = FakeEngine().apply { ready.value = false }
         compose.setContent { SeedTheme { DoonaApp(engine, FakeInstalledApps(), onConnect = {}, start = GROUP) } }
         compose.waitForIdle()
 
-        engine.groups.value = FakeEngine.SAMPLE_GROUPS
         engine.ready.value = true
 
         appears(TEST_GROUP)

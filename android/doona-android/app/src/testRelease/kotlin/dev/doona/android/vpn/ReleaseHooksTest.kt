@@ -20,8 +20,8 @@ class ReleaseHooksTest {
     fun theTunMtuIsTheDefaultWhateverTheDebugPreferenceHolds() {
         // What the debug build's MTU hook writes.
         context.getSharedPreferences("doona.debug", Context.MODE_PRIVATE).edit().putInt("mtu", 1400).commit()
-        assertEquals(StartConfigDto.MTU, context.tunMtu())
-        assertEquals(StartConfigDto.MTU, Robolectric.buildService(DoonaVpnService::class.java).get().mtu)
+        assertEquals(TunRoutes.MTU, context.tunMtu())
+        assertEquals(TunRoutes.MTU, Robolectric.buildService(DoonaVpnService::class.java).get().mtu)
     }
 
     @Test

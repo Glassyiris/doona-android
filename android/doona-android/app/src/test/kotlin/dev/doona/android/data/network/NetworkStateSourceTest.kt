@@ -34,6 +34,7 @@ import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowConnectivityManager
 import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowNetworkCapabilities
+import java.net.Inet6Address
 import java.net.InetAddress
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,7 +52,7 @@ class NetworkStateSourceTest {
     @Config(shadows = [BestMatchingConnectivity::class])
     fun bootstrapDnsRequestOnlyMatchesNonVpnInternetNetworks() = runTest {
         val seen = mutableListOf<List<String>>()
-        val follow = launch { connectivity.followBootstrapDns { seen += it } }
+        val follow = launch { connectivity.followBootstrapDns { _, servers -> seen += servers } }
         testScheduler.runCurrent()
 
         val request = Shadow.extract<BestMatchingConnectivity>(connectivity).request
@@ -71,8 +72,25 @@ class NetworkStateSourceTest {
         callback.onAvailable(wifi)
         callback.onCapabilitiesChanged(wifi, wifiInternet)
         callback.onLinkPropertiesChanged(wifi, LinkProperties().apply { setDnsServers(listOf(InetAddress.getByName("192.0.2.53"))) })
-        assertEquals(listOf(listOf("192.0.2.53")), seen)
+        assertEquals(listOf(listOf("192.0.2.53:53")), seen)
         follow.cancelAndJoin()
+    }
+
+    @Test
+    fun resolversReachHonkAsSocketAddressesOnPort53() {
+        val linkLocal = InetAddress.getByName("fe80::1")
+        val servers = listOf(
+            InetAddress.getByName("192.0.2.53"),
+            InetAddress.getByName("2001:db8::53"),
+            Inet6Address.getByAddress(null, linkLocal.address, 17),
+            linkLocal,
+        )
+        // Written as the platform writes them: the JVM does not shorten zeros as Android does, and honk reads both.
+        val global = servers[1].hostAddress
+        val local = linkLocal.hostAddress
+        assertEquals(listOf("192.0.2.53:53", "[$global]:53", "[$local%17]:53", "[$local%3]:53"), honkDnsServers(servers) { 3 })
+        // A link-local resolver with no interface to name cannot be reached, so it is left out.
+        assertEquals(listOf("192.0.2.53:53"), honkDnsServers(listOf(servers[0], linkLocal)) { null })
     }
 
     @Implements(ConnectivityManager::class)

@@ -67,10 +67,10 @@ class EffectiveConfigViewModelTest {
     @Test
     fun `the mode is honk's, not the engine's, and none while honk publishes none`() = runTest {
         honk.on("GET", HonkFixtures.MODE_PATH, 200, HonkFixtures.body("runtime-mode/rv-sample-global"))
-        assertEquals(RvRouteMode.Global, collected(FakeEngine(mode = Mode.Direct)).uiState.value.mode)
+        assertEquals(RvRouteMode.Global, collected(FakeEngine()).uiState.value.mode)
 
         honk.on("GET", HonkFixtures.MODE_PATH, 503, HonkFixtures.body("errors/snapshot-unavailable"))
-        assertNull(collected(FakeEngine(mode = Mode.Direct)).uiState.value.mode)
+        assertNull(collected(FakeEngine()).uiState.value.mode)
     }
 
     @Test

@@ -40,7 +40,7 @@ class GitHubIssueLinkTest {
             AppEvent(
                 Long.MAX_VALUE - 200 + index,
                 AppEventLevel.Warn,
-                "command=setSubscriptionUserAgent phase=complete outcome=superseded code=IncompatibleCore elapsedMs=${9_000_000_000_000_000_000L + index}",
+                "command=setLogLevel phase=complete outcome=superseded code=VpnNotEstablished elapsedMs=${9_000_000_000_000_000_000L + index}",
             )
         }
         val longModel = app.copy(model = "界".repeat(64))

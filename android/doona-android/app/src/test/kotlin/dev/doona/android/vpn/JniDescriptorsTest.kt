@@ -25,4 +25,27 @@ class JniDescriptorsTest {
         val protect = SocketProtector::class.java.getMethod("protect", Int::class.javaPrimitiveType)
         assertEquals(Boolean::class.javaPrimitiveType, protect.returnType)
     }
+
+    @Test
+    fun theTunnelExportsTakeAndReturnWhatHonksSymbolsDeclare() {
+        val string = String::class.java
+        val int = Int::class.javaPrimitiveType
+        val core = NativeCore::class.java
+        // "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Ljava/lang/String;"
+        assertEquals(string, core.getDeclaredMethod("open", string, string, string, int).returnType)
+        // "()Ljava/lang/String;"
+        assertEquals(string, core.getDeclaredMethod("state").returnType)
+        // "(IILjava/lang/String;Ldev/doona/android/vpn/SocketProtector;)Ljava/lang/String;"
+        assertEquals(string, core.getDeclaredMethod("startTunnel", int, int, string, SocketProtector::class.java).returnType)
+        // "()Ljava/lang/String;"
+        assertEquals(string, core.getDeclaredMethod("stopTunnel").returnType)
+        // "(Ljava/lang/String;)V"
+        assertEquals(Void.TYPE, core.getDeclaredMethod("networkChanged", string).returnType)
+    }
+
+    @Test
+    fun theExportsAreNativeMembersOfNativeCore() {
+        val names = NativeCore::class.java.declaredMethods.filter { java.lang.reflect.Modifier.isNative(it.modifiers) }.map { it.name }.toSet()
+        assertEquals(setOf("open", "state", "startTunnel", "stopTunnel", "networkChanged", "api"), names)
+    }
 }
