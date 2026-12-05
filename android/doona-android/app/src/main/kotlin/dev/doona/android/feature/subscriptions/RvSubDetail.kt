@@ -42,9 +42,9 @@ import dev.doona.android.feature.settings.SUBSCRIPTION_INTERVAL_HOURS
 
 /**
  * A subscription's page: which sheet is open, if any, the name or User-Agent being typed into it or the [interval]
- * picked in it (seconds), the code of the last rename the core refused ([renameFailed], why under the field until the
- * name changes), and the last update, User-Agent, interval or delete it refused ([failed], a banner saying why over the
- * page until the next try).
+ * picked in it (seconds) or the download [route], the code of the last rename the core refused ([renameFailed], why
+ * under the field until the name changes), and the last update, User-Agent, interval, route or delete it refused
+ * ([failed], a banner saying why over the page until the next try).
  */
 @Immutable
 internal data class RvSubDetailState(
@@ -54,6 +54,7 @@ internal data class RvSubDetailState(
     val interval: Int? = null,
     val renameFailed: ErrorCode? = null,
     val failed: RvSubDetailFailure? = null,
+    val route: String? = null,
 )
 
 /** What the core refused on a subscription's page, with its [code] for why; 重試 asks for the same again. */
@@ -69,17 +70,28 @@ internal sealed interface RvSubDetailFailure {
     /** Saving an update interval of [seconds]. */
     data class Interval(override val code: ErrorCode, val seconds: Int) : RvSubDetailFailure
 
+    /** Saving the download [route]. */
+    data class Route(override val code: ErrorCode, val route: String) : RvSubDetailFailure
+
     data class Delete(override val code: ErrorCode) : RvSubDetailFailure
 }
 
-internal enum class RvSubSheet { Rename, UserAgent, Interval, Delete }
+internal enum class RvSubSheet { Rename, UserAgent, Interval, Route, Delete }
+
+/** A subscription fetched as the routing rules send it, honk's default; with [ROUTE_DIRECT] and a group's name, a download route. */
+internal const val ROUTE_ROUTING = "routing"
+
+/** A subscription fetched straight from its host, past the routing rules. */
+internal const val ROUTE_DIRECT = "direct"
 
 /**
  * A subscription's page, pushed from 訂閱: the name as the large title; its key stats (nodes, used of its quota, end
  * date, last update, format); 更新 with the auto-update interval and the User-Agent honk fetches with. The interval
  * opens a sheet of presets when [onInterval] is set, none chosen, since honk does not say the current one. The
  * User-Agent opens a sheet with an empty field, the current one its placeholder: 儲存 saves what was typed through
- * [onUserAgent], and 恢復預設 sends null, back to honk's default. [cleared] says honk dropped the nodes after an edit,
+ * [onUserAgent], and 恢復預設 sends null, back to honk's default. 下載路由 shows the [route] the subscription itself is
+ * fetched by and, when [onRoute] is set, opens a sheet of 按路由規則, 直連 and honk's [routeGroups], the current one
+ * chosen; 儲存 sends a changed one. [cleared] says honk dropped the nodes after an edit,
  * with 立即更新. 訂閱 with the name
  * (重新命名 in a sheet with a field) and the link's host, which copies the link through [onCopyLink] when set; then 刪除訂閱 alone in its card, its glyph in the error hue,
  * asking in the confirm sheet. 立即更新 floats at the bottom, busy where it stands while [updating] (decision 2026-11-30), so no second update is sent. A saved name goes to [onRename], a confirmed delete to [onDelete].
@@ -101,6 +113,9 @@ internal fun RvSubDetail(
     updating: Boolean = false,
     cleared: Boolean = false,
     onCopyLink: (() -> Unit)? = null,
+    route: String = ROUTE_ROUTING,
+    routeGroups: List<String> = emptyList(),
+    onRoute: ((String) -> Unit)? = null,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val waiting = stringResource(R.string.rv_sub_section)
@@ -119,7 +134,7 @@ internal fun RvSubDetail(
                 if (sub == null) {
                     RvGutter(banner = readFailure) {}
                 } else {
-                    SubDetailBody(sub, state, onChange, readFailure, cleared, onUpdate, onUserAgent, onInterval, onDelete, onCopyLink)
+                    SubDetailBody(sub, state, onChange, readFailure, cleared, onUpdate, onUserAgent, onInterval, onDelete, onCopyLink, route, onRoute)
                 }
             }
         }
@@ -179,6 +194,26 @@ internal fun RvSubDetail(
         }
     }
     RvConfirmSheet(
+        visible = state.sheet == RvSubSheet.Route,
+        title = stringResource(R.string.rv_sub_route),
+        body = stringResource(R.string.rv_sub_route_help),
+        confirm = stringResource(R.string.rv_save),
+        dismiss = stringResource(R.string.rv_cancel),
+        onConfirm = {
+            close()
+            state.route?.takeIf { it != route }?.let { onRoute?.invoke(it) }
+        },
+        onDismiss = close,
+        confirmEnabled = state.route != null,
+    ) {
+        RvCard {
+            // A route naming a group honk does not list is kept, so the sheet still shows it.
+            (listOf(ROUTE_ROUTING, ROUTE_DIRECT) + (routeGroups + route).distinct().filter { it != ROUTE_ROUTING && it != ROUTE_DIRECT }).forEach { choice ->
+                RvRadioRow(null, rvRouteLabel(choice), choice == state.route, titleKeepWords = choice == ROUTE_ROUTING || choice == ROUTE_DIRECT) { onChange(state.copy(route = choice)) }
+            }
+        }
+    }
+    RvConfirmSheet(
         visible = state.sheet == RvSubSheet.Delete,
         title = stringResource(R.string.rv_sub_delete_title, sub.name),
         body = pluralStringResource(R.plurals.rv_sub_delete_body, sub.nodes, sub.nodes),
@@ -206,16 +241,20 @@ private fun SubDetailBody(
     onInterval: ((Int) -> Unit)?,
     onDelete: () -> Unit,
     onCopyLink: (() -> Unit)?,
+    route: String,
+    onRoute: ((String) -> Unit)?,
 ) {
     // honk's published nodes stay said when the read after them failed.
     val degraded = (state.failed as? RvSubDetailFailure.Update)?.takeIf { it.code == ErrorCode.PublicationDegraded }
-    val banner = degraded?.let { rvFailedBanner(sub, it.code, onUpdate) } ?: readFailure ?: state.failed?.let { rvSubDetailBanner(sub, it, onUpdate, onUserAgent, onInterval, onDelete) }
+    val banner = degraded?.let { rvFailedBanner(sub, it.code, onUpdate) } ?: readFailure ?: state.failed?.let { rvSubDetailBanner(sub, it, onUpdate, onUserAgent, onInterval, onRoute, onDelete) }
     RvGutter(banner = banner ?: if (cleared) rvClearedBanner(onUpdate) else null) { KeyStats(sub) }
     RvSectionTitle(stringResource(R.string.rv_sub_updates), Modifier.padding(horizontal = RvSpace.gutter))
     RvGutter {
         UpdatesCard(
             sub.userAgent,
             onInterval?.let { { onChange(state.copy(sheet = RvSubSheet.Interval, interval = null)) } },
+            route,
+            onRoute?.let { { onChange(state.copy(sheet = RvSubSheet.Route, route = route)) } },
         ) { onChange(state.copy(sheet = RvSubSheet.UserAgent, userAgent = "")) }
     }
     RvSectionTitle(stringResource(R.string.rv_sub_section), Modifier.padding(horizontal = RvSpace.gutter))
@@ -239,6 +278,7 @@ private fun rvSubDetailBanner(
     onUpdate: () -> Unit,
     onUserAgent: (String?) -> Unit,
     onInterval: ((Int) -> Unit)?,
+    onRoute: ((String) -> Unit)?,
     onDelete: () -> Unit,
 ) = when (failed) {
     is RvSubDetailFailure.Update -> rvFailedBanner(sub, failed.code, onUpdate)
@@ -251,6 +291,14 @@ private fun rvSubDetailBanner(
         rvReasonLine(failed.code, stringResource(R.string.rv_sub_interval_failed_reason)),
         stringResource(R.string.rv_retry),
         { onInterval?.invoke(failed.seconds) },
+    )
+
+    is RvSubDetailFailure.Route -> RvNotice(
+        RvNoticeKind.Error,
+        stringResource(R.string.rv_sub_route_failed_title),
+        rvReasonLine(failed.code, stringResource(R.string.rv_sub_route_failed_reason)),
+        stringResource(R.string.rv_retry),
+        { onRoute?.invoke(failed.route) },
     )
 
     is RvSubDetailFailure.Delete -> rvDeleteFailedBanner(sub, failed.code, onDelete)
@@ -317,7 +365,7 @@ private fun KeyStats(sub: RvSubscription) {
 }
 
 @Composable
-private fun UpdatesCard(userAgent: String?, onInterval: (() -> Unit)?, onUserAgent: () -> Unit) {
+private fun UpdatesCard(userAgent: String?, onInterval: (() -> Unit)?, route: String, onRoute: (() -> Unit)?, onUserAgent: () -> Unit) {
     RvCard {
         RvRow(
             { RvIconDisc(R.drawable.rv_sym_schedule) },
@@ -334,7 +382,23 @@ private fun UpdatesCard(userAgent: String?, onInterval: (() -> Unit)?, onUserAge
             onClick = onUserAgent,
             subtitleKeepWords = false,
         ) { RvChevron() }
+        RvRow(
+            { RvIconDisc(R.drawable.rv_sym_directions) },
+            stringResource(R.string.rv_sub_route),
+            rvRouteLabel(route),
+            onClick = onRoute,
+            subtitleKeepWords = route == ROUTE_ROUTING || route == ROUTE_DIRECT,
+            trailing = onRoute?.let { { RvChevron() } },
+        )
     }
+}
+
+/** A download route as the page names it: 按路由規則, 直連, or the group's name. */
+@Composable
+private fun rvRouteLabel(route: String) = when (route) {
+    ROUTE_ROUTING -> stringResource(R.string.rv_sub_route_routing)
+    ROUTE_DIRECT -> stringResource(R.string.rv_sub_route_direct)
+    else -> route
 }
 
 @get:StringRes

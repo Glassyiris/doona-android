@@ -157,6 +157,47 @@ class SubDetailViewModelTest {
     }
 
     @Test
+    fun `the route shown is the entry's, else the one honk applies, with honk's groups to choose from`() = runTest {
+        val vm = detail()
+        assertEquals(ROUTE_ROUTING, vm.uiState.value.route)
+        assertEquals(listOf("Proxy", "Auto", "Streaming", "AI", "HK", "TW", "JP", "US"), vm.uiState.value.routeGroups)
+
+        honk.on("GET", "/api/v1/providers", 200, """{"providers":[${lanProvider("group")}],"next_cursor":null}""")
+        assertEquals("Proxy", detail().uiState.value.route)
+
+        honk.on("GET", "/api/v1/config", 200, config { it.replace(ENTRY, "$ENTRY {\n        route: 'My Group'\n    }") })
+        assertEquals("My Group", detail().uiState.value.route)
+    }
+
+    @Test
+    fun `a route rewrites the entry, and the subscription is updated through it`() = runTest {
+        val vm = detail()
+        vm.setRoute(ROUTE_DIRECT)
+        advanceUntilIdle()
+        val block = content(config()).replace(ENTRY, "$ENTRY {\n        route: direct\n    }")
+        assertEquals(block, put())
+        assertEquals(1, refreshes())
+        assertNull(vm.uiState.value.sheet.failed)
+
+        honk.on("GET", "/api/v1/config", 200, config { block })
+        vm.setRoute(ROUTE_ROUTING)
+        advanceUntilIdle()
+        assertEquals("按路由規則 takes the route out, back to honk's default", content(config()), put())
+        assertTrue("honk's own edit has no route", honk.calls.none { it.method == "PATCH" })
+    }
+
+    @Test
+    fun `a route honk refuses says why, and keeps the route to try again`() = runTest {
+        honk.on("PUT", "/api/v1/config/sources/source-main", 503, BUSY)
+        val vm = detail()
+        vm.setRoute("Proxy")
+        advanceUntilIdle()
+        assertEquals(RvSubDetailFailure.Route(ErrorCode.Busy, "Proxy"), vm.uiState.value.sheet.failed)
+        assertEquals(ROUTE_ROUTING, vm.uiState.value.route)
+        assertEquals(0, refreshes())
+    }
+
+    @Test
     fun `a User-Agent change follows the provider to the id honk gives it`() = runTest {
         val vm = detail()
         honk.on("GET", "/api/v1/providers", 200, providers { it.replace("\"id\": \"s1\"", "\"id\": \"s9\"").replaceFirst("\"honk/0.1.0\"", "\"clash.meta\"") })
@@ -349,6 +390,8 @@ class SubDetailViewModelTest {
     private fun providers(change: (String) -> String) = change(HonkFixtures.body("providers/rv-sample"))
 
     private companion object {
+        /** Harbor Cloud's entry line as the sample declares it. */
+        const val ENTRY = "'Harbor Cloud': 'https://sub.harbor-cloud.example/sub'"
         val BUSY = HonkFixtures.body("errors/temporarily-unavailable")
     }
 }

@@ -23,6 +23,12 @@
     <string name="rv_sub_interval_off">关闭</string>
     <string name="rv_sub_interval_failed_title">无法保存更新间隔</string>
     <string name="rv_sub_interval_failed_reason">更新间隔没有变动。</string>
+    <string name="rv_sub_route">下载路由</string>
+    <string name="rv_sub_route_routing">按路由规则</string>
+    <string name="rv_sub_route_direct">直连</string>
+    <string name="rv_sub_route_help">只影响获取订阅本身，不影响其节点的流量。</string>
+    <string name="rv_sub_route_failed_title">无法保存下载路由</string>
+    <string name="rv_sub_route_failed_reason">下载路由没有变动。</string>
     <string name="rv_sub_failed_read">无法读取订阅</string>
     <string name="rv_sub_cleared_title">节点已清除</string>
     <string name="rv_sub_cleared_reason">honk 已移除用旧 User-Agent 获取的节点。立即更新即可重新获取。</string>

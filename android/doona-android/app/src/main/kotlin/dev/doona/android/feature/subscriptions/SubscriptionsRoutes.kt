@@ -176,5 +176,8 @@ internal fun SubDetailRoute(
         state.updating,
         state.cleared,
         onCopyLink = { viewModel.copyLink { context.copySensitive(it, haptic) } },
+        route = state.route,
+        routeGroups = state.routeGroups,
+        onRoute = viewModel::setRoute,
     )
 }

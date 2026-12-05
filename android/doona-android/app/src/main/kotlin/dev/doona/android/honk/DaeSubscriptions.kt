@@ -36,6 +36,12 @@ internal class DaeSubscription internal constructor(
     val userAgent: String? = uaLine()?.let { daeCode(lines[it]).substringAfter(':').trim().unquoted() }
         ?: entry.suffix?.let { daeCode(lines[index]).substring(it.first + 1, it.last).trim().unquoted() }
 
+    /**
+     * The `route` the entry's block sets for fetching the subscription itself (`routing`, `direct` or a group), else
+     * the older `download_detour`; null for honk's default, the routing rules.
+     */
+    val route: String? = (optionLine("route") ?: optionLine("download_detour"))?.let { daeCode(lines[it]).substringAfter(':').trim().unquoted() }
+
     /** The whole text with the entry tagged [name]. */
     fun renamed(name: String): String {
         val tag = if (name.matches(BARE_TAG)) name else name.daeQuoted()
@@ -76,8 +82,55 @@ internal class DaeSubscription internal constructor(
         return out.joinToString("\n")
     }
 
+    /**
+     * The whole text with the entry's `route` set to [route] (`routing`, `direct` or a group's name), or taken out when
+     * null, for honk's default. A `download_detour` goes either way, since honk refuses an entry that sets both. As with
+     * [withUserAgent], a one-line entry gains a block, its legacy suffix moved into it, and a block left with no option goes.
+     */
+    fun withRoute(route: String?): String {
+        if (route != null && entry.suffix != null) return checkNotNull(daeSubscription(withUserAgent(userAgent), entry.name)).withRoute(route)
+        val out = lines.toMutableList()
+        var head = out[index]
+        // The index of the block's closing line in [out], as lines are taken out above it.
+        var end = close
+        optionLine("download_detour")?.let {
+            out.removeAt(it)
+            end = end!! - 1
+        }
+        val line = end?.let { (index + 1 until it).firstOrNull { at -> isOption(out[at], "route") } }
+        val value = route?.let { "route: " + if (it.matches(BARE_TAG)) it else it.daeQuoted() }
+        when {
+            value != null && line != null -> out[line] = out[line].takeWhile { it.isWhitespace() } + value
+
+            value != null && end != null -> out.add(index + 1, bodyIndent() + value)
+
+            value != null -> {
+                head = head.replaceRange(codeEnd(head), codeEnd(head), " {")
+                out.addAll(index + 1, listOf(bodyIndent() + value, "$indent}"))
+            }
+
+            line != null -> {
+                out.removeAt(line)
+                end = end!! - 1
+            }
+        }
+        val closing = end
+        if (value == null && closing != null && closing != close && daeEntries(out.subList(index + 1, closing)).isEmpty()) {
+            repeat(closing - index) { out.removeAt(index + 1) }
+            val codeEnd = codeEnd(head)
+            head = indent + head.substring(indent.length, codeEnd).removeSuffix("{").trimEnd() + head.substring(codeEnd)
+        }
+        out[index] = head
+        return out.joinToString("\n")
+    }
+
     /** The block's `ua` line, when the entry has a block that sets one. */
-    private fun uaLine(): Int? = close?.let { (index + 1 until it).firstOrNull { line -> daeCode(lines[line]).let { code -> code.startsWith("ua") && code.drop(2).trimStart().startsWith(":") } } }
+    private fun uaLine(): Int? = optionLine("ua")
+
+    /** The block's line setting [key], when the entry has a block that sets one. */
+    private fun optionLine(key: String): Int? = close?.let { (index + 1 until it).firstOrNull { line -> isOption(lines[line], key) } }
+
+    private fun isOption(line: String, key: String) = daeCode(line).let { code -> code.startsWith(key) && code.drop(key.length).trimStart().startsWith(":") }
 
     /** The indent of the block's options: that of its first, or four spaces in from the entry. */
     private fun bodyIndent(): String =

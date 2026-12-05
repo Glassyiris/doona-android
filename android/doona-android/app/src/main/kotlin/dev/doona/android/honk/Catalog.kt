@@ -32,9 +32,12 @@ internal class Provider(
     @SerialName("user_agent") val userAgent: String? = null,
 )
 
-/** The route a subscription's fetches take: `routing`, `group` or `direct`; null for file and inline providers. */
+/**
+ * The route a subscription's fetches take: `routing`, `group` (the group [groupId]) or `direct`; null for file and
+ * inline providers.
+ */
 @Serializable
-internal class ProviderDownload(val route: String)
+internal class ProviderDownload(val route: String, @SerialName("group_id") val groupId: String? = null)
 
 @Serializable
 internal enum class ProviderKind {

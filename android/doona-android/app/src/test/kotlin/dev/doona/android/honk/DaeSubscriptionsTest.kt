@@ -100,4 +100,57 @@ class DaeSubscriptionsTest {
         assertEquals(text.replace("'https://example.net/sub'(honk/1.0 like)", "'https://example.net/sub'"), entry("compatible").withUserAgent(null))
         assertEquals("agent # build", daeSubscription("subscription {\n    c: 'https://q.example/sub'('agent # build')\n}\n", "c")!!.userAgent)
     }
+
+    @Test
+    fun theRouteIsReadFromTheBlockOrTheOlderDetourAndNoneLeavesHonksDefault() {
+        assertNull(entry("primary").route)
+        assertNull(entry("detailed").route)
+        val routed = "subscription {\n    a: 'https://a.example/sub' {\n        route: direct\n    }\n    b: 'https://b.example/sub' {\n        route: 'My Group' # picked\n    }\n" +
+            "    c: 'https://c.example/sub' {\n        download_detour: Proxy\n    }\n}\n"
+        assertEquals(listOf("direct", "My Group", "Proxy"), listOf("a", "b", "c").map { daeSubscription(routed, it)!!.route })
+    }
+
+    @Test
+    fun aRouteOnAOneLineEntryOpensABlockAndAGroupNameIsQuotedWhenItMustBe() {
+        assertEquals(
+            text.replace(
+                "    primary: 'https://example.com/sub' # the main one\n",
+                "    primary: 'https://example.com/sub' { # the main one\n        route: direct\n    }\n",
+            ),
+            entry("primary").withRoute("direct"),
+        )
+        assertEquals(text.replace("        ua: 'honk/1.0'\n", "        route: 'Hong Kong'\n        ua: 'honk/1.0'\n"), entry("detailed").withRoute("Hong Kong"))
+    }
+
+    @Test
+    fun aRouteReplacesTheBlocksAndTakingItOutDropsABlockLeftEmpty() {
+        val routed = text.replace("        ua: \"clash.meta\"\n", "        route: Proxy\n")
+        assertEquals("Proxy", daeSubscription(routed, "only")!!.route)
+        assertEquals(text.replace("        ua: \"clash.meta\"\n", "        route: direct\n"), daeSubscription(routed, "only")!!.withRoute("direct"))
+        assertEquals(
+            text.replace("    only: 'https://only.example/sub' {\n        ua: \"clash.meta\"\n    }\n", "    only: 'https://only.example/sub'\n"),
+            daeSubscription(routed, "only")!!.withRoute(null),
+        )
+        val kept = text.replace("        interval: 10000s\n", "        interval: 10000s\n        route: direct\n")
+        assertEquals(text, daeSubscription(kept, "detailed")!!.withRoute(null))
+        assertEquals(text, entry("primary").withRoute(null))
+    }
+
+    @Test
+    fun aRouteTakesTheOlderDetoursPlaceSinceHonkRefusesBoth() {
+        val detour = text.replace("        interval: 10000s\n", "        download_detour: Proxy\n        interval: 10000s\n")
+        assertEquals(text.replace("        ua: 'honk/1.0'\n", "        route: direct\n        ua: 'honk/1.0'\n"), daeSubscription(detour, "detailed")!!.withRoute("direct"))
+        assertEquals(text, daeSubscription(detour, "detailed")!!.withRoute(null))
+        val alone = text.replace("        ua: \"clash.meta\"\n", "        download_detour: Proxy\n")
+        assertEquals(text.replace("    only: 'https://only.example/sub' {\n        ua: \"clash.meta\"\n    }\n", "    only: 'https://only.example/sub'\n"), daeSubscription(alone, "only")!!.withRoute(null))
+    }
+
+    @Test
+    fun aRouteMovesTheLegacySuffixIntoTheBlock() {
+        assertEquals(
+            text.replace("    compatible: 'https://example.net/sub'(honk/1.0 like)\n", "    compatible: 'https://example.net/sub' {\n        route: direct\n        ua: 'honk/1.0 like'\n    }\n"),
+            entry("compatible").withRoute("direct"),
+        )
+        assertEquals(text, entry("compatible").withRoute(null))
+    }
 }

@@ -25,6 +25,12 @@
     <string name="rv_sub_interval_off">Off</string>
     <string name="rv_sub_interval_failed_title">Could not save the update interval</string>
     <string name="rv_sub_interval_failed_reason">The update interval is unchanged.</string>
+    <string name="rv_sub_route">Download route</string>
+    <string name="rv_sub_route_routing">By routing rules</string>
+    <string name="rv_sub_route_direct">Direct</string>
+    <string name="rv_sub_route_help">Applies to fetching the subscription itself, not to the traffic of its nodes.</string>
+    <string name="rv_sub_route_failed_title">Could not save the download route</string>
+    <string name="rv_sub_route_failed_reason">The download route is unchanged.</string>
     <string name="rv_sub_failed_read">Could not read the subscriptions</string>
     <string name="rv_sub_cleared_title">Nodes cleared</string>
     <string name="rv_sub_cleared_reason">honk dropped the nodes fetched with the old User-Agent. Update now to fetch them again.</string>

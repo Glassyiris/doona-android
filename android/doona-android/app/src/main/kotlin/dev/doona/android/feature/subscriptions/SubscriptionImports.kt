@@ -11,8 +11,10 @@ import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.model.RvSubscription
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
+import dev.doona.android.honk.NativeConfig
 import dev.doona.android.honk.Provider
 import dev.doona.android.honk.ProviderKind
+import dev.doona.android.honk.daeSubscription
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -58,8 +60,9 @@ internal data class ImportState(
  * commits. The import adds a provider to honk on [io] and runs in [scope], which outlives every page. honk requires a
  * name, so a request with none is named by its link's host; a name already in use fails with
  * [ErrorCode.DuplicateProviderName]. Creating the provider commits it; a failed first fetch retries that provider, and an
- * import with a changed request removes it before adding the new one. A first fetch honk published while it runs
- * degraded added the subscription. A create whose operation was lost is looked up by its name, not sent again.
+ * import with a changed request removes it before adding the new one. Before the first fetch the new entry is set to
+ * fetch the subscription directly ([direct]). A first fetch honk published while it runs degraded added the
+ * subscription. A create whose operation was lost is looked up by its name, not sent again.
  */
 internal class SubscriptionImports(
     private val api: NativeApi,
@@ -94,7 +97,9 @@ internal class SubscriptionImports(
         // honk-gap:local-network
         return withContext(io) {
             val catalog = NativeCatalog(api)
-            val provider = catalog.target(request, lostCreate)
+            val created = catalog.target(request, lostCreate)
+            current.update { it.copy(providerId = created.id) }
+            val provider = catalog.direct(created)
             current.update { it.copy(providerId = provider.id) }
             try {
                 catalog.refreshProvider(provider.id) to false
@@ -142,6 +147,25 @@ internal class SubscriptionImports(
             // honk took the create; a name honk lists now is the provider it made.
             if (error.code != ErrorCode.Unconfirmed) throw error
             runCatching(listed).getOrNull() ?: throw error
+        }
+    }
+
+    /**
+     * [provider] once its entry sets `route: direct`, written before its first fetch: the starting configuration sends
+     * the fetch to `proxy`, which has no node before the first subscription. An entry that sets a route keeps it, and
+     * one doona cannot rewrite (in no file honk lets it write, or a rewrite honk refused) stays as honk has it. honk
+     * reloads after the rewrite, so the provider is found again by its name.
+     */
+    private suspend fun NativeCatalog.direct(provider: Provider): Provider {
+        val config = NativeConfig(api)
+        return try {
+            val (source, entry) = config.config().sources.filter { it.writable }.firstNotNullOfOrNull { source -> daeSubscription(source.content, provider.name)?.let { source to it } }
+                ?: return provider
+            if (entry.route != null) return provider
+            config.replace(source, entry.withRoute(ROUTE_DIRECT))
+            providers().firstOrNull { it.kind == ProviderKind.Subscription && it.name == provider.name } ?: provider
+        } catch (_: EngineException) {
+            provider
         }
     }
 

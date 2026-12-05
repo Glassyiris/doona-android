@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -348,7 +350,11 @@ class AppRvSubsShotTest {
         content = content,
     )
 
-    private fun ComposeContentTestRule.tap(label: Int) = onNodeWithText(string(label)).performClick()
+    /**
+     * [label]'s click, through its semantics: 下載路由 runs the page's 訂閱 card under 立即更新, which a touch there
+     * would press instead. The page stays where it was, under the sheet the click opens.
+     */
+    private fun ComposeContentTestRule.tap(label: Int) = onNodeWithText(string(label)).performSemanticsAction(SemanticsActions.OnClick)
 
     /** A long press where the prototype's finger held Harbor Cloud's card. */
     private fun ComposeContentTestRule.holdHarbor() = onRoot().performTouchInput { longClick(Offset(MENU_X.toPx(), MENU_Y.toPx())) }
@@ -549,6 +555,9 @@ class AppRvSubsShotTest {
     /** The sample profile answering an add with [answer]: at once, or through an operation that fails fetching. */
     private fun answering(answer: Answer): FakeHonk = sampleHonk().apply {
         on("POST", "/api/v1/providers", 201, HonkFixtures.body("providers/created-harbor"))
+        // Harbor Cloud's entry is set to fetch it directly before its first fetch.
+        on("PUT", "/api/v1/config/sources/source-main", 202, HonkFixtures.body("config-replace/queued"))
+        on("GET", "/api/v1/operations/op-config-01", 200, HonkFixtures.body("operations/reload-complete"))
         val stage = when ((answer as? Answer.Fails)?.code) {
             ErrorCode.FetchFailed -> "connection_failed"
             ErrorCode.ParseFailed -> "parse_failed"
@@ -583,10 +592,10 @@ class AppRvSubsShotTest {
         val MENU_Y = 210.dp
 
         /** A subscription's page is taller than the phone, as in the prototype's golden. */
-        const val WHOLE_DETAIL = "+h1087dp"
+        const val WHOLE_DETAIL = "+h1169dp"
 
-        /** The same page with the delete-failure banner over its stats, 175.5 dp taller (its reason takes two lines). */
-        const val WHOLE_DETAIL_BANNER = "+h1263dp"
+        /** The same page with the delete-failure banner over its stats, 173.5 dp taller (its reason takes two lines). */
+        const val WHOLE_DETAIL_BANNER = "+h1342dp"
 
         /** The welcome page in English is 58 dp taller than the phone, as `proto-rv-welcome-en`'s window. */
         const val WELCOME_EN = "en-w412dp-h973dp-notnight-xhdpi"
