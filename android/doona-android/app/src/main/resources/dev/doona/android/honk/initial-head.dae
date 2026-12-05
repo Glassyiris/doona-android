@@ -1,0 +1,6 @@
+global {
+    data_dir: '@DATA_DIR@'
+    nfqueue_enable: false
+    dial_mode: ip
+}
+
