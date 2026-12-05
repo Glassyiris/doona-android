@@ -60,13 +60,13 @@ internal class DaeSubscription internal constructor(
         var head = entry.suffix?.let { out[index].removeRange(indent.length + it.first, indent.length + it.last + 1) } ?: out[index]
         val ua = uaLine()
         when {
-            userAgent != null && ua != null -> out[ua] = out[ua].takeWhile { it.isWhitespace() } + "ua: " + userAgent.daeQuoted()
+            userAgent != null && ua != null -> out[ua] = out[ua].withOption("ua: " + userAgent.daeQuoted())
 
-            userAgent != null && close != null -> out.add(index + 1, bodyIndent() + "ua: " + userAgent.daeQuoted())
+            userAgent != null && close != null -> out.add(index + 1, bodyIndent() + "ua: " + userAgent.daeQuoted() + eol)
 
             userAgent != null -> {
                 head = head.replaceRange(codeEnd(head), codeEnd(head), " {")
-                out.addAll(index + 1, listOf(bodyIndent() + "ua: " + userAgent.daeQuoted(), "$indent}"))
+                out.addAll(index + 1, listOf(bodyIndent() + "ua: " + userAgent.daeQuoted() + eol, "$indent}$eol"))
             }
 
             ua != null -> {
@@ -100,13 +100,13 @@ internal class DaeSubscription internal constructor(
         val line = end?.let { (index + 1 until it).firstOrNull { at -> isOption(out[at], "route") } }
         val value = route?.let { "route: " + if (it.matches(BARE_TAG)) it else it.daeQuoted() }
         when {
-            value != null && line != null -> out[line] = out[line].takeWhile { it.isWhitespace() } + value
+            value != null && line != null -> out[line] = out[line].withOption(value)
 
-            value != null && end != null -> out.add(index + 1, bodyIndent() + value)
+            value != null && end != null -> out.add(index + 1, bodyIndent() + value + eol)
 
             value != null -> {
                 head = head.replaceRange(codeEnd(head), codeEnd(head), " {")
-                out.addAll(index + 1, listOf(bodyIndent() + value, "$indent}"))
+                out.addAll(index + 1, listOf(bodyIndent() + value + eol, "$indent}$eol"))
             }
 
             line != null -> {
@@ -138,6 +138,15 @@ internal class DaeSubscription internal constructor(
 
     /** Where [line]'s code ends, before the space and comment after it. */
     private fun codeEnd(line: String): Int = indent.length + daeCode(line).length
+
+    /** The entry line's ending, a CRLF text's `\r` or none, for the lines added after it. */
+    private val eol = if (lines[index].endsWith("\r")) "\r" else ""
+
+    /** This option line set to [option] (`key: value`), its indent and what follows its code (a comment, a `\r`) kept. */
+    private fun String.withOption(option: String): String {
+        val indent = takeWhile { it.isWhitespace() }
+        return indent + option + substring(indent.length + daeCode(this).length)
+    }
 }
 
 /**

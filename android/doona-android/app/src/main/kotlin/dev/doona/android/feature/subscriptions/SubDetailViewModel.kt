@@ -36,7 +36,8 @@ import kotlinx.serialization.json.put
  * the first read the page draws nothing and stays. While the page's own update runs, [updating] is set and 立即更新 waits;
  * one another page started is honk's to refuse ([ErrorCode.Busy]). [editable] while honk edits the subscription itself,
  * which the update interval needs; [cleared] after an edit for which honk dropped the nodes, until the next read.
- * [route] is the download route the subscription itself is fetched by, [routeGroups] the groups honk lists for one.
+ * [route] is the download route the subscription itself is fetched by, null when unknown, and [routeGroups] the groups
+ * honk lists for one; [routeEditable] while its entry is in a file doona can rewrite, which a route needs.
  */
 @Immutable
 internal data class SubDetailUiState(
@@ -47,8 +48,9 @@ internal data class SubDetailUiState(
     val updating: Boolean = false,
     val editable: Boolean = false,
     val cleared: Boolean = false,
-    val route: String = ROUTE_ROUTING,
+    val route: String? = null,
     val routeGroups: List<String> = emptyList(),
+    val routeEditable: Boolean = false,
 )
 
 /** honk's provider as last read, and whether honk edits it; [gone] once a read finds none. */
@@ -59,8 +61,9 @@ private data class SubRead(
     val retryName: String? = null,
     val editable: Boolean = false,
     val cleared: Boolean = false,
-    val route: String = ROUTE_ROUTING,
+    val route: String? = null,
     val groups: List<String> = emptyList(),
+    val routeEditable: Boolean = false,
 )
 
 /**
@@ -89,7 +92,7 @@ internal class SubDetailViewModel(
     private var link: String? = null
 
     val uiState: StateFlow<SubDetailUiState> =
-        combine(read, sheet, updating) { read, sheet, updating -> SubDetailUiState(read.sub, sheet, read.gone, read.error, updating, read.editable, read.cleared, read.route, read.groups) }
+        combine(read, sheet, updating) { read, sheet, updating -> SubDetailUiState(read.sub, sheet, read.gone, read.error, updating, read.editable, read.cleared, read.route, read.groups, read.routeEditable) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), SubDetailUiState(null))
 
     init {
@@ -118,12 +121,17 @@ internal class SubDetailViewModel(
             // The entry's own route names a group; honk's names it by id, and says what applies when the entry sets none.
             val route = declared?.let { daeSubscription(it.content, provider.name)?.route } ?: when (provider.download?.route) {
                 ROUTE_DIRECT -> ROUTE_DIRECT
-                "group" -> groups.firstOrNull { it.id == provider.download?.groupId }?.name ?: ROUTE_ROUTING
-                else -> ROUTE_ROUTING
+
+                ROUTE_ROUTING -> ROUTE_ROUTING
+
+                // A group the list does not name, or a list that could not be read: unknown, not the routing rules.
+                "group" -> groups.firstOrNull { it.id == provider.download?.groupId }?.name
+
+                else -> null
             }
             id = provider.id
             link = provider.urlRedacted
-            read.value = SubRead(rvSubscription(provider), editable = editable, route = route, groups = groups.map { it.name })
+            read.value = SubRead(rvSubscription(provider), editable = editable, route = route, groups = groups.map { it.name }, routeEditable = declared?.writable == true)
         }
     }
 
@@ -211,7 +219,7 @@ internal class SubDetailViewModel(
         reading?.cancel()
         id = edit.provider.id
         link = edit.provider.urlRedacted
-        read.value = SubRead(rvSubscription(edit.provider), editable = true, cleared = edit.nodesCleared, route = read.value.route, groups = read.value.groups)
+        read.value = SubRead(rvSubscription(edit.provider), editable = true, cleared = edit.nodesCleared, route = read.value.route, groups = read.value.groups, routeEditable = read.value.routeEditable)
     }
 
     /** Replaces the file holding the provider's entry with [change] of it, and waits for honk's reload; the provider's name. */

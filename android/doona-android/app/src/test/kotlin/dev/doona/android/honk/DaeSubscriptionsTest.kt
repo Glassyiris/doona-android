@@ -146,6 +146,17 @@ class DaeSubscriptionsTest {
     }
 
     @Test
+    fun aRewrittenOptionKeepsItsCommentAndACrlfTextKeepsItsLineEndings() {
+        val crlf = "subscription {\r\n    a: 'https://a.example/sub' { # main\r\n        route: direct # why\r\n        ua: 'x' # agent\r\n    }\r\n}\r\n"
+        assertEquals("direct", daeSubscription(crlf, "a")!!.route)
+        assertEquals(crlf.replace("route: direct # why", "route: Proxy # why"), daeSubscription(crlf, "a")!!.withRoute("Proxy"))
+        assertEquals(crlf.replace("ua: 'x' # agent", "ua: 'y' # agent"), daeSubscription(crlf, "a")!!.withUserAgent("y"))
+        val line = "subscription {\r\n    b: 'https://b.example/sub'\r\n}\r\n"
+        assertEquals("subscription {\r\n    b: 'https://b.example/sub' {\r\n        route: direct\r\n    }\r\n}\r\n", daeSubscription(line, "b")!!.withRoute("direct"))
+        assertEquals(line, daeSubscription(daeSubscription(line, "b")!!.withRoute("direct"), "b")!!.withRoute(null))
+    }
+
+    @Test
     fun aRouteMovesTheLegacySuffixIntoTheBlock() {
         assertEquals(
             text.replace("    compatible: 'https://example.net/sub'(honk/1.0 like)\n", "    compatible: 'https://example.net/sub' {\n        route: direct\n        ua: 'honk/1.0 like'\n    }\n"),

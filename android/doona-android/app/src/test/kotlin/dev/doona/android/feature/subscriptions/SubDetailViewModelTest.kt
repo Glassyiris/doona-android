@@ -165,8 +165,20 @@ class SubDetailViewModelTest {
         honk.on("GET", "/api/v1/providers", 200, """{"providers":[${lanProvider("group")}],"next_cursor":null}""")
         assertEquals("Proxy", detail().uiState.value.route)
 
+        honk.on("GET", "/api/v1/groups", 503, BUSY)
+        assertNull("a group honk names only by an id the page could not read is unknown", detail().uiState.value.route)
+
         honk.on("GET", "/api/v1/config", 200, config { it.replace(ENTRY, "$ENTRY {\n        route: 'My Group'\n    }") })
         assertEquals("My Group", detail().uiState.value.route)
+    }
+
+    @Test
+    fun `the route can be set only on an entry in a file doona rewrites`() = runTest {
+        assertTrue(detail().uiState.value.routeEditable)
+        honk.on("GET", "/api/v1/config", 200, config { it.replace(ENTRY, "") })
+        assertFalse(detail().uiState.value.routeEditable)
+        honk.on("GET", "/api/v1/config", 200, HonkFixtures.body("config/rv-sample").replace("\"writable\": true", "\"writable\": false"))
+        assertFalse(detail().uiState.value.routeEditable)
     }
 
     @Test

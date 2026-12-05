@@ -90,7 +90,7 @@ internal const val ROUTE_DIRECT = "direct"
  * opens a sheet of presets when [onInterval] is set, none chosen, since honk does not say the current one. The
  * User-Agent opens a sheet with an empty field, the current one its placeholder: 儲存 saves what was typed through
  * [onUserAgent], and 恢復預設 sends null, back to honk's default. 下載路由 shows the [route] the subscription itself is
- * fetched by and, when [onRoute] is set, opens a sheet of 按路由規則, 直連 and honk's [routeGroups], the current one
+ * fetched by, 「—」 when unknown, and, when [onRoute] is set, opens a sheet of 按路由規則, 直連 and honk's [routeGroups], the current one
  * chosen; 儲存 sends a changed one. [cleared] says honk dropped the nodes after an edit,
  * with 立即更新. 訂閱 with the name
  * (重新命名 in a sheet with a field) and the link's host, which copies the link through [onCopyLink] when set; then 刪除訂閱 alone in its card, its glyph in the error hue,
@@ -113,7 +113,7 @@ internal fun RvSubDetail(
     updating: Boolean = false,
     cleared: Boolean = false,
     onCopyLink: (() -> Unit)? = null,
-    route: String = ROUTE_ROUTING,
+    route: String? = ROUTE_ROUTING,
     routeGroups: List<String> = emptyList(),
     onRoute: ((String) -> Unit)? = null,
 ) {
@@ -208,7 +208,7 @@ internal fun RvSubDetail(
     ) {
         RvCard {
             // A route naming a group honk does not list is kept, so the sheet still shows it.
-            (listOf(ROUTE_ROUTING, ROUTE_DIRECT) + (routeGroups + route).distinct().filter { it != ROUTE_ROUTING && it != ROUTE_DIRECT }).forEach { choice ->
+            (listOf(ROUTE_ROUTING, ROUTE_DIRECT) + (routeGroups + listOfNotNull(route)).distinct().filter { it != ROUTE_ROUTING && it != ROUTE_DIRECT }).forEach { choice ->
                 RvRadioRow(null, rvRouteLabel(choice), choice == state.route, titleKeepWords = choice == ROUTE_ROUTING || choice == ROUTE_DIRECT) { onChange(state.copy(route = choice)) }
             }
         }
@@ -241,7 +241,7 @@ private fun SubDetailBody(
     onInterval: ((Int) -> Unit)?,
     onDelete: () -> Unit,
     onCopyLink: (() -> Unit)?,
-    route: String,
+    route: String?,
     onRoute: ((String) -> Unit)?,
 ) {
     // honk's published nodes stay said when the read after them failed.
@@ -365,7 +365,7 @@ private fun KeyStats(sub: RvSubscription) {
 }
 
 @Composable
-private fun UpdatesCard(userAgent: String?, onInterval: (() -> Unit)?, route: String, onRoute: (() -> Unit)?, onUserAgent: () -> Unit) {
+private fun UpdatesCard(userAgent: String?, onInterval: (() -> Unit)?, route: String?, onRoute: (() -> Unit)?, onUserAgent: () -> Unit) {
     RvCard {
         RvRow(
             { RvIconDisc(R.drawable.rv_sym_schedule) },
@@ -385,9 +385,9 @@ private fun UpdatesCard(userAgent: String?, onInterval: (() -> Unit)?, route: St
         RvRow(
             { RvIconDisc(R.drawable.rv_sym_directions) },
             stringResource(R.string.rv_sub_route),
-            rvRouteLabel(route),
+            route?.let { rvRouteLabel(it) } ?: RV_NO_VALUE,
             onClick = onRoute,
-            subtitleKeepWords = route == ROUTE_ROUTING || route == ROUTE_DIRECT,
+            subtitleKeepWords = route == null || route == ROUTE_ROUTING || route == ROUTE_DIRECT,
             trailing = onRoute?.let { { RvChevron() } },
         )
     }

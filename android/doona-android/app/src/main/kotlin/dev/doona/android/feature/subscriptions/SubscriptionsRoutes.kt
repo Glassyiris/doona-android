@@ -178,6 +178,6 @@ internal fun SubDetailRoute(
         onCopyLink = { viewModel.copyLink { context.copySensitive(it, haptic) } },
         route = state.route,
         routeGroups = state.routeGroups,
-        onRoute = viewModel::setRoute,
+        onRoute = viewModel::setRoute.takeIf { state.routeEditable },
     )
 }
