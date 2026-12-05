@@ -11,19 +11,26 @@ import dev.doona.android.data.settings.AppSettings
 import dev.doona.android.data.settings.LanguageSettings
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
+import dev.doona.android.honk.FakeHonk
+import dev.doona.android.honk.HonkFixtures
+import dev.doona.android.honk.NativeRevisions
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -43,7 +50,10 @@ class VpnDropNotificationTest {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val settings by lazy { AppSettings(AppSettings.store(scope) { folder.root.resolve("settings.preferences_pb") }) }
-    private val notifications = VpnNotifications(context)
+    private var opened: CoreOpenState? = CoreOpenState.Live
+    private val api = FakeHonk()
+    private val restore = ConfigRestore({ opened }, NativeRevisions(api), Dispatchers.IO)
+    private val notifications = VpnNotifications(context, restore)
 
     @Before
     fun allowNotifications() {
@@ -115,5 +125,104 @@ class VpnDropNotificationTest {
         folder.root.resolve("settings.preferences_pb").writeBytes(ByteArray(8) { -1 })
         notifications.showDrop(Session(1, Status.Failed(FailureReason.CoreStopped)), settings) { true }
         assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test
+    fun configurationFailureIsNeverSilencedAndOnlyHistoryOffersRestore() = runBlocking {
+        settings.setNotifyOnDrop(false)
+        val session = configFailure()
+        for (state in listOf(null, CoreOpenState.Failed(session.startErrorJson!!))) {
+            opened = state
+            notifications.showDrop(session, settings) { true }
+            assertNoRestore(posted())
+            assertTrue(api.calls.isEmpty())
+        }
+        opened = CoreOpenState.Recovery("invalid_active_revision")
+        api.on("GET", REVISIONS, 200, HonkFixtures.body("revisions/list").replace("\"active\": 3", "\"active\": 1"))
+        notifications.showDrop(session, settings) { true }
+        assertNoRestore(posted())
+        api.on("GET", REVISIONS, 200, HonkFixtures.body("revisions/list"))
+        notifications.showDrop(session, settings) { true }
+        val notice = posted()
+        val action = notice.actions.single()
+        assertEquals(context.getString(R.string.rv_config_restore), action.title)
+        assertEquals(notice.contentIntent, action.actionIntent)
+        val intent = shadowOf(action.actionIntent).savedIntent
+        assertEquals(7L, intent.getLongExtra("generation", -1))
+        assertEquals(DoonaVpnService::class.java.name, intent.component?.className)
+        assertTrue(action.actionIntent.isImmutable)
+        assertTrue(notice.extras.getString(Notification.EXTRA_BIG_TEXT)!!.endsWith(context.getString(R.string.vpn_config_unusable_restore)))
+    }
+
+    private fun configFailure() = Session(
+        7,
+        Status.Failed(FailureReason.StartFailed),
+        startErrorJson =
+        """{"kind":"config_invalid","summary":"private-secret","diagnostics":[{"file":"rules.dae","line":7,"message":"private-secret"}]}""",
+    )
+
+    private fun posted() = manager.activeNotifications.single().notification
+
+    private fun assertNoRestore(notice: Notification) {
+        val text = notice.extras.getString(Notification.EXTRA_BIG_TEXT)
+        assertEquals(context.getString(R.string.vpn_config_unusable_at, "rules.dae", 7), text)
+        assertEquals(context.getString(R.string.vpn_config_unusable_title), notice.extras.getString(Notification.EXTRA_TITLE))
+        assertTrue(notice.actions.isNullOrEmpty())
+    }
+
+    @Test
+    fun structuredKindsUseLocalizedReasonsAndNeverCopyFreeText() = runBlocking {
+        settings.setNotifyOnDrop(true)
+        api.on("GET", REVISIONS, 200, HonkFixtures.body("revisions/list"))
+        val cases = listOf(
+            "unsupported_feature" to context.getString(R.string.vpn_config_unsupported_at, "global.tproxy_port"),
+            "resource_budget" to context.getString(R.string.vpn_config_over_memory),
+            "tunnel_io" to context.getString(R.string.vpn_failure_tunnel_io),
+            "internal" to context.getString(R.string.vpn_failure_internal),
+        )
+        for ((kind, detail) in cases) {
+            val config = kind == "unsupported_feature" || kind == "resource_budget"
+            val session = configFailure().copy(startErrorJson = """{"kind":"$kind","setting":"global.tproxy_port","summary":"private-secret"}""")
+            notifications.showDrop(session, settings) { true }
+            val notice = posted()
+            val text = if (config) context.getString(R.string.vpn_config_with_restore, detail, context.getString(R.string.vpn_config_unusable_restore)) else detail
+            assertEquals(text, notice.extras.getString(Notification.EXTRA_BIG_TEXT))
+            assertEquals(config, !notice.actions.isNullOrEmpty())
+        }
+        assertEquals(listOf(REVISIONS, REVISIONS), api.calls.map { it.path })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun restoreReconnectsOnlyAfterSuccessForTheSameGeneration() = runTest {
+        val failed = configFailure()
+        val reconnects = mutableListOf<Long>()
+        val recovery = ConfigRestore({ CoreOpenState.Recovery("invalid_active_revision") }, NativeRevisions(api), StandardTestDispatcher(testScheduler))
+        val activation = "$REVISIONS/2/activate"
+        api.on("GET", REVISIONS, 200, HonkFixtures.body("revisions/list"))
+        api.on("POST", activation, 202, HonkFixtures.body("config-replace/queued"))
+        val operation = "/api/v1/operations/op-config-01"
+        api.on("GET", operation, 200, HonkFixtures.body("operations/reload-complete"))
+        var current = failed
+        val pending = async(start = CoroutineStart.UNDISPATCHED) { recovery.restore(7, { current }, reconnects::add) }
+        testScheduler.runCurrent()
+        assertTrue(api.calls.any { it.path == activation })
+        current = failed.copy(generation = 8)
+        pending.await()
+        assertTrue(reconnects.isEmpty())
+        current = failed
+        recovery.restore(7, { current }, reconnects::add)
+        assertEquals(listOf(7L), reconnects)
+        api.on("POST", activation, 422, "{}")
+        recovery.restore(7, { current }, reconnects::add)
+        api.on("POST", activation, 202, HonkFixtures.body("config-replace/queued"))
+        api.on("GET", operation, 200, HonkFixtures.body("operations/reload-running").replace("\"running\"", "\"failed\""))
+        recovery.restore(7, { current }, reconnects::add)
+        assertEquals(listOf(7L), reconnects)
+        assertFalse(api.calls.any { it.path == "/api/v1/runtime" })
+    }
+
+    private companion object {
+        const val REVISIONS = "/api/v1/x-honk/config/revisions"
     }
 }

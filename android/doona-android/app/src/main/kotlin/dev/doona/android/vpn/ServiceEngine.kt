@@ -16,6 +16,7 @@ import dev.doona.android.engine.RebuildFailedException
 import dev.doona.android.engine.Settings
 import dev.doona.android.engine.Status
 import dev.doona.android.engine.Traffic
+import dev.doona.android.honk.NativeRevisions
 import dev.doona.android.honk.NativeRuntime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -63,6 +64,7 @@ class ServiceEngine internal constructor(
     override val warning = MutableStateFlow<ErrorCode?>(null).asStateFlow()
     private val perAppEdits = Mutex()
     private val runtime = NativeRuntime(core)
+    internal val configRestore = ConfigRestore({ opener.state.value }, NativeRevisions(OpenedNativeApi(opener, core)), io)
 
     internal fun launch(lane: CoroutineDispatcher, connectivity: ConnectivityManager? = null) {
         scope.launch(lane) { controller.run() }

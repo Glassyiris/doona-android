@@ -28,7 +28,7 @@ internal fun launchIntent(context: Context): Intent =
     checkNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
 
 /** The VPN notification: status and live rates while a session lasts, and the reason when one fails. */
-internal class VpnNotifications(private val base: Context) {
+internal class VpnNotifications(private val base: Context, private val restore: ConfigRestore) {
     private var context = LanguageSettings.localized(base)
     private val manager = context.getSystemService(NotificationManager::class.java)
 
@@ -71,24 +71,32 @@ internal class VpnNotifications(private val base: Context) {
 
     suspend fun showDrop(session: Session, settings: DropNoticeSettings, isCurrent: () -> Boolean) {
         val reason = (session.status as? Status.Failed)?.reason ?: return
-        val blocked = session.startBlock != null || reason == FailureReason.LockdownEnabled || reason == FailureReason.VpnNotEstablished
-        if (!blocked && !dropEnabled(settings)) return
         if (!isCurrent()) return
-        val body = context.getString(
-            when (session.startBlock) {
-                VpnStartBlock.ForegroundStartNotAllowed -> R.string.vpn_failure_foreground_refused
-                null -> reasonText(reason)
-            },
+        val problem = session.startErrorJson?.let(StartProblem::from)
+        val config = problem?.configuration == true
+        val blocked = session.startBlock != null || reason == FailureReason.LockdownEnabled || reason == FailureReason.VpnNotEstablished
+        if (!config && !blocked && !dropEnabled(settings)) return
+        val recoverable = config && restore.canOffer()
+        if (!isCurrent()) return // Disk reads or the history lookup may have outlived this failure.
+        val body = problem?.text(context, recoverable) ?: context.getString(
+            if (session.startBlock == VpnStartBlock.ForegroundStartNotAllowed) R.string.vpn_failure_foreground_refused else reasonText(reason),
         )
-        val title = if (blocked) R.string.vpn_start_blocked_title else R.string.vpn_failed_title
+        val title = when {
+            config -> R.string.vpn_config_unusable_title
+            blocked -> R.string.vpn_start_blocked_title
+            else -> R.string.vpn_failed_title
+        }
         val notification = builder(DROP_CHANNEL)
             .setContentTitle(context.getString(title))
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setOnlyAlertOnce(false)
-            .setAutoCancel(true)
-            .build()
-        manager.notify(DROP_ID, notification)
+            .setAutoCancel(!recoverable)
+        if (recoverable) {
+            val action = PendingIntent.getService(context, 0, DoonaVpnService.restoreIntent(context, session.generation), PendingIntent.FLAG_IMMUTABLE)
+            notification.setContentIntent(action).addAction(Notification.Action.Builder(null, context.getString(R.string.rv_config_restore), action).build())
+        }
+        manager.notify(DROP_ID, notification.build())
     }
 
     private suspend fun dropEnabled(settings: DropNoticeSettings): Boolean = try {

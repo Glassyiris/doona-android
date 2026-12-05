@@ -27,6 +27,9 @@ import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.NetworkState
 import dev.doona.android.engine.PerApp
 import dev.doona.android.engine.Status
+import dev.doona.android.honk.FakeHonk
+import dev.doona.android.honk.HonkFixtures
+import dev.doona.android.honk.NativeResponse
 import dev.doona.android.testing.runBlockingWithMainLooper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -285,6 +288,46 @@ class DoonaVpnServiceTest {
         }
     }
 
+    @Test
+    fun recoveryNoticeRestoresThenReconnectsWithConsent() = exerciseRestore(consent = true)
+
+    @Test
+    fun restoringWithoutConsentCancelsTheNoticeButDoesNotStartAVpn() = exerciseRestore(consent = false)
+
+    private fun exerciseRestore(consent: Boolean) {
+        val app = ApplicationProvider.getApplicationContext<LifecycleApplication>()
+        app.core.opened = """{"mode":"recovery","error":{"code":"invalid_active_revision"}}"""
+        app.revisions.on("GET", "/api/v1/x-honk/config/revisions", 200, HonkFixtures.body("revisions/list"))
+        app.revisions.on("POST", "/api/v1/x-honk/config/revisions/2/activate", 202, HonkFixtures.body("config-replace/queued"))
+        app.revisions.on("GET", "/api/v1/operations/op-config-01", 200, HonkFixtures.body("operations/reload-complete"))
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        runBlockingWithMainLooper { AppSettings.get(app).setNotifyOnDrop(false) }
+        val manager = app.getSystemService(NotificationManager::class.java)
+        withService { service, _, engine ->
+            service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
+            val failed = engine.awaitSession { it.status is Status.Failed }
+            assertFalse(failed.recovering)
+            val notice = runBlockingWithMainLooper {
+                while (manager.activeNotifications.none { it.notification.actions?.singleOrNull()?.title == app.getString(R.string.rv_config_restore) }) kotlinx.coroutines.delay(5)
+                manager.activeNotifications.single { it.notification.actions?.singleOrNull()?.title == app.getString(R.string.rv_config_restore) }
+            }
+            if (!consent) ShadowVpnService.setPrepareResult(Intent("test.CONSENT"))
+            service.onStartCommand(shadowOf(notice.notification.contentIntent).savedIntent, 0, 2)
+            // Reconnecting may already have posted the new session's ongoing notification.
+            runBlockingWithMainLooper { while (manager.activeNotifications.any { it.id == notice.id }) kotlinx.coroutines.delay(5) }
+            val dispatched = shadowOf(app).nextStartedService
+            if (consent) {
+                assertEquals(Status.Starting, engine.status.value)
+                service.onStartCommand(checkNotNull(dispatched), 0, 3)
+                engine.awaitSession { it.status is Status.Running }
+            } else {
+                assertNull(dispatched)
+                assertEquals(failed, engine.controller.session.value)
+            }
+            assertEquals(1, app.revisions.calls.count { it.method == "POST" })
+        }
+    }
+
     private fun internet(transport: Int): NetworkCapabilities = ShadowNetworkCapabilities.newInstance().also { caps ->
         shadowOf(caps).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         shadowOf(caps).addTransportType(transport)
@@ -352,7 +395,11 @@ class DoonaVpnServiceTest {
 
     class LifecycleApplication : DoonaTestApplication() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        internal val core = FakeCore()
+        internal val revisions = FakeHonk()
+        internal val core = object : FakeCore() {
+            override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse =
+                if (path.startsWith("/api/v1/x-honk/config/revisions") || path.startsWith("/api/v1/operations/")) revisions.call(method, path, body, headers) else super.call(method, path, body, headers)
+        }
         val lane = Dispatchers.IO.limitedParallelism(1)
         var establishCalls = 0
 

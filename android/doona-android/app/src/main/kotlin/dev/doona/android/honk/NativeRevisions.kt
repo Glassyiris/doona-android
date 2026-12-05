@@ -1,16 +1,11 @@
 package dev.doona.android.honk
 
-import android.content.Context
-import dev.doona.android.R
 import dev.doona.android.engine.ErrorCode
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 
 /**
  * honk's configuration db (`--store db`): every activated configuration is a revision, and a configuration honk rejects
@@ -44,16 +39,6 @@ internal class NativeRevisions(private val api: NativeApi) {
         val previous = revisions().previous ?: return false
         activate(previous.revision)
         return true
-    }
-
-    /**
-     * Where honk's last reload failed, read from `GET /runtime`, with the path of the source it names; null when the last
-     * reload did not fail. The diagnostics name the accepted sources, which `GET /config` lists.
-     */
-    fun lastFailure(): ConfigFailure? {
-        val reload = api.read("GET", "/api/v1/runtime", HonkRuntimeReload.serializer()).lastReload ?: return null
-        if (reload.status != "failed") return null
-        return configFailure(reload.error?.details?.diagnostics.orEmpty(), NativeConfig(api).config().sources)
     }
 }
 
@@ -105,52 +90,3 @@ internal class HonkDiagnostic(
     val message: String,
     val span: HonkSpan? = null,
 )
-
-/** The first error of a configuration honk rejected: the source's [path] and the [line], each null when unknown. */
-internal data class ConfigFailure(val path: String?, val line: Long?)
-
-/** The first error-level diagnostic located in [sources]. */
-internal fun configFailure(diagnostics: List<HonkDiagnostic>, sources: List<HonkSource>): ConfigFailure {
-    val error = diagnostics.firstOrNull { it.level == "error" } ?: return ConfigFailure(null, null)
-    return ConfigFailure(sources.firstOrNull { it.id == error.sourceId }?.path, error.line)
-}
-
-/** The notification's title and text for a configuration honk cannot use; a tap goes back to the previous revision. */
-internal fun Context.configUnusableTitle(): String = getString(R.string.vpn_config_unusable_title)
-
-internal fun Context.configUnusableText(failure: ConfigFailure?): String {
-    val path = failure?.path
-    val line = failure?.line
-    return if (path != null && line != null) {
-        getString(R.string.vpn_config_unusable_at, path, line)
-    } else {
-        getString(R.string.vpn_config_unusable_restore)
-    }
-}
-
-/**
- * The notification text for honk's structured start failure, [error] being the JSON of its `EmbedStartError`. Our own
- * words only: honk's `summary` and `message` are free text that can hold a path or a secret. Restoring the previous
- * revision is offered where the configuration can be the cause; an unknown kind or bad JSON gets the generic text.
- */
-internal fun Context.startFailureText(error: String): String {
-    val json = runCatching { nativeJson.parseToJsonElement(error) }.getOrNull() as? JsonObject
-    fun JsonObject?.text(name: String) = (this?.get(name) as? JsonPrimitive)?.contentOrNull
-    return when (json.text("kind")) {
-        "config_invalid" -> {
-            val first = (json?.get("diagnostics") as? JsonArray)?.firstOrNull() as? JsonObject
-            configUnusableText(ConfigFailure(first.text("file"), first.text("line")?.toLongOrNull()))
-        }
-
-        "unsupported_feature" ->
-            json.text("setting")?.let { getString(R.string.vpn_config_unsupported_at, it) } ?: getString(R.string.vpn_config_unsupported)
-
-        "resource_budget" -> getString(R.string.vpn_config_over_memory)
-
-        "tunnel_io" -> getString(R.string.vpn_failure_tunnel_io)
-
-        "internal" -> getString(R.string.vpn_failure_internal)
-
-        else -> configUnusableText(null)
-    }
-}

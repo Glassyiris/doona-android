@@ -31,7 +31,8 @@ internal class DoonaVpnService :
     VpnService(),
     TunHost {
     // In the app the container's engine is a ServiceEngine; FakeEngine serves only previews and screenshot tests.
-    private val engine get() = (application as DoonaApplication).container.engine as ServiceEngine
+    private val container get() = (application as DoonaApplication).container
+    private val engine get() = container.engine as ServiceEngine
     private val scope = MainScope()
     private lateinit var notifications: VpnNotifications
     private lateinit var session: ServiceSession
@@ -40,10 +41,11 @@ internal class DoonaVpnService :
     @Volatile
     private var foreground = false
     private var lastStartId = 0
+    private var restoreJobs = 0 // Main-thread count: a second tap must not stop a pending activation.
 
     override fun onCreate() {
         super.onCreate()
-        notifications = VpnNotifications(this)
+        notifications = VpnNotifications(this, engine.configRestore)
         notifications.createChannel()
         session = ServiceSession(engine.controller)
         connectivity = getSystemService(ConnectivityManager::class.java)
@@ -76,10 +78,32 @@ internal class DoonaVpnService :
             }
 
             ACTION_STOP -> engine.disconnect()
+
+            ACTION_RESTORE -> {
+                val failed = intent.getLongExtra(EXTRA_GENERATION, -1)
+                if (intent.identifier == restoreId(failed)) restore(failed)
+            }
         }
         // Nothing of ours to follow: a stop with no session, or a start that a disconnect replaced on its way here.
-        if (!session.open) stopSelfResult(startId)
+        if (!session.open && restoreJobs == 0) stopSelfResult(startId)
         return restart
+    }
+
+    private fun restore(failed: Long) {
+        restoreJobs++
+        scope.launch {
+            try {
+                engine.configRestore.restore(failed, { engine.controller.session.value }) { generation ->
+                    engine.controller.onCurrentFailure(generation) {
+                        notifications.cancelDrop()
+                        if (prepare(this@DoonaVpnService) == null) engine.connect()
+                    }
+                }
+            } finally {
+                restoreJobs--
+                if (restoreJobs == 0 && !session.open && engine.status.value != Status.Starting) stopSelfResult(lastStartId)
+            }
+        }
     }
 
     /** Must run before onStartCommand returns, even for a repeated start: it came from startForegroundService. */
@@ -119,7 +143,7 @@ internal class DoonaVpnService :
                 }
             } finally {
                 // A start that arrived meanwhile has a newer id, which keeps the service alive.
-                stopSelfResult(startId)
+                if (restoreJobs == 0) stopSelfResult(startId)
             }
         }
     }
@@ -188,6 +212,13 @@ internal class DoonaVpnService :
     companion object {
         private const val ACTION_START = "dev.doona.android.vpn.START"
         private const val ACTION_STOP = "dev.doona.android.vpn.STOP"
+        private const val ACTION_RESTORE = "dev.doona.android.vpn.RESTORE"
+        private val processId = java.util.UUID.randomUUID()
+
+        private fun restoreId(generation: Long) = "$processId:$generation"
+
+        internal fun restoreIntent(context: Context, generation: Long): Intent = Intent(context, DoonaVpnService::class.java)
+            .setAction(ACTION_RESTORE).setIdentifier(restoreId(generation)).putExtra(EXTRA_GENERATION, generation)
         private const val EXTRA_GENERATION = "generation"
 
         /**

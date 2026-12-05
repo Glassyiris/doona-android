@@ -168,7 +168,12 @@ internal class TunnelController(
         commands.trySend(Command.RefreshDns(network))
     }
 
-    fun stop() = close(accept = { it.active || cancelSystemRestart != null }, Status.Stopped)
+    fun stop() = close(accept = { it.active || cancelSystemRestart != null || _session.value.startErrorJson != null }, Status.Stopped)
+
+    /** Commit a successful restore only while this exact failure still owns the generation. */
+    fun onCurrentFailure(expected: Long, finish: () -> Unit) = synchronized(lock) {
+        if (generation == expected && _session.value.status is Status.Failed) finish()
+    }
 
     /** Revocation stops only the tunnel owned by this service, and cannot turn a user's stop into a drop. */
     fun revoke(host: TunHost) = close(
@@ -277,6 +282,7 @@ internal class TunnelController(
         (g == generation).also { current ->
             if (current) {
                 if (status is Status.Failed && startBlock == null && cancelSystemRestart != null &&
+                    error?.let { StartProblem.from(it).configuration } != true &&
                     status.reason != FailureReason.IncompatibleCore && status.reason != FailureReason.NoAllowedApps &&
                     status.reason != FailureReason.LockdownEnabled && status.reason != FailureReason.VpnNotEstablished
                 ) {
