@@ -135,6 +135,13 @@ androidComponents {
                     if (!runtime.isFile) throw GradleException("libdoonacore.so needs libc++_shared.so; not in the NDK")
                     runtime.copyTo(File(abiDir, "libc++_shared.so"), overwrite = true)
                 }
+                // cargo-ndk copies every cdylib built in the target directory, including transitive dependencies such
+                // as libquiche.so and libboringtun.so that libdoonacore.so never links. Keep only libdoonacore.so and
+                // the shared libraries it actually lists as NEEDED.
+                val keep = needed + "libdoonacore.so"
+                abiDir.listFiles().orEmpty()
+                    .filter { it.name !in keep }
+                    .forEach { check(it.deleteRecursively()) { "Failed to remove unused native library ${it.name}" } }
                 // A missing export only fails when Kotlin first calls it, on a phone: check here.
                 val symbols = tool("llvm-nm", "-D", "--defined-only").lineSequence().map { it.substringAfterLast(' ') }.toSet()
                 val prefix = "Java_dev_doona_android_vpn_NativeCore_"

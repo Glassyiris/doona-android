@@ -35,12 +35,18 @@ fault-hook = []
 android_logger = { version = "0.15", default-features = false }
 
 [profile.release]
-opt-level = 3
+opt-level = "s"
 lto = "fat"
 codegen-units = 1
 strip = true
 # Every JNI entry point catches panics; abort would turn a caught panic into a process kill.
 panic = "unwind"
+
+[profile.release.package.honk-netstack]
+opt-level = 3
+
+[profile.release.package.honk-outbound]
+opt-level = 3
 
 [profile.ci-release]
 inherits = "release"
