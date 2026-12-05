@@ -2,47 +2,44 @@ package dev.doona.android.vpn
 
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeResponse
-/**
- * `libdoonacore.so`, loaded when this object is first used. The symbols are `Java_dev_doona_android_vpn_NativeCore_<name>`.
- * Kotlin forbids `@JvmStatic` on an override, so these are instance methods: the second JNI argument is this object,
- * not its class, and the core must not use it as a class.
- */
-internal object NativeCore : CoreBridge, NativeApi {
+
+internal interface EmbeddedCore : NativeApi {
+    fun open(dataDir: String, initialConfigPath: String, workerThreads: Int, fallbackDnsJson: String): String
+    fun start(tunFd: Int, mtu: Int, fallbackDnsJson: String, protector: SocketProtector)
+    fun stop()
+    fun networkChanged(fallbackDnsJson: String)
+    fun sampleTraffic(includeUsage: Boolean)
+    fun awaitTunnelFailure(lastEpoch: Long): String
+}
+
+/** Instance methods: JNI's second argument is the Kotlin singleton, not a Class. */
+internal object NativeCore : EmbeddedCore {
     init {
         System.loadLibrary("doonacore")
     }
 
     fun ensureLoaded() = Unit
 
-    external override fun init(dataDir: String, optionsJson: String): String
-
-    external override fun start(tunFd: Int, configJson: String)
-
+    external override fun open(dataDir: String, initialConfigPath: String, workerThreads: Int, fallbackDnsJson: String): String
+    external override fun start(tunFd: Int, mtu: Int, fallbackDnsJson: String, protector: SocketProtector)
     external override fun stop()
-
-    external override fun snapshot(sinceRevision: Long): String
-
-    external override fun call(command: String, argsJson: String): String
+    external override fun networkChanged(fallbackDnsJson: String)
+    external override fun sampleTraffic(includeUsage: Boolean)
+    external override fun awaitTunnelFailure(lastEpoch: Long): String
+    private external fun api(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse
 
     override fun call(method: String, path: String, body: String?, headers: Map<String, String>) = api(method, path, body, headers)
-
-    private external fun api(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse
 }
 
-/**
- * Gets the core from [load] on its first call instead of where it is built. Built with `{ NativeCore }`, that first call
- * is the opener's `init` on IO, where a missing or broken library becomes a failed open instead of a crash.
- */
-internal class DeferredCore(load: () -> CoreBridge) : CoreBridge {
+/** Loading libdoonacore happens on the opener's IO thread, not during Application construction. */
+internal class DeferredCore(load: () -> EmbeddedCore) : EmbeddedCore {
     private val core by lazy(load)
 
-    override fun init(dataDir: String, optionsJson: String) = core.init(dataDir, optionsJson)
-
-    override fun start(tunFd: Int, configJson: String) = core.start(tunFd, configJson)
-
+    override fun open(dataDir: String, initialConfigPath: String, workerThreads: Int, fallbackDnsJson: String) = core.open(dataDir, initialConfigPath, workerThreads, fallbackDnsJson)
+    override fun start(tunFd: Int, mtu: Int, fallbackDnsJson: String, protector: SocketProtector) = core.start(tunFd, mtu, fallbackDnsJson, protector)
     override fun stop() = core.stop()
-
-    override fun snapshot(sinceRevision: Long) = core.snapshot(sinceRevision)
-
-    override fun call(command: String, argsJson: String) = core.call(command, argsJson)
+    override fun networkChanged(fallbackDnsJson: String) = core.networkChanged(fallbackDnsJson)
+    override fun sampleTraffic(includeUsage: Boolean) = core.sampleTraffic(includeUsage)
+    override fun awaitTunnelFailure(lastEpoch: Long) = core.awaitTunnelFailure(lastEpoch)
+    override fun call(method: String, path: String, body: String?, headers: Map<String, String>) = core.call(method, path, body, headers)
 }

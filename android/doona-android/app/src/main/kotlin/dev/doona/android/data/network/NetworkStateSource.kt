@@ -18,17 +18,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.json.Json
 import java.net.Inet6Address
 import java.net.InetAddress
 
-class NetworkStateSource internal constructor(
-    val state: StateFlow<NetworkState>,
-    /** Android detected a sign-in page on a network, which need not be the default. */
-    val captivePortal: StateFlow<Boolean>,
-)
+internal data class UnderlyingNetwork(val handle: Long?, val dnsServers: List<String>) {
+    val dnsJson: String get() = Json.encodeToString(dnsServers)
+}
+
+internal class NetworkStateSource(val state: StateFlow<NetworkState>)
 
 private val offline = NetworkState()
-private val whileObserved = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000, replayExpirationMillis = 0)
 
 internal fun ownAddresses(context: Context): List<InetAddress> {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -36,16 +36,35 @@ internal fun ownAddresses(context: Context): List<InetAddress> {
     return connectivity.getLinkProperties(active)?.linkAddresses.orEmpty().map { it.address }
 }
 
-internal fun ConnectivityManager.activeBootstrapDns(): List<String> {
-    val active = activeNetwork ?: return emptyList()
-    if (getNetworkCapabilities(active)?.isBootstrapNetwork() != true) return emptyList()
-    return getLinkProperties(active)?.bootstrapServers().orEmpty()
+internal fun ConnectivityManager.activeUnderlyingNetwork(): UnderlyingNetwork {
+    val active = activeNetwork?.takeIf { getNetworkCapabilities(it)?.isBootstrapNetwork() == true }
+    return UnderlyingNetwork(active?.networkHandle, active?.let(::getLinkProperties)?.bootstrapServers().orEmpty())
 }
 
-internal suspend fun ConnectivityManager.followBootstrapDns(refresh: (List<String>) -> Unit) {
+internal suspend fun ConnectivityManager.followUnderlyingNetwork(onChange: (UnderlyingNetwork) -> Unit) {
     val callback = object : ConnectivityManager.NetworkCallback() {
+        private var current: Network? = null
+        private var previous: UnderlyingNetwork? = null
+
+        private fun emit(value: UnderlyingNetwork) {
+            if (value == previous) return
+            previous = value
+            onChange(value)
+        }
+
+        override fun onAvailable(network: Network) {
+            current = network
+            emit(UnderlyingNetwork(network.networkHandle, getLinkProperties(network)?.bootstrapServers().orEmpty()))
+        }
+
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-            refresh(linkProperties.bootstrapServers())
+            if (current == network) emit(UnderlyingNetwork(network.networkHandle, linkProperties.bootstrapServers()))
+        }
+
+        override fun onLost(network: Network) {
+            if (current != network) return
+            current = null
+            emit(UnderlyingNetwork(null, emptyList()))
         }
     }
     // Use Android's network ranking without asking it to bring up a different connection. NOT_VPN
@@ -69,19 +88,18 @@ private fun LinkProperties.bootstrapServers(): List<String> {
     val iface = interfaceName
     return dnsServers.mapNotNull { server ->
         val address = server.hostAddress ?: return@mapNotNull null
-        if (server is Inet6Address && server.isLinkLocalAddress && iface != null) "${address.substringBefore('%')}%$iface" else address
+        if (server !is Inet6Address) return@mapNotNull "$address:53"
+        val zone = if (server.isLinkLocalAddress) address.substringAfter('%', "").ifEmpty { iface.orEmpty() } else ""
+        val host = address.substringBefore('%') + if (zone.isEmpty()) "" else "%$zone"
+        "[$host]:53"
     }
 }
 
-/**
- * [NetworkStateSource.state] runs for the life of [scope] and starts from the current default network, so its value is
- * right without a collector. The captive-portal flag registers its callback only while observed.
- */
+/** Seed the UI state synchronously, then follow the default network for the scope's lifetime. */
 internal fun networkState(context: Context, scope: CoroutineScope): NetworkStateSource {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
     return NetworkStateSource(
         defaultNetwork(connectivity).stateIn(scope, SharingStarted.Eagerly, connectivity.defaultState()),
-        captivePortals(connectivity).stateIn(scope, whileObserved, false),
     )
 }
 
@@ -114,23 +132,6 @@ private fun defaultNetwork(connectivity: ConnectivityManager) = callbackFlow {
         }
     }
     connectivity.registerDefaultNetworkCallback(callback)
-    awaitClose { connectivity.unregisterNetworkCallback(callback) }
-}.conflate()
-
-private fun captivePortals(connectivity: ConnectivityManager) = callbackFlow {
-    val networks = mutableSetOf<Network>()
-    val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-            if (networks.add(network) && networks.size == 1) trySend(true)
-        }
-
-        // Matching stops when the network goes away or Android clears its captive-portal capability.
-        override fun onLost(network: Network) {
-            if (networks.remove(network) && networks.isEmpty()) trySend(false)
-        }
-    }
-    val request = NetworkRequest.Builder().clearCapabilities().addCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL).build()
-    connectivity.registerNetworkCallback(request, callback)
     awaitClose { connectivity.unregisterNetworkCallback(callback) }
 }.conflate()
 

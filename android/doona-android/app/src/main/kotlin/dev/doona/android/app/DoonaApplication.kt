@@ -8,7 +8,6 @@ import dev.doona.android.honk.NativeApi
 import dev.doona.android.report.AppEvents
 import dev.doona.android.report.AppInfo
 import dev.doona.android.report.CrashCapture
-import dev.doona.android.vpn.NativeCore
 import dev.doona.android.vpn.ServiceEngine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +32,7 @@ open class DoonaApplication : Application() {
     /** The service-backed engine; JVM tests run the app with a fake one instead. */
     protected open fun createEngine(): Engine = ServiceEngine.create(
         this,
+        container.embedded, container.opener,
         endDebugCapture = { container.logLevels.endCapture() },
         expireDebugCapture = { container.logLevels.expireIfDue() },
     )
@@ -40,5 +40,5 @@ open class DoonaApplication : Application() {
     protected open fun createInstalledApps(): InstalledApps = PackageInstalledApps(this)
 
     /** The core's JNI entry, which JVM tests have no library for: a test that reaches it overrides this with a fake. */
-    protected open fun createNativeApi(): NativeApi = NativeCore
+    protected open fun createNativeApi(): NativeApi = container.openedApi
 }

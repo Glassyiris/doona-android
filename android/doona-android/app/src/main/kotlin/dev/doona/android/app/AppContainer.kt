@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import dev.doona.android.data.geo.GeoAssets
+import dev.doona.android.data.network.activeUnderlyingNetwork
 import dev.doona.android.data.network.ownAddresses
 import dev.doona.android.data.settings.AppSettings
 import dev.doona.android.data.settings.LogLevelController
@@ -30,12 +32,17 @@ import dev.doona.android.report.ReportExport
 import dev.doona.android.report.ReportExporter
 import dev.doona.android.report.connectionOwnerUid
 import dev.doona.android.report.reportDir
+import dev.doona.android.vpn.CoreOpener
+import dev.doona.android.vpn.DeferredCore
+import dev.doona.android.vpn.NativeCore
+import dev.doona.android.vpn.OpenedNativeApi
 import dev.doona.android.vpn.QuickTile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -52,6 +59,14 @@ class AppContainer(
     createNativeApi: () -> NativeApi,
     private val io: CoroutineDispatcher,
 ) {
+    internal val embedded = DeferredCore { NativeCore }
+    internal val opener by lazy {
+        CoreOpener(embedded, { application.noBackupFilesDir }, io, GeoAssets(application)::seed,
+            { application.getSystemService(ConnectivityManager::class.java).activeUnderlyingNetwork() },
+            { AppSettings.get(application).performanceMode.first() })
+    }
+    internal val openedApi by lazy { OpenedNativeApi(opener, embedded) }
+
     /** Created on first use, so a process started for the tile or the service builds it once. */
     val engine: Engine by lazy(createEngine)
 
