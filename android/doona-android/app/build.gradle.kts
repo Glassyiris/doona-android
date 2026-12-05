@@ -44,7 +44,7 @@ abstract class RvShortcuts : DefaultTask() {
 
 val coreDir = rootProject.file("../../crates/doona-core")
 val coreNdk = "30.0.16248370"
-val coreSymbols = listOf("init", "start", "stop", "snapshot", "call")
+val coreSymbols = listOf("open", "state", "startTunnel", "stopTunnel", "networkChanged", "api")
     .map { "Java_dev_doona_android_vpn_NativeCore_$it" }
     .toSet()
 val cargoBin = (System.getenv("CARGO_HOME") ?: "${System.getProperty("user.home")}/.cargo") + "/bin"
@@ -71,12 +71,7 @@ val profileBuildTypes = setOf("profile", "nonMinifiedProfile", "benchmarkProfile
 androidComponents {
     onVariants { variant ->
         if (skipCore && variant.buildType != "release") return@onVariants
-        // The debug variant's core also takes `call("debugFault")`, the fault the core-failure check uses; release has none.
-        val features = if (variant.buildType == "debug") listOf("--features", "fault-hook") else emptyList()
-        // One target directory per feature set: in a shared one, a build of the other set would overwrite the library
-        // that cargo-ndk copies, and each switch between debug and release would rebuild the core.
-        val featureSet = if (features.isEmpty()) "core" else "core-fault-hook"
-        val targetDir = coreTarget.resolve("android/$coreCheckout/$featureSet")
+        val targetDir = coreTarget.resolve("android/$coreCheckout/core")
         val buildCore = tasks.register<CargoNdk>("buildDoonaCore" + variant.name.replaceFirstChar { it.uppercase() }) {
             description = "Builds libdoonacore.so for arm64-v8a with cargo-ndk and checks its JNI exports."
             workingDir = coreDir // rustup reads rust-toolchain.toml from the working directory
@@ -88,7 +83,7 @@ androidComponents {
                     // Cargo applies `lto` only when every crate type of the unit supports it; the manifest's `rlib`
                     // (for the host tests) would turn fat LTO off, so build the cdylib alone.
                     "rustc", "--lib", "--crate-type", "cdylib", "--profile", coreProfile, "--locked",
-                ) + features
+                )
             }
             environment("PATH", cargoBin + File.pathSeparator + System.getenv("PATH"))
             environment("CARGO_TARGET_DIR", targetDir.path)
@@ -101,7 +96,6 @@ androidComponents {
                 listOf("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml").map(coreDir::resolve),
             ).withPropertyName("manifests").withPathSensitivity(PathSensitivity.RELATIVE)
             inputs.property("ndk", coreNdk)
-            inputs.property("features", features)
             inputs.property("profile", coreProfile)
             inputs.property("target", "arm64-v8a android-31")
             doFirst {
@@ -147,7 +141,7 @@ androidComponents {
         if (variant.buildType != "debug") {
             val name = variant.name.replaceFirstChar { it.uppercase() }
             val check = tasks.register<CheckNativeLibraries>("checkNativeLibraries$name") {
-                description = "Checks ELF LOAD alignment and verifies that the APK's libdoonacore.so has no fault hook."
+                description = "Checks the ELF LOAD alignment of the APK's native libraries."
                 apks.set(variant.artifacts.get(SingleArtifact.APK))
                 readelf.set(layout.file(ndkDir.map { it.dir("toolchains/llvm/prebuilt").asFile.listFiles().orEmpty().single().resolve("bin/llvm-readelf") }))
                 report.set(layout.buildDirectory.file("intermediates/doona-core/${variant.name}-native-libraries.txt"))
@@ -193,9 +187,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"
-        // The core's subscription download bound, from the file its fetch reads, for 新增訂閱's 太大 notice.
-        val maxBody = providers.fileContents(rootProject.layout.projectDirectory.file("../../crates/doona-core/src/subscription/max-body-bytes"))
-        buildConfigField("long", "SUBSCRIPTION_MAX_BODY_BYTES", maxBody.asText.get().trim() + "L")
+        // The subscription download bound for 新增訂閱's 太大 notice: 8 MiB.
+        buildConfigField("long", "SUBSCRIPTION_MAX_BODY_BYTES", "8388608L")
         ndk {
             abiFilters += "arm64-v8a"
         }

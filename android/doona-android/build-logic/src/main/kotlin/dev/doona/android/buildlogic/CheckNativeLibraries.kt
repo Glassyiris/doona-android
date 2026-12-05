@@ -43,15 +43,11 @@ abstract class CheckNativeLibraries : DefaultTask() {
                         .map { it.substringAfterLast(' ').removePrefix("0x").toLong(16) }.minOrNull()
                     if (minAlignment == null || minAlignment < 0x4000) throw GradleException("$name has no LOAD segments or a LOAD alignment below 16 KiB")
                     if (!entry.name.endsWith("/libdoonacore.so")) continue
-                    // The name the hook answers to; the release library has no string of it.
-                    if ("debugFault" in library.readText(Charsets.ISO_8859_1)) {
-                        throw GradleException("$name is the debug core: it carries the fault hook")
-                    }
                     libraries.add(name)
                 }
             }
         }
         if (libraries.isEmpty()) throw GradleException("no libdoonacore.so in the APKs under ${apks.get().asFile}")
-        report.get().asFile.writeText(libraries.joinToString("\n", postfix = "\n") { "$it: no fault hook" })
+        report.get().asFile.writeText(libraries.joinToString("\n", postfix = "\n") { "$it: 16 KiB aligned" })
     }
 }
