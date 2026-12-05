@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.doona.android.data.network.BootstrapDns
 import dev.doona.android.data.settings.PerAppSettings
 import dev.doona.android.engine.AppPolicy
 import dev.doona.android.engine.FailureReason
@@ -347,7 +348,7 @@ class ServiceEngineTest {
 
         override fun installed(packages: Set<String>) = packages intersect installed
 
-        override fun bootstrapDns() = emptyList<String>()
+        override fun bootstrapDns() = BootstrapDns(null, emptyList())
 
         override val protector = SocketProtector { true }
 

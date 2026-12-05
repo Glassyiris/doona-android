@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import dev.doona.android.R
 import dev.doona.android.app.DoonaApplication
+import dev.doona.android.data.network.BootstrapDns
 import dev.doona.android.data.network.activeBootstrapDns
 import dev.doona.android.data.settings.AppSettings
 import dev.doona.android.engine.Status
@@ -169,7 +170,7 @@ internal class DoonaVpnService :
         }
     }
 
-    override fun bootstrapDns(): List<String> = connectivity.activeBootstrapDns()
+    override fun bootstrapDns(): BootstrapDns = connectivity.activeBootstrapDns()
 
     override val protector = SocketProtector(::protect)
 

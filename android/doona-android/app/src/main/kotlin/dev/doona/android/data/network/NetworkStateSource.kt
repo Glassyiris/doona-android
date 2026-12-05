@@ -37,10 +37,13 @@ internal fun ownAddresses(context: Context): List<InetAddress> {
     return connectivity.getLinkProperties(active)?.linkAddresses.orEmpty().map { it.address }
 }
 
-internal fun ConnectivityManager.activeBootstrapDns(): List<String> {
-    val active = activeNetwork ?: return emptyList()
-    if (getNetworkCapabilities(active)?.isBootstrapNetwork() != true) return emptyList()
-    return getLinkProperties(active)?.bootstrapServers().orEmpty()
+/** A default [network]'s handle and its resolvers as honk reads them; null [network] when there is none. */
+internal data class BootstrapDns(val network: Long?, val servers: List<String>)
+
+internal fun ConnectivityManager.activeBootstrapDns(): BootstrapDns {
+    val active = activeNetwork ?: return BootstrapDns(null, emptyList())
+    if (getNetworkCapabilities(active)?.isBootstrapNetwork() != true) return BootstrapDns(null, emptyList())
+    return BootstrapDns(active.networkHandle, getLinkProperties(active)?.bootstrapServers().orEmpty())
 }
 
 /**

@@ -1,6 +1,7 @@
 package dev.doona.android.vpn
 
 import android.os.SystemClock
+import dev.doona.android.data.network.BootstrapDns
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.PerApp
@@ -11,7 +12,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -75,8 +75,8 @@ internal class TunnelController(
     private val commands = Channel<Command>(Channel.UNLIMITED)
 
     private var coreRunning = false // Touched only by run().
-    private var dns: Dns? = null // Touched only by run(), like coreRunning: what honk was last given.
-    private var pendingDns: Dns? = null // Touched only by run().
+    private var dns: BootstrapDns? = null // Touched only by run(), like coreRunning: what the running tunnel has.
+    private var pendingDns: BootstrapDns? = null // Touched only by run(): the latest report, not yet given to honk.
 
     private var handled = 0L // Guarded by lock; written only by run(): the generation of the last command it finished.
 
@@ -88,19 +88,11 @@ internal class TunnelController(
         withContext(NonCancellable) { stopCore() }
     }
 
-    private suspend fun runCommands(): Unit = coroutineScope {
-        launch {
-            if (opener.await() !is CoreState.Failed) commands.send(Command.CoreOpened)
-        }
+    private suspend fun runCommands() {
         for (command in commands) {
             val commandGeneration = when (command) {
                 is Command.RefreshDns -> {
                     pendingDns = command.dns
-                    applyPendingDns()
-                    continue
-                }
-
-                Command.CoreOpened -> {
                     applyPendingDns()
                     continue
                 }
@@ -158,10 +150,9 @@ internal class TunnelController(
         commands.trySend(Command.Open(g, host, startBlock))
     }
 
-    /** The default [network] or its [servers] changed; honk hears of it even when the list is the same. */
+    /** The default [network] or its [servers] changed; while a tunnel runs honk hears of it even when the list is the same. */
     fun refreshBootstrapDns(network: Long, servers: List<String>) {
-        // An empty list cannot replace the last working resolvers.
-        if (servers.isNotEmpty()) commands.trySend(Command.RefreshDns(Dns(network, servers)))
+        commands.trySend(Command.RefreshDns(BootstrapDns(network, servers)))
     }
 
     fun stop() = close(accept = { it.active || cancelSystemRestart != null }, Status.Stopped)
@@ -320,6 +311,8 @@ internal class TunnelController(
         when {
             failure != null -> {
                 VpnLog.action("start", "complete", "failed", failure.reason.name, ms)
+                // A start that threw after honk took the fd: honk lets it go before the failure is shown.
+                stopCore()
                 publish(g, Status.Failed(failure.reason), startError = failure.error)
             }
 
@@ -340,34 +333,40 @@ internal class TunnelController(
         val mtu = host.mtu
         expireDebugCapture()?.join()
         if (!isCurrent(g)) return null
-        val servers = host.bootstrapDns().ifEmpty { (pendingDns ?: dns)?.servers.orEmpty() }
-        return startWithTun(g, host, routing, mtu, servers)
+        // With no resolvers to read now, the last ones reported let honk resolve until the network reports again.
+        val snapshot = host.bootstrapDns().takeIf { it.servers.isNotEmpty() } ?: pendingDns ?: dns ?: BootstrapDns(null, emptyList())
+        return startWithTun(g, host, routing, mtu, snapshot)
     }
 
-    private fun startWithTun(g: Long, host: TunHost, routing: AppRouting, mtu: Int, servers: List<String>): StartFailure? {
+    private fun startWithTun(g: Long, host: TunHost, routing: AppRouting, mtu: Int, snapshot: BootstrapDns): StartFailure? {
         if (!isCurrent(g)) return null
         val tun = host.establish(routing, mtu) ?: return StartFailure(FailureReason.VpnNotEstablished)
-        // The core duplicates the borrowed fd; ours is closed whether start returns or throws.
-        val error = tun.use { core.startTunnel(it.fd, mtu, servers.joinToString(","), host.protector) }
-        if (error != null) return StartFailure(FailureReason.StartFailed, error)
+        // honk may hold a duplicate of the fd from here: a start that throws is stopped before it is reported failed.
         coreRunning = true
-        dns = Dns((pendingDns ?: dns)?.network, servers)
+        // The core duplicates the borrowed fd; ours is closed whether start returns or throws.
+        val error = tun.use { core.startTunnel(it.fd, mtu, snapshot.servers.joinToString(","), host.protector) }
+        if (error != null) {
+            coreRunning = false
+            return StartFailure(FailureReason.StartFailed, error)
+        }
+        // Reports queued during the start come next and are compared with the network the start read.
+        dns = snapshot
         pendingDns = null
         return null
     }
 
-    /** Hands honk the resolvers of the default network once it is open, when they or the network changed. */
+    /**
+     * Hands honk the default network's resolvers while a tunnel runs, for each new network even with the same or no
+     * resolvers (honk drops its pooled connections then), and for new resolvers on the same network.
+     */
     private fun applyPendingDns() {
+        if (!coreRunning) return
         val next = pendingDns ?: return
-        if (opener.state.value.let { it == null || it is CoreState.Failed }) return
         pendingDns = null
         val last = dns
         if (next == last) return
-        // A start reads the default network's resolvers without its handle: the same list is that network, not a new one.
-        if (last != null && last.network == null && last.servers == next.servers) {
-            dns = next
-            return
-        }
+        // On the same network an empty list is a passing state, not new resolvers: honk keeps the ones it has.
+        if (last != null && next.network == last.network && next.servers.isEmpty()) return
         try {
             core.networkChanged(next.servers.joinToString(","))
             dns = next
@@ -412,17 +411,12 @@ internal class TunnelController(
     /** A start that failed for [reason], with honk's `EmbedStartError` JSON when honk refused it. */
     private class StartFailure(val reason: FailureReason, val error: String? = null)
 
-    /** The default network's handle and its resolvers, formatted for honk. */
-    data class Dns(val network: Long?, val servers: List<String>)
-
     private sealed interface Command {
         data class Open(val generation: Long, val host: TunHost, val startBlock: VpnStartBlock? = null) : Command
 
         data class Close(val generation: Long, val terminal: Status, val recover: Boolean) : Command
 
-        data class RefreshDns(val dns: Dns) : Command
-
-        data object CoreOpened : Command
+        data class RefreshDns(val dns: BootstrapDns) : Command
     }
 
     companion object {

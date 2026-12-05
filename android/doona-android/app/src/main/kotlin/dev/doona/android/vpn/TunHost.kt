@@ -1,5 +1,6 @@
 package dev.doona.android.vpn
 
+import dev.doona.android.data.network.BootstrapDns
 import java.io.Closeable
 
 /** A tun descriptor the controller lends to honk and closes once `startTunnel` returns. */
@@ -20,8 +21,8 @@ internal interface TunHost {
     /** The subset of [packages] installed for this user and visible to doona. */
     fun installed(packages: Set<String>): Set<String>
 
-    /** The default network's resolvers as honk reads them, read before [establish]. */
-    fun bootstrapDns(): List<String>
+    /** The default network and its resolvers as honk reads them, read before [establish]. */
+    fun bootstrapDns(): BootstrapDns
 
     /** Keeps honk's own sockets off the tun; the controller hands it to honk with the tun. */
     val protector: SocketProtector

@@ -2,6 +2,7 @@ package dev.doona.android.vpn
 
 import android.app.Application
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.doona.android.data.network.BootstrapDns
 import dev.doona.android.engine.AppPolicy
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.PerApp
@@ -241,17 +242,45 @@ class TunnelControllerTest {
     }
 
     @Test
-    fun aNewDefaultNetworkReachesHonkEvenWithTheSameResolversAndALossSendsNothing() {
+    fun eachNewDefaultNetworkReachesHonkEvenWithTheSameOrNoResolvers() {
         startRunning()
-        // The first network reported is the one the start read its resolvers from.
+        // The network the start read: nothing new.
         controller.refreshBootstrapDns(5, listOf("192.168.8.1:53"))
+        // Another network with the same resolvers, as the first report after a start on the old one.
+        controller.refreshBootstrapDns(6, listOf("192.168.8.1:53"))
+        controller.refreshBootstrapDns(7, emptyList())
+        controller.refreshBootstrapDns(7, emptyList())
+        controller.refreshBootstrapDns(7, listOf("[fe80::1%3]:53", "192.168.8.1:53"))
+        // The same network losing its resolvers for a moment keeps the ones honk has.
+        controller.refreshBootstrapDns(7, emptyList())
+        controller.refreshBootstrapDns(8, listOf("10.0.0.1:53"))
+        awaitNetworks(4)
+        assertEquals(listOf("192.168.8.1:53", "", "[fe80::1%3]:53,192.168.8.1:53", "10.0.0.1:53"), core.networks)
+    }
+
+    @Test
+    fun noNetworkReachesHonkWhileNoTunnelRuns() {
         controller.refreshBootstrapDns(5, listOf("192.168.8.1:53"))
-        controller.refreshBootstrapDns(6, emptyList())
-        controller.refreshBootstrapDns(7, listOf("192.168.8.1:53"))
-        awaitNetworks(1)
-        controller.refreshBootstrapDns(8, listOf("[fe80::1%3]:53", "192.168.8.1:53"))
-        awaitNetworks(2)
-        assertEquals(listOf("192.168.8.1:53", "[fe80::1%3]:53,192.168.8.1:53"), core.networks)
+        controller.refreshBootstrapDns(6, listOf("10.0.0.1:53"))
+        // Taken in order: once running, the reports before the start were handled.
+        startRunning()
+        controller.stop()
+        awaitStatus { it == Status.Stopped }
+        controller.refreshBootstrapDns(8, listOf("10.0.0.2:53"))
+        host.network = BootstrapDns(8, listOf("10.0.0.2:53"))
+        startRunning()
+        assertEquals(emptyList<String>(), core.networks)
+        assertEquals(listOf("192.168.8.1:53", "10.0.0.2:53"), core.starts.map { it.dns })
+    }
+
+    @Test
+    fun aStartThatThrowsStopsHonkBeforeItIsShownFailed() {
+        core.startThrows = IllegalStateException("jni")
+        start()
+        assertEquals(Status.Failed(FailureReason.StartFailed), awaitStatus(Status::ended))
+        assertEquals(listOf("start", "stop"), core.events)
+        assertTrue(host.tuns.single().closed)
+        assertFalse(killed.await(300, TimeUnit.MILLISECONDS))
     }
 
     private fun awaitNetworks(count: Int) = runBlocking { withTimeout(5_000) { while (core.networks.size < count) delay(10) } }
@@ -472,7 +501,10 @@ class TunnelControllerTest {
 
         override fun installed(packages: Set<String>) = packages intersect setOf(FIREFOX)
 
-        override fun bootstrapDns() = listOf("192.168.8.1:53")
+        /** The default network the service reads at a start. */
+        @Volatile var network = BootstrapDns(5, listOf("192.168.8.1:53"))
+
+        override fun bootstrapDns() = network
 
         override fun establish(routing: AppRouting, mtu: Int): Tun {
             establishError?.let { throw it }

@@ -297,11 +297,11 @@ class DoonaVpnServiceTest {
             engine.disconnect()
             engine.awaitSession { it.status == Status.Stopped }
         }
+        // With no tunnel running honk hears of no network.
         manager.networkCallbacks.forEach { it.onLinkPropertiesChanged(cellular, initial) }
         runBlocking {
             withContext(app.lane) {
-                assertEquals(3, app.core.networks.size)
-                assertEquals("192.0.2.53:53", app.core.networks.last())
+                assertEquals(2, app.core.networks.size)
             }
         }
     }
