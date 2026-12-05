@@ -62,7 +62,11 @@ internal class GeoAssets(private val noBackupDir: () -> File, private val open: 
             if (!dat.isFile || dat.length() == 0L) return false
             // honk publishes complete online replacements by rename. A newer file belongs to it;
             // a same-generation file must still match the committed fingerprint.
-            if (dat.lastModified() > marker.lastModified()) updated = true else if (!pin.matches(dat)) return false
+            if (dat.lastModified() > marker.lastModified()) {
+                updated = true
+            } else if (!pin.matches(dat)) {
+                return false
+            }
         }
         return updated || dates >= apk
     }
@@ -85,7 +89,9 @@ internal class GeoAssets(private val noBackupDir: () -> File, private val open: 
         check(destination.length() == expected.bytes && digest.digest().toHexString() == expected.sha256) { "Invalid bundled Geo data" }
     }
 
-    private fun publish(from: File, to: File) { Files.move(from.toPath(), to.toPath(), ATOMIC_MOVE, REPLACE_EXISTING) }
+    private fun publish(from: File, to: File) {
+        Files.move(from.toPath(), to.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+    }
 
     @Serializable
     private data class Pins(@SerialName("release_date") val releaseDate: String, val files: Map<String, Fingerprint>)

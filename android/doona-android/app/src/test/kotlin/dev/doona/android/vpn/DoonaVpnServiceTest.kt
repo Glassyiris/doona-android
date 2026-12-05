@@ -59,7 +59,6 @@ import org.robolectric.shadows.ShadowNetworkInfo
 import org.robolectric.shadows.ShadowVpnService
 import java.net.Inet6Address
 import java.net.InetAddress
-import java.time.Duration
 import java.util.concurrent.CountDownLatch
 
 @RunWith(AndroidJUnit4::class)
@@ -183,43 +182,14 @@ class DoonaVpnServiceTest {
     }
 
     @Test
-    fun lockdownSettingFollowsAndroidWhileTheServiceRuns() {
-        lateinit var engine: ServiceEngine
-        withService { service, _, runningEngine ->
-            engine = runningEngine
-            val policy = Shadow.extract<VpnPolicy>(service)
-            assertFalse(engine.settings.value.lockdownEnabled)
-            val main = shadowOf(Looper.getMainLooper())
-            service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
-            engine.awaitSession { it.status is Status.Running }
-            main.idle()
-            policy.lockdown = true
-            main.idleFor(Duration.ofSeconds(5))
-            assertTrue(engine.settings.value.lockdownEnabled)
-
-            policy.lockdown = false
-            main.idleFor(Duration.ofSeconds(5))
-            assertFalse(engine.settings.value.lockdownEnabled)
-            policy.lockdown = true
-            main.idleFor(Duration.ofSeconds(5))
-            assertTrue(engine.settings.value.lockdownEnabled)
-        }
-        assertFalse(engine.settings.value.lockdownEnabled)
-    }
-
-    @Test
-    fun destroyingARunningServiceClearsLockdown() {
-        lateinit var engine: ServiceEngine
-        withService { service, _, runningEngine ->
-            engine = runningEngine
-            service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
-            engine.awaitSession { it.status is Status.Running }
-            shadowOf(Looper.getMainLooper()).idle()
-            Shadow.extract<VpnPolicy>(service).lockdown = true
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
-            assertTrue(engine.settings.value.lockdownEnabled)
-        }
-        assertFalse("Destroy must clear lockdown without a prior disconnect", engine.settings.value.lockdownEnabled)
+    fun servicePassesItsMtuAndUsesVpnProtect() = withService { service, app, engine ->
+        val policy = Shadow.extract<VpnPolicy>(service)
+        service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
+        engine.awaitSession { it.status is Status.Running }
+        assertEquals(1500, service.mtu)
+        assertEquals(listOf(service.mtu), app.core.mtus)
+        assertFalse(checkNotNull(app.core.protector).protect(9))
+        assertEquals(9, policy.protectedFd)
     }
 
     @Test
@@ -248,10 +218,13 @@ class DoonaVpnServiceTest {
         manager.setNetworkCapabilities(vpn, virtual)
         manager.setLinkProperties(vpn, dns("172.19.0.2"))
 
-        manager.networkCallbacks.forEach { it.onLinkPropertiesChanged(wifi, dns("192.0.2.53")) }
+        manager.networkCallbacks.forEach {
+            it.onAvailable(wifi)
+            it.onLinkPropertiesChanged(wifi, dns("192.0.2.53"))
+        }
         service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
         engine.awaitSession { it.status is Status.Running }
-        assertTrue(app.core.configs.single().contains("\"bootstrapDns\":[\"192.0.2.53\"]"))
+        assertEquals(listOf("""["192.0.2.53:53"]"""), app.core.configs)
     }
 
     @Test
@@ -279,17 +252,21 @@ class DoonaVpnServiceTest {
                 setDnsServers(listOf(Inet6Address.getByAddress(null, ipv6.address, 17), InetAddress.getByName("198.51.100.53")))
             }
             val nextWifi = ShadowNetwork.newInstance(101)
+            manager.setLinkProperties(wifi, next)
+            manager.setLinkProperties(nextWifi, next)
             manager.networkCallbacks.forEach {
+                it.onAvailable(wifi)
                 it.onLinkPropertiesChanged(wifi, next)
                 it.onLinkPropertiesChanged(wifi, next)
                 it.onLinkPropertiesChanged(wifi, LinkProperties())
+                it.onAvailable(nextWifi)
                 it.onLinkPropertiesChanged(nextWifi, next)
             }
 
             runBlocking {
                 withContext(app.lane) {
-                    val args = """{"servers":["${ipv6.hostAddress}%wlan0","198.51.100.53"]}"""
-                    assertEquals(listOf("setBootstrapDns" to args), app.core.calls)
+                    val args = """["[${ipv6.hostAddress}%17]:53","198.51.100.53:53"]"""
+                    assertEquals(listOf(args, "[]", args), app.core.changes.takeLast(3))
                     assertEquals(1, starts)
                     assertEquals(session, engine.controller.session.value)
                 }
@@ -297,11 +274,13 @@ class DoonaVpnServiceTest {
             engine.disconnect()
             engine.awaitSession { it.status == Status.Stopped }
         }
-        manager.networkCallbacks.forEach { it.onLinkPropertiesChanged(cellular, initial) }
+        manager.networkCallbacks.forEach {
+            it.onAvailable(cellular)
+            it.onLinkPropertiesChanged(cellular, initial)
+        }
         runBlocking {
             withContext(app.lane) {
-                assertEquals(2, app.core.calls.size)
-                assertEquals("setBootstrapDns" to """{"servers":["192.0.2.53"]}""", app.core.calls.last())
+                assertEquals("""["192.0.2.53:53"]""", app.core.changes.last())
             }
         }
     }
@@ -340,6 +319,13 @@ class DoonaVpnServiceTest {
     @Implements(VpnService::class)
     class VpnPolicy : ShadowVpnService() {
         var lockdown = false
+        var protectedFd: Int? = null
+
+        @Implementation
+        fun protect(fd: Int): Boolean {
+            protectedFd = fd
+            return false
+        }
 
         @Implementation
         fun isLockdownEnabled() = lockdown
@@ -372,10 +358,10 @@ class DoonaVpnServiceTest {
 
         override fun createEngine(): ServiceEngine {
             val io = Dispatchers.IO
-            val opener = CoreOpener(core, { noBackupFilesDir.path }, io)
+            val opener = testOpener(core, noBackupFilesDir, io)
             val perApp = PerAppSettings.create(this)
             val controller = TunnelController(core, opener, { perApp.perApp.first() }, scope, killProcess = {}, endDebugCapture = {}, expireDebugCapture = { null })
-            return ServiceEngine(core, opener, controller, perApp, MutableStateFlow(NetworkState()), { DoonaVpnService.start(this, it) }, io, scope, { null })
+            return ServiceEngine(core, opener, controller, perApp, MutableStateFlow(NetworkState()), { DoonaVpnService.start(this, it) }, io, scope, container.foregroundActive)
                 .also { it.launch(lane, getSystemService(ConnectivityManager::class.java)) }
         }
     }

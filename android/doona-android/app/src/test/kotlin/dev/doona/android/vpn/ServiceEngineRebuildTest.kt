@@ -38,10 +38,10 @@ class ServiceEngineRebuildTest {
     private val requested = CopyOnWriteArrayList<Long>()
 
     private val engine by lazy {
-        val opener = CoreOpener(core, { "/data" }, Dispatchers.IO)
+        val opener = testOpener(core, folder.root, Dispatchers.IO)
         val perAppSettings = PerAppSettings(PerAppSettings.store(scope) { folder.root.resolve("per_app.preferences_pb") })
         val controller = TunnelController(core, opener, { perAppSettings.perApp.first() }, scope, killProcess = {}, endDebugCapture = {}, expireDebugCapture = { null })
-        ServiceEngine(core, opener, controller, perAppSettings, MutableStateFlow(NetworkState()), { requested.add(it) }, Dispatchers.IO, scope, expireDebugCapture = { null }, perAppRetryMs = 50)
+        ServiceEngine(core, opener, controller, perAppSettings, MutableStateFlow(NetworkState()), { requested.add(it) }, Dispatchers.IO, scope, MutableStateFlow(false), perAppRetryMs = 50)
     }
 
     @After
@@ -57,12 +57,12 @@ class ServiceEngineRebuildTest {
     }
 
     @Test
-    fun aRebuildTheCoreRefusesForWantOfNodesCarriesTheCoresCode() = runBlocking {
-        // The first start runs; the rebuild's start is the core's second, and it finds no node.
-        core.onStart = { if (core.configs.size > 1) throw IllegalStateException("no_nodes") }
+    fun aRebuildRefusedByTheCoreRetainsItsStructuredFailure() = runBlocking {
+        val refused = """{"kind":"tunnel_io","os_errno":9}"""
+        core.onStart = { if (core.configs.size > 1) throw IllegalStateException(refused) }
         val failure = savedOverARunningTunnel(PerApp(AppPolicy.ExceptListed, setOf("a")))
-        assertEquals(FailureReason.StartFailed to ErrorCode.NoNodes, failure.reason to failure.code)
-        assertEquals(Status.Failed(FailureReason.StartFailed, ErrorCode.NoNodes), engine.status.value)
+        assertEquals(FailureReason.StartFailed to ErrorCode.Internal, failure.reason to failure.code)
+        assertEquals(refused, engine.controller.session.value.startErrorJson)
     }
 
     /** What the save of [perApp] answers on a running tunnel that the rebuild with it takes down. */

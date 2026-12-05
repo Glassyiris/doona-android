@@ -113,7 +113,7 @@ class SubscriptionFlowsTest {
     @Test
     fun `a subscription is added from 訂閱 and removed from its menu`() {
         val honk = ProvidersHonk()
-        show(FakeEngine(subscriptions = emptyList()), ActivityKey, SubscriptionsKey, honk = honk)
+        show(FakeEngine(), ActivityKey, SubscriptionsKey, honk = honk)
         compose.onNodeWithText(string(R.string.rv_empty_subscription)).assertExists()
 
         addFromSubscriptions()
@@ -135,7 +135,7 @@ class SubscriptionFlowsTest {
     @Test
     fun `a link with an upper-case scheme can be added, as honk reads it`() {
         val honk = ProvidersHonk()
-        show(FakeEngine(subscriptions = emptyList()), ActivityKey, SubAddKey, honk = honk)
+        show(FakeEngine(), ActivityKey, SubAddKey, honk = honk)
         compose.onAllNodes(hasSetTextAction() and isEnabled())[0].performTextInput("HTTPS://example.invalid/x")
         compose.onNodeWithText(string(R.string.rv_add_import)).assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(listOf("HTTPS://example.invalid/x"), honk.added) }
@@ -143,7 +143,7 @@ class SubscriptionFlowsTest {
 
     @Test
     fun `新增訂閱 says under the link field why a link that is not http or https is refused`() {
-        show(FakeEngine(subscriptions = emptyList()), ActivityKey, SubAddKey)
+        show(FakeEngine(), ActivityKey, SubAddKey)
         compose.onNodeWithText(string(R.string.rv_add_link_invalid)).assertDoesNotExist()
         compose.onAllNodes(hasSetTextAction() and isEnabled())[0].performTextInput("ftp://sub.example/x")
         compose.onNodeWithText(string(R.string.rv_add_link_invalid)).assertExists()
@@ -152,7 +152,7 @@ class SubscriptionFlowsTest {
 
     @Test
     fun `新增訂閱 keeps a name over the core's 64 code points as typed, says why under it, and does not add`() {
-        show(FakeEngine(subscriptions = emptyList()), ActivityKey, SubAddKey)
+        show(FakeEngine(), ActivityKey, SubAddKey)
         typeUrl()
         compose.onAllNodes(hasSetTextAction() and isEnabled())[1].performTextInput("a".repeat(70))
         compose.onNodeWithText("a".repeat(70)).assertExists()
@@ -164,7 +164,7 @@ class SubscriptionFlowsTest {
     @Test
     fun `the first run's welcome page leads to 新增訂閱, whose import adds to honk`() {
         val honk = ProvidersHonk()
-        show(FakeEngine(subscriptions = emptyList()), honk = honk)
+        show(FakeEngine(), honk = honk)
         assertTrue("the welcome page", shows(string(R.string.rv_welcome_title)))
         compose.onAllNodesWithText(ACTIVITY).assertCountEquals(0)
 
@@ -177,7 +177,7 @@ class SubscriptionFlowsTest {
 
     @Test
     fun `with no subscription a start that failed for want of nodes offers 新增訂閱`() {
-        show(FakeEngine(subscriptions = emptyList(), status = Status.Failed(FailureReason.StartFailed, ErrorCode.NoNodes)))
+        show(FakeEngine(status = Status.Failed(FailureReason.StartFailed, ErrorCode.NoNodes)))
         assertTrue("the welcome page", shows(string(R.string.rv_welcome_title)))
         compose.onNodeWithText(string(R.string.rv_add_subscription)).performClick()
         compose.onNodeWithText(string(R.string.rv_add_import)).assertExists()
@@ -186,7 +186,7 @@ class SubscriptionFlowsTest {
     @Test
     fun `leaving 新增訂閱 during a slow add and coming back imports once`() {
         val honk = ProvidersHonk(gate = CountDownLatch(1))
-        show(FakeEngine(subscriptions = emptyList()), ActivityKey, SubscriptionsKey, honk = honk, io = Dispatchers.IO)
+        show(FakeEngine(), ActivityKey, SubscriptionsKey, honk = honk, io = Dispatchers.IO)
         addFromSubscriptions()
         typeUrl()
         compose.onNodeWithText(string(R.string.rv_add_import)).performClick()

@@ -79,7 +79,7 @@ class PolicyFlowsTest {
     @Test
     fun `the first run's welcome page leads to 新增訂閱, and the first import hands over to 活動`() {
         noNodes()
-        show(FakeEngine(subscriptions = emptyList()))
+        show(FakeEngine())
         compose.waitUntil(READ_MS) { welcomeShown() }
         roundAction(CONNECT).assertDoesNotExist()
         compose.onNodeWithText("Connected", substring = true).assertDoesNotExist()
@@ -127,7 +127,6 @@ class PolicyFlowsTest {
         // 活動 reads honk, which holds no subscription and no node by the time the page reads it.
         (ApplicationProvider.getApplicationContext<DoonaApplication>().container.nativeApi as FakeHonk).empty()
         show(engine)
-        compose.runOnIdle { engine.subscriptions.value = emptyList() }
 
         assertFalse("no welcome page", welcomeShown())
         // 活動 reads its state off the main thread, which an idle main looper does not wait for.
@@ -155,7 +154,6 @@ class PolicyFlowsTest {
         var starts = 0
         noNodes()
         compose.setContent { SeedTheme { DoonaApp(engine, FakeInstalledApps(), onConnect = { starts++ }) } }
-        compose.runOnIdle { fake.subscriptions.value = emptyList() }
 
         // The round action stops the tunnel; a tap on it is the user's Stop.
         roundAction(CONNECT).assertDoesNotExist()

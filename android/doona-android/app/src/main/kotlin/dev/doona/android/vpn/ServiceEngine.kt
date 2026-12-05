@@ -123,7 +123,11 @@ class ServiceEngine internal constructor(
     override fun connect() {
         val generation = controller.requestStart() ?: return
         var sent = false
-        try { sent = startService(generation) } finally { if (!sent) controller.abandon(generation) }
+        try {
+            sent = startService(generation)
+        } finally {
+            if (!sent) controller.abandon(generation)
+        }
     }
 
     override fun disconnect() = controller.stop()

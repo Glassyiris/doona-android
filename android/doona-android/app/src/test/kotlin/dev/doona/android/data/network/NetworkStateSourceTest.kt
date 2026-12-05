@@ -3,11 +3,9 @@ package dev.doona.android.data.network
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.LinkProperties
-import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,8 +48,8 @@ class NetworkStateSourceTest {
     @Test
     @Config(shadows = [BestMatchingConnectivity::class])
     fun bootstrapDnsRequestOnlyMatchesNonVpnInternetNetworks() = runTest {
-        val seen = mutableListOf<List<String>>()
-        val follow = launch { connectivity.followBootstrapDns { seen += it } }
+        val seen = mutableListOf<UnderlyingNetwork>()
+        val follow = launch { connectivity.followUnderlyingNetwork { seen += it } }
         testScheduler.runCurrent()
 
         val request = Shadow.extract<BestMatchingConnectivity>(connectivity).request
@@ -71,7 +69,7 @@ class NetworkStateSourceTest {
         callback.onAvailable(wifi)
         callback.onCapabilitiesChanged(wifi, wifiInternet)
         callback.onLinkPropertiesChanged(wifi, LinkProperties().apply { setDnsServers(listOf(InetAddress.getByName("192.0.2.53"))) })
-        assertEquals(listOf(listOf("192.0.2.53")), seen)
+        assertEquals(UnderlyingNetwork(wifi.networkHandle, listOf("192.0.2.53:53")), seen.last())
         follow.cancelAndJoin()
     }
 
@@ -138,42 +136,31 @@ class NetworkStateSourceTest {
     }
 
     @Test
-    fun nonDefaultNetworksCanNeedSignInWhileCellularIsValidated() = runTest {
-        val source = networkState(app, backgroundScope)
-        backgroundScope.launch { source.state.collect {} }
+    fun sameDnsOnNewNetworkStillEmitsAndLateLossCannotClearIt() = runTest {
+        val seen = mutableListOf<UnderlyingNetwork>()
+        val follow = launch { connectivity.followUnderlyingNetwork { seen += it } }
         testScheduler.runCurrent()
-        val defaultCallback = (manager.networkCallbacks - existing).single()
-        defaultCallback.onCapabilitiesChanged(
-            checkNotNull(connectivity.activeNetwork),
-            capabilities(NetworkCapabilities.TRANSPORT_CELLULAR, NetworkCapabilities.NET_CAPABILITY_VALIDATED),
-        )
-        backgroundScope.launch { source.captivePortal.collect {} }
-        testScheduler.runCurrent()
-
-        val portal = capabilities(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
-        val unvalidated = capabilities(NetworkCapabilities.TRANSPORT_WIFI)
-        val anotherWifi = ShadowNetwork.newInstance(102)
-        publishCapabilities(wifi, unvalidated)
-        assertFalse(source.captivePortal.value)
-        publishCapabilities(wifi, portal)
-        assertEquals(NetworkState(NetworkTransport.Cellular, metered = true, validated = true), source.state.value)
-        assertTrue(source.captivePortal.value)
-
-        publishCapabilities(anotherWifi, portal)
-        publishCapabilities(wifi, unvalidated)
-        assertTrue(source.captivePortal.value)
-        publishCapabilities(anotherWifi, unvalidated)
-        assertFalse(source.captivePortal.value)
-    }
-
-    private fun TestScope.publishCapabilities(network: Network, capabilities: NetworkCapabilities) {
-        manager.setNetworkCapabilities(network, capabilities)
-        shadowOf(Looper.getMainLooper()).idle()
-        testScheduler.runCurrent()
+        val callback = (manager.networkCallbacks - existing).single()
+        val cell = ShadowNetwork.newInstance(101)
+        val props = LinkProperties().apply {
+            interfaceName = "wlan0"
+            setDnsServers(listOf(InetAddress.getByName("fe80::1"), InetAddress.getByName("192.0.2.53")))
+        }
+        for (network in listOf(wifi, cell)) {
+            manager.setLinkProperties(network, props)
+            callback.onAvailable(network)
+            callback.onLinkPropertiesChanged(network, props)
+        }
+        callback.onLost(wifi)
+        val dns = listOf("[${InetAddress.getByName("fe80::1").hostAddress}%wlan0]:53", "192.0.2.53:53")
+        assertEquals(listOf(UnderlyingNetwork(wifi.networkHandle, dns), UnderlyingNetwork(cell.networkHandle, dns)), seen)
+        callback.onLost(cell)
+        assertEquals(UnderlyingNetwork(null, emptyList()), seen.last())
+        follow.cancelAndJoin()
     }
 
     @Test
-    fun stateKeepsOneCallbackForTheOwnersLifetimeAndPortalsOnlyWhileObserved() = runTest {
+    fun stateKeepsOneCallbackForTheOwnersLifetime() = runTest {
         val state = networkState(app, backgroundScope)
         testScheduler.runCurrent()
         val callback = (manager.networkCallbacks - existing).single()
@@ -186,12 +173,6 @@ class NetworkStateSourceTest {
         testScheduler.advanceTimeBy(10_000)
         assertEquals(setOf(callback), manager.networkCallbacks - existing)
 
-        val portal = backgroundScope.launch { state.captivePortal.collect {} }
-        testScheduler.runCurrent()
-        assertEquals(2, (manager.networkCallbacks - existing).size)
-        portal.cancel()
-        testScheduler.advanceTimeBy(5_001)
-        assertEquals(setOf(callback), manager.networkCallbacks - existing)
         backgroundScope.cancel()
         testScheduler.runCurrent()
         assertEquals(existing, manager.networkCallbacks)

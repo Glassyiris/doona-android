@@ -24,9 +24,13 @@ internal fun safeStartError(message: String?): String {
                 val items = (row["diagnostics"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().map(::diagnostic)
                 put("diagnostics", JsonArray(items))
             }
+
             "unsupported_feature" -> row.token("setting")?.let { put("setting", it) }
+
             "resource_budget" -> listOf("requested_bytes", "limit_bytes").forEach { key -> row.number(key)?.let { put(key, it) } }
+
             "tunnel_io" -> row.number("os_errno")?.let { put("os_errno", it) }
+
             else -> return INTERNAL_FAILURE
         }
     }.toString()

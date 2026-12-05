@@ -32,7 +32,8 @@ open class DoonaApplication : Application() {
     /** The service-backed engine; JVM tests run the app with a fake one instead. */
     protected open fun createEngine(): Engine = ServiceEngine.create(
         this,
-        container.embedded, container.opener,
+        container.embedded,
+        container.opener,
         container.foregroundActive,
         endDebugCapture = { container.logLevels.endCapture() },
         expireDebugCapture = { container.logLevels.expireIfDue() },

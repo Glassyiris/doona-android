@@ -1,84 +1,66 @@
 package dev.doona.android.data.geo
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.InputStream
+import java.io.FileNotFoundException
+import java.security.MessageDigest
 
 class GeoAssetsTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
-    private val bundled = mapOf(
-        "geo/pins.json" to """{"release_date":"2026-11-23","version":1}""",
-        "geo/geoip.dat" to "ip bytes",
-        "geo/geosite.dat" to "site bytes",
-    )
-
-    @Test
-    fun offersOnlyWhenTheApkIsNewerOrNoGenerationIsActive() = runBlocking {
-        val assets = GeoAssets({ folder.root }) { bundled.getValue(it).byteInputStream() }
-        val decisions = mapOf(null to true, "2026-11-22" to true, "2026-11-23" to false, "2026-11-24" to false)
-        for ((active, offer) in decisions) {
-            val stage = assets.prepare { active }
-            assertEquals("active=$active", offer, stage != null)
-            if (stage != null) {
-                assertEquals(folder.root, stage.parentFile)
-                assertEquals(bundled.mapKeys { it.key.substringAfter('/') }, stage.listFiles()!!.associate { it.name to it.readText() })
-                assets.discard(stage)
-                assertFalse(stage.exists())
-            }
+    @get:Rule val folder = TemporaryFolder()
+    private val data = mutableMapOf("geoip.dat" to "IP-data", "geosite.dat" to "site-data")
+    private fun pins(date: String): String {
+        val rows = data.entries.joinToString(",") { (name, bytes) ->
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray()).toHexString()
+            """"$name":{"size_bytes":${bytes.length},"sha256":"$digest"}"""
         }
+        return """{"release_date":"$date","files":{$rows}}"""
+    }
+    private fun assets(manifest: String) = GeoAssets({ folder.root }) { path ->
+        (if (path == "geo/pins.json") manifest else data.getValue(path.substringAfter('/'))).byteInputStream()
     }
 
     @Test
-    fun sweepsAStageLeftByAKillEvenWhenItDoesNotOfferTheApk() = runBlocking {
-        val stale = folder.newFolder("geo-apk-stage")
-        stale.resolve("geoip.dat").writeText("partial copy")
-        val assets = GeoAssets({ folder.root }) { bundled.getValue(it).byteInputStream() }
-        assertNull(assets.prepare { "2026-11-23" })
-        assertFalse(stale.exists())
+    fun verifiesBothFilesBeforeReplacingEitherAndRecoversInterruptedPublication() = runBlocking {
+        val manifest = pins("2026-12-01")
+        for (corrupt in listOf("bad", "wrong-dat")) {
+            data["geosite.dat"] = corrupt
+            assertThrows(IllegalStateException::class.java) { runBlocking { assets(manifest).seed() } }
+            assertTrue(folder.root.list().orEmpty().isEmpty())
+        }
+        data["geosite.dat"] = "site-data"
+        folder.root.resolve(".geo-seed-tmp").mkdir()
+        folder.root.resolve(".geo-seed-pending").writeText("2026-12-01")
+        folder.root.resolve("geoip.dat").writeText("partial")
+        assets(manifest).seed()
+        for ((name, bytes) in data) assertEquals(bytes, folder.root.resolve(name).readText())
+        assertFalse(folder.root.resolve(".geo-seed-pending").exists())
+        assertTrue(folder.root.resolve(".geo-seed-marker").readText().contains("2026-12-01"))
     }
 
     @Test
-    fun cancellationDuringAChunkDoesNotReadAnotherChunkOrLeaveAStage() = runBlocking {
-        lateinit var copy: Job
-        var reads = 0
-        var cancelled = false
-        val assets = GeoAssets({ folder.root }) { path ->
-            if (path == "geo/pins.json") {
-                bundled.getValue(path).byteInputStream()
-            } else {
-                object : InputStream() {
-                    override fun read(): Int = error("expected bulk reads")
+    fun olderApkAndOnlineReplacementAreNotDowngraded() = runBlocking {
+        assets(pins("2026-12-01")).seed()
+        val old = folder.root.resolve("geoip.dat").readText()
+        data["geoip.dat"] = "older"
+        assets(pins("2026-11-01")).seed()
+        assertEquals(old, folder.root.resolve("geoip.dat").readText())
+        for (name in data.keys) folder.root.resolve(name).apply {
+            writeText("online-$name")
+            setLastModified(folder.root.resolve(".geo-seed-marker").lastModified() + 1_000)
+        }
+        assets(pins("2026-12-02")).seed()
+        assertEquals("online-geoip.dat", folder.root.resolve("geoip.dat").readText())
+    }
 
-                    override fun read(bytes: ByteArray): Int {
-                        reads++
-                        copy.cancel()
-                        return if (reads == 1) 1 else -1
-                    }
-                }
-            }
-        }
-        copy = launch {
-            try {
-                assets.prepare { null }
-            } catch (e: CancellationException) {
-                cancelled = true
-                throw e
-            }
-        }
-        copy.join()
-        assertTrue(cancelled)
-        assertEquals(1, reads)
-        assertTrue(folder.root.listFiles()!!.isEmpty())
+    @Test
+    fun skipGeoDoesNotCreateAnyFiles() = runBlocking {
+        GeoAssets({ folder.root }) { throw FileNotFoundException(it) }.seed()
+        assertTrue(folder.root.list().orEmpty().isEmpty())
     }
 }

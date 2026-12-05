@@ -1,7 +1,6 @@
 package dev.doona.android.report
 
 import dev.doona.android.data.settings.LogLevelController
-import dev.doona.android.engine.LogLevel
 import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.honk.HonkFixtures
 import kotlinx.coroutines.CompletableDeferred
@@ -109,13 +108,13 @@ class ReportExportTest : ExportFixture() {
     @Test
     fun `the capture ends once the report is written`() = runTest {
         val engine = fixtureEngine()
-        val logLevels = LogLevelController({ engine.setLogLevel(LogLevel.valueOf(it.name)) }, backgroundScope) { testScheduler.currentTime }
+        val logLevels = LogLevelController(::applyLevel, backgroundScope) { testScheduler.currentTime }
         logLevels.set(RvLogLevel.Debug).getOrThrow()
 
         assertTrue(ReportExport.REPORT_ENTRY in entries(export(engine, logLevels = logLevels).build()!!.file))
         runCurrent()
         assertEquals(RvLogLevel.Info, logLevels.level.value)
-        assertEquals(LogLevel.Info, engine.diagnostics().getOrThrow().level)
+        assertEquals(RvLogLevel.Info, appliedLevel)
         assertEquals("command=export phase=write outcome=ok code=ok", AppEvents.snapshot().last { it.text.startsWith("command=") }.text)
     }
 
@@ -148,7 +147,7 @@ class ReportExportTest : ExportFixture() {
                 resetStarted.complete(Unit)
                 resetAllowed.await()
             }
-            engine.setLogLevel(LogLevel.valueOf(level.name))
+            applyLevel(level)
         }, backgroundScope) { testScheduler.currentTime }
         levels.set(RvLogLevel.Debug).getOrThrow()
 
@@ -160,14 +159,14 @@ class ReportExportTest : ExportFixture() {
         assertTrue(ReportExport.REPORT_ENTRY in entries(zip))
         resetAllowed.complete(Unit)
         runCurrent()
-        assertEquals(LogLevel.Info, engine.diagnostics().getOrThrow().level)
+        assertEquals(RvLogLevel.Info, appliedLevel)
         assertTrue(zip.isFile)
     }
 
     @Test
     fun `cancellation returning from IO keeps a completed report`() = runTest {
         val engine = fixtureEngine()
-        val levels = LogLevelController({ engine.setLogLevel(LogLevel.valueOf(it.name)) }, backgroundScope) { testScheduler.currentTime }
+        val levels = LogLevelController(::applyLevel, backgroundScope) { testScheduler.currentTime }
         val files = CrashFiles(crashDir)
         val building = Job(coroutineContext[Job])
         val report = ReportExport(
@@ -252,7 +251,7 @@ class ReportExportTest : ExportFixture() {
         val offer = CrashOffer(files, tmp.root.resolve("seen")).apply { check() }
         assertTrue(offer.offered.value)
         val engine = fixtureEngine()
-        val logLevels = LogLevelController({ engine.setLogLevel(LogLevel.valueOf(it.name)) }, backgroundScope) { testScheduler.currentTime }
+        val logLevels = LogLevelController(::applyLevel, backgroundScope) { testScheduler.currentTime }
         val io = StandardTestDispatcher(testScheduler)
         ReportExport(engine, ReportHonk.secrets(), files, offer, { outDir }, tokens, { app }, this, io, logLevels, testFlowEvents(io)).build()
         assertFalse(offer.offered.value)

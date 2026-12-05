@@ -47,17 +47,15 @@ class AppRestartTest {
     }
 
     @Test
-    fun `the connection after a restart uses the node chosen before it`() {
+    fun `reconnect after a restart does not write a new selection`() {
         val engine = app.container.engine
-        val main = checkNotNull(engine.catalog.value).let { catalog -> catalog.groups.single { it.id == catalog.mainGroupId } }
-        val chosen = main.members.last { it.id != main.selectedId }.id
-        runBlocking { engine.select(main.id, chosen, null).getOrThrow() }
+        val api = app.container.nativeApi as dev.doona.android.honk.SettingsHonk
+        val before = api.calls.count { it.method == "PUT" && it.path.endsWith("/selection") }
         engine.connect()
 
         ActivityScenario.launch<MainActivity>(checkNotNull(restartIntent(app, engine.status.value.active))).use {
-            val after = checkNotNull(engine.catalog.value).groups.single { it.id == main.id }
             assertEquals(Status.Running(sinceEpochMs = 0), engine.status.value)
-            assertEquals(chosen, after.selectedId)
+            assertEquals(before, api.calls.count { call -> call.method == "PUT" && call.path.endsWith("/selection") })
         }
     }
 

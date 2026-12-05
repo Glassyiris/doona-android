@@ -72,9 +72,14 @@ class AppContainer(
 
     internal val embedded = DeferredCore { NativeCore }
     internal val opener by lazy {
-        CoreOpener(embedded, { application.noBackupFilesDir }, io, GeoAssets(application)::seed,
+        CoreOpener(
+            embedded,
+            { application.noBackupFilesDir },
+            io,
+            GeoAssets(application)::seed,
             { application.getSystemService(ConnectivityManager::class.java).activeUnderlyingNetwork() },
-            { AppSettings.get(application).performanceMode.first() })
+            { AppSettings.get(application).performanceMode.first() },
+        )
     }
     internal val openedApi by lazy { OpenedNativeApi(opener, embedded) }
 

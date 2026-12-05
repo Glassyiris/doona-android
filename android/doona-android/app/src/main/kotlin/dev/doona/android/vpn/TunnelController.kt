@@ -2,11 +2,11 @@ package dev.doona.android.vpn
 
 import android.os.SystemClock
 import dev.doona.android.data.network.UnderlyingNetwork
-import dev.doona.android.honk.nativeJson
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.PerApp
 import dev.doona.android.engine.Status
+import dev.doona.android.honk.nativeJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -164,7 +164,9 @@ internal class TunnelController(
         commands.trySend(Command.Open(g, host, startBlock))
     }
 
-    fun networkChanged(network: UnderlyingNetwork) { commands.trySend(Command.RefreshDns(network)) }
+    fun networkChanged(network: UnderlyingNetwork) {
+        commands.trySend(Command.RefreshDns(network))
+    }
 
     fun stop() = close(accept = { it.active || cancelSystemRestart != null }, Status.Stopped)
 

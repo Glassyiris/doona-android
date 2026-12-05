@@ -12,9 +12,9 @@ import dev.doona.android.R
 import dev.doona.android.app.DoonaApplication
 import dev.doona.android.app.MainActivity
 import dev.doona.android.data.settings.LanguageSettings
-import dev.doona.android.engine.Mode
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.FailureReason
+import dev.doona.android.engine.Mode
 import dev.doona.android.engine.Status
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
@@ -25,8 +25,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Shows the current node or VPN status in Quick Settings; a tap connects or disconnects. */
 class ToggleTileService : TileService() {
@@ -110,16 +110,19 @@ class ToggleTileService : TileService() {
         val mode = NativeRuntime(api).mode()
         val group = when (mode.engineMode) {
             Mode.Direct -> return null
+
             Mode.Global -> {
                 val target = mode.target?.takeIf { it.available } ?: return null
                 if (target.kind == "node") return target.name
                 if (target.kind != "group") return null
                 target.id
             }
+
             Mode.Rule -> {
                 val fallback = NativeRouting(api).rules().fallback.outbound
                 catalog.summaries().find { it.name == fallback }?.id ?: return catalog.nodes().find { it.name == fallback }?.name
             }
+
             null -> return null
         }
         val selected = catalog.group(group).runtime.selection.tcp ?: return null

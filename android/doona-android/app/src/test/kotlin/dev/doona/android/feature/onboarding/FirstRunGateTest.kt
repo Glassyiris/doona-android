@@ -48,7 +48,7 @@ class FirstRunGateTest {
 
     @Test
     fun `the welcome page does not show before the engine is ready, not even in the first frame`() = runTest {
-        val engine = FakeEngine(subscriptions = emptyList()).apply { ready.value = false }
+        val engine = FakeEngine().apply { ready.value = false }
         val vm = firstRun(engine, listOf("direct", "block").joinToString { """{"id":"$it","name":"$it","protocol":"$it","subscription_tag":null,"provider_id":null,"group_ids":[],"health":[]}""" })
         assertEquals("the first value, before anyone collects", false, vm.welcome.value)
         val seen = mutableListOf<Boolean>()
@@ -59,7 +59,7 @@ class FirstRunGateTest {
 
     @Test
     fun `honk's subscriptions decide, not the engine's`() = runTest {
-        val saved = firstRun(FakeEngine(subscriptions = emptyList()), providers = "providers/list")
+        val saved = firstRun(FakeEngine(), providers = "providers/list")
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { saved.welcome.collect {} }
         assertEquals(false, saved.welcome.value)
 
@@ -71,7 +71,7 @@ class FirstRunGateTest {
     @Test
     fun `the first subscription an import adds to honk ends the first run`() = runTest {
         val honk = honk("providers/empty")
-        val vm = FirstRunViewModel(FakeEngine(subscriptions = emptyList()), honk, imports, UnconfinedTestDispatcher(testScheduler))
+        val vm = FirstRunViewModel(FakeEngine(), honk, imports, UnconfinedTestDispatcher(testScheduler))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.welcome.collect {} }
         assertEquals(true, vm.welcome.value)
         honk.on("GET", "/api/v1/providers", 200, HonkFixtures.body("providers/list"))
@@ -82,7 +82,7 @@ class FirstRunGateTest {
     @Test
     fun `coming back after the last subscription was removed brings the welcome page`() = runTest {
         val honk = honk("providers/list")
-        val vm = FirstRunViewModel(FakeEngine(subscriptions = emptyList()), honk, imports, UnconfinedTestDispatcher(testScheduler))
+        val vm = FirstRunViewModel(FakeEngine(), honk, imports, UnconfinedTestDispatcher(testScheduler))
         val activity = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.welcome.collect {} }
         assertEquals(false, vm.welcome.value)
         activity.cancel()
@@ -93,7 +93,7 @@ class FirstRunGateTest {
 
     @Test
     fun `a failed honk read shows no welcome page`() = runTest {
-        val vm = FirstRunViewModel(FakeEngine(subscriptions = emptyList()), FakeHonk(), imports, UnconfinedTestDispatcher(testScheduler))
+        val vm = FirstRunViewModel(FakeEngine(), FakeHonk(), imports, UnconfinedTestDispatcher(testScheduler))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.welcome.collect {} }
         assertEquals(false, vm.welcome.value)
     }
@@ -101,7 +101,7 @@ class FirstRunGateTest {
     @Test
     fun `nodes written into the configuration keep 活動 with no subscription`() = runTest {
         val static = """{"id":"n-1","name":"home","protocol":"vless","subscription_tag":null,"provider_id":"inline","group_ids":[],"health":[]}"""
-        val vm = firstRun(FakeEngine(subscriptions = emptyList()), static)
+        val vm = firstRun(FakeEngine(), static)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.welcome.collect {} }
         assertEquals(false, vm.welcome.value)
     }

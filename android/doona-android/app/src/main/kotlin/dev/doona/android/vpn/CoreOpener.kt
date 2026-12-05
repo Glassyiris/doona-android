@@ -33,6 +33,7 @@ internal class CoreOpener(
     private val mutex = Mutex()
     private val result = MutableStateFlow<CoreOpenState?>(null)
     val state = result.asStateFlow()
+
     @Volatile private var disabled = false
 
     fun disable() {
@@ -79,14 +80,22 @@ internal class CoreOpener(
         false
     }
 
-    fun recovered() { val previous = result.value; if (previous is CoreOpenState.Recovery) result.compareAndSet(previous, CoreOpenState.Live) }
+    fun recovered() {
+        val previous = result.value
+        if (previous is CoreOpenState.Recovery) result.compareAndSet(previous, CoreOpenState.Live)
+    }
 }
 
 internal class OpenedNativeApi(private val opener: CoreOpener, private val core: EmbeddedCore) : NativeApi {
     override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse {
         val state = runBlocking { opener.ensureOpen() }
         if (state is CoreOpenState.Failed) throw IllegalStateException(state.structuredErrorJson)
-        val response = try { core.call(method, path, body, headers) } catch (e: LinkageError) { opener.disable(); throw e }
+        val response = try {
+            core.call(method, path, body, headers)
+        } catch (e: LinkageError) {
+            opener.disable()
+            throw e
+        }
         // The embedded recovery router installs the live plane before acknowledging activation.
         if (state is CoreOpenState.Recovery && method == "POST" && activation.matches(path) && response.status in 200..299) opener.recovered()
         return response

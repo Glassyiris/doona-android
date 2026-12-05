@@ -12,7 +12,8 @@ internal object InitialConfig {
             .bufferedReader().use { it.readText() }
         val staged = root.resolve(".initial.dae.tmp")
         try {
-            staged.writeText("""
+            staged.writeText(
+                """
                 |global {
                 |    data_dir: ${literal(root.absolutePath)}
                 |    nfqueue_enable: false
@@ -27,7 +28,8 @@ internal object InitialConfig {
                 |    }
                 |}
                 |
-            """.trimMargin() + template)
+                """.trimMargin() + template,
+            )
             Files.move(staged.toPath(), target.toPath(), ATOMIC_MOVE)
         } finally {
             staged.delete()
@@ -43,7 +45,10 @@ internal object InitialConfig {
             var escaped = false
             var closed = false
             for (c in value) {
-                if (!escaped && c == quote) { closed = true; break }
+                if (!escaped && c == quote) {
+                    closed = true
+                    break
+                }
                 escaped = !escaped && c == '\\'
             }
             if (!closed && !escaped) return "$quote$value$quote"

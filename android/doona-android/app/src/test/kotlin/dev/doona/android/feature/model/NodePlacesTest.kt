@@ -1,8 +1,6 @@
 package dev.doona.android.feature.model
 
 import dev.doona.android.designsystem.rv.RvPlace
-import dev.doona.android.feature.model.RvCity
-import dev.doona.android.vpn.ContractFixtures
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -17,7 +15,7 @@ class NodePlacesTest {
 
     @Test
     fun theCoreFixturesMembersMapAsTheCoreMapsThem() {
-        val rows = Json.parseToJsonElement(ContractFixtures.read("catalog/member-locations.json")).jsonArray.map { it.jsonObject }
+        val rows = Json.parseToJsonElement(resource("member-locations.json")).jsonArray.map { it.jsonObject }
         // The core places leaf members only; `Auto` and `JP` are groups in the fixture's catalog (contract.rs), never passed here.
         val leaves = rows.filter { it.name() !in setOf("Auto", "JP") }
         for (row in leaves) {
@@ -80,21 +78,12 @@ class NodePlacesTest {
 
     private fun JsonObject.name() = getValue("name").jsonPrimitive.content
 
-    private fun coreExamples(): List<Pair<String, String>> {
-        val source = ContractFixtures.dir.resolve("../../crates/doona-core/src/regions/tests.rs").readText()
-        val block = source.substringAfter("fn web_region_and_country_flag_examples").substringBefore("] {")
-        return Regex("""\(\s*"([A-Z]*)",\s*"((?:[^"\\]|\\.)*)",?\s*\)""").findAll(block).flatMap { m ->
-            val iso = m.groupValues[1]
-            unescape(m.groupValues[2]).split('|').map { iso to it }
-        }.toList()
-    }
+    private fun resource(name: String) = checkNotNull(javaClass.getResource("/node-places/$name")).readText()
 
-    /** The Rust string escapes the examples use: `\u{…}`. */
-    private fun unescape(text: String) = Regex("""\\u\{([0-9a-fA-F]+)\}""").replace(text) { String(Character.toChars(it.groupValues[1].toInt(HEX))) }
+    private fun coreExamples(): List<Pair<String, String>> = resource("region-examples.tsv").lineSequence().filter(String::isNotEmpty)
+        .map { it.substringBefore('\t') to it.substringAfter('\t') }.toList()
 
     private companion object {
-        const val HEX = 16
-
         /** The block holds about 200 names; fewer means the parse broke. */
         const val EXAMPLES = 150
     }
