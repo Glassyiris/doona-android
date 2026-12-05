@@ -189,47 +189,6 @@ data class Group(
     val networksDiffer: Boolean get() = tcp.selectedId != udp.selectedId
 }
 
-/**
- * One revision of the core's catalog. [mainGroupId] is the group [Mode.Global] sends every flow through, and [Mode.Rule]
- * each flow no rule matched; [ruleSource] is where Rule's rules come from, present in every mode.
- */
-data class Catalog(
-    val mode: Mode,
-    val groups: List<Group>,
-    val subscriptions: List<Subscription>,
-    val mainGroupId: String,
-    val ruleSource: RuleSource,
-)
-
-/** Access [uri] only to share it. Formatting the value or its enclosing Result must not expose credentials. */
-@JvmInline
-value class ShareLink(val uri: String) {
-    override fun toString(): String = "ShareLink([redacted])"
-}
-
-enum class SubscriptionFormat { ShareLinks, Base64, Sip008, Clash, SingBox }
-
-/**
- * Quota fields come from the provider's `subscription-userinfo` header and stay null when it sends none. [lastFetch] is
- * null while the core has never fetched it, as for a subscription a hand-written `.dae` declares. [userAgent] is the
- * User-Agent its fetches send, null for the core's default; keep it out of logs and exports, as the URL.
- */
-data class Subscription(
-    val id: String,
-    val name: String,
-    val url: String,
-    val nodes: Int,
-    val lastFetch: SubscriptionFetch?,
-    val error: ErrorCode? = null,
-    val usedBytes: Long? = null,
-    val totalBytes: Long? = null,
-    val expiresAtEpochMs: Long? = null,
-    val userAgent: String? = null,
-)
-
-/** A subscription's last successful fetch: when it ended, and how the body was written. */
-data class SubscriptionFetch(val atEpochMs: Long, val format: SubscriptionFormat)
-
 /** Which apps use the tunnel. doona itself never does: its own sockets go out directly. */
 data class PerApp(val policy: AppPolicy = AppPolicy.All, val packages: Set<String> = emptySet())
 
