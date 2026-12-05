@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
@@ -93,7 +94,27 @@ class CoreOpenerTest {
         assertEquals(CoreState.Failed("""{"kind":"config_invalid","message":"bad"}"""), runBlocking { opener().open() })
         core.openError = null
         core.openThrows = UnsatisfiedLinkError("open")
-        assertEquals(CoreState.Failed(null), runBlocking { opener().open() })
+        val opener = opener()
+        assertEquals(CoreState.Failed(null, incompatible = true), runBlocking { opener.open() })
+        core.openThrows = null
+        assertEquals(CoreState.Failed(null, incompatible = true), runBlocking { opener.open() })
+    }
+
+    @Test
+    fun aTransientFailureCanOpenAgainButAnApiLinkageErrorDisablesTheCore() = runBlocking {
+        val opener = opener()
+        core.openThrows = IOException("unavailable")
+        assertEquals(CoreState.Failed(null), opener.open())
+        core.openThrows = null
+        var calls = 0
+        val api = OpenedNativeApi(opener) {
+            calls++
+            throw UnsatisfiedLinkError("missing api")
+        }
+        repeat(2) { assertThrows(IllegalStateException::class.java) { api.call("GET", "/api/v1/config", null) } }
+        assertEquals(1, calls)
+        assertEquals(2, core.opens.size)
+        assertEquals(CoreState.Failed(null, incompatible = true), opener.state.value)
     }
 
     @Test

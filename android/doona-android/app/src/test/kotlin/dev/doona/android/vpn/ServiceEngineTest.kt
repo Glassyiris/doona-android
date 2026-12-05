@@ -140,7 +140,6 @@ class ServiceEngineTest {
             Dispatchers.IO,
             scope,
             perAppRetryMs = 50,
-            healthIntervalMs = 50,
         )
     }
 
@@ -194,8 +193,8 @@ class ServiceEngineTest {
     fun aMissingLibraryFailsTheEngineInsteadOfCrashingIt() = runBlocking {
         // The JVM has no libdoonacore.so, as when packaging dropped it.
         val engine = ServiceEngine.create(ApplicationProvider.getApplicationContext(), { honk }, endDebugCapture = {}, expireDebugCapture = { null })
-        withTimeout(5_000) { engine.ready.first { it } }
-        assertEquals(Status.Failed(FailureReason.StartFailed), engine.status.value)
+        assertEquals(Status.Failed(FailureReason.IncompatibleCore), withTimeout(5_000) { engine.status.first { it is Status.Failed } })
+        assertFalse(engine.ready.value)
     }
 
     /** honk opened in recovery with revision 2 to go back to; the engine is not ready. */
@@ -323,7 +322,7 @@ class ServiceEngineTest {
     fun honkFoundFailedWhileRunningStopsTheSession() = runBlocking {
         engine.launch(Dispatchers.IO.limitedParallelism(1))
         connected()
-        core.state = HonkState.FAILED
+        core.failure.complete("""{"epoch":1,"reason":"tunnel I/O failed"}""")
         assertEquals(Status.Failed(FailureReason.CoreStopped), withTimeout(5_000) { engine.status.first { it is Status.Failed } })
         assertEquals(listOf("start", "stop"), core.events)
     }

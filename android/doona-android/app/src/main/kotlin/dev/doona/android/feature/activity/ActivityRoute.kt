@@ -49,6 +49,7 @@ internal class ActivityRoutes(
     val more: () -> Unit,
     val addSubscription: () -> Unit,
     val perApp: () -> Unit,
+    val checkUpdate: () -> Unit,
     val exportReport: (onReportHasOffer: () -> Unit) -> Unit,
     val networkSettings: () -> Unit,
     val notifySettings: () -> Unit,
@@ -156,6 +157,7 @@ private fun pageRoutes(routes: ActivityRoutes, modeWritable: Boolean, test: () -
 private fun remedy(remedy: ActivityRemedy, routes: ActivityRoutes, onConnect: () -> Unit, onAction: (ActivityAction) -> Unit, crash: ActivityCrashOffer?): () -> Unit = when (remedy) {
     ActivityRemedy.AddSubscription -> routes.addSubscription
     ActivityRemedy.PerApp -> routes.perApp
+    ActivityRemedy.CheckUpdate -> routes.checkUpdate
     ActivityRemedy.Reconnect -> onConnect
     ActivityRemedy.Retest -> ({ onAction(ActivityAction.TestLatency) })
     ActivityRemedy.ExportReport -> ({ routes.exportReport { crash?.dismiss() } })

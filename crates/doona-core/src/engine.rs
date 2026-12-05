@@ -122,19 +122,43 @@ pub fn start_tunnel(
     started.err().map(|error| error_json(&error))
 }
 
-/// Stops the tunnel and answers the state after. honk logs its own failure and may still reach
-/// `standby`, so the caller judges by the state.
-pub fn stop_tunnel() -> &'static str {
-    if let Some(e) = ENGINE.get() {
-        let stopped = e
+/// Returns the state only after honk reclaimed the capture and flushed both stores.
+pub fn stop_tunnel() -> io::Result<&'static str> {
+    if let Some(e) = ENGINE.get()
+        && let Err(error) = e
             .runtime
             .handle()
-            .block_on(e.runtime.engine().stop_tunnel());
-        if let Err(error) = stopped {
-            log::warn!("stop_tunnel failed: {error:#}");
-        }
+            .block_on(e.runtime.engine().stop_tunnel())
+        && !error.is::<honk_core::embed::WorkerExited>()
+    {
+        return Err(io::Error::other(error));
     }
-    state()
+    Ok(state())
+}
+
+/// Waits on honk's retained failure epoch, never on its lifecycle lock. An idle capture ends the wait.
+pub fn await_tunnel_failure(last_epoch: i64) -> io::Result<String> {
+    use honk_core::embed::TunnelState;
+    let e = ENGINE
+        .get()
+        .ok_or_else(|| io::Error::other("engine not open"))?;
+    let mut rx = e.runtime.engine().subscribe_tunnel_state();
+    let last = u64::try_from(last_epoch).unwrap_or(0);
+    e.runtime.handle().block_on(async {
+        let state = rx
+            .wait_for(|s| {
+                matches!(s, TunnelState::Idle)
+                    || matches!(s, TunnelState::Failed { epoch, .. } if *epoch > last)
+            })
+            .await
+            .map_err(io::Error::other)?;
+        match &*state {
+            TunnelState::Failed { epoch, reason } => {
+                Ok(serde_json::json!({"epoch":epoch,"reason":reason}).to_string())
+            }
+            _ => Ok(String::new()),
+        }
+    })
 }
 
 /// Tells honk the default network changed, with its DNS servers.
@@ -285,3 +309,7 @@ fn attach(vm: &JavaVM) {
         log::warn!("attaching a honk thread failed: {e}");
     }
 }
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;

@@ -60,6 +60,7 @@ internal class RvPerAppActions(
     val addSubscription: () -> Unit,
     val editList: () -> Unit,
     val reload: () -> Unit,
+    val checkUpdate: () -> Unit,
     val vpnSettings: () -> Unit,
 )
 
@@ -157,6 +158,7 @@ private fun RvPerAppActions.fix(fix: FailureFix): () -> Unit = when (fix) {
     FailureFix.Retry -> reconnect
     FailureFix.AddSubscription -> addSubscription
     FailureFix.EditList -> editList
+    FailureFix.CheckUpdate -> checkUpdate
     FailureFix.VpnSettings -> vpnSettings
 }
 

@@ -87,7 +87,7 @@ fn recover() {
     let started = engine::start_tunnel(tun.as_fd(), 1500, "1.1.1.1:53", protector);
     assert_eq!(started, None);
     assert_eq!(engine::state(), "running");
-    assert_eq!(engine::stop_tunnel(), "standby");
+    assert_eq!(engine::stop_tunnel().unwrap(), "standby");
 }
 
 #[test]

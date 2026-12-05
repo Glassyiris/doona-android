@@ -2,6 +2,8 @@ package dev.doona.android.vpn
 
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeResponse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * `libdoonacore.so`, loaded when this object is first used. The symbols are `Java_dev_doona_android_vpn_NativeCore_<name>`.
@@ -20,6 +22,10 @@ internal object NativeCore : HonkCore, NativeApi {
     external override fun startTunnel(tunFd: Int, mtu: Int, dns: String, protector: SocketProtector): String?
 
     external override fun stopTunnel(): String
+
+    private external fun awaitTunnelFailure(lastEpoch: Long): String
+
+    override suspend fun awaitFailure(lastEpoch: Long): String = withContext(Dispatchers.IO) { awaitTunnelFailure(lastEpoch) }
 
     external override fun networkChanged(dns: String)
 
@@ -42,6 +48,8 @@ internal class DeferredCore(load: () -> HonkCore) : HonkCore {
     override fun startTunnel(tunFd: Int, mtu: Int, dns: String, protector: SocketProtector) = core.startTunnel(tunFd, mtu, dns, protector)
 
     override fun stopTunnel() = core.stopTunnel()
+
+    override suspend fun awaitFailure(lastEpoch: Long) = core.awaitFailure(lastEpoch)
 
     override fun networkChanged(dns: String) = core.networkChanged(dns)
 }

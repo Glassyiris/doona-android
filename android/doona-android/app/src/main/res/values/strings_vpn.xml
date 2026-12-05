@@ -18,6 +18,7 @@
     <string name="vpn_failure_start_failed">The VPN could not start.</string>
     <string name="vpn_start_blocked_title">VPN blocked</string>
     <string name="vpn_failure_foreground_refused">Android did not let doona start the VPN in the background. Open doona and try again.</string>
+    <string name="vpn_failure_incompatible_core">The VPN core does not match this version of doona.</string>
     <string name="vpn_failure_core_stopped">The connection stopped unexpectedly.</string>
     <string name="vpn_failure_lockdown_enabled">doona cannot run while “Block connections without VPN” is on. Turn it off in the system VPN settings.</string>
     <string name="vpn_failure_not_established">Android did not establish the VPN. Open doona and try connecting again.</string>

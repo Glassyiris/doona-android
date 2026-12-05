@@ -25,6 +25,7 @@ internal fun rvNoticeActivity(notice: RvActivityNotice): RvActivitySampleState {
         RvActivityNotice.CoreStopped -> idle.copy(status = Status.Failed(FailureReason.CoreStopped))
         RvActivityNotice.StartFailed -> idle.copy(status = Status.Failed(FailureReason.StartFailed))
         RvActivityNotice.StartNoApps -> idle.copy(status = Status.Failed(FailureReason.NoAllowedApps))
+        RvActivityNotice.StartIncompatible -> idle.copy(status = Status.Failed(FailureReason.IncompatibleCore))
         RvActivityNotice.StartNoNodes -> idle.copy(status = Status.Failed(FailureReason.StartFailed, ErrorCode.NoNodes), node = null)
         RvActivityNotice.Lockdown -> idle.copy(status = Status.Failed(FailureReason.LockdownEnabled))
         RvActivityNotice.VpnTaken, RvActivityNotice.Offline, RvActivityNotice.Crash, RvActivityNotice.ConsentDenied, RvActivityNotice.NotifyDenied -> idle

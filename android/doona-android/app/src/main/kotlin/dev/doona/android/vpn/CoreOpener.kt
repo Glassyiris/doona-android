@@ -1,6 +1,7 @@
 package dev.doona.android.vpn
 
 import dev.doona.android.data.geo.GeoAssets
+import dev.doona.android.engine.FailureReason
 import dev.doona.android.feature.policies.HonkTemplates
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -13,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
@@ -24,7 +26,9 @@ internal sealed interface CoreState {
     data object Recovery : CoreState
 
     /** [error] is honk's `EmbedStartError` JSON; null when the library did not load or the call threw. */
-    data class Failed(val error: String?) : CoreState
+    data class Failed(val error: String?, val incompatible: Boolean = false) : CoreState {
+        val reason get() = if (incompatible) FailureReason.IncompatibleCore else FailureReason.StartFailed
+    }
 }
 
 /**
@@ -47,17 +51,28 @@ internal class CoreOpener(
 
     suspend fun await(): CoreState = state.filterNotNull().first()
 
-    /** Opens honk; a later call returns the first one's outcome. */
-    suspend fun open(): CoreState = mutex.withLock { _state.value ?: withContext(io) { openCore() }.also { _state.value = it } }
+    fun disable() {
+        _state.value = CoreState.Failed(null, incompatible = true)
+    }
+
+    private fun cached() = _state.value?.takeUnless { it is CoreState.Failed && !it.incompatible }
+
+    /** Transient storage failures may clear; a broken JNI ABI cannot recover within this process. */
+    suspend fun open(): CoreState = cached() ?: mutex.withLock { cached() ?: withContext(io) { openCore() }.also { _state.value = it } }
 
     /** Reads honk's state again, as after a restore took it out of recovery; an engine that never opened stays failed. */
     suspend fun refresh() = mutex.withLock {
         if (_state.value !is CoreState.Recovery) return@withLock
-        val now = withContext(io) { guarded("state", HonkState.RECOVERY) { core.state() } }
+        val now = try {
+            withContext(io) { guarded("state", HonkState.RECOVERY) { core.state() } }
+        } catch (_: LinkageError) {
+            disable()
+            return@withLock
+        }
         if (now != HonkState.RECOVERY) _state.value = CoreState.Ready
     }
 
-    private suspend fun openCore(): CoreState {
+    private suspend fun openCore(): CoreState = try {
         // honk's admission refuses a configuration path that is not canonical, and /data/user/0 is a link to /data/data.
         val dir = noBackupDir().canonicalFile
         val dataDir = dir.resolve(DATA_DIR)
@@ -72,7 +87,13 @@ internal class CoreOpener(
             }
         }
         if (opened != CoreState.Ready) VpnLog.warn("open: ${opened.javaClass.simpleName}")
-        return opened
+        opened
+    } catch (_: LinkageError) {
+        CoreState.Failed(null, incompatible = true)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: IOException) {
+        CoreState.Failed(null)
     }
 
     private suspend fun storedPerformanceMode(): Boolean = try {
@@ -90,9 +111,6 @@ internal class CoreOpener(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        VpnLog.warn("$name threw ${e.javaClass.simpleName}")
-        failed
-    } catch (e: LinkageError) {
         VpnLog.warn("$name threw ${e.javaClass.simpleName}")
         failed
     }

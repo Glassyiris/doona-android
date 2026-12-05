@@ -120,6 +120,8 @@ class ActivityRvShotTest {
 
     @Test fun failedNoAppsLight() = shot("activity-failed-no-apps") { stop(Status.Failed(FailureReason.NoAllowedApps)) }
 
+    @Test fun failedIncompatibleLight() = shot("activity-failed-incompatible") { stop(Status.Failed(FailureReason.IncompatibleCore)) }
+
     @Test fun failedNoNodesLight() = shot("activity-failed-no-nodes") { stop(Status.Failed(FailureReason.StartFailed, ErrorCode.NoNodes)) }
 
     @Test fun coreStoppedLight() = shot("activity-core-stopped") { stop(Status.Failed(FailureReason.CoreStopped)) }

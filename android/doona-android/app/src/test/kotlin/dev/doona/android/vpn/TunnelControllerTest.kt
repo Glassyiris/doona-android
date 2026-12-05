@@ -207,6 +207,24 @@ class TunnelControllerTest {
     }
 
     @Test
+    fun aRebuildWaitsForThePreviousFailureWatcherToExit() {
+        startRunning()
+        assertTrue(core.watchEntered.await(3, TimeUnit.SECONDS))
+        val exit = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        core.beforeWatcherExit = { stopped.countDown(); exit.await() }
+        try {
+            controller.rebuild()
+            assertTrue(stopped.await(3, TimeUnit.SECONDS))
+            assertEquals(1, core.starts.size)
+        } finally {
+            exit.countDown()
+        }
+        awaitStatus { it is Status.Running }
+        assertEquals(2, core.starts.size)
+    }
+
+    @Test
     fun aStopPastTheDeadlineEndsTheProcess() {
         startRunning()
         val release = CountDownLatch(1)

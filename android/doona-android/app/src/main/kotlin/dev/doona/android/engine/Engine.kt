@@ -118,6 +118,9 @@ enum class FailureReason {
     /** The tunnel or honk did not start. */
     StartFailed,
 
+    /** The packaged library does not implement this app's JNI surface. */
+    IncompatibleCore,
+
     /** honk's data path stopped on its own after starting. */
     CoreStopped,
 

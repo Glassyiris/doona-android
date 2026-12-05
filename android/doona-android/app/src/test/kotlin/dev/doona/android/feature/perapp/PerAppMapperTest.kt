@@ -27,6 +27,7 @@ class PerAppMapperTest {
             Status.Failed(FailureReason.CoreStopped) to (R.string.rv_core_stopped_reason to FailureFix.Retry),
             Status.Failed(FailureReason.Revoked) to (R.string.rv_vpn_taken_reason to FailureFix.Retry),
             Status.Failed(FailureReason.NoAllowedApps) to (R.string.vpn_failure_no_allowed_apps to FailureFix.EditList),
+            Status.Failed(FailureReason.IncompatibleCore) to (R.string.vpn_failure_incompatible_core to FailureFix.CheckUpdate),
             Status.Failed(FailureReason.LockdownEnabled) to (R.string.vpn_failure_lockdown_enabled to FailureFix.VpnSettings),
         )
         assertEquals("every reason is mapped", FailureReason.entries.toSet() + null, expected.keys.map { it?.reason }.toSet())
@@ -39,7 +40,8 @@ class PerAppMapperTest {
     }
 
     @Test
-    fun `no node offers 新增訂閱`() {
+    fun `a core this doona does not match offers 檢查更新 and no node offers 新增訂閱`() {
+        assertEquals(R.string.rv_settings_check_update, state(rebuildFailure = Status.Failed(FailureReason.IncompatibleCore)).rebuildFix.label)
         assertEquals(R.string.rv_add_subscription, state(rebuildFailure = Status.Failed(FailureReason.StartFailed, ErrorCode.NoNodes)).rebuildFix.label)
     }
 

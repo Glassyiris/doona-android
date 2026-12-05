@@ -2,6 +2,7 @@ package dev.doona.android.vpn
 
 import dev.doona.android.data.geo.GeoAssets
 import dev.doona.android.honk.RestoreOffer
+import kotlinx.coroutines.CompletableDeferred
 import java.io.FileNotFoundException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -31,6 +32,9 @@ internal class FakeCore : HonkCore {
     @Volatile var stopThrows: Throwable? = null
 
     @Volatile var stopGate: CountDownLatch? = null
+    @Volatile var failure = CompletableDeferred<String>()
+    @Volatile var beforeWatcherExit: () -> Unit = {}
+    val watchEntered = CountDownLatch(1)
     val startEntered = CountDownLatch(1)
 
     /** `start` and `stop`, in the order they returned. */
@@ -57,6 +61,7 @@ internal class FakeCore : HonkCore {
     }
 
     override fun startTunnel(tunFd: Int, mtu: Int, dns: String, protector: SocketProtector): String? {
+        failure = CompletableDeferred()
         startEntered.countDown()
         startGate?.await()
         events += "start"
@@ -67,9 +72,16 @@ internal class FakeCore : HonkCore {
 
     override fun stopTunnel(): String {
         stopGate?.await()
+        failure.complete("")
         events += "stop"
         stopThrows?.let { throw it }
         return stopState
+    }
+
+    override suspend fun awaitFailure(lastEpoch: Long): String {
+        val capture = failure
+        watchEntered.countDown()
+        return capture.await().also { beforeWatcherExit() }
     }
 
     override fun networkChanged(dns: String) {

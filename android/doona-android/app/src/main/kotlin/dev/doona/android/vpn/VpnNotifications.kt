@@ -202,6 +202,7 @@ internal class VpnNotifications(private val base: Context) : EngineNotices {
     private fun reasonText(reason: FailureReason) = when (reason) {
         FailureReason.NoAllowedApps -> R.string.vpn_failure_no_allowed_apps
         FailureReason.StartFailed -> R.string.vpn_failure_start_failed
+        FailureReason.IncompatibleCore -> R.string.vpn_failure_incompatible_core
         FailureReason.CoreStopped -> R.string.vpn_failure_core_stopped
         FailureReason.Revoked -> R.string.vpn_drop_revoked
         FailureReason.LockdownEnabled -> R.string.vpn_failure_lockdown_enabled

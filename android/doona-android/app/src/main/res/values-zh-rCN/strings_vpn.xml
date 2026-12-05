@@ -14,6 +14,7 @@
     <string name="vpn_drop_revoked">其他 VPN 应用或系统设置关闭了 VPN。</string>
     <string name="vpn_failure_no_allowed_apps">列表中的应用均未安装。</string>
     <string name="vpn_failure_start_failed">无法启动 VPN。</string>
+    <string name="vpn_failure_incompatible_core">内核和当前的 doona 版本不兼容。</string>
     <string name="vpn_failure_core_stopped">连接意外中断。</string>
     <string name="vpn_start_blocked_title">VPN 无法连接</string>
     <string name="vpn_failure_foreground_refused">Android 不允许 doona 在后台启动 VPN。请打开 doona 后重试。</string>

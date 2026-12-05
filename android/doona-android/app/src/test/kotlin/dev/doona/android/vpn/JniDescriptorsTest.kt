@@ -39,6 +39,7 @@ class JniDescriptorsTest {
         assertEquals(string, core.getDeclaredMethod("startTunnel", int, int, string, SocketProtector::class.java).returnType)
         // "()Ljava/lang/String;"
         assertEquals(string, core.getDeclaredMethod("stopTunnel").returnType)
+        assertEquals(string, core.getDeclaredMethod("awaitTunnelFailure", Long::class.javaPrimitiveType).returnType)
         // "(Ljava/lang/String;)V"
         assertEquals(Void.TYPE, core.getDeclaredMethod("networkChanged", string).returnType)
     }
@@ -46,6 +47,6 @@ class JniDescriptorsTest {
     @Test
     fun theExportsAreNativeMembersOfNativeCore() {
         val names = NativeCore::class.java.declaredMethods.filter { java.lang.reflect.Modifier.isNative(it.modifiers) }.map { it.name }.toSet()
-        assertEquals(setOf("open", "state", "startTunnel", "stopTunnel", "networkChanged", "api"), names)
+        assertEquals(setOf("open", "state", "startTunnel", "stopTunnel", "networkChanged", "api", "awaitTunnelFailure"), names)
     }
 }

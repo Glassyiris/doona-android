@@ -1,4 +1,4 @@
-//! The JNI surface of `dev.doona.android.vpn.NativeCore`: six instance methods of a Kotlin
+//! The JNI surface of `dev.doona.android.vpn.NativeCore`: the instance methods of a Kotlin
 //! `object`, so the second argument is that object, which is ignored. Each export only converts
 //! arguments and delegates to [`engine`].
 //!
@@ -13,7 +13,7 @@
 use crate::engine::{self, JavaProtector, Options};
 use jni::errors::{ErrorPolicy, Result};
 use jni::objects::{IntoAuto as _, JMap, JObject, JString, JValue};
-use jni::sys::jint;
+use jni::sys::{jint, jlong};
 use jni::{Env, NativeMethod, jni_sig, jni_str, native_method};
 use std::os::fd::BorrowedFd;
 use std::path::PathBuf;
@@ -160,7 +160,35 @@ const _: NativeMethod = native_method! {
 };
 
 fn stop_tunnel<'local>(env: &mut Env<'local>, _this: JObject<'local>) -> Result<JString<'local>> {
-    env.new_string(engine::stop_tunnel())
+    match engine::stop_tunnel() {
+        Ok(state) => env.new_string(state),
+        Err(_) => {
+            throw_internal(env);
+            Ok(JString::null())
+        }
+    }
+}
+
+#[allow(deprecated)]
+const _: NativeMethod = native_method! {
+    java_type = "dev.doona.android.vpn.NativeCore",
+    fn await_tunnel_failure(last_epoch: jlong) -> JString,
+    export = "Java_dev_doona_android_vpn_NativeCore_awaitTunnelFailure",
+    error_policy = ThrowInternal,
+};
+
+fn await_tunnel_failure<'local>(
+    env: &mut Env<'local>,
+    _this: JObject<'local>,
+    last_epoch: jlong,
+) -> Result<JString<'local>> {
+    match engine::await_tunnel_failure(last_epoch) {
+        Ok(event) => env.new_string(event),
+        Err(_) => {
+            throw_internal(env);
+            Ok(JString::null())
+        }
+    }
 }
 
 #[allow(deprecated)]

@@ -44,9 +44,7 @@ abstract class RvShortcuts : DefaultTask() {
 
 val coreDir = rootProject.file("../../crates/doona-core")
 val coreNdk = "30.0.16248370"
-val coreSymbols = listOf("open", "state", "startTunnel", "stopTunnel", "networkChanged", "api")
-    .map { "Java_dev_doona_android_vpn_NativeCore_$it" }
-    .toSet()
+val nativeCoreSource = layout.projectDirectory.file("src/main/kotlin/dev/doona/android/vpn/NativeCore.kt")
 val cargoBin = (System.getenv("CARGO_HOME") ?: "${System.getProperty("user.home")}/.cargo") + "/bin"
 // rustup's default location when present, so a Gradle daemon started without cargo on PATH works.
 val cargo = File(cargoBin, "cargo").takeIf { it.canExecute() }?.path ?: "cargo"
@@ -92,6 +90,7 @@ androidComponents {
             // Everything that changes the library, so an unchanged crate is not rebuilt. The release profile and
             // the dependency pins live in Cargo.toml and Cargo.lock; the git dependencies are pinned by revision.
             inputs.dir(coreDir.resolve("src")).withPropertyName("sources").withPathSensitivity(PathSensitivity.RELATIVE)
+            inputs.file(nativeCoreSource).withPathSensitivity(PathSensitivity.RELATIVE)
             inputs.files(
                 listOf("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml").map(coreDir::resolve),
             ).withPropertyName("manifests").withPathSensitivity(PathSensitivity.RELATIVE)
@@ -125,18 +124,21 @@ androidComponents {
                 // cargo-ndk's -o also takes the cdylibs of dependencies (boringtun, quiche) that the build left in the
                 // target directory; only the core and the runtime it links ship.
                 val shipped = setOf("libdoonacore.so") + needed.intersect(setOf("libc++_shared.so"))
-                abiDir.listFiles().orEmpty().filter { it.name !in shipped }.forEach { it.delete() }
+                abiDir.listFiles().orEmpty().filter { it.name !in shipped }.forEach { check(it.delete()) { "Cannot remove unshipped library ${it.name}" } }
                 if ("libc++_shared.so" in needed) {
                     val runtime = File(tools, "sysroot/usr/lib/aarch64-linux-android/libc++_shared.so")
                     if (!runtime.isFile) throw GradleException("libdoonacore.so needs libc++_shared.so; not in the NDK")
                     runtime.copyTo(File(abiDir, "libc++_shared.so"), overwrite = true)
                 }
                 // A missing export only fails when Kotlin first calls it, on a phone: check here.
+                val source = nativeCoreSource.asFile.readText().replace(Regex("""(?s)/\*.*?\*/|//[^\n]*"""), "")
+                val coreSymbols = Regex("""\bexternal\s+(?:(?:override|private|public|internal|protected|final)\s+)*fun\s+(\w+)\s*\(""")
+                    .findAll(source).map { "Java_dev_doona_android_vpn_NativeCore_${it.groupValues[1]}" }.toSet()
                 val exported = Regex("""\bJava_dev_doona_android_vpn_NativeCore_\w+""")
                     .findAll(tool("llvm-nm", "-D", "--defined-only"))
                     .map { it.value }
                     .toSet()
-                if (exported != coreSymbols) {
+                if (coreSymbols.isEmpty() || exported != coreSymbols) {
                     throw GradleException("libdoonacore.so exports $exported; NativeCore needs exactly $coreSymbols")
                 }
             }

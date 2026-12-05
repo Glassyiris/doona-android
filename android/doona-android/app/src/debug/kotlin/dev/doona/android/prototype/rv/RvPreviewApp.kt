@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.doona.android.app.RvSystemBars
 import dev.doona.android.data.settings.LanguageSettings
+import dev.doona.android.data.settings.UpdateCheck
 import dev.doona.android.designsystem.rv.LocalRvTesting
 import dev.doona.android.designsystem.rv.LocalRvTestingNodes
 import dev.doona.android.designsystem.rv.LocalRvUpdating
@@ -322,6 +323,7 @@ private fun PerAppPage(route: String, settings: RvSettingsState, onSettings: (Rv
         save = { state = state.copy(save = RvSave.Saving, rebuildFailed = false) },
         reconnect = { state = state.copy(rebuildFailed = false) },
         addSubscription = { pages.push(RvSubsRoutes.LIST) },
+        checkUpdate = { activity?.let(UpdateCheck::openReleases) },
         vpnSettings = { activity?.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) },
     )
     RvPerAppScreen(state, actions, onBack = pages.pop)

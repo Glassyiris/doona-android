@@ -1,5 +1,6 @@
 package dev.doona.android.app
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
+import dev.doona.android.data.settings.UpdateCheck
 import dev.doona.android.designsystem.rv.RvFloatingNav
 import dev.doona.android.designsystem.rv.RvOverDoona
 import dev.doona.android.designsystem.rv.rememberRvGlass
@@ -134,7 +136,8 @@ internal fun DoonaApp(
         RvNavHost(backStack, Modifier.fillMaxSize()) {
             entry<ActivityKey> {
                 // 活動 draws its own floating nav; the gate's welcome page takes the welcome frame and its nav.
-                val routes = remember(backStack, onSystemSettings) { activityRoutes(backStack, onSystemSettings) }
+                val releases = rememberOpenReleases { backStack.selectTab(Tab.Settings) }
+                val routes = remember(backStack, onSystemSettings, releases) { activityRoutes(backStack, onSystemSettings, releases) }
                 FirstRunGate(engine, imports, onAdd = { backStack.push(SubAddKey) }, frame = { scroll, page -> WelcomeFrame(onTab, onReselect, scroll, page) }) {
                     NodesPull(nodes, rememberRvPullState(), onDetail = { backStack.push(NodeKey(it)) }, onAdd = { backStack.push(SubAddKey) }, onAddNode = addNode) { look ->
                         ActivityRoute(engine, crashOffer, network, refusals, onConnect, routes, look)
@@ -256,6 +259,7 @@ internal fun DoonaApp(
                     installedApps,
                     onConnect,
                     onAddSubscription = { backStack.push(SubscriptionsKey) },
+                    onCheckUpdate = rememberOpenReleases(),
                     onBack = { backStack.pop(key) },
                 )
             }
@@ -299,7 +303,7 @@ enum class SystemSettings { Vpn, Network, Notifications }
  * Where 活動 leads: the pages with an entry here, 設定 for 更多 and 檢查更新 (q-actmore), 回報問題
  * for the crash notice's 匯出報告, and the system's settings for the notices that need them.
  */
-private fun activityRoutes(backStack: MutableList<NavKey>, onSystemSettings: (SystemSettings) -> Unit) = ActivityRoutes(
+private fun activityRoutes(backStack: MutableList<NavKey>, onSystemSettings: (SystemSettings) -> Unit, openReleases: () -> Unit) = ActivityRoutes(
     traffic = { backStack.push(TrafficKey(it)) },
     stats = { backStack.push(StatsKey) },
     search = { backStack.push(NodeSearchKey) },
@@ -312,6 +316,7 @@ private fun activityRoutes(backStack: MutableList<NavKey>, onSystemSettings: (Sy
     more = { backStack.selectTab(Tab.Settings) },
     addSubscription = { backStack.push(SubAddKey) },
     perApp = { backStack.push(PerAppKey) },
+    checkUpdate = openReleases,
     exportReport = { received ->
         backStack.push(ReportKey)
         received()
@@ -342,4 +347,14 @@ internal fun WelcomeFrame(onTab: (Int) -> Unit, onReselect: () -> Boolean, scrol
         ) { content() }
         RvFloatingNav(Tab.Activity.navId, onTab, glass, scroll, insets, Modifier.align(Alignment.BottomCenter), onReselect)
     }
+}
+
+/**
+ * 檢查更新 for a page in `feature/`, which may not reach `data/`: the releases page, opened from the app's activity, or
+ * [onFailed] when no app opens it.
+ */
+@Composable
+private fun rememberOpenReleases(onFailed: () -> Unit = {}): () -> Unit {
+    val activity = LocalActivity.current
+    return remember<() -> Unit>(activity) { { if (activity?.let(UpdateCheck::openReleases) != true) onFailed() } }
 }

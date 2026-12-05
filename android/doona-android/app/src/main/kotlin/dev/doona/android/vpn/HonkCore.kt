@@ -27,6 +27,9 @@ internal interface HonkCore {
     /** Stops the data path; returns the state after the stop, `standby` when it stopped cleanly. */
     fun stopTunnel(): String
 
+    /** The next failed epoch, or an empty string when the capture stopped normally. */
+    suspend fun awaitFailure(lastEpoch: Long): String
+
     /** Android's default network or its resolvers changed; [dns] as in [startTunnel]. */
     fun networkChanged(dns: String)
 }

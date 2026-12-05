@@ -201,6 +201,7 @@ class ActivityModelTest {
     fun `each failure has its notice, and its action follows the cause`() {
         val expected = mapOf(
             Status.Failed(FailureReason.NoAllowedApps) to (RvActivityNotice.StartNoApps to ActivityRemedy.PerApp),
+            Status.Failed(FailureReason.IncompatibleCore) to (RvActivityNotice.StartIncompatible to ActivityRemedy.CheckUpdate),
             Status.Failed(FailureReason.StartFailed, ErrorCode.NoNodes) to (RvActivityNotice.StartNoNodes to ActivityRemedy.AddSubscription),
             Status.Failed(FailureReason.StartFailed) to (RvActivityNotice.StartFailed to ActivityRemedy.Reconnect),
             Status.Failed(FailureReason.VpnNotEstablished) to (RvActivityNotice.StartFailed to ActivityRemedy.Reconnect),
@@ -218,7 +219,7 @@ class ActivityModelTest {
     @Test
     fun `only a cause that may pass on its own is retried`() {
         val retried = RvActivityNotice.entries.filter { it.remedy == ActivityRemedy.Reconnect }
-        val starts = listOf(RvActivityNotice.StartFailed, RvActivityNotice.StartNoApps, RvActivityNotice.StartNoNodes)
+        val starts = listOf(RvActivityNotice.StartFailed, RvActivityNotice.StartNoApps, RvActivityNotice.StartIncompatible, RvActivityNotice.StartNoNodes)
         assertEquals(listOf(RvActivityNotice.StartFailed), starts.filter { it in retried })
         assertEquals(ActivityRemedy.Retest, RvActivityNotice.NoNode.remedy)
         assertEquals(ActivityRemedy.ExportReport, RvActivityNotice.Crash.remedy)
