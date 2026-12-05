@@ -109,42 +109,6 @@ class SubAddViewModelTest {
     }
 
     @Test
-    fun `a new entry is set to fetch the subscription directly before its first fetch`() = runTest {
-        declare("")
-        page().apply {
-            type()
-            edit(uiState.value.copy(name = "Harbor"))
-            import()
-        }
-        advanceUntilIdle()
-        val put = honk.calls.indexOfFirst { it.method == "PUT" }
-        assertTrue("the route is written before the fetch", put in 0 until honk.calls.indexOfFirst { it.path == "/api/v1/providers/s9/refresh" })
-        val content = Json.parseToJsonElement(honk.calls[put].body!!).jsonObject.getValue("content").jsonPrimitive.content
-        assertTrue(content, content.contains("    Harbor: '$LINK' {\n        route: direct\n    }\n"))
-    }
-
-    @Test
-    fun `a new entry that already sets a route keeps it`() = runTest {
-        declare(" {\\n        route: Proxy\\n    }")
-        page().apply {
-            type()
-            edit(uiState.value.copy(name = "Harbor"))
-            import()
-        }
-        advanceUntilIdle()
-        assertTrue(honk.calls.none { it.method == "PUT" })
-        assertEquals(1, honk.calls.count { it.path == "/api/v1/providers/s9/refresh" })
-    }
-
-    /** honk's configuration declaring Harbor's entry, [block] after its URL (JSON text), as honk's create writes it. */
-    private fun declare(block: String) {
-        val entry = "'Lantern Net': 'https://lantern-net.example/sub'"
-        honk.on("GET", "/api/v1/config", 200, HonkFixtures.body("config/rv-sample").replace(entry, "$entry\\n    Harbor: '$LINK'$block"))
-        honk.on("PUT", "/api/v1/config/sources/source-main", 202, HonkFixtures.body("config-replace/queued"))
-        honk.on("GET", "/api/v1/operations/op-config-01", 200, HonkFixtures.body("operations/reload-complete"))
-    }
-
-    @Test
     fun `an import that ended well while no page showed it leaves the next page empty`() = runTest {
         val imports = imports()
         page(imports).apply {
@@ -216,7 +180,7 @@ class SubAddViewModelTest {
         submit(request.copy(name = "Other"))
         assertEquals(3, adds().size)
         assertEquals("Other", sent("name"))
-        assertEquals("the provider kept for the old request is removed before the add", listOf("DELETE", "POST"), honk.calls.filter { it.method != "GET" }.takeLast(3).take(2).map { it.method })
+        assertEquals("the provider kept for the old request is removed before the add", listOf("DELETE", "POST"), honk.calls.takeLast(3).take(2).map { it.method })
     }
 
     @Test
@@ -418,7 +382,6 @@ class SubAddViewModelTest {
             on("POST", "/api/v1/providers/s9/refresh", 202, HonkFixtures.body("operations/provider-refresh-accepted"))
             on("GET", "/api/v1/operations/op-refresh", 200, JsonObject(operation + ("result" to result)).toString())
             on("GET", "/api/v1/providers", 200, """{"providers":[$result],"next_cursor":null}""")
-            on("GET", "/api/v1/config", 200, HonkFixtures.body("config/rv-sample"))
             val nodes = (1..3).joinToString(",") { node("n$it", "s9", "vless") }
             on("GET", "/api/v1/nodes", 200, """{"observed_at":"2026-11-22T06:00:00Z","nodes":[$nodes],"next_cursor":null}""")
             return created

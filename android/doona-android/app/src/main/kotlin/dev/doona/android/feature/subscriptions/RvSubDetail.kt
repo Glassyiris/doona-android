@@ -78,7 +78,7 @@ internal sealed interface RvSubDetailFailure {
 
 internal enum class RvSubSheet { Rename, UserAgent, Interval, Route, Delete }
 
-/** A subscription fetched as the routing rules send it, honk's default; with [ROUTE_DIRECT] and a group's name, a download route. */
+/** A subscription fetched as the routing rules send it; with [ROUTE_DIRECT] and a group's name, a download route. */
 internal const val ROUTE_ROUTING = "routing"
 
 /** A subscription fetched straight from its host, past the routing rules. */

@@ -4,3 +4,9 @@ global {
     dial_mode: ip
 }
 
+# Subscriptions, geodata and the UI are downloaded directly unless they name a route:
+# before the first subscription, the template's proxy group has no node.
+assets {
+    route: direct
+}
+

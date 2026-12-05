@@ -115,7 +115,7 @@ internal class SubDetailViewModel(
             // Unknown, the page keeps to rewriting the entry, which works wherever it is declared.
             val editable = declared != null && declared.id == files?.main?.id && withCatalog { canEditProviders() }.getOrDefault(false)
             val groups = withCatalog { summaries() }.getOrDefault(emptyList())
-            // The route as written names a group; honk's names it by id, and says what applies when the entry sets none.
+            // The entry's own route names a group; honk's names it by id, and says what applies when the entry sets none.
             val route = declared?.let { daeSubscription(it.content, provider.name)?.route } ?: when (provider.download?.route) {
                 ROUTE_DIRECT -> ROUTE_DIRECT
                 "group" -> groups.firstOrNull { it.id == provider.download?.groupId }?.name ?: ROUTE_ROUTING
@@ -175,11 +175,12 @@ internal class SubDetailViewModel(
     fun setInterval(seconds: Int) = call({ RvSubDetailFailure.Interval(it, seconds) }) { patch(buildJsonObject { put("update_interval", seconds) }) }
 
     /**
-     * Sets the download [route] by rewriting the entry, [ROUTE_ROUTING] taking it out for honk's default, as doona web
-     * does (重試 on the banner, again); once the page has read the provider again, it is updated through that route.
+     * Sets the download [route] by rewriting the entry (重試 on the banner, again), [ROUTE_ROUTING] written out too: an
+     * entry without one takes `assets.route`, direct in the starting configuration. Once the page has read the
+     * provider again, it is updated through that route.
      */
     fun setRoute(route: String) = call({ RvSubDetailFailure.Route(it, route) }) {
-        withCatalog { edit { it.withRoute(route.takeUnless { route == ROUTE_ROUTING }) } }.map { name ->
+        withCatalog { edit { it.withRoute(route) } }.map { name ->
             load(name)
             reading?.join()
             update()

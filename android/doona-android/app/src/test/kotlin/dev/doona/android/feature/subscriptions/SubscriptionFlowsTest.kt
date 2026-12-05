@@ -267,8 +267,6 @@ internal class ProvidersHonk(val gate: CountDownLatch? = null) : NativeApi {
     }
 
     private fun answer(method: String, path: String, body: String?): NativeResponse = when {
-        method == "GET" && path == "/api/v1/config" -> NativeResponse(200, HonkFixtures.body("config/rv-sample"))
-
         method == "GET" && path == "/api/v1/providers" -> NativeResponse(200, """{"providers":[${providers.values.joinToString(",")}],"next_cursor":null}""")
 
         method == "GET" && path.startsWith(PROVIDER) -> providers[path.removePrefix(PROVIDER)]?.let { NativeResponse(200, it.toString()) }

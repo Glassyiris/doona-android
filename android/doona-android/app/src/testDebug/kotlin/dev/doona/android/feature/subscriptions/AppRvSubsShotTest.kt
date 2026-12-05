@@ -555,9 +555,6 @@ class AppRvSubsShotTest {
     /** The sample profile answering an add with [answer]: at once, or through an operation that fails fetching. */
     private fun answering(answer: Answer): FakeHonk = sampleHonk().apply {
         on("POST", "/api/v1/providers", 201, HonkFixtures.body("providers/created-harbor"))
-        // Harbor Cloud's entry is set to fetch it directly before its first fetch.
-        on("PUT", "/api/v1/config/sources/source-main", 202, HonkFixtures.body("config-replace/queued"))
-        on("GET", "/api/v1/operations/op-config-01", 200, HonkFixtures.body("operations/reload-complete"))
         val stage = when ((answer as? Answer.Fails)?.code) {
             ErrorCode.FetchFailed -> "connection_failed"
             ErrorCode.ParseFailed -> "parse_failed"

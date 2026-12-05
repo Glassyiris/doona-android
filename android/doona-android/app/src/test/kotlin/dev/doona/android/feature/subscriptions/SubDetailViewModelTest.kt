@@ -182,7 +182,7 @@ class SubDetailViewModelTest {
         honk.on("GET", "/api/v1/config", 200, config { block })
         vm.setRoute(ROUTE_ROUTING)
         advanceUntilIdle()
-        assertEquals("按路由規則 takes the route out, back to honk's default", content(config()), put())
+        assertEquals("按路由規則 is written out, as an entry without one takes assets.route", content(config()).replace(ENTRY, "$ENTRY {\n        route: routing\n    }"), put())
         assertTrue("honk's own edit has no route", honk.calls.none { it.method == "PATCH" })
     }
 
