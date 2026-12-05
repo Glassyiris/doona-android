@@ -30,15 +30,24 @@ fn internal<T: Default>(env: &mut Env) -> errors::Result<T> {
     Ok(T::default())
 }
 
-impl<T: Default, E> ErrorPolicy<T, E> for ThrowInternal {
+impl<T: Default> ErrorPolicy<T, Box<dyn std::error::Error + Send + Sync>> for ThrowInternal {
     type Captures<'env: 'call, 'call> = ();
 
     fn on_error<'env: 'call, 'call>(
         env: &mut Env<'env>,
         _: &mut Self::Captures<'env, 'call>,
-        _: E,
+        error: Box<dyn std::error::Error + Send + Sync>,
     ) -> errors::Result<T> {
         log_failure();
+        if !env.exception_check()
+            && let Some(message) = crate::start_error::message(error.as_ref())
+        {
+            let _ = env.throw_new(
+                jni_str!("java/lang/IllegalStateException"),
+                jni::strings::JNIString::new(message),
+            );
+            return Ok(T::default());
+        }
         internal(env)
     }
 
@@ -180,7 +189,7 @@ fn start<'a>(
     HOST.get()?.start(
         tun,
         mtu.try_into()?,
-        bridge::servers(&dns.try_to_string(env)?)?,
+        crate::fallback_dns::servers(&dns.try_to_string(env)?)?,
         Arc::new(JavaProtector::new(env, service)?),
     )
 }

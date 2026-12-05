@@ -1,8 +1,8 @@
 use crate::capture::Capture;
 use crate::diag::crash::{self, Crashes};
+use crate::fallback_dns::servers;
 use crate::{Result, panics};
 use honk_core::embed::{EmbedOptions, EmbeddedRuntime, ThreadHooks};
-use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -41,10 +41,6 @@ pub(crate) fn options(
     options.worker_threads = workers.try_into()?;
     options.fallback_dns = servers(dns)?;
     Ok(options)
-}
-
-pub(crate) fn servers(json: &str) -> Result<Vec<SocketAddr>> {
-    Ok(serde_json::from_str(json)?)
 }
 
 pub(crate) struct Bridge {

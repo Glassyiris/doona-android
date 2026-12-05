@@ -6,10 +6,12 @@
 mod bridge;
 mod capture;
 pub mod diag;
+mod fallback_dns;
 mod jni;
 mod panics;
 mod protect;
 mod request;
+mod start_error;
 
 #[cfg(all(test, target_os = "linux"))]
 mod bridge_tests;
