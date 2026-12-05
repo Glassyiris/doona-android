@@ -62,7 +62,7 @@ class ReportRedactionTest : ExportFixture() {
         val safe = listOf(
             "init failed: NoClassDefFoundError",
             "startForeground threw SecurityException",
-            "updateSubscription reply unreadable: SerializationException",
+            "state threw UnsatisfiedLinkError",
             "per-app policy unreadable: IOException",
             "snapshot unreadable: IllegalStateException",
             "subscription-refresh: settings read failed (IOException)",

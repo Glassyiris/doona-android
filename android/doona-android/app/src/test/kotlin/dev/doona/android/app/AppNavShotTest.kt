@@ -43,7 +43,7 @@ class AppNavShotTest {
         compose.setContent {
             SeedTheme {
                 PhoneFrame {
-                    DoonaApp(FakeEngine(FakeEngine.SAMPLE_GROUPS), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, PoliciesKey))
+                    DoonaApp(FakeEngine(), FakeInstalledApps(), onConnect = {}, start = listOf(ActivityKey, PoliciesKey))
                 }
             }
         }

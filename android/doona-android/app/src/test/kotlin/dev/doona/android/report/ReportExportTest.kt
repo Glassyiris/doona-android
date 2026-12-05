@@ -1,7 +1,6 @@
 package dev.doona.android.report
 
 import dev.doona.android.data.settings.LogLevelController
-import dev.doona.android.engine.LogLevel
 import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.honk.HonkFixtures
 import kotlinx.coroutines.CompletableDeferred
@@ -109,22 +108,23 @@ class ReportExportTest : ExportFixture() {
     @Test
     fun `the capture ends once the report is written`() = runTest {
         val engine = fixtureEngine()
-        val logLevels = LogLevelController({ engine.setLogLevel(LogLevel.valueOf(it.name)) }, backgroundScope) { testScheduler.currentTime }
+        val honk = HonkLevel()
+        val logLevels = LogLevelController(honk::set, backgroundScope) { testScheduler.currentTime }
         logLevels.set(RvLogLevel.Debug).getOrThrow()
 
         assertTrue(ReportExport.REPORT_ENTRY in entries(export(engine, logLevels = logLevels).build()!!.file))
         runCurrent()
         assertEquals(RvLogLevel.Info, logLevels.level.value)
-        assertEquals(LogLevel.Info, engine.diagnostics().getOrThrow().level)
+        assertEquals(RvLogLevel.Info, honk.level)
         assertEquals("command=export phase=write outcome=ok code=ok", AppEvents.snapshot().last { it.text.startsWith("command=") }.text)
     }
 
     @Test
     fun `the report after a restart carries the crash's last fifty bounded events`() = runTest {
-        val text = "command=updateSubscription phase=complete outcome=ok code=ok"
+        val text = "command=start phase=complete outcome=ok code=ok"
         val at = 1_795_300_100_000L
         repeat(220) { AppEvents.record(AppEventLevel.Info, "$text elapsedMs=$it", at + it) }
-        val secret = "command=select phase=complete outcome=failed code=privatehost"
+        val secret = "command=stop phase=complete outcome=failed code=privatehost"
         AppEvents.record(AppEventLevel.Warn, secret, at + 220)
         AppEvents.record(AppEventLevel.Warn, "GET https://private.example/secret", at + 221)
         val crash = appCrash(1_795_300_150_000)
@@ -141,6 +141,7 @@ class ReportExportTest : ExportFixture() {
     @Test
     fun `a report is ready even while Info is blocked`() = runTest {
         val engine = fixtureEngine()
+        val honk = HonkLevel()
         val resetStarted = CompletableDeferred<Unit>()
         val resetAllowed = CompletableDeferred<Unit>()
         val levels = LogLevelController({ level ->
@@ -148,7 +149,7 @@ class ReportExportTest : ExportFixture() {
                 resetStarted.complete(Unit)
                 resetAllowed.await()
             }
-            engine.setLogLevel(LogLevel.valueOf(level.name))
+            honk.set(level)
         }, backgroundScope) { testScheduler.currentTime }
         levels.set(RvLogLevel.Debug).getOrThrow()
 
@@ -160,14 +161,14 @@ class ReportExportTest : ExportFixture() {
         assertTrue(ReportExport.REPORT_ENTRY in entries(zip))
         resetAllowed.complete(Unit)
         runCurrent()
-        assertEquals(LogLevel.Info, engine.diagnostics().getOrThrow().level)
+        assertEquals(RvLogLevel.Info, honk.level)
         assertTrue(zip.isFile)
     }
 
     @Test
     fun `cancellation returning from IO keeps a completed report`() = runTest {
         val engine = fixtureEngine()
-        val levels = LogLevelController({ engine.setLogLevel(LogLevel.valueOf(it.name)) }, backgroundScope) { testScheduler.currentTime }
+        val levels = LogLevelController(HonkLevel()::set, backgroundScope) { testScheduler.currentTime }
         val files = CrashFiles(crashDir)
         val building = Job(coroutineContext[Job])
         val report = ReportExport(
@@ -252,7 +253,7 @@ class ReportExportTest : ExportFixture() {
         val offer = CrashOffer(files, tmp.root.resolve("seen")).apply { check() }
         assertTrue(offer.offered.value)
         val engine = fixtureEngine()
-        val logLevels = LogLevelController({ engine.setLogLevel(LogLevel.valueOf(it.name)) }, backgroundScope) { testScheduler.currentTime }
+        val logLevels = LogLevelController(HonkLevel()::set, backgroundScope) { testScheduler.currentTime }
         val io = StandardTestDispatcher(testScheduler)
         ReportExport(engine, ReportHonk.secrets(), files, offer, { outDir }, tokens, { app }, this, io, logLevels, testFlowEvents(io)).build()
         assertFalse(offer.offered.value)

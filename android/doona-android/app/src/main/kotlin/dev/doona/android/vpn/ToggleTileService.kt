@@ -12,22 +12,25 @@ import dev.doona.android.R
 import dev.doona.android.app.DoonaApplication
 import dev.doona.android.app.MainActivity
 import dev.doona.android.data.settings.LanguageSettings
-import dev.doona.android.engine.Catalog
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
-import dev.doona.android.feature.model.leafOf
+import dev.doona.android.feature.activity.readMainNodeName
+import dev.doona.android.honk.NativeApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Shows the current node or VPN status in Quick Settings; a tap connects or disconnects. */
 class ToggleTileService : TileService() {
     private val engine: Engine get() = (application as DoonaApplication).container.engine
+    private val api: NativeApi get() = (application as DoonaApplication).container.nativeApi
+    private val io: CoroutineDispatcher get() = (application as DoonaApplication).io
     private val quickTile: QuickTile get() = (application as DoonaApplication).container.quickTile
     private val scope = MainScope()
     private var listening: Job? = null
@@ -46,11 +49,8 @@ class ToggleTileService : TileService() {
             val engine = engine
             LanguageSettings.contexts(this@ToggleTileService).collectLatest { context ->
                 engine.status.collectLatest { status ->
-                    if (status is Status.Running) {
-                        engine.catalog.map { it?.selectedNodeName() }.distinctUntilChanged().collect { render(context, status, it) }
-                    } else {
-                        render(context, status, null)
-                    }
+                    render(context, status, null)
+                    if (status is Status.Running) mainNodeName()?.let { render(context, status, it) }
                 }
             }
         }
@@ -100,10 +100,16 @@ class ToggleTileService : TileService() {
         }
     }
 
-    private fun Catalog.selectedNodeName(): String? {
-        val group = groups.firstOrNull { it.id == mainGroupId } ?: return null
-        val selected = group.members.firstOrNull { it.id == group.selectedId } ?: return null
-        return if (selected.isGroup) leafOf(selected, groups.associateBy { it.id })?.name else selected.name
+    /** The node 活動's outbound card names, read from honk as the panel opens; null when honk names none or cannot be read. */
+    private suspend fun mainNodeName(): String? = withContext(io) {
+        try {
+            readMainNodeName(api)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            VpnLog.warn("tile: main node unreadable (${e.javaClass.simpleName})")
+            null
+        }
     }
 
     private fun render(context: Context, status: Status, nodeName: String?) {

@@ -24,7 +24,7 @@ class ReportBaselineTest : ExportFixture() {
         )
         crashDir.resolve(names[1]).writeText(crashText("java.lang.IllegalStateException", null, true, app.crashVersion, 1_795_300_150_000))
         var addressReads = 0
-        AppEvents.record(AppEventLevel.Info, "updateSubscription: ok after 1840 ms", 1_795_300_190_000)
+        AppEvents.record(AppEventLevel.Info, "start: ok after 1840 ms", 1_795_300_190_000)
         AppEvents.record(AppEventLevel.Warn, "init failed: IOException", 1_795_300_191_000)
         val reports = export(fake, ownAddresses = {
             addressReads++

@@ -1,8 +1,5 @@
 package dev.doona.android.engine
 
-import dev.doona.android.vpn.ContractFixtures
-import dev.doona.android.vpn.CoreJson
-import dev.doona.android.vpn.EffectiveConfigDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -67,20 +64,6 @@ class NodeCodesTest {
         val text = "# group X (Selector, now n-01234567): n-01234567\nMATCH,Proxy\n"
         val name = "HK\\nMATCH,DIRECT\\r\\t\\u2028x"
         assertEquals("# group X (Selector, now $name): $name\nMATCH,Proxy\n", codes.onScreen(text))
-    }
-
-    @Test
-    fun theScreenShowsNamesWhereTheTextListsNodes() {
-        val text = CoreJson.result(ContractFixtures.read("call-ok-effective-config.json"), EffectiveConfigDto.serializer()).text
-        val shown = NodeCodes(groups).onScreen(text)
-        assertTrue("# group Proxy (Selector, now Auto): Auto, HK, JP, hk-01, jp-01" in shown.lines())
-        assertTrue("# group Auto (Score, now hk-01): hk-01, jp-01" in shown.lines())
-        assertFalse("n-369a8a63" in shown || "n-85d011c7" in shown)
-        // Only the group lines change.
-        fun others(text: String) = text.lines().filterNot { it.startsWith("# group ") }
-        assertEquals(others(text), others(shown))
-        assertEquals(text.lines().size, shown.lines().size)
-        assertTrue(shown.endsWith("MATCH,Proxy\n"))
     }
 
     @Test

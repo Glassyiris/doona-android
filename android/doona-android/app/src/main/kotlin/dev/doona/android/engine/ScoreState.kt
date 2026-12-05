@@ -1,7 +1,5 @@
 package dev.doona.android.engine
 
-data class ScoreState(val rootBusinessStarts: Long, val groups: List<ScoreGroup>)
-
 /** [nodeIds] lists direct nodes only, even if a subgroup is selected. */
 data class ScoreGroup(val id: String, val nodeIds: List<String>, val tcp: ScoreNetwork, val udp: ScoreNetwork)
 

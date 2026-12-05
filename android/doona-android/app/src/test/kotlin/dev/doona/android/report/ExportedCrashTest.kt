@@ -48,11 +48,11 @@ class ExportedCrashTest {
     @Test
     fun `only allowlisted actions cross the crash export boundary`() {
         val prefix = "${BREADCRUMB}1795300150000 Warn "
-        val valid = prefix + "command=select phase=complete outcome=failed code=NotFound elapsedMs=3"
+        val valid = prefix + "command=stop phase=complete outcome=failed code=NotFound elapsedMs=3"
         val forged = listOf(
-            prefix + "command=select phase=complete outcome=failed code=privatehost",
-            prefix + "command=select phase=complete outcome=failed code=NotFound https://example.net/token",
-            prefix + "command=select phase=complete outcome=failed code=NotFound elapsedMs=192.0.2.1",
+            prefix + "command=stop phase=complete outcome=failed code=privatehost",
+            prefix + "command=stop phase=complete outcome=failed code=NotFound https://example.net/token",
+            prefix + "command=stop phase=complete outcome=failed code=NotFound elapsedMs=192.0.2.1",
         )
         val before = head + version + rest + BREADCRUMBS
         assertEquals(file(before + valid), exported(before + forged + valid))

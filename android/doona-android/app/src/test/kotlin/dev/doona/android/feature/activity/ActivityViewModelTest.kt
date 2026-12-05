@@ -44,7 +44,7 @@ class ActivityViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     /** Counts what 活動 must not do on its own (connect). */
-    private class Recording(private val fake: Engine = FakeEngine(status = Status.Running(sinceEpochMs = 0), mode = Mode.Rule)) : Engine by fake {
+    private class Recording(private val fake: Engine = FakeEngine(status = Status.Running(sinceEpochMs = 0))) : Engine by fake {
         var connects = 0
 
         override fun connect() {
@@ -132,7 +132,7 @@ class ActivityViewModelTest {
     @Test
     fun `with no mode from honk the page shows none, not the engine's, and offers no switch`() = runTest {
         val honk = ActivityHonkFixtures.sample().apply { on("GET", HonkFixtures.MODE_PATH, 503, HonkExamples.UNAVAILABLE) }
-        val vm = shown(honk, Recording(FakeEngine(status = Status.Running(sinceEpochMs = 0), mode = Mode.Global)))
+        val vm = shown(honk, Recording(FakeEngine(status = Status.Running(sinceEpochMs = 0))))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.modeWritable.collect {} }
         val ui = vm.ui.value
         assertNull(ui.state.mode)
@@ -162,7 +162,7 @@ class ActivityViewModelTest {
     fun `the rules' bytes are read every five seconds and the traffic every second, only while the page is shown`() = runTest {
         val honk = ActivityHonkFixtures.sample()
         val work = UnconfinedTestDispatcher(testScheduler)
-        val engine = FakeEngine(status = Status.Running(0), mode = Mode.Rule)
+        val engine = FakeEngine(status = Status.Running(0))
         val vm = ActivityViewModel(engine, honk, MutableStateFlow(false), work, { NOW }, { ZoneOffset.UTC }, io = StandardTestDispatcher(testScheduler))
         val shown = backgroundScope.launch(work) { vm.ui.collect {} }
         advanceTimeBy(ActivityViewModel.USAGE_MS * 3 + 1)
@@ -202,7 +202,7 @@ class ActivityViewModelTest {
     fun `no network shows the offline notice, and a refused consent comes first while not connected`() = runTest {
         val online = MutableStateFlow(false)
         val refusals = ConnectRefusals()
-        val vm = shown(engine = Recording(FakeEngine(mode = Mode.Rule)), online = online, refusals = refusals)
+        val vm = shown(engine = Recording(FakeEngine()), online = online, refusals = refusals)
         assertEquals(RvActivityNotice.Offline, vm.ui.value.notice)
         refusals.vpn.value = true
         assertEquals(RvActivityNotice.ConsentDenied, vm.ui.value.notice)
@@ -253,7 +253,7 @@ class ActivityViewModelTest {
 
     @Test
     fun `the page waits while the engine is not ready`() = runTest {
-        val engine = FakeEngine(mode = Mode.Rule)
+        val engine = FakeEngine()
         engine.ready.value = false
         val vm = shown(engine = engine)
         assertTrue(vm.ui.value.loading)

@@ -18,13 +18,13 @@ class DebugHooksTest {
 
     @Test
     fun adbSetsTheTunMtuUntilItSetsZero() {
-        assertEquals(StartConfigDto.MTU, context.tunMtu())
+        assertEquals(TunRoutes.MTU, context.tunMtu())
         setMtu(1400)
         assertEquals(1400, context.tunMtu())
         setMtu(1000)
         assertEquals("below the core's minimum: refused", 1400, context.tunMtu())
         setMtu(0)
-        assertEquals(StartConfigDto.MTU, context.tunMtu())
+        assertEquals(TunRoutes.MTU, context.tunMtu())
     }
 
     @Test
@@ -40,7 +40,7 @@ class DebugHooksTest {
 
     @Test
     fun onlyTheShellAndTheSystemCanSendThem() {
-        for (action in listOf(DebugHooks.ACTION_MTU, DebugHooks.ACTION_FAULT, DebugHooks.ACTION_EXPORT)) {
+        for (action in listOf(DebugHooks.ACTION_MTU, DebugHooks.ACTION_EXPORT)) {
             val intent = Intent(action).setPackage(context.packageName)
             val receiver = context.packageManager.queryBroadcastReceivers(intent, 0).single().activityInfo
             assertEquals(DebugHooks::class.java.name, receiver.name)

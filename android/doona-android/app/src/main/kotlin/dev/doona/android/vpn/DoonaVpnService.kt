@@ -90,6 +90,8 @@ internal class DoonaVpnService :
             }
 
             ACTION_STOP -> engine.disconnect()
+
+            ACTION_RESTORE -> engine.restorePrevious(intent.getLongExtra(EXTRA_GENERATION, VpnNotifications.NO_SESSION))
         }
         // Nothing of ours to follow: a stop with no session, or a start that a disconnect replaced on its way here.
         if (!session.open) stopSelfResult(startId)
@@ -128,7 +130,7 @@ internal class DoonaVpnService :
         val startId = lastStartId
         scope.launch {
             try {
-                notifications.showDrop(ended, AppSettings.get(this@DoonaVpnService)) {
+                notifications.showDrop(ended, AppSettings.get(this@DoonaVpnService), engine::restorable) {
                     engine.controller.session.value == ended
                 }
             } finally {
@@ -169,6 +171,8 @@ internal class DoonaVpnService :
 
     override fun bootstrapDns(): List<String> = connectivity.activeBootstrapDns()
 
+    override val protector = SocketProtector(::protect)
+
     override fun establish(routing: AppRouting, mtu: Int): Tun? {
         if (!foreground) return null
         return tunBuilder(routing, mtu).establish()?.let(::ParcelTun)
@@ -179,8 +183,8 @@ internal class DoonaVpnService :
         val builder = Builder()
             .setSession(getString(R.string.app_name))
             .setMtu(mtu)
-            .addAddress(ipv4(StartConfigDto.IPV4), StartConfigDto.IPV4_PREFIX)
-            .addDnsServer(ipv4(StartConfigDto.DNS))
+            .addAddress(ipv4(TunRoutes.ADDRESS), TunRoutes.PREFIX)
+            .addDnsServer(ipv4(TunRoutes.DNS))
             // Since API 29 a VPN counts as metered unless told otherwise; this makes it follow the underlying network.
             .setMetered(false)
         // LAN, link-local, loopback and multicast stay outside the tunnel (Android 17 local-network permission).
@@ -202,6 +206,7 @@ internal class DoonaVpnService :
         private const val LOCKDOWN_REFRESH_MS = 5_000L
         private const val ACTION_START = "dev.doona.android.vpn.START"
         private const val ACTION_STOP = "dev.doona.android.vpn.STOP"
+        private const val ACTION_RESTORE = "dev.doona.android.vpn.RESTORE"
         private const val EXTRA_GENERATION = "generation"
 
         /**
@@ -214,5 +219,9 @@ internal class DoonaVpnService :
         }
 
         internal fun stopIntent(context: Context): Intent = Intent(context, DoonaVpnService::class.java).setAction(ACTION_STOP)
+
+        /** 還原上一版 for the session [generation] honk refused, or [VpnNotifications.NO_SESSION]. */
+        internal fun restoreIntent(context: Context, generation: Long): Intent =
+            Intent(context, DoonaVpnService::class.java).setAction(ACTION_RESTORE).putExtra(EXTRA_GENERATION, generation)
     }
 }

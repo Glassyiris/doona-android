@@ -13,6 +13,9 @@ import dev.doona.android.data.settings.LanguageSettings
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.Status
 import dev.doona.android.engine.Traffic
+import dev.doona.android.honk.configUnusableText
+import dev.doona.android.honk.configUnusableTitle
+import dev.doona.android.honk.startFailureText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,8 +72,17 @@ internal class VpnNotifications(private val base: Context) {
             .build()
     }
 
-    suspend fun showDrop(session: Session, settings: DropNoticeSettings, isCurrent: () -> Boolean) {
+    /**
+     * Tells why [session] ended. A start honk refused shows 設定無法使用 instead, whatever the drop setting, offering
+     * 還原上一版 when [restorable] finds an earlier revision.
+     */
+    suspend fun showDrop(session: Session, settings: DropNoticeSettings, restorable: suspend () -> Boolean, isCurrent: () -> Boolean) {
         val reason = (session.status as? Status.Failed)?.reason ?: return
+        session.startError?.let { error ->
+            val restore = session.generation.takeIf { restorable() }
+            if (isCurrent()) showUnusable(context.startFailureText(error), restore)
+            return
+        }
         val blocked = session.startBlock != null || reason == FailureReason.LockdownEnabled || reason == FailureReason.VpnNotEstablished
         if (!blocked && !dropEnabled(settings)) return
         if (!isCurrent()) return
@@ -89,6 +101,32 @@ internal class VpnNotifications(private val base: Context) {
             .setAutoCancel(true)
             .build()
         manager.notify(DROP_ID, notification)
+    }
+
+    /** honk opened in recovery (plan D7): it gives no reason, so the text is the generic one. */
+    fun showRecovery(restorable: Boolean) {
+        createChannel()
+        showUnusable(context.configUnusableText(null), NO_SESSION.takeIf { restorable })
+    }
+
+    /** 設定無法使用 saying [text]; [restore] is the session whose start honk refused, or [NO_SESSION], when there is a revision to go back to. */
+    private fun showUnusable(text: String, restore: Long?) {
+        val builder = builder(DROP_CHANNEL)
+            .setContentTitle(context.configUnusableTitle())
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setOnlyAlertOnce(false)
+            .setAutoCancel(true)
+        if (restore != null) {
+            val action = PendingIntent.getService(
+                context,
+                RESTORE_REQUEST,
+                DoonaVpnService.restoreIntent(context, restore),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            builder.addAction(Notification.Action.Builder(null, context.getString(R.string.vpn_action_restore), action).build())
+        }
+        manager.notify(DROP_ID, builder.build())
     }
 
     private suspend fun dropEnabled(settings: DropNoticeSettings): Boolean = try {
@@ -134,7 +172,6 @@ internal class VpnNotifications(private val base: Context) {
         FailureReason.NoAllowedApps -> R.string.vpn_failure_no_allowed_apps
         FailureReason.StartFailed -> R.string.vpn_failure_start_failed
         FailureReason.CoreStopped -> R.string.vpn_failure_core_stopped
-        FailureReason.IncompatibleCore -> R.string.vpn_failure_incompatible_core
         FailureReason.Revoked -> R.string.vpn_drop_revoked
         FailureReason.LockdownEnabled -> R.string.vpn_failure_lockdown_enabled
         FailureReason.VpnNotEstablished -> R.string.vpn_failure_not_established
@@ -146,5 +183,9 @@ internal class VpnNotifications(private val base: Context) {
         private const val DROP_CHANNEL = "vpn-drop"
         private const val DROP_ID = 2
         private const val MIN_UPDATE_MS = 2_000L
+        private const val RESTORE_REQUEST = 1
+
+        /** A restore that names no session, as for honk opened in recovery: it connects nothing. */
+        const val NO_SESSION = 0L
     }
 }

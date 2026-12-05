@@ -178,7 +178,7 @@ class AppEventRingTest {
     private fun TestScope.install() = events.install(StandardTestDispatcher(testScheduler)) { file }
 
     private companion object {
-        const val ACTION = "command=updateSubscription phase=complete outcome=ok code=ok"
+        const val ACTION = "command=start phase=complete outcome=ok code=ok"
         const val TIMEOUT = "subscription-refresh: core readiness timed out"
     }
 }

@@ -6,10 +6,9 @@ import dev.doona.android.R
 import dev.doona.android.app.FakeEngineApplication
 import dev.doona.android.data.settings.LanguageSettings
 import dev.doona.android.engine.FailureReason
-import dev.doona.android.engine.Group
 import dev.doona.android.engine.Status
 import dev.doona.android.engine.fake.FakeEngine
-import kotlinx.coroutines.test.runTest
+import dev.doona.android.feature.activity.readMainNodeName
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,30 +20,16 @@ import org.robolectric.annotation.Config
 @Config(application = FakeEngineApplication::class)
 class ToggleTileServiceTest {
     private val service = Robolectric.buildService(ToggleTileService::class.java).get()
-    private val engine = (service.application as FakeEngineApplication).container.engine as FakeEngine
+    private val container = (service.application as FakeEngineApplication).container
+    private val engine = container.engine as FakeEngine
+
+    /** The node 活動's outbound card names for the honk the app reads. */
+    private val mainNode = checkNotNull(readMainNodeName(container.nativeApi))
 
     @Test
-    fun runningShowsTheMainGroupsSelectedNode() = runTest {
-        engine.groups.value = engine.groups.value.reversed()
-        engine.select("g-Proxy", "n-c2f5a8e1b3c4d5e6").getOrThrow()
+    fun runningShowsTheNodeHonkUses() = withListening {
         engine.status.value = Status.Running(0)
-
-        withListening { assertSubtitle("us-01") }
-    }
-
-    @Test
-    fun selectionChangesUpdateTheSubtitleOnlyWhileListening() = runTest {
-        engine.status.value = Status.Running(0)
-
-        withListening {
-            assertSubtitle("hk-01")
-            engine.select("g-Auto", "n-4b1e07d9a2c3b4d5").getOrThrow()
-            assertSubtitle("hk-02")
-        }
-
-        engine.select("g-Proxy", "n-85d011c7e5f60718").getOrThrow()
-        assertSubtitle("hk-02")
-        withListening { assertSubtitle("jp-01") }
+        assertSubtitle(mainNode)
     }
 
     @Test
@@ -55,7 +40,7 @@ class ToggleTileServiceTest {
         LanguageSettings.setLanguageTags(service, "zh-TW")
         assertSubtitle("連線中…")
         engine.status.value = Status.Running(0)
-        assertSubtitle("hk-01")
+        assertSubtitle(mainNode)
         LanguageSettings.setLanguageTags(service, "")
         engine.status.value = Status.Starting
         assertSubtitle("Connecting…")
@@ -74,16 +59,6 @@ class ToggleTileServiceTest {
             engine.status.value = status
             assertSubtitle(service.getString(text))
         }
-    }
-
-    @Test
-    fun runningWithoutASelectedNodeShowsTheRunningStatus() {
-        engine.status.value = Status.Running(0)
-        engine.groups.value = engine.groups.value.map {
-            if (it.id == "g-Proxy") it.copy(members = emptyList(), tcp = Group.Selection(null, false), udp = Group.Selection(null, false)) else it
-        }
-
-        withListening { assertSubtitle(service.getString(R.string.vpn_status_running)) }
     }
 
     private inline fun withListening(block: () -> Unit) {

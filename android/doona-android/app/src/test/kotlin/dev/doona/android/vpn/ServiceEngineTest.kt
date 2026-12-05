@@ -1,29 +1,23 @@
 package dev.doona.android.vpn
 
+import android.app.Application
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.doona.android.data.settings.PerAppSettings
 import dev.doona.android.engine.AppPolicy
-import dev.doona.android.engine.EngineException
-import dev.doona.android.engine.ErrorCode
 import dev.doona.android.engine.FailureReason
-import dev.doona.android.engine.LogLevel
-import dev.doona.android.engine.Mode
 import dev.doona.android.engine.NetworkState
 import dev.doona.android.engine.PerApp
-import dev.doona.android.engine.RuleOptions
-import dev.doona.android.engine.RuleTarget
 import dev.doona.android.engine.Status
-import dev.doona.android.report.AppEvents
-import kotlinx.coroutines.CoroutineDispatcher
+import dev.doona.android.engine.Traffic
+import dev.doona.android.honk.FakeHonk
+import dev.doona.android.honk.HonkFixtures
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,15 +38,15 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executor
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 
 @RunWith(AndroidJUnit4::class)
+// A plain application: DoonaApplication would open an engine of its own.
+@Config(application = Application::class)
 class ServiceEngineTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -60,9 +54,15 @@ class ServiceEngineTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val core = FakeCore()
     private val requested = CopyOnWriteArrayList<Long>()
+    private val honk = FakeHonk().apply {
+        on("GET", REVISIONS, 200, HonkFixtures.body("revisions/list"))
+        on("POST", "$REVISIONS/2/activate", 202, HonkFixtures.body("config-replace/queued"))
+        on("GET", "/api/v1/operations/op-config-01", 200, HonkFixtures.body("operations/reload-complete"))
+        on("GET", "/api/v1/runtime", 200, HonkFixtures.body("runtime/runtime-sample"))
+    }
 
-    /** Where the engine reaches the core; set before the engine is first used. */
-    private var io: CoroutineDispatcher = Dispatchers.IO
+    /** Each 設定無法使用 for honk opened in recovery: whether it offered the restore. */
+    private val recoveries = CopyOnWriteArrayList<Boolean>()
 
     /** Sends a requested start to the service; the system may find none or refuse it. */
     @Volatile
@@ -82,7 +82,7 @@ class ServiceEngineTest {
     private var afterWrite: (() -> Unit)? = null
 
     private val engine by lazy {
-        val opener = CoreOpener(core, { "/data" }, Dispatchers.IO)
+        val opener = CoreOpener(core, { folder.root }, Dispatchers.IO, testHonkFiles())
         val store = object : DataStore<Preferences> by perAppStore {
             override val data = flow {
                 if (failNextRead) {
@@ -104,49 +104,34 @@ class ServiceEngineTest {
         }
         val perAppSettings = PerAppSettings(store)
         val controller = TunnelController(core, opener, { perAppSettings.perApp.first() }, scope, killProcess = {}, endDebugCapture = {}, expireDebugCapture = { null })
-        ServiceEngine(core, opener, controller, perAppSettings, MutableStateFlow(NetworkState()), { dispatch(it) }, io, scope, expireDebugCapture = { null }, perAppRetryMs = 50)
+        ServiceEngine(
+            core,
+            opener,
+            controller,
+            perAppSettings,
+            MutableStateFlow(NetworkState()),
+            { dispatch(it) },
+            { honk },
+            { recoveries += it },
+            Dispatchers.IO,
+            scope,
+            perAppRetryMs = 50,
+            healthIntervalMs = 50,
+        )
     }
 
     @After
     fun tearDown() = scope.cancel()
 
-    @Test
-    fun diagnosticsSendsItsLevelAndKeepsTheReply() = runBlocking {
-        core.reply = ContractFixtures.read("call-ok-diagnostics.json")
-        val diagnostics = engine.diagnostics(LogLevel.Warn).getOrThrow()
-        assertEquals("diagnostics" to """{"level":"warn"}""", core.calls.single())
-        assertEquals(LogLevel.Info, diagnostics.level)
-        assertEquals(listOf("1795300150000.txt"), diagnostics.crashes.map { it.name })
-    }
+    private fun <T> eventually(read: () -> T, want: T) = runBlocking { withTimeout(5_000) { while (read() != want) delay(10) } }
 
-    @Test
-    fun settingTheLogLevelRecordsOneActionPerReply() = runBlocking {
-        AppEvents.clear()
-        engine.setLogLevel(LogLevel.Debug).getOrThrow()
-        core.reply = """{"error":{"code":"busy"}}"""
-        assertEquals(ErrorCode.Busy, (engine.setLogLevel(LogLevel.Info).exceptionOrNull() as EngineException).code)
-
-        // AppEvents is process-wide; another test's background work can record into it.
-        val events = AppEvents.snapshot()
-            .map { it.text.substringBefore(" elapsedMs=") }
-            .filter { it.startsWith("command=setLogLevel ") }
-        assertEquals(
-            listOf(
-                "command=setLogLevel phase=complete outcome=ok code=ok",
-                "command=setLogLevel phase=complete outcome=failed code=Busy",
-            ),
-            events,
-        )
-    }
-
-    @Test
-    fun aCommandSendsTypedArgsAndRefreshesTheCatalog() = runBlocking {
-        assertFalse(engine.ready.value)
-        assertTrue(engine.setMode(Mode.Direct).isSuccess)
-        assertEquals("setMode" to """{"mode":"Direct"}""", core.calls.single())
-        assertTrue(engine.ready.value)
-        assertEquals(listOf("g-Proxy", "g-Auto", "g-Streaming", "g-AI", "g-HK"), engine.groups.value.map { it.id })
-        assertEquals(listOf("s1"), engine.subscriptions.value.map { it.id })
+    /** Connects with the service taking the start at once; the controller runs. */
+    private suspend fun connected(): Long {
+        engine.connect()
+        val generation = requested.last()
+        assertTrue(engine.controller.start(StartHost(installed = setOf("a")), generation))
+        withTimeout(5_000) { engine.status.first { it.ended || it is Status.Running } }
+        return generation
     }
 
     @Test
@@ -184,209 +169,92 @@ class ServiceEngineTest {
     @Test
     fun aMissingLibraryFailsTheEngineInsteadOfCrashingIt() = runBlocking {
         // The JVM has no libdoonacore.so, as when packaging dropped it.
-        val engine = ServiceEngine.create(ApplicationProvider.getApplicationContext(), endDebugCapture = {}, expireDebugCapture = { null })
+        val engine = ServiceEngine.create(ApplicationProvider.getApplicationContext(), { honk }, endDebugCapture = {}, expireDebugCapture = { null })
         withTimeout(5_000) { engine.ready.first { it } }
         assertEquals(Status.Failed(FailureReason.StartFailed), engine.status.value)
     }
 
     @Test
-    fun anIncompatibleCoreIsReadyAndFailedAndNeverCalled() = runBlocking {
-        core.schema = CORE_SCHEMA + 1
+    fun honkOpenedInRecoveryOffersTheRestoreOnlyWithAnEarlierRevision() = runBlocking {
+        core.state = HonkState.RECOVERY
         engine.launch(Dispatchers.IO.limitedParallelism(1))
         withTimeout(5_000) { engine.ready.first { it } }
-        assertEquals(Status.Failed(FailureReason.IncompatibleCore), engine.status.value)
-        assertEquals(ErrorCode.Internal, (engine.setMode(Mode.Direct).exceptionOrNull() as EngineException).code)
-        assertTrue(core.calls.isEmpty())
-        assertEquals(0, core.snapshots.get())
+        assertEquals(listOf(true), recoveries)
+        assertEquals(Status.Stopped, engine.status.value)
+        assertTrue("recovery activates nothing by itself", honk.calls.none { it.method == "POST" })
+
+        honk.on("GET", REVISIONS, 200, HonkFixtures.body("revisions/list").replace("\"active\": 3", "\"active\": 1"))
+        assertFalse(engine.restorable())
     }
 
     @Test
-    fun aMissingSnapshotSymbolFailsTheEngineAndEndsNativeCalls() = runBlocking {
-        core.snapshotError = UnsatisfiedLinkError("snapshot")
+    fun aRestoreAtColdStartWithTheVpnOffDoesNotConnect() = runBlocking {
+        core.state = HonkState.RECOVERY
         engine.launch(Dispatchers.IO.limitedParallelism(1))
         withTimeout(5_000) { engine.ready.first { it } }
-        assertEquals(Status.Failed(FailureReason.StartFailed), engine.status.value)
-        assertEquals(ErrorCode.Internal, (engine.setMode(Mode.Direct).exceptionOrNull() as EngineException).code)
-        assertTrue(core.calls.isEmpty())
-        assertEquals(1, core.snapshots.get())
-    }
-
-    @Test
-    fun aMissingCallSymbolFailsTheEngineAndEndsNativeCalls() = runBlocking {
-        core.callError = UnsatisfiedLinkError("call")
-        assertEquals(ErrorCode.Internal, (engine.setMode(Mode.Direct).exceptionOrNull() as EngineException).code)
-        assertTrue(engine.ready.value)
-        assertEquals(Status.Failed(FailureReason.StartFailed), engine.status.value)
-        assertEquals(ErrorCode.Internal, (engine.select("g-Proxy", null).exceptionOrNull() as EngineException).code)
-        assertEquals(1, core.calls.size)
-        assertEquals(0, core.snapshots.get())
-    }
-
-    @Test
-    fun aCommandTheCallerCancelsStillRefreshesTheCatalog() = runBlocking {
-        val release = CountDownLatch(1)
-        core.callGate = release
-        val caller = launch(Dispatchers.IO) { engine.setMode(Mode.Direct) }
-        assertTrue(core.callEntered.await(5, TimeUnit.SECONDS))
-        caller.cancel()
-        release.countDown()
-        withTimeout(5_000) { engine.ready.first { it } }
-        assertEquals(listOf("g-Proxy", "g-Auto", "g-Streaming", "g-AI", "g-HK"), engine.groups.value.map { it.id })
-    }
-
-    @Test
-    fun tapsReachTheCoreInTapOrderEvenFromAScreenThatHasLeft() = runBlocking {
-        val release = CountDownLatch(1)
-        core.callGate = release
-        val screen = CoroutineScope(Dispatchers.IO + Job())
-        screen.launch(Dispatchers.Unconfined) { engine.select("g-Proxy", "n-hk1") }
-        assertTrue(core.callEntered.await(5, TimeUnit.SECONDS))
-        // The second tap waits behind the first, and its screen is left before its turn comes.
-        screen.launch(Dispatchers.Unconfined) { engine.select("g-Proxy", "n-us1") }
-        screen.cancel()
-        // The screen is opened again and taps: that tap queues behind the other two instead of overtaking them.
-        val reopened = CoroutineScope(Dispatchers.IO + Job())
-        reopened.launch(Dispatchers.Unconfined) { engine.select("g-Proxy", "n-jp1") }
+        core.state = HonkState.STANDBY
+        engine.restorePrevious(VpnNotifications.NO_SESSION)
+        eventually({ honk.calls.any { it.path == "$REVISIONS/2/activate" } }, true)
         delay(200)
-        assertEquals("only the first call is in the core", 1, core.entered.size)
-
-        release.countDown()
-        withTimeout(5_000) { while (core.calls.size < 3) delay(10) }
-        assertEquals(listOf("n-hk1", "n-us1", "n-jp1"), core.calls.map { Regex("n-[a-z0-9]+").find(it.second)!!.value })
-        reopened.cancel()
+        assertTrue(requested.isEmpty())
+        assertEquals(Status.Stopped, engine.status.value)
     }
 
     @Test
-    fun aTapAndATestShareOneQueueButOtherCommandsDoNotWaitInIt() = runBlocking {
-        val release = CountDownLatch(1)
-        core.callGate = release
-        val tap = launch(Dispatchers.Unconfined) { engine.select("g-Proxy", "n-hk1") }
-        assertTrue(core.callEntered.await(5, TimeUnit.SECONDS))
-        val test = launch(Dispatchers.Unconfined) { engine.testLatency("g-Proxy") }
-        val mode = launch(Dispatchers.Unconfined) { engine.setMode(Mode.Direct) }
+    fun aRestoreReconnectsTheStartHonkRefusedWhileItIsTheLatest() = runBlocking {
+        engine.launch(Dispatchers.IO.limitedParallelism(1))
+        core.startError = REFUSAL
+        val failed = connected()
+        assertEquals(REFUSAL, engine.controller.session.value.startError)
+        core.startError = null
+        engine.restorePrevious(failed)
+        eventually({ requested.size }, 2)
+    }
+
+    @Test
+    fun aRestoreForASessionTheUserReplacedDoesNotConnect() = runBlocking {
+        engine.launch(Dispatchers.IO.limitedParallelism(1))
+        core.startError = REFUSAL
+        val failed = connected()
+        engine.connect()
+        engine.disconnect()
+        withTimeout(5_000) { engine.status.first { it == Status.Stopped } }
+        engine.restorePrevious(failed)
+        eventually({ honk.calls.any { it.path == "$REVISIONS/2/activate" } }, true)
         delay(200)
-        assertEquals("the tap, and the command that is not queued", listOf("select", "setMode"), core.entered.toList())
-        release.countDown()
-        tap.join()
-        test.join()
-        mode.join()
-        assertEquals(listOf("select", "testLatency"), core.calls.map { it.first }.filter { it != "setMode" })
+        assertEquals(2, requested.size)
+        assertEquals(Status.Stopped, engine.status.value)
     }
 
     @Test
-    fun aRuleModeCatalogCarriesRuleItsMainGroupAndItsSource() = runBlocking {
-        assertEquals(null, engine.catalog.value)
-        val rule = ContractFixtures.read("snapshot-stopped-catalog.json").replace("\"mode\": \"Global\"", "\"mode\": \"Rule\"")
-        core.snapshotReplies += { rule }
-        assertTrue(engine.setMode(Mode.Rule).isSuccess)
-        assertEquals("setMode" to """{"mode":"Rule"}""", core.calls.single())
-        assertEquals(Mode.Rule, engine.settings.value.mode)
-        val catalog = checkNotNull(engine.catalog.value)
-        assertEquals(Mode.Rule to "g-Proxy", catalog.mode to catalog.mainGroupId)
-        assertEquals(listOf("cn-direct", 5, 91044300313602L), catalog.ruleSource.let { listOf(it.template, it.rules, it.rulesRevision) })
-        // The flows that repeat parts of it agree.
-        assertEquals(catalog.groups to catalog.subscriptions, engine.groups.value to engine.subscriptions.value)
+    fun aRestoreRunsOnlyWhenAsked() = runBlocking {
+        engine.launch(Dispatchers.IO.limitedParallelism(1))
+        core.startError = REFUSAL
+        connected()
+        delay(200)
+        assertTrue(honk.calls.none { it.method == "POST" })
     }
 
     @Test
-    fun aCatalogIsNeverSeenHalfPublished() = runBlocking {
-        val both = ContractFixtures.read("snapshot-stopped-catalog.json")
-            .replace("\"mode\": \"Global\"", "\"mode\": \"Rule\"").replace("\"blockQuic\": false", "\"blockQuic\": true")
-        core.snapshotReplies += { both }
-        // Collected undispatched: it sees each value as it is published.
-        val seen = CopyOnWriteArrayList<Pair<Mode, Boolean>>()
-        val watcher = launch(Dispatchers.Unconfined) {
-            engine.catalog.collect { catalog -> catalog?.let { seen += it.mode to it.ruleSource.options.blockQuic } }
-        }
-        assertTrue(engine.setMode(Mode.Rule).isSuccess)
+    fun honkFoundFailedWhileRunningStopsTheSession() = runBlocking {
+        engine.launch(Dispatchers.IO.limitedParallelism(1))
+        connected()
+        core.state = HonkState.FAILED
+        assertEquals(Status.Failed(FailureReason.CoreStopped), withTimeout(5_000) { engine.status.first { it is Status.Failed } })
+        assertEquals(listOf("start", "stop"), core.events)
+    }
+
+    @Test
+    fun trafficShowsHonksRatesWhileRunningAndNothingWithoutThem() = runBlocking {
+        engine.launch(Dispatchers.IO.limitedParallelism(1))
+        val watcher = launch(Dispatchers.IO) { engine.traffic.collect {} }
+        assertEquals(null, engine.traffic.value)
+        connected()
+        assertEquals(Traffic(47_617, 1_981_209), withTimeout(5_000) { engine.traffic.first { it != null } })
+        val body = HonkFixtures.body("runtime/runtime-sample")
+        honk.on("GET", "/api/v1/runtime", 200, body.replace("\"upload_bytes_per_second\": \"47617\"", "\"upload_bytes_per_second\": null"))
+        withTimeout(5_000) { engine.traffic.first { it == null } }
         watcher.cancel()
-        assertEquals(listOf(Mode.Rule to true), seen.toList())
-    }
-
-    @Test
-    fun aReadTheCallerLeavesBeforeTheCoreIsReachedNeverReachesIt() = runBlocking {
-        val dispatched = CountDownLatch(1)
-        val gate = CountDownLatch(1)
-        val threads = CopyOnWriteArrayList<Thread>()
-        io = Executor { task ->
-            // Listed before the test is told, so the test waits for every task the read dispatched.
-            threads += thread {
-                gate.await()
-                task.run()
-            }
-            dispatched.countDown()
-        }.asCoroutineDispatcher()
-        val reader = scope.launch { engine.effectiveConfig() }
-        assertTrue(dispatched.await(5, TimeUnit.SECONDS))
-        reader.cancel()
-        gate.countDown()
-        reader.join()
-        threads.forEach { it.join(5_000) }
-        assertFalse("effectiveConfig" in core.entered)
-    }
-
-    @Test
-    fun rulesAreReadThePageAsked() = runBlocking {
-        core.reply = ContractFixtures.read("call-ok-rules.json")
-        val page = engine.rules(offset = 50, limit = 25).getOrThrow()
-        assertEquals("rules" to """{"offset":50,"limit":25}""", core.calls.single())
-        assertEquals(listOf(91044300313602L, 5L), listOf(page.rulesRevision, page.total.toLong()))
-        assertEquals(RuleTarget.Group("g-Streaming"), page.rows[1].target)
-    }
-
-    @Test
-    fun ruleModeCommandsSendTheirArgsAndMapTheReplies() = runBlocking {
-        assertTrue(engine.setRuleSource("cn-direct", RuleOptions(blockQuic = true)).isSuccess)
-        core.reply = ContractFixtures.read("call-ok-effective-config.json")
-        val config = engine.effectiveConfig().getOrThrow()
-        core.reply = ContractFixtures.read("call-ok-usage.json")
-        val usage = engine.usage().getOrThrow()
-        val sent = listOf(
-            "setRuleSource" to """{"kind":"template","template":"cn-direct","options":{"blockQuic":true}}""",
-            "effectiveConfig" to "{}",
-            "usage" to "{}",
-        )
-        assertEquals(sent, core.calls.toList())
-        assertEquals(Mode.Rule to RuleTarget.Group("g-Proxy"), config.mode to config.dnsVia)
-        assertEquals(listOf("r-6e59b550be7e592b", "r-8d066c6f0b6552cd"), usage.today.byRule.map { it.id })
-    }
-
-    @Test
-    fun ruleModeErrorsKeepTheirCodes() = runBlocking {
-        fun Result<*>.code() = (exceptionOrNull() as EngineException).code
-        core.reply = """{"error":{"code":"invalid_argument"}}"""
-        assertEquals(ErrorCode.InvalidArgument, engine.rules(offset = 0, limit = 501).code())
-        core.reply = """{"error":{"code":"not_found"}}"""
-        assertEquals(ErrorCode.NotFound, engine.setRuleSource("later", RuleOptions()).code())
-        core.reply = """{"error":{"code":"parse_failed"}}"""
-        assertEquals(ErrorCode.ParseFailed, engine.setRuleSource("cn-direct", RuleOptions()).code())
-        // A reply without its fields cannot be read.
-        core.reply = """{"ok":{"rulesRevision":1}}"""
-        assertEquals(ErrorCode.Internal, engine.rules(offset = 0, limit = 50).code())
-        assertEquals(ErrorCode.Internal, engine.effectiveConfig().code())
-        assertEquals(ErrorCode.Internal, engine.usage().code())
-    }
-
-    @Test
-    fun aSlowSnapshotNeitherHoldsBackNorReplacesANewerCatalog() = runBlocking {
-        val older = ContractFixtures.read("snapshot-stopped-catalog.json")
-        val newer = older.replace("\"revision\": 7", "\"revision\": 8").replace("\"mode\": \"Global\"", "\"mode\": \"Direct\"")
-        val olderEntered = CountDownLatch(1)
-        val olderRelease = CountDownLatch(1)
-        core.snapshotReplies += {
-            olderEntered.countDown()
-            olderRelease.await()
-            older
-        }
-        core.snapshotReplies += { newer }
-        val first = launch(Dispatchers.IO) { engine.select("g-Proxy", null) }
-        assertTrue(olderEntered.await(5, TimeUnit.SECONDS))
-
-        withTimeout(5_000) { engine.setMode(Mode.Direct) }
-        assertEquals(Mode.Direct, engine.settings.value.mode)
-        olderRelease.countDown()
-        first.join()
-        assertEquals(Mode.Direct, engine.settings.value.mode)
     }
 
     @Test
@@ -433,48 +301,6 @@ class ServiceEngineTest {
     }
 
     @Test
-    fun aSnapshotWarningShowsOnlyWhileTheTunnelRuns() = runBlocking {
-        engine.launch(Dispatchers.IO.limitedParallelism(1))
-        withTimeout(5_000) { engine.ready.first { it } }
-        // The refresh after the command reads the running fixture, which carries `local_network`.
-        assertTrue(engine.setMode(Mode.Direct).isSuccess)
-        assertEquals(null, engine.warning.value)
-        engine.connect()
-        assertTrue(engine.controller.start(StartHost(installed = setOf("a")), requested.single()))
-        withTimeout(5_000) { engine.status.first { it is Status.Running } }
-        // A snapshot of this run: the refresh after a command.
-        assertTrue(engine.setMode(Mode.Direct).isSuccess)
-        withTimeout(5_000) { engine.warning.first { it == ErrorCode.LocalNetwork } }
-        engine.disconnect()
-        withTimeout(5_000) { engine.warning.first { it == null } }
-        Unit
-    }
-
-    @Test
-    fun aRunShowsNoWarningAnEarlierRunReportedBeforeItsOwnSnapshot() = runBlocking {
-        engine.launch(Dispatchers.IO.limitedParallelism(1))
-        withTimeout(5_000) { engine.ready.first { it } }
-        engine.connect()
-        assertTrue(engine.controller.start(StartHost(installed = setOf("a")), requested.single()))
-        withTimeout(5_000) { engine.status.first { it is Status.Running } }
-        assertTrue(engine.setMode(Mode.Direct).isSuccess)
-        withTimeout(5_000) { engine.warning.first { it == ErrorCode.LocalNetwork } }
-        engine.disconnect()
-        withTimeout(5_000) { engine.status.first { it == Status.Stopped } }
-
-        // The next run's core has no failed dial, so none of its snapshots carries a warning.
-        core.onStart = { core.warns = false }
-        val shown = CopyOnWriteArrayList<ErrorCode>()
-        val watcher = launch(Dispatchers.Unconfined) { engine.warning.collect { it?.let(shown::add) } }
-        engine.connect()
-        assertTrue(engine.controller.start(StartHost(installed = setOf("a")), requested.last()))
-        withTimeout(5_000) { engine.status.first { it is Status.Running } }
-        assertTrue("a snapshot of this run", engine.setMode(Mode.Direct).isSuccess)
-        watcher.cancel()
-        assertEquals("the earlier run's warning", emptyList<ErrorCode>(), shown)
-    }
-
-    @Test
     fun aSaveWithNoTunnelToRebuildSucceedsAtOnce() = runBlocking {
         assertTrue(engine.setPerApp(PerApp(AppPolicy.ExceptListed, setOf("a"))).isSuccess)
     }
@@ -515,35 +341,6 @@ class ServiceEngineTest {
         Unit
     }
 
-    @Test
-    fun anErrorReplyFailsWithItsCode() = runBlocking {
-        core.reply = """{"error":{"code":"busy"}}"""
-        assertEquals(ErrorCode.Busy, (engine.select("g-Proxy", null).exceptionOrNull() as EngineException).code)
-    }
-
-    @Test
-    fun anUnreadableReplyIsInternal() = runBlocking {
-        core.reply = """{"ok":{"id":"s1"}}"""
-        assertEquals(ErrorCode.Internal, (engine.updateSubscription("s1").exceptionOrNull() as EngineException).code)
-    }
-
-    @Test
-    fun aSubscriptionReplyMapsToTheEngineType() = runBlocking {
-        core.reply = ContractFixtures.read("call-ok-subscription.json")
-        assertEquals(1073741824L, engine.addSubscription("https://example.invalid/sub", null, null).getOrThrow().usedBytes)
-        assertEquals("addSubscription" to """{"url":"https://example.invalid/sub","name":null,"userAgent":null}""", core.calls.single())
-    }
-
-    @Test
-    fun aSubscriptionsAgentIsSetWithoutAFetch() = runBlocking {
-        core.reply = ContractFixtures.read("call-ok-subscription.json")
-        assertEquals("clash-verge/v2.2.3", engine.setSubscriptionUserAgent("s1", "clash-verge/v2.2.3").getOrThrow().userAgent)
-        assertEquals("setSubscriptionUserAgent" to """{"id":"s1","userAgent":"clash-verge/v2.2.3"}""", core.calls.single())
-        core.reply = """{"error":{"code":"invalid_argument"}}"""
-        val refused = engine.setSubscriptionUserAgent("s1", "doona\r\nX: 1").exceptionOrNull() as EngineException
-        assertEquals(ErrorCode.InvalidArgument, refused.code)
-    }
-
     /** A host that builds a tun for any routing; [installed] are the packages the device has. */
     internal class StartHost(private val installed: Set<String>) : TunHost {
         override val selfPackage = "dev.doona.android"
@@ -551,6 +348,8 @@ class ServiceEngineTest {
         override fun installed(packages: Set<String>) = packages intersect installed
 
         override fun bootstrapDns() = emptyList<String>()
+
+        override val protector = SocketProtector { true }
 
         override fun establish(routing: AppRouting, mtu: Int): Tun = object : Tun {
             override val fd = 3
@@ -566,6 +365,13 @@ class ServiceEngineTest {
 
         override fun bootstrapDns() = error("unused")
 
+        override val protector get() = error("unused")
+
         override fun establish(routing: AppRouting, mtu: Int) = error("unused")
+    }
+
+    private companion object {
+        const val REVISIONS = "/api/v1/x-honk/config/revisions"
+        const val REFUSAL = """{"kind":"config_invalid","message":"bad"}"""
     }
 }

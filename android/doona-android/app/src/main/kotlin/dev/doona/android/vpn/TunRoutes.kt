@@ -56,6 +56,14 @@ internal fun ipv4(address: String): InetAddress = ipv4(Ipv4Prefix.parseAddress(a
  * These prefixes stay outside the tunnel instead, and each app reaches them under its own permission.
  */
 internal object TunRoutes {
+    /** The tun's MTU unless a debug build sets another; honk takes the same value at start. */
+    const val MTU = 65535
+    const val ADDRESS = "172.19.0.1"
+    const val PREFIX = 30
+
+    /** The tun's DNS server, the address the system resolver sends its queries to. */
+    const val DNS = "172.19.0.2"
+
     val EXCLUDED: List<Ipv4Prefix> = listOf(
         "0.0.0.0/8", // "this network"
         "10.0.0.0/8",
@@ -67,7 +75,7 @@ internal object TunRoutes {
     ).map(Ipv4Prefix::parse)
 
     /** The tun's own /30 lies inside 172.16.0.0/12; routing it keeps the DNS address reachable on any device. */
-    val TUN: Ipv4Prefix = Ipv4Prefix.of(StartConfigDto.IPV4, StartConfigDto.IPV4_PREFIX)
+    val TUN: Ipv4Prefix = Ipv4Prefix.of(ADDRESS, PREFIX)
 
     /**
      * The fewest prefixes that cover 0.0.0.0/0 minus [EXCLUDED], plus [TUN]. `excludeRoute` needs API 33 and minSdk is

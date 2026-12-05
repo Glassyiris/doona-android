@@ -295,7 +295,7 @@ private val Status.label: Int
         Status.Stopped -> R.string.status_stopped
 
         is Status.Failed -> when (reason) {
-            FailureReason.NoAllowedApps, FailureReason.StartFailed, FailureReason.IncompatibleCore, FailureReason.VpnNotEstablished -> R.string.vpn_status_failed
+            FailureReason.NoAllowedApps, FailureReason.StartFailed, FailureReason.VpnNotEstablished -> R.string.vpn_status_failed
             FailureReason.CoreStopped -> R.string.status_failed_core_stopped
             FailureReason.Revoked -> R.string.status_stopped
             FailureReason.LockdownEnabled -> R.string.status_vpn_locked

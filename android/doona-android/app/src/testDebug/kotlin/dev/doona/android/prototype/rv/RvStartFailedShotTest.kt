@@ -15,8 +15,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * 活動 after a start failed, each a banner over the cards (`proto-rv-activity-failed-<reason>-*`): the tunnel did not start
- * (`start`), the per-app list resolved to no installed app (`no-apps`), the bundled core speaks another schema
- * (`incompatible`), and the core found no node in Global (`no-nodes`). A tunnel the system revoked is the existing
+ * (`start`), the per-app list resolved to no installed app (`no-apps`), and the core found no node in Global (`no-nodes`). A tunnel the system revoked is the existing
  * `activity-vpn-taken`. Each light, dark, fs115 and fs200.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -44,14 +43,6 @@ class RvStartFailedShotTest {
     @Test fun noAppsFs115() = shot(RvActivityNotice.StartNoApps, fontScale = RV_FS115)
 
     @Test fun noAppsFs200() = shot(RvActivityNotice.StartNoApps, fontScale = RV_FS200)
-
-    @Test fun incompatibleLight() = shot(RvActivityNotice.StartIncompatible, dark = false)
-
-    @Test fun incompatibleDark() = shot(RvActivityNotice.StartIncompatible, dark = true)
-
-    @Test fun incompatibleFs115() = shot(RvActivityNotice.StartIncompatible, fontScale = RV_FS115)
-
-    @Test fun incompatibleFs200() = shot(RvActivityNotice.StartIncompatible, fontScale = RV_FS200)
 
     @Test fun noNodesLight() = shot(RvActivityNotice.StartNoNodes, dark = false)
 

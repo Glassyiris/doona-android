@@ -48,7 +48,7 @@ class PerAppRouteTest {
                 return fake.setPerApp(perApp)
             }
         }
-        show { PerAppRoute(engine, FakeInstalledApps(), onConnect = {}, onAddSubscription = {}, onCheckUpdate = {}, onBack = {}) }
+        show { PerAppRoute(engine, FakeInstalledApps(), onConnect = {}, onAddSubscription = {}, onBack = {}) }
 
         compose.onNodeWithText("Only checked").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("tele")
@@ -85,7 +85,6 @@ class PerAppRouteTest {
                 FakeInstalledApps(),
                 onConnect = { calls += "connect" },
                 onAddSubscription = { calls += "subscription" },
-                onCheckUpdate = { calls += "update" },
                 onBack = {},
             )
         }
@@ -111,12 +110,6 @@ class PerAppRouteTest {
     fun `add subscription on the rebuild notice opens 訂閱 and nothing else`() {
         val failure = RebuildFailedException(FailureReason.StartFailed, ErrorCode.NoNodes)
         assertEquals(listOf("subscription"), tapOnRebuildNotice(failure, "Add subscription"))
-    }
-
-    @Test
-    fun `check for updates on the rebuild notice opens the releases and nothing else`() {
-        val failure = RebuildFailedException(FailureReason.IncompatibleCore)
-        assertEquals(listOf("update"), tapOnRebuildNotice(failure, "Check for updates"))
     }
 
     @Test

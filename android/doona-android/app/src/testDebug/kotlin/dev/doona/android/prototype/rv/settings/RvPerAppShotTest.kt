@@ -273,9 +273,6 @@ class RvPerAppShotTest {
     fun aRebuildWithNoNodeToUseAsksForASubscriptionNotARetry() = rebuildFix(FailureFix.AddSubscription, R.string.first_no_nodes)
 
     @Test
-    fun aRebuildTheCoreRefusedAsksForAnUpdateNotARetry() = rebuildFix(FailureFix.CheckUpdate, R.string.vpn_failure_incompatible_core)
-
-    @Test
     fun aRebuildTheLockdownRefusedOpensTheVpnSettingsNotARetry() = rebuildFix(FailureFix.VpnSettings, R.string.vpn_failure_lockdown_enabled)
 
     /** The rebuild notice for [fix]: [reason] over [fix]'s action, no 重試, and its action runs alone. */
@@ -285,7 +282,6 @@ class RvPerAppShotTest {
             reconnect = { ran += "reconnect" },
             addSubscription = { ran += "addSubscription" },
             editList = { ran += "editList" },
-            checkUpdate = { ran += "checkUpdate" },
             vpnSettings = { ran += "vpnSettings" },
         )
         val state = rvPerAppSample("rebuild-failed").copy(rebuildReason = reason, rebuildFix = fix)

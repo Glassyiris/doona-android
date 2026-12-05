@@ -26,6 +26,7 @@ open class DoonaApplication : Application() {
         // First, so a crash anywhere later in the process leaves its file for the report.
         CrashCapture.install(container.crashFiles, AppInfo.of(this).crashVersion)
         AppEvents.install { File(noBackupFilesDir, "app-events.tsv") }
+        container.startEngine()
         container.startFlowCapture()
         container.startQuickTile()
     }
@@ -33,6 +34,7 @@ open class DoonaApplication : Application() {
     /** The service-backed engine; JVM tests run the app with a fake one instead. */
     protected open fun createEngine(): Engine = ServiceEngine.create(
         this,
+        api = { container.nativeApi },
         endDebugCapture = { container.logLevels.endCapture() },
         expireDebugCapture = { container.logLevels.expireIfDue() },
     )

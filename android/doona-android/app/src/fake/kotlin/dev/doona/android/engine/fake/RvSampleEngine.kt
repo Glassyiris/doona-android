@@ -1,27 +1,10 @@
 package dev.doona.android.engine.fake
 
-import dev.doona.android.engine.Group
-import dev.doona.android.engine.Mode
 import dev.doona.android.engine.Status
+import dev.doona.android.engine.Traffic
 
-/**
- * The RV preview and benchmark dataset on the same in-memory engine used by JVM previews. [groups] replaces the sample
- * groups, as a hand-edited profile would.
- */
-fun rvSampleEngine(groups: List<Group> = RvSampleNodes.groups): FakeEngine = FakeEngine(
-    groups = groups,
-    subscriptions = RvSampleNodes.subscriptions,
-    status = Status.Running(RvSampleTraffic.START),
-    traffic = RvSampleTraffic.traffic,
-    mode = Mode.Rule,
-    data = FakeData(
-        nodes = RvSampleNodes.details,
-        usage = RvSampleTraffic.usage,
-        today = RvSampleTraffic.today,
-        source = RvSampleRules.source,
-        rows = RvSampleRules.rows,
-        configLines = RvSampleRules.configLines,
-        series = RvSampleTraffic.series,
-        scoreState = sampleScoreState(groups),
-    ),
-)
+/** The RV preview and benchmark engine: connected since the prototype's 10:24 UTC snapshot started. */
+fun rvSampleEngine(): FakeEngine = FakeEngine(status = Status.Running(RV_SAMPLE_START), traffic = Traffic(upRate = 47_617, downRate = 1_981_209))
+
+/** When the RV prototype's session started, in epoch milliseconds. */
+const val RV_SAMPLE_START = 1_795_336_920_000L
