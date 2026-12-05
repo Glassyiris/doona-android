@@ -78,11 +78,11 @@ commit-qualified snapshot URLs, with sizes and SHA-256 digests from the release 
 cannot move to newer bytes, but GitHub may garbage-collect old `release` commits. A first-party
 mirror is an open owner decision.
 
-On VPN start, the app offers the bundled pair when no geo generation is active or the APK's
-release date is newer. It deletes the temporary files after a successful start and clears any
-leftovers on the next start. The app checks for updates on connection when the last success is
-older than the configured interval. A periodic job also checks while the VPN runs. The default
-interval is one week. Downloads take effect at the next VPN start.
+Before opening the core, the app verifies the size and SHA-256 of both bundled DATs and seeds
+them into its private data directory if needed. A completion marker lets the next open recover
+an interrupted installation without overwriting newer data. The schedule and data status can
+be read without connecting the VPN. When automatic updates are enabled, Android waits for the
+configured deadline while the VPN is running; in Standby there is no update timer or polling.
 
 ## Run a bench
 
