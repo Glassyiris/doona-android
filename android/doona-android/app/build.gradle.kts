@@ -122,6 +122,10 @@ androidComponents {
                     .findAll(tool("llvm-readelf", "-d"))
                     .map { it.groupValues[1] }
                     .toSet()
+                // cargo-ndk's -o also takes the cdylibs of dependencies (boringtun, quiche) that the build left in the
+                // target directory; only the core and the runtime it links ship.
+                val shipped = setOf("libdoonacore.so") + needed.intersect(setOf("libc++_shared.so"))
+                abiDir.listFiles().orEmpty().filter { it.name !in shipped }.forEach { it.delete() }
                 if ("libc++_shared.so" in needed) {
                     val runtime = File(tools, "sysroot/usr/lib/aarch64-linux-android/libc++_shared.so")
                     if (!runtime.isFile) throw GradleException("libdoonacore.so needs libc++_shared.so; not in the NDK")
