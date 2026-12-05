@@ -18,10 +18,9 @@ import kotlin.concurrent.thread
  * (`src/release/.../TunMtu.kt`).
  *
  * - `adb shell am broadcast -n dev.doona.android/.vpn.DebugHooks -a dev.doona.android.debug.MTU --ei mtu 1400` sets the
- *   MTU of the tun and of the core's start config from the next start on; `--ei mtu 0` returns to the default. Each
- *   start logs `start N: mtu M` under the `doona.vpn` tag.
- * - `adb shell am broadcast -n dev.doona.android/.vpn.DebugHooks -a dev.doona.android.debug.FAULT` ends the running
- *   core's data path as a crash would; the health check must then show the tunnel failed within 10 s.
+ *   MTU for the next tunnel start; `--ei mtu 0` returns to the default.
+ * - `adb shell am broadcast -n dev.doona.android/.vpn.DebugHooks -a dev.doona.android.debug.FAULT` injects a failure
+ *   for the running capture epoch and wakes the service's failure waiter. There is no health-poll timer.
  * - `adb shell am broadcast -n dev.doona.android/.vpn.DebugHooks -a dev.doona.android.debug.EXPORT` writes the diagnostic
  *   report and opens its share sheet, as a report page will ([dev.doona.android.report.ReportExporter]); a pick there
  *   clears the crash files the zip holds. Android starts no activity for an app in the background, so open doona first.

@@ -1,8 +1,11 @@
-# doona-core contract fixtures
+# Legacy doona-core contract fixtures
 
-Example payloads for `plans/v1/core-api.md` (schema 3). `static-nodes.json` is an ordered editor session: execute the commands against a fresh core and compare each reply. Credentials in the examples are invented.
+These are historical examples for `plans/v1/core-api.md` (schema 3), **not** the current Android JNI or management
+API. The app now opens one embedded honk runtime per process, with two worker threads (four in performance mode).
+Starting and stopping the tunnel does not recreate that runtime. See [`NativeCore.kt`](../../android/doona-android/app/src/main/kotlin/dev/doona/android/vpn/NativeCore.kt)
+for the JNI boundary and the [native API fixtures](../../android/doona-android/app/src/test/resources/honk) for current request and response shapes.
 
-`init-options.json` is `init`'s second argument. `performanceMode` raises the worker threads of each of the core's runtimes from 2 to 4, for more throughput over several flows at the cost of CPU and power. A missing field is `false`; options that do not parse are the defaults, and so is a stored setting the app cannot read. Both runtimes are built once per process, so a change takes effect when the app process starts next.
+The notes below describe the old fixtures only. `static-nodes.json` records an ordered editor session; all credentials in the examples are invented.
 
 `call-ok-config-assets.json` is the `configAssets` status before any DAT is installed. `call-config-assets-update-args.json` starts a check through the connected proxy. A verified download stays pending until the next tunnel start; it does not change the running policy.
 
