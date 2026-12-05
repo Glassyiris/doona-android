@@ -13,12 +13,11 @@ name = "doonacore"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# Full SHAs, all three from the same revision of Glassyiris/honk feat/netstack, the first with the
-# embedded engine. Keep geo-check on the same revision. `embedded` alone drops VLESS/VMess Vision,
-# hence `rprx`.
-honk-core = { git = "https://github.com/Glassyiris/honk", rev = "31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e", default-features = false, features = ["embedded", "rprx"] }
-honk-config = { git = "https://github.com/Glassyiris/honk", rev = "31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e" }
-honk-outbound = { git = "https://github.com/Glassyiris/honk", rev = "31d1d37406c6c6dfd0e69aec4d1693ff5aa26b3e" }
+# Keep the embedded engine, configuration and socket protector on geo-check's revision.
+# `embedded` alone drops VLESS/VMess Vision, hence `rprx`.
+honk-core = { git = "https://github.com/Glassyiris/honk", rev = "00c5988fe443966997170e305c6d817c8f96dd7f", default-features = false, features = ["embedded", "rprx"] }
+honk-config = { git = "https://github.com/Glassyiris/honk", rev = "00c5988fe443966997170e305c6d817c8f96dd7f" }
+honk-outbound = { git = "https://github.com/Glassyiris/honk", rev = "00c5988fe443966997170e305c6d817c8f96dd7f" }
 # The in-process API: honk's router is an axum service. Both already in the graph through honk-core.
 axum = { version = "0.8", default-features = false }
 tower = { version = "0.5", default-features = false, features = ["util"] }
@@ -52,6 +51,30 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.honk-core]
 opt-level = "s"
+
+# Keep stream ciphers, authentication and hashing fast on the packet path.
+[profile.release.package.aes]
+opt-level = 3
+[profile.release.package.aes-gcm]
+opt-level = 3
+[profile.release.package.ghash]
+opt-level = 3
+[profile.release.package.polyval]
+opt-level = 3
+[profile.release.package.ctr]
+opt-level = 3
+[profile.release.package.chacha20]
+opt-level = 3
+[profile.release.package.chacha20poly1305]
+opt-level = 3
+[profile.release.package.poly1305]
+opt-level = 3
+[profile.release.package.blake3]
+opt-level = 3
+[profile.release.package.sha2]
+opt-level = 3
+[profile.release.package.ring]
+opt-level = 3
 
 # honk's own workspace override (its root Cargo.toml at the pinned revision): the REALITY hooks of
 # its boring-sys fork. Git dependencies do not carry it, so it is repeated.

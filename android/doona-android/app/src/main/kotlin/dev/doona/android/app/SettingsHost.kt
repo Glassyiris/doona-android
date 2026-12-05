@@ -218,11 +218,8 @@ private val PREVIEW_ROUTES = RvActivityRoutes(
 /** 檢查更新 in the app: GitHub's releases API, asked only when the user taps it. */
 internal val APP_RELEASES = ReleaseCheck { UpdateCheck.latestRelease() }
 
-/**
- * The honk revision the core is built on (the `rev` of `honk-core`, `honk-config` and `honk-outbound` in
- * `crates/doona-core/Cargo.toml`), short, for 關於. A test checks it against that file.
- */
-internal const val HONK_REVISION = "31d1d37"
+/** The shortened revision for 關於, from the same generated build info as reports. */
+internal val HONK_REVISION = BuildInfo.HONK_REVISION.take(7)
 
 /**
  * 設定 and the pages it opens, as the app's back stack entries: 回報問題, 日誌等級, GeoIP/GeoSite's 自動更新, 關於, 主題,
