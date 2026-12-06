@@ -307,8 +307,9 @@ internal class TunnelController(
     private fun show(g: Long, status: Status, startBlock: VpnStartBlock? = null, recovering: Boolean = false, startError: String? = null) {
         // A flow collector may miss a short-lived session or its terminal status before the next start.
         if (status.ended && !_status.value.ended) endDebugCapture()
-        _status.value = status
+        // Publish the session first: a status collector can read session.value as soon as it wakes.
         _session.value = Session(g, status, startBlock, recovering, startError, request)
+        _status.value = status
     }
 
     private suspend fun open(command: Command.Open) {

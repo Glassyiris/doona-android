@@ -157,7 +157,9 @@ class ServiceEngineTest {
         engine.connect()
         val generation = requested.last()
         assertTrue(engine.controller.start(StartHost(installed = setOf("a")), generation))
-        withTimeout(5_000) { engine.status.first { it.ended || it is Status.Running } }
+        withTimeout(5_000) {
+            engine.controller.session.first { it.generation == generation && (it.status.ended || it.status is Status.Running) }
+        }
         return generation
     }
 

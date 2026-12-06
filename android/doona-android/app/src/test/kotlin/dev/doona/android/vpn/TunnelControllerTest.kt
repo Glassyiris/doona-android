@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -34,6 +35,7 @@ import org.robolectric.annotation.Config
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -173,6 +175,20 @@ class TunnelControllerTest {
         core.startError = null
         startRunning()
         assertNull(controller.session.value.startError)
+    }
+
+    @Test
+    fun aFailedStatusObserverSeesTheRefusedSessionAndItsStartError() = runBlocking {
+        // Resume inside the status setter so a later session write cannot race ahead of this read.
+        val observed = async(Executor { it.run() }.asCoroutineDispatcher()) {
+            controller.status.first { it is Status.Failed }
+            controller.session.value
+        }
+        core.startError = REFUSAL
+        start()
+        val session = withTimeout(5_000) { observed.await() }
+        assertEquals(Status.Failed(FailureReason.StartFailed), session.status)
+        assertEquals("""{"kind":"config_invalid","diagnostics":[]}""", session.startError)
     }
 
     @Test
