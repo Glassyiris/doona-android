@@ -280,18 +280,16 @@ jobs:
           cargo install --locked cargo-ndk@4.1.2
       - name: Build the release APK and check its size and 16 KiB page alignment
         working-directory: android/doona-android
-        env:
-          CORE_PROFILE: ${{ github.event_name == 'pull_request' && 'ci-release' || 'release' }}
         run: |
           set -euo pipefail
-          ./gradlew assembleRelease -Pdoona.coreProfile="$CORE_PROFILE"
+          ./gradlew assembleRelease
           apk=app/build/outputs/apk/release/app-release.apk
           python3 -m unittest discover -s tools -p 'test_notices.py'
           python3 tools/notices.py --apk "$apk"
-          # One fixed ceiling for both profiles. Owner ruling (2026-11-26): 「你限制到40MB我能接受但是不要屎山拉屎就行」
+          # One fixed ceiling. Owner ruling (2026-11-26): 「你限制到40MB我能接受但是不要屎山拉屎就行」
           # (a 40 MB limit is fine, as long as no waste piles into it). The size table in the run summary shows growth.
           max_apk_bytes=40000000
-          { echo "### Release APK ($CORE_PROFILE)"; python3 tools/apk_sizes.py "$apk"; } | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo "### Release APK"; python3 tools/apk_sizes.py "$apk"; } | tee -a "$GITHUB_STEP_SUMMARY"
           apk_bytes=$(stat -c %s "$apk")
           echo "Release APK: $apk_bytes bytes (limit: $max_apk_bytes)"
           if (( apk_bytes > max_apk_bytes )); then

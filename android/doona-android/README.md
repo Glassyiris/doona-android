@@ -38,11 +38,10 @@ tools/check-layers.sh                                 # material3 and tokens sta
 tools/check-samples.sh                                # src/main names no sample, `*Sample` binding or RvData that only src/debug declares
 ```
 
-To reproduce the pull request APK, run `./gradlew assembleRelease -Pdoona.coreProfile=ci-release`.
-This builds the Rust core with thin LTO and 16 codegen units. `./gradlew assembleRelease` uses fat LTO and one codegen unit.
-Both commands sign the APK with the local debug key. Before publishing, sign with the release key and compare the
+`./gradlew assembleRelease` builds the same APK as CI: the Rust core with fat LTO and one codegen unit.
+It signs the APK with the local debug key. Before publishing, sign with the release key and compare the
 SHA-256 certificate digest from `apksigner verify --print-certs <apk>` with the release certificate's fingerprint.
-Both builds check that every native library in the APK has ELF LOAD segments aligned to at least 16 KiB.
+The build checks that every native library in the APK has ELF LOAD segments aligned to at least 16 KiB.
 
 Production RV pages have their own screenshot and layout tests. `RvPageEndTest` checks that the last line clears
 navigation bars and pinned controls. `RvLanguageShotTest` taps the last language in landscape at font scale 2.0
