@@ -4862,13 +4862,13 @@
     {
       "kind": "data",
       "name": "geoip.dat",
-      "version": "9c863de0decbc42a03b2e75fcb69b7cedb24487b",
+      "version": "58e9d88210c19388870c70ec83ca00980492761e",
       "license": "CC-BY-SA-4.0 AND GPL-3.0-only AND LicenseRef-MaxMind-GeoLite",
       "bodies": [
         "CC-BY-SA-4.0",
         "GPL-3.0-only"
       ],
-      "source": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/9c863de0decbc42a03b2e75fcb69b7cedb24487b/geoip.dat",
+      "source": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/58e9d88210c19388870c70ec83ca00980492761e/geoip.dat",
       "attribution": [],
       "notice": "This product includes GeoLite Data created by MaxMind, available from https://www.maxmind.com. Loyalsoldier/geoip converts and augments the country data; MetaCubeX redistributes its DAT unchanged. Under GeoLite EULA §6.1, disclosure requires prior notification and written consent from MaxMind except as explicitly permitted by CC BY-SA 4.0. Permitted disclosures require the same or substantially similar contractual duties downstream. Section 6.3 requires cessation of use and destruction of old versions within 30 days after an updated database is released. https://www.maxmind.com/en/geolite/eula",
       "extras": [
@@ -4892,7 +4892,7 @@
     {
       "kind": "data",
       "name": "geosite.dat",
-      "version": "9c863de0decbc42a03b2e75fcb69b7cedb24487b",
+      "version": "58e9d88210c19388870c70ec83ca00980492761e",
       "license": "GPL-3.0-only AND GPL-2.0-only AND LGPL-2.1-only AND MIT AND WTFPL AND LicenseRef-Unlicensed-rules",
       "bodies": [
         "GPL-2.0-only",
@@ -4901,7 +4901,7 @@
         "MIT",
         "WTFPL"
       ],
-      "source": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/9c863de0decbc42a03b2e75fcb69b7cedb24487b/geosite.dat",
+      "source": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/58e9d88210c19388870c70ec83ca00980492761e/geosite.dat",
       "attribution": [
         "Copyright © 2013 Felix Yan <felixonmars@archlinux.org>",
         " Copyright (C) 2004 Sam Hocevar <sam@hocevar.net>",
