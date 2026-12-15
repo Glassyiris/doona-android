@@ -92,17 +92,19 @@ private fun Body(state: GeoDataUiState, details: RvGeoDetails, actions: GeoDataA
     val format = rememberRvFormat()
     val sources = state.sources
     val draft = state.draft
+    // Under the read banner the lists may not be honk's: nothing is edited or sent until a read lands.
+    val editable = state.readFailure == null
     Column(Modifier.fillMaxWidth()) {
         StatusCard(state, details, format, actions.onUpdate)
         if (state.readFailure != null) RvBanner(readBanner(state.readFailure, actions.onRetry, enabled = !state.reading), Modifier.padding(top = RvSpace.cardGap))
         if (sources != null) RvFootnote(stringResource(R.string.rv_geodata_origin, stringResource(sources.origin.label())))
         RvGeoKind.entries.forEach { kind ->
             details.files.firstOrNull { it.kind == kind }?.let { FileCard(kind, it, format) }
-            if (sources != null && draft != null) SourcesCard(kind, draft, state.writing, actions)
+            if (editable && sources != null && draft != null) SourcesCard(kind, draft, state.writing, actions)
         }
         if (sources != null) {
             sources.route?.let { RouteCard(it, sources.group) }
-            SaveActions(state, sources, actions)
+            if (editable) SaveActions(state, sources, actions)
         }
     }
 }

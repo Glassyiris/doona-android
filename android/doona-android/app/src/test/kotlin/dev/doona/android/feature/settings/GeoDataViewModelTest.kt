@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -188,17 +189,45 @@ class GeoDataViewModelTest {
     }
 
     @Test
-    fun aConflictReadsHonksListsAgainInsteadOfSendingTheDraftAgain() = runTest {
+    fun aConflictReadsHonksListsAgainButKeepsTheListsTheUserEdited() = runTest {
         val honk = running().now("PATCH", SETTINGS, 409, """{"error":{"code":"state_conflict","message":"A group is gone."},"request_id":"r2"}""")
         val vm = vm(honk)
+        val before = checkNotNull(vm.uiState.value.sources)
         vm.typed(MIRROR)
+        // honk's GeoSite list moved meanwhile: the list nobody edited follows it, the edited GeoIP list stays.
+        val moved = "https://honk-new.example/geosite.dat"
+        honk.now("GET", SETTINGS, 200, SettingsHonk.RUNTIME_SETTINGS.replace("https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat", moved))
 
         vm.save()
 
         val state = vm.uiState.value
         assertEquals(GeoDataFailure.Save(ErrorCode.Conflict, null), state.failure)
-        assertEquals(GeoLists(state.sources!!.geoip, state.sources.geosite), state.draft)
+        assertEquals(before.geoip + MIRROR, state.draft?.geoip)
+        assertEquals(state.sources?.geosite, state.draft?.geosite)
+        assertTrue(moved in state.draft?.geosite.orEmpty())
+        assertTrue(state.changed)
+        assertFalse(state.writing)
+    }
+
+    @Test
+    fun nothingIsEditedBetweenAResetsAnswerAndTheReadAfterIt() = runTest {
+        val honk = running()
+        val vm = vm(honk)
+        val settingsReads = { honk.calls.count { it.method == "GET" && it.path == SETTINGS } }
+        val before = settingsReads()
+        var armed = false
+        // Every state seen after the reset began and before the read after it reaches honk tries to add an address.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect { if (armed && settingsReads() == before) vm.typed(MIRROR) }
+        }
+
+        armed = true
+        vm.reset()
+
+        val state = vm.uiState.value
+        assertFalse(state.writing)
         assertFalse(state.changed)
+        assertTrue(MIRROR !in state.draft?.geoip.orEmpty())
     }
 
     @Test
@@ -278,6 +307,27 @@ class GeoDataViewModelTest {
         assertEquals(RvGeoUpdate.Latest, state.update)
         assertEquals(ErrorCode.Busy, state.readFailure)
         assertFalse(state.updating)
+    }
+
+    @Test
+    fun aFollowThatTimesOutWhileHonkStillUpdatesWatchesAgain() = runTest {
+        val updating = SettingsHonk.GEODATA.replace("\"updating\": false", "\"updating\": true")
+        val honk = running().now("GET", "/api/v1/geodata", 200, updating)
+        val vm = vm(honk)
+
+        // The follow gives up after ten minutes, and honk still updates.
+        advanceTimeBy(10 * 60_000L + 5_000L)
+        assertEquals(RvGeoUpdate.Updating, vm.uiState.value.update)
+        val reads = honk.calls.count { it.path == "/api/v1/geodata" }
+        advanceTimeBy(5_000L)
+        assertTrue(honk.calls.count { it.path == "/api/v1/geodata" } > reads)
+
+        honk.now("GET", "/api/v1/geodata", 200, SettingsHonk.GEODATA)
+        advanceTimeBy(5_000L)
+
+        assertEquals(RvGeoUpdate.Latest, vm.uiState.value.update)
+        assertFalse(vm.uiState.value.updating)
+        assertTrue(honk.calls.none { it.method == "POST" })
     }
 
     @Test

@@ -21,7 +21,6 @@ import dev.doona.android.feature.model.RvGeoKind
 import dev.doona.android.feature.model.RvGeoOrigin
 import dev.doona.android.feature.model.RvGeoSources
 import dev.doona.android.feature.model.RvGeoUpdate
-import dev.doona.android.feature.rereads
 import dev.doona.android.feature.rvAnswered
 import dev.doona.android.feature.subscriptions.urlProblem
 import dev.doona.android.honk.NativeSettings
@@ -29,6 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -159,17 +159,17 @@ internal class GeoDataViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value.copy(connected = engine.status.value is Status.Running))
 
     init {
-        viewModelScope.launch { load(fresh = false) }
+        viewModelScope.launch { load() }
         // A read made before honk opened, or while it was in recovery, failed: read again once it answers.
-        viewModelScope.launch { engine.ready.drop(1).filter { it }.collect { load(fresh = false) } }
+        viewModelScope.launch { engine.ready.drop(1).filter { it }.collect { load() } }
     }
 
-    /** Reads again, the failure of the last change dismissed; a change that may have met another is read, not kept, as the draft. Waits for a read in flight. */
+    /** Reads again, the failure of the last change dismissed; edited lists stay, as on every read. Waits for a read in flight. */
     fun retry() {
         val state = local.value
         if (state.reading || state.writing) return
         local.update { it.copy(failure = null) }
-        viewModelScope.launch { load(fresh = state.failure?.code?.rereads == true) }
+        viewModelScope.launch { load() }
     }
 
     /** Opens the add sheet for [next], types into it, or closes it with null. */
@@ -220,26 +220,35 @@ internal class GeoDataViewModel(
     /**
      * Runs [send], one at a time; [landed] is the state once honk took it, before it is read again. With [confirmedByRead]
      * the lists on the page are not known until that read, so the saved notice waits for it and a read that fails shows
-     * the read's banner instead.
+     * the read's banner instead. [GeoDataUiState.writing] stays set through the send and the read after it, so nothing is
+     * edited against lists the read has not replaced yet.
      */
     private fun write(failure: (Throwable) -> GeoDataFailure, send: suspend () -> Unit, confirmedByRead: Boolean = false, landed: (GeoDataUiState) -> GeoDataUiState) {
         if (local.value.writing) return
         local.update { it.copy(failure = null, saved = false, writing = true) }
         viewModelScope.launch {
             try {
-                withContext(io) { send() }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                local.update { it.copy(failure = failure(error), writing = false) }
-                // A change honk did not confirm may have landed: the page then shows what honk reads, not the draft.
-                load(fresh = error.errorCode().rereads)
-                return@launch
+                sendAndRead(failure, send, confirmedByRead, landed)
+            } finally {
+                local.update { it.copy(writing = false) }
             }
-            local.update { landed(it).copy(saved = !confirmedByRead, writing = false) }
-            load(fresh = false)
-            if (confirmedByRead) local.update { if (it.readFailure == null && !it.changed) it.copy(saved = true) else it }
         }
+    }
+
+    private suspend fun sendAndRead(failure: (Throwable) -> GeoDataFailure, send: suspend () -> Unit, confirmedByRead: Boolean, landed: (GeoDataUiState) -> GeoDataUiState) {
+        try {
+            withContext(io) { send() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            local.update { it.copy(failure = failure(error)) }
+            // A change honk did not confirm may have landed: the read after it lands by the usual rule, so what was edited stays.
+            load()
+            return
+        }
+        local.update { landed(it).copy(saved = !confirmedByRead) }
+        load()
+        if (confirmedByRead) local.update { if (it.readFailure == null && !it.changed) it.copy(saved = true) else it }
     }
 
     /** 更新 (立即更新 after a save): honk downloads through the VPN, and the page follows it to the end, as 設定's row does. Not while one runs, or honk takes none. */
@@ -249,49 +258,59 @@ internal class GeoDataViewModel(
         followUpdate(ask = true)
     }
 
-    /** Follows an update to its end; only with [ask], a press, does it ask honk for one. An update seen on opening is followed by reading alone. */
+    /**
+     * Follows an update to its end; only with [ask], a press, does it ask honk for one. An update seen on opening is
+     * followed by reading alone. When the follow ends and honk still reports an update (the follow ran out of time, or
+     * another update began), it is watched again, by reading alone.
+     */
     private fun followUpdate(ask: Boolean) {
         if (updateJob?.isActive == true) return
         updateJob = viewModelScope.launch {
-            local.update { it.copy(update = RvGeoUpdate.Updating, updateReason = null, saved = false) }
-            val done = honk.followGeoUpdate(io, poll, followFor, ask) { local.update { it.copy(update = RvGeoUpdate.Idle) } }
-            // However the follow ended, no update runs here any more: a read that fails after it must not leave 更新 off.
-            local.update { it.copy(update = done?.update ?: RvGeoUpdate.Failed, updateReason = done?.reason, details = it.details?.copy(updating = false)) }
-            load(fresh = false, follow = false)
+            var asking = ask
+            do {
+                local.update { it.copy(update = RvGeoUpdate.Updating, updateReason = null, saved = false) }
+                val done = honk.followGeoUpdate(io, poll, followFor, asking) { local.update { it.copy(update = RvGeoUpdate.Idle) } }
+                // However the follow ended, no update runs here any more: a read that fails after it must not leave 更新 off.
+                local.update { it.copy(update = done?.update ?: RvGeoUpdate.Failed, updateReason = done?.reason, details = it.details?.copy(updating = false)) }
+                val running = load(follow = false)
+                asking = false
+                if (running) delay(poll)
+            } while (running)
         }
     }
 
     /**
      * Reads the files, whether honk takes an update, and the addresses; the last read of them becomes honk's lists
      * ([GeoDataUiState.sources]), and the draft follows [draftAfter]. A failed read keeps what was read before. An
-     * update honk runs is followed, by reading alone, when [follow]. With [fresh] the draft becomes honk's lists, the
-     * edits dropped: after a change honk may have met another.
+     * update honk runs is followed, by reading alone, when [follow]. Answers whether honk reports an update running.
      */
-    private suspend fun load(fresh: Boolean, follow: Boolean = true) {
+    private suspend fun load(follow: Boolean = true): Boolean {
         val (files, canUpdate, sources) = reading { Triple(read { honk.geoFiles() }, read { honk.geoCanUpdate() }, read { honk.geoSources() }) }
         local.update { state ->
             state.copy(
                 // A query that failed leaves the files readable and the update off, with the read's banner over a retry.
                 details = files.getOrNull()?.copy(canUpdate = canUpdate.getOrDefault(false)) ?: state.details,
                 sources = if (sources.isSuccess) sources.getOrNull() else state.sources,
-                draft = state.draftAfter(sources, fresh),
+                draft = state.draftAfter(sources),
                 readFailure = (files.exceptionOrNull() ?: canUpdate.exceptionOrNull() ?: sources.exceptionOrNull())?.errorCode(),
             )
         }
-        if (follow && files.getOrNull()?.updating == true) followUpdate(ask = false)
+        val running = files.getOrNull()?.updating == true
+        if (follow && running) followUpdate(ask = false)
+        return running
     }
 
     /**
-     * The draft once [read] landed: a failed read keeps it; with [fresh], or none yet, honk's lists replace it; otherwise
+     * The draft once [read] landed: a failed read keeps it; with none yet, honk's lists replace it; otherwise
      * each list nobody edited (it equals what honk gave before) follows honk, and an edited one stays.
      */
-    private fun GeoDataUiState.draftAfter(read: Result<RvGeoSources?>, fresh: Boolean): GeoLists? {
+    private fun GeoDataUiState.draftAfter(read: Result<RvGeoSources?>): GeoLists? {
         val was = sources?.let { GeoLists(it.geoip, it.geosite) }
         val now = read.getOrNull()?.let { GeoLists(it.geoip, it.geosite) }
         return when {
             read.isFailure -> draft ?: was
             now == null -> null
-            fresh || draft == null || was == null -> now
+            draft == null || was == null -> now
             else -> draft.following(was, now)
         }
     }
