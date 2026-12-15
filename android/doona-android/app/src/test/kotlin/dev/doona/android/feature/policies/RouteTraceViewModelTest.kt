@@ -172,8 +172,13 @@ class RouteTraceViewModelTest {
         val vm = RouteTraceViewModel(honk().apply { on("POST", DNS, 200, dnsStatus("TIMEOUT")) }, ::tunCarries, Dispatchers.Unconfined)
         vm.query(RvTraceQuery("example.org", "443"))
         vm.trace()
-        assertEquals(RvNoAddress(ErrorCode.DnsFailed), vm.uiState.value.noAddress)
+        assertEquals(RvNoAddress(ErrorCode.DnsFailed, timedOut = true), vm.uiState.value.noAddress)
         assertNull(vm.uiState.value.results.single().address)
+
+        val servfail = RouteTraceViewModel(honk().apply { on("POST", DNS, 200, dnsStatus("SERVFAIL")) }, ::tunCarries, Dispatchers.Unconfined)
+        servfail.query(RvTraceQuery("example.org", "443"))
+        servfail.trace()
+        assertEquals(RvNoAddress(ErrorCode.DnsFailed), servfail.uiState.value.noAddress)
 
         val empty = RouteTraceViewModel(honk().apply { on("POST", DNS, 200, dnsStatus("NODATA")) }, ::tunCarries, Dispatchers.Unconfined)
         empty.query(RvTraceQuery("example.org", "443"))

@@ -49,9 +49,12 @@ internal data class RouteTraceUiState(
     val result: RvTraceResult? get() = results.firstOrNull()
 }
 
-/** A domain traced without a destination IP; [cause] is why DNS gave none, null when it answered with no address. */
+/**
+ * A domain traced without a destination IP; [cause] is why DNS gave none, null when it answered with no address.
+ * [timedOut]: the DNS query timed out, which [cause] ([ErrorCode.DnsFailed]) alone does not say.
+ */
 @Immutable
-internal data class RvNoAddress(val cause: ErrorCode?)
+internal data class RvNoAddress(val cause: ErrorCode?, val timedOut: Boolean = false)
 
 /**
  * 路由測試 on honk's native API: 測試 asks `POST /routing/trace` how the running generation routes the destination, a domain with the address honk's DNS gives it, then
@@ -107,9 +110,9 @@ internal class RouteTraceViewModel(
     private fun read(query: RvTraceQuery, checkActive: () -> Unit): Traced {
         val typed = traceInput(query, carries)
         val domain = typed.domain ?: return Traced(listOf(read(typed, null)), null, 0, null)
-        val (addresses, cause) = addresses(domain)
+        val (addresses, missing) = addresses(domain)
         checkActive()
-        if (addresses.isEmpty()) return Traced(listOf(read(typed, null)), RvNoAddress(cause), 0, null)
+        if (addresses.isEmpty()) return Traced(listOf(read(typed, null)), missing, 0, null)
         val picked = pick(addresses)
         val results = mutableListOf<RvTraceResult>()
         for (address in picked) {
@@ -172,14 +175,19 @@ internal class RouteTraceViewModel(
     /**
      * The distinct addresses honk's DNS gives [domain], in answer order, and why it gave none: the error of a failed call
      * or [ErrorCode.DnsFailed] for an address query honk answered with a failure status (TIMEOUT, REFUSED, SERVFAIL, and
-     * so on inside HTTP 200), null when it answered with nothing (NODATA, NXDOMAIN).
+     * so on inside HTTP 200), marked [RvNoAddress.timedOut] for TIMEOUT, and no cause when it answered with nothing (NODATA, NXDOMAIN).
      */
-    private fun addresses(domain: String): Pair<List<String>, ErrorCode?> = try {
+    private fun addresses(domain: String): Pair<List<String>, RvNoAddress?> = try {
         val results = api.dnsQuery(domain, bypass = false).filter { it.type in ADDRESSES }
         val found = results.flatMap { it.answers }.filter { it.type in ADDRESSES }.map { it.data }.distinct()
-        found to if (found.isEmpty() && results.any { it.status !in DNS_ANSWERED }) ErrorCode.DnsFailed else null
+        val failed = results.filter { it.status !in DNS_ANSWERED }
+        found to when {
+            found.isNotEmpty() -> null
+            failed.isEmpty() -> RvNoAddress(null)
+            else -> RvNoAddress(ErrorCode.DnsFailed, timedOut = failed.any { it.status == DNS_TIMEOUT })
+        }
     } catch (error: EngineException) {
-        emptyList<String>() to error.errorCode()
+        emptyList<String>() to RvNoAddress(error.errorCode())
     }
 
     /** The node the group [target] uses for [input], null when it is no group. */
@@ -224,6 +232,7 @@ private fun HonkRuleEvaluation.undecided(input: HonkTraceInput): Boolean =
 private const val MAX_ADDRESSES = 4
 private const val PER_FAMILY = 2
 private val DNS_ANSWERED = setOf("NOERROR", "NXDOMAIN", "NODATA")
+private const val DNS_TIMEOUT = "TIMEOUT"
 private val ADDRESSES = setOf("A", "AAAA")
 private const val MATCHED = "matched"
 private const val INDETERMINATE = "indeterminate"

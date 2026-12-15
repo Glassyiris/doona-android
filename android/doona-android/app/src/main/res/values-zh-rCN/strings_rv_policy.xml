@@ -221,7 +221,7 @@
     <string name="rv_trace_address">地址 %1$s</string>
     <string name="rv_trace_no_ip_title">未获取目的 IP</string>
     <string name="rv_trace_no_ip_reason">无法判断 geoip、dip 等 IP 规则。</string>
-    <string name="rv_trace_no_ip_dns">无法判断 geoip、dip 等 IP 规则。DNS：%1$s</string>
+    <string name="rv_trace_no_ip_dns">%1$s无法判断 geoip、dip 等 IP 规则。</string>
     <string name="rv_trace_failed">无法执行追踪模拟</string>
     <plurals name="rv_trace_untraced">
         <item quantity="other">另有 %1$d 个地址未测试。</item>

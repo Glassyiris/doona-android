@@ -25,7 +25,8 @@ internal fun RouteTraceRoute(viewModel: RouteTraceViewModel, onBack: () -> Unit,
         RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_trace_failed), stringResource(it.messageRes()), stringResource(R.string.rv_retry), viewModel::trace)
     }
     val noAddress = ui.noAddress?.let { missing ->
-        val reason = missing.cause?.let { stringResource(R.string.rv_trace_no_ip_dns, stringResource(it.messageRes())) } ?: stringResource(R.string.rv_trace_no_ip_reason)
+        val reason = missing.cause?.let { stringResource(R.string.rv_trace_no_ip_dns, stringResource(if (missing.timedOut) R.string.rv_reason_dns_timeout else it.messageRes())) }
+            ?: stringResource(R.string.rv_trace_no_ip_reason)
         RvNotice(RvNoticeKind.Warning, stringResource(R.string.rv_trace_no_ip_title), reason, stringResource(R.string.rv_retry), viewModel::trace)
     }
     RvRouteTracePage(ui.query, viewModel::query, onBack, ui.results, viewModel::trace, onOpenSource, banner, noAddress, ui.running, ui.untraced)
