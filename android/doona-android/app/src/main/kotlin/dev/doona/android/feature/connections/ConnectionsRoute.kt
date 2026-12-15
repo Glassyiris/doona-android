@@ -29,7 +29,7 @@ internal fun ConnectionsRoute(model: ConnectionsViewModel, session: Long?, onOpe
     val ui by model.ui.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     val live = session != null && session == ui.session
-    val failed = ui.error?.takeIf { live }?.let { readBanner(it) { model.refresh.trySend(Unit) } }
+    val failed = ui.error?.takeIf { live }?.let { readBanner(it, onRetry = { model.refresh.trySend(Unit) }) }
     val closed = model.closedAll?.takeIf { live }?.let { closedBanner(it) { model.closedAll = null } }
     RvConnectionsPage(
         if (ui.session == session) ui.connections else emptyList(),
@@ -82,7 +82,7 @@ internal fun ConnectionRoute(model: ConnectionsViewModel, id: String, session: L
         onClose = if (model.canClose(id)) ({ model.close(session, id) }) else null,
         onNewRule = { connection?.let { onNewRule(rvRuleTarget(it.host)) } },
         nowEpochMs = ui.nowEpochMs,
-        banner = snapshot?.error?.let { readBanner(it) { model.refresh.trySend(Unit) } },
+        banner = snapshot?.error?.let { readBanner(it, onRetry = { model.refresh.trySend(Unit) }) },
     )
 }
 

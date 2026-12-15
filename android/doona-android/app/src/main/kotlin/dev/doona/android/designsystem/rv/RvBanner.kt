@@ -58,7 +58,8 @@ internal enum class RvNoticeKind(@DrawableRes val glyph: Int) {
  * One banner: its [kind], the [title] over its [reason] (none when the title says all there is), and the one [action]
  * that [onAction] runs. [titleKeepWords] and
  * [reasonKeepWords] false for a title or reason that names something (a subscription, a file's path: [RvText]'s
- * `keepWords`). [reasonMaxLines] overrides the default reason limit of three lines.
+ * `keepWords`). [reasonMaxLines] overrides the default reason limit of three lines. A not [actionEnabled] action is the
+ * secondary pill's disabled form: a retry that waits for the read it started.
  */
 @Immutable
 internal class RvNotice(
@@ -70,6 +71,7 @@ internal class RvNotice(
     val titleKeepWords: Boolean = true,
     val reasonKeepWords: Boolean = true,
     val reasonMaxLines: Int? = null,
+    val actionEnabled: Boolean = true,
 )
 
 /**
@@ -99,7 +101,7 @@ internal fun RvBanner(notice: RvNotice, modifier: Modifier = Modifier) {
                         }
                     }
                 }
-                RvSecondaryButton(words.action, notice.onAction)
+                RvSecondaryButton(words.action, notice.onAction, enabled = notice.actionEnabled)
             }
         }
     }

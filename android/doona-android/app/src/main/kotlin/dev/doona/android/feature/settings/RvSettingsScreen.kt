@@ -120,7 +120,7 @@ internal fun RvSettingsScreen(
                     SubscriptionGroup(state, onChange, routes)
                     AppearanceGroup(state, onOpenTheme, routes.language)
                     AdvancedGroup(state, routes, configRev, dnsLoaded, logLevel)
-                    RvUpdateGroup(version, update, routes.checkUpdate, geoData, routes.geoUpdate, routes.lab, state.geoInterval, routes.geoInterval)
+                    RvUpdateGroup(version, update, routes.checkUpdate, geoData, routes.geoUpdate, routes.lab, state.geoInterval, routes.geoInterval, routes.geoData)
                     RvAboutEntry(version, routes.about)
                 }
             }
@@ -221,6 +221,7 @@ internal class RvSettingsRoutes(
     val diagnostics: () -> Unit,
     val notifySettings: () -> Unit = {},
     val background: () -> Unit = {},
+    val geoData: () -> Unit = {},
 )
 
 /**

@@ -39,6 +39,7 @@ import dev.doona.android.feature.settings.DnsRoute
 import dev.doona.android.feature.settings.DnsRuleEditRoute
 import dev.doona.android.feature.settings.DnsRulesRoute
 import dev.doona.android.feature.settings.DnsServersRoute
+import dev.doona.android.feature.settings.GeoDataRoute
 import dev.doona.android.feature.settings.GeoIntervalRoute
 import dev.doona.android.feature.settings.IntervalRoute
 import dev.doona.android.feature.settings.LabRoute
@@ -221,6 +222,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<N
                 report = { backStack.push(ReportKey) },
                 logLevel = { backStack.push(LogLevelKey) },
                 geoInterval = { backStack.push(GeoIntervalKey) },
+                geoData = { backStack.push(GeoDataKey) },
                 about = { backStack.push(AboutKey) },
                 theme = { backStack.push(ThemeKey) },
                 language = { backStack.push(LanguageKey) },
@@ -236,6 +238,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<N
     entry<LogLevelKey> { key -> LogLevelRoute(rememberLogLevels(), onBack = { backStack.pop(key) }) }
     entry<BackgroundKey> { key -> BackgroundRoute(rememberBackgroundSystem(), onBack = { backStack.pop(key) }) }
     entry<GeoIntervalKey> { key -> GeoIntervalRoute(rememberNativeSettings(), onBack = { backStack.pop(key) }) }
+    entry<GeoDataKey> { key -> GeoDataRoute(engine, rememberNativeSettings(), onBack = { backStack.pop(key) }) }
     entry<ReportKey> { key ->
         val context = LocalContext.current
         val container = container()

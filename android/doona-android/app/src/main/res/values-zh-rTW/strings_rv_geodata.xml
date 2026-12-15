@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rv_geodata_latest">最新資料</string>
+    <string name="rv_geodata_checked">上次檢查</string>
+    <string name="rv_geodata_updated_at">上次更新</string>
+    <string name="rv_geodata_last_error">上次錯誤</string>
+    <string name="rv_geodata_ip">GeoIP</string>
+    <string name="rv_geodata_site">GeoSite</string>
+    <string name="rv_geodata_file_date">資料日期</string>
+    <string name="rv_geodata_file_size">大小</string>
+    <string name="rv_geodata_file_checksum">校驗</string>
+    <string name="rv_geodata_checksum_ok">已驗證</string>
+    <string name="rv_geodata_checksum_no">未驗證</string>
+    <string name="rv_geodata_file_source">來源</string>
+    <string name="rv_geodata_file_fetched">下載自</string>
+    <string name="rv_geodata_sources">%1$s 下載來源</string>
+    <string name="rv_geodata_url_add">新增下載位址</string>
+    <string name="rv_geodata_url_label">位址</string>
+    <string name="rv_geodata_url_scheme">請輸入以 http:// 或 https:// 開頭的位址。</string>
+    <string name="rv_geodata_url_userinfo">位址不能含使用者名稱或密碼。</string>
+    <string name="rv_geodata_url_fragment">位址不能含 #。</string>
+    <string name="rv_geodata_url_long">位址過長。</string>
+    <string name="rv_geodata_url_duplicate">位址已在清單中。</string>
+    <string name="rv_geodata_url_empty">請至少新增一個位址。</string>
+    <string name="rv_geodata_origin">來源：%1$s</string>
+    <string name="rv_geodata_origin_default">內建</string>
+    <string name="rv_geodata_origin_config">設定檔</string>
+    <string name="rv_geodata_origin_custom">自訂</string>
+    <string name="rv_geodata_route">下載路由</string>
+    <string name="rv_geodata_route_routing">依路由規則</string>
+    <string name="rv_geodata_route_group">經由群組</string>
+    <string name="rv_geodata_route_direct">直連</string>
+    <string name="rv_geodata_reset">恢復預設</string>
+    <string name="rv_geodata_reset_note">同時恢復自動更新、下載路由和校驗檢查的預設值。</string>
+    <string name="rv_geodata_saved_title">已儲存</string>
+    <string name="rv_geodata_saved_reason">下次更新會使用新位址。</string>
+    <string name="rv_geodata_update_now">立即更新</string>
+    <string name="rv_geodata_save_failed">無法儲存下載位址</string>
+    <string name="rv_geodata_reset_failed">無法恢復預設</string>
+    <plurals name="rv_geodata_url_full">
+        <item quantity="other">每份清單最多 %1$d 個位址。</item>
+    </plurals>
+</resources>

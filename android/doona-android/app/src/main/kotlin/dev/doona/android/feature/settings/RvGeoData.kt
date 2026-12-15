@@ -1,10 +1,12 @@
 package dev.doona.android.feature.settings
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import dev.doona.android.R
 import dev.doona.android.designsystem.rv.RV_NO_VALUE
 import dev.doona.android.designsystem.rv.RvBusy
@@ -14,6 +16,7 @@ import dev.doona.android.designsystem.rv.RvSettingsRow
 import dev.doona.android.designsystem.rv.RvSize
 import dev.doona.android.designsystem.rv.rememberRvFormat
 import dev.doona.android.designsystem.rv.rvConfigLine
+import dev.doona.android.designsystem.rv.rvRowPress
 import dev.doona.android.feature.model.RvGeoData
 import dev.doona.android.feature.model.RvGeoUpdate
 
@@ -24,10 +27,19 @@ import dev.doona.android.feature.model.RvGeoUpdate
  * row (M8: the page shows it in place, no dialog or toast): 無法更新 in the error hue with why honk says it failed, and
  * the action says 重試. Before the VPN is up, the action is the library's disabled pill
  * and the line says 未連線, so the update waits for the connection; after a failure it says both, 無法更新，未連線, so
- * a disabled 重試 always shows why.
+ * a disabled 重試 always shows why. With [onOpen] the whole row opens the page of the data (the button keeps its own tap);
+ * the page repeats the row as its first, under its own [title] and with no [icon]. With no [canUpdate] (honk takes no
+ * update request) the row has no action.
  */
 @Composable
-internal fun RvGeoDataRow(data: RvGeoData, onUpdate: () -> Unit) {
+internal fun RvGeoDataRow(
+    data: RvGeoData,
+    onUpdate: () -> Unit,
+    onOpen: (() -> Unit)? = null,
+    title: String = stringResource(R.string.rv_settings_geodata),
+    @DrawableRes icon: Int? = R.drawable.rv_sym_directions,
+    canUpdate: Boolean = true,
+) {
     val failed = data.update == RvGeoUpdate.Failed
     val format = rememberRvFormat()
     val date = data.date?.let(format::date) ?: RV_NO_VALUE
@@ -46,7 +58,8 @@ internal fun RvGeoDataRow(data: RvGeoData, onUpdate: () -> Unit) {
             }
         }
     }
-    RvSettingsRow(stringResource(R.string.rv_settings_geodata), icon = R.drawable.rv_sym_directions, subtitle = line, error = failed, action = action)
+    val press = onOpen?.let { Modifier.rvRowPress(Role.Button, it) } ?: Modifier
+    RvSettingsRow(title, press, icon = icon, subtitle = line, error = failed, action = action.takeIf { canUpdate })
 }
 
 /**
@@ -64,8 +77,8 @@ private fun geoState(data: RvGeoData): List<Int> {
     }
 }
 
-/** honk's geodata error codes in doona's words; null for one it does not know. */
-private fun geoReason(code: String): Int? = when (code) {
+/** honk's geodata error codes in doona's words; null for one it does not know. The page's last error says it the same way. */
+internal fun geoReason(code: String): Int? = when (code) {
     "download_failed" -> R.string.rv_geodata_reason_download
     "checksum_mismatch", "checksum_unavailable" -> R.string.rv_geodata_reason_checksum
     "group_unavailable" -> R.string.rv_geodata_reason_group

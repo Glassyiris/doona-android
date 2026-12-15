@@ -11,7 +11,14 @@ internal enum class RvGeoUpdate { Idle, Updating, Updated, Latest, Failed }
 
 /**
  * The data the rules read places and sites from: its release [date] (null when none is known), where its [update]
- * stands, whether the VPN is [connected], and honk's error code for a failed update ([reason], null when it gave none).
+ * stands, whether the VPN is [connected], honk's error code for a failed update ([reason], null when it gave none) and
+ * whether honk takes an update request at all ([canUpdate]).
  */
 @Immutable
-internal data class RvGeoData(val date: LocalDate?, val update: RvGeoUpdate = RvGeoUpdate.Idle, val connected: Boolean = true, val reason: String? = null)
+internal data class RvGeoData(
+    val date: LocalDate?,
+    val update: RvGeoUpdate = RvGeoUpdate.Idle,
+    val connected: Boolean = true,
+    val reason: String? = null,
+    val canUpdate: Boolean = true,
+)

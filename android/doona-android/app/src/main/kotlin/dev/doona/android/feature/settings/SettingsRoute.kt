@@ -84,6 +84,7 @@ internal fun SettingsPage(viewModel: SettingsViewModel, system: SettingsSystem, 
             diagnostics = nav.diagnostics,
             notifySettings = system::openNotificationSettings,
             background = nav.background,
+            geoData = nav.geoData,
         )
     }
     val failedNotification = viewModel.failedNotification.collectAsStateWithLifecycle().value

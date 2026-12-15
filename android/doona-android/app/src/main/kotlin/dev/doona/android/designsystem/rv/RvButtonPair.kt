@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Color
  * [RvControlSize.primary] height and its label size, so the pair reads as one part and neither looks lesser (owner
  * 2026-11-24, 回報問題's pair). Revolut's large pill is the measured 52 dp (UX3 §2, button heights); its in-card 40 dp pill stays for a
  * card's or a banner's one action. [enabled] holds both; floating over a page, [over] is the page's colour (see
- * [RvSecondaryButton]).
+ * [RvSecondaryButton]). [secondaryEnabled] holds the lower one on its own, [enabled] by default: a page whose lower action has no use yet (a reset with nothing to reset) keeps the main one live.
  */
 @Composable
 internal fun RvButtonPair(
@@ -25,10 +25,11 @@ internal fun RvButtonPair(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     over: Color? = null,
+    secondaryEnabled: Boolean = enabled,
 ) {
     Column(modifier.fillMaxWidth()) {
         RvPrimaryButton(primary, onPrimary, enabled = enabled)
         Spacer(Modifier.height(RvSpace.controlStack))
-        RvSecondaryButton(secondary, onSecondary, enabled = enabled, over = over, height = RvControlSize.primary, labelStyle = Rv.type.button)
+        RvSecondaryButton(secondary, onSecondary, enabled = secondaryEnabled, over = over, height = RvControlSize.primary, labelStyle = Rv.type.button)
     }
 }

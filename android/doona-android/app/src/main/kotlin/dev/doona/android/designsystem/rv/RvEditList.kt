@@ -130,11 +130,12 @@ internal fun RvAddRow(label: String, onClick: (() -> Unit)?, subtitle: String? =
 /**
  * [RvAddRow] in a card of settings rows: the settings row, with the plus on the card's disc when the rows above lead with
  * one ([disc]: the DNS lists) and none when they do not (a configuration's files), so the label stands on the rows' text
- * column (LAYOUT-RULES.md R7), and the chevron.
+ * column (LAYOUT-RULES.md R7), and the chevron. Not [enabled], the row is faded and takes no press.
  */
 @Composable
-internal fun RvSettingsAddRow(label: String, onClick: () -> Unit, disc: Boolean) {
-    RvSettingsRow(label, Modifier.testTag(RvEditPart.ADD).rvRowPress(Role.Button, onClick), if (disc) R.drawable.rv_sym_add else null) { RvNavEnd(null) }
+internal fun RvSettingsAddRow(label: String, onClick: () -> Unit, disc: Boolean, enabled: Boolean = true) {
+    val press = Modifier.testTag(RvEditPart.ADD).let { if (enabled) it.rvRowPress(Role.Button, onClick) else it }
+    RvSettingsRow(label, press, if (disc) R.drawable.rv_sym_add else null, enabled = enabled) { RvNavEnd(null) }
 }
 
 /**

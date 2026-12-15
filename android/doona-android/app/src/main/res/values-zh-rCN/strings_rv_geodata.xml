@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rv_geodata_latest">最新数据</string>
+    <string name="rv_geodata_checked">上次检查</string>
+    <string name="rv_geodata_updated_at">上次更新</string>
+    <string name="rv_geodata_last_error">上次错误</string>
+    <string name="rv_geodata_ip">GeoIP</string>
+    <string name="rv_geodata_site">GeoSite</string>
+    <string name="rv_geodata_file_date">数据日期</string>
+    <string name="rv_geodata_file_size">大小</string>
+    <string name="rv_geodata_file_checksum">校验</string>
+    <string name="rv_geodata_checksum_ok">已验证</string>
+    <string name="rv_geodata_checksum_no">未验证</string>
+    <string name="rv_geodata_file_source">来源</string>
+    <string name="rv_geodata_file_fetched">下载自</string>
+    <string name="rv_geodata_sources">%1$s 下载来源</string>
+    <string name="rv_geodata_url_add">添加下载地址</string>
+    <string name="rv_geodata_url_label">地址</string>
+    <string name="rv_geodata_url_scheme">请输入以 http:// 或 https:// 开头的地址。</string>
+    <string name="rv_geodata_url_userinfo">地址不能包含用户名或密码。</string>
+    <string name="rv_geodata_url_fragment">地址不能包含 #。</string>
+    <string name="rv_geodata_url_long">地址过长。</string>
+    <string name="rv_geodata_url_duplicate">地址已在列表中。</string>
+    <string name="rv_geodata_url_empty">请至少添加一个地址。</string>
+    <string name="rv_geodata_origin">来源：%1$s</string>
+    <string name="rv_geodata_origin_default">内置</string>
+    <string name="rv_geodata_origin_config">配置文件</string>
+    <string name="rv_geodata_origin_custom">自定义</string>
+    <string name="rv_geodata_route">下载路由</string>
+    <string name="rv_geodata_route_routing">依路由规则</string>
+    <string name="rv_geodata_route_group">经由策略组</string>
+    <string name="rv_geodata_route_direct">直连</string>
+    <string name="rv_geodata_reset">恢复默认</string>
+    <string name="rv_geodata_reset_note">同时恢复自动更新、下载路由和校验检查的默认值。</string>
+    <string name="rv_geodata_saved_title">已保存</string>
+    <string name="rv_geodata_saved_reason">下次更新将使用新地址。</string>
+    <string name="rv_geodata_update_now">立即更新</string>
+    <string name="rv_geodata_save_failed">无法保存下载地址</string>
+    <string name="rv_geodata_reset_failed">无法恢复默认</string>
+    <plurals name="rv_geodata_url_full">
+        <item quantity="other">每个列表最多 %1$d 个地址。</item>
+    </plurals>
+</resources>

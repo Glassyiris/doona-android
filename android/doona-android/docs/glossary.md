@@ -62,3 +62,7 @@ One concept, one word per locale. "Web key" is the doona web locale key that set
 | Screen-reader: transfer rate lines | Download 1.2 MB/s / Upload 512 KB/s | 下載 1.2 MB/s / 上傳 512 KB/s | 下载 / 上传 | - |
 | Screen-reader: latency never measured / no change | Not tested / No change | 未測試 / 無變化 | 未测试 / 无变化 | - |
 | Screen-reader: something under way | In progress | 進行中 | 进行中 | - |
+| Address of a file to download (a URL in a list) | address | 位址 | 地址 | - (as the DNS server's 位址) |
+| Where a download address list comes from | Built-in / Configuration / Custom | 內建 / 設定檔 / 自訂 | 内置 / 配置文件 / 自定义 | - |
+| How downloads leave the phone (honk's `download.route`) | Download route | 下載路由 | 下载路由 | - (as 自動更新's footer) |
+| Reset a setting to its default (a page's lower action) | Reset to default | 恢復預設 | 恢复默认 | - (as 使用者代理's reset) |

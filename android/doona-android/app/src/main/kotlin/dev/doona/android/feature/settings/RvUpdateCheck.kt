@@ -75,7 +75,7 @@ internal fun rvUpdateNotice(update: RvUpdate, current: String, onRelease: () -> 
 
 /**
  * 設定's 更新 group, just before 關於 (owner-fix3 item 27): 檢查更新 for the app ([RvUpdateRow]), then the GeoIP and
- * GeoSite data the rules read ([RvGeoDataRow]), the two things 設定 updates, and under that data 自動更新, how often it
+ * GeoSite data the rules read ([RvGeoDataRow]; its row opens the page [onOpenGeoData] leads to), the two things 設定 updates, and under that data 自動更新, how often it
  * updates by itself ([geoInterval]; [onOpenGeoInterval] opens the choice; owner, 2026-11-26 07:13); last, 實驗室
  * ([onOpenLab]), the page of experimental options (owner, 2026-11-25 15:45; its row approved in sample
  * s1125-lab-settings, 16:27).
@@ -90,11 +90,12 @@ internal fun RvUpdateGroup(
     onOpenLab: () -> Unit,
     geoInterval: RvGeoInterval?,
     onOpenGeoInterval: () -> Unit,
+    onOpenGeoData: () -> Unit = {},
 ) {
     RvSettingsSection(stringResource(R.string.rv_settings_group_updates))
     RvSettingsCard {
         RvUpdateRow(update, version, onCheck)
-        RvGeoDataRow(geoData, onGeoUpdate)
+        RvGeoDataRow(geoData, onGeoUpdate, onOpenGeoData, canUpdate = geoData.canUpdate)
         RvSettingsNavRow(stringResource(R.string.rv_settings_geo_auto_update), R.drawable.rv_sym_schedule, onOpenGeoInterval, geoInterval?.let { stringResource(it.label) } ?: RV_NO_VALUE)
         RvSettingsNavRow(stringResource(R.string.rv_settings_lab), R.drawable.rv_sym_memory, onOpenLab)
     }

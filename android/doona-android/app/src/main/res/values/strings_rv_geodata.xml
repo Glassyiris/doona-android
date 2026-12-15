@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rv_geodata_latest">Latest data</string>
+    <string name="rv_geodata_checked">Last checked</string>
+    <string name="rv_geodata_updated_at">Last updated</string>
+    <string name="rv_geodata_last_error">Last error</string>
+    <string name="rv_geodata_ip">GeoIP</string>
+    <string name="rv_geodata_site">GeoSite</string>
+    <string name="rv_geodata_file_date">Data date</string>
+    <string name="rv_geodata_file_size">Size</string>
+    <string name="rv_geodata_file_checksum">Checksum</string>
+    <string name="rv_geodata_checksum_ok">Verified</string>
+    <string name="rv_geodata_checksum_no">Not verified</string>
+    <string name="rv_geodata_file_source">Source</string>
+    <string name="rv_geodata_file_fetched">Downloaded from</string>
+    <string name="rv_geodata_sources">%1$s download sources</string>
+    <string name="rv_geodata_url_add">Add download address</string>
+    <string name="rv_geodata_url_label">Address</string>
+    <string name="rv_geodata_url_scheme">Enter an address that starts with http:// or https://.</string>
+    <string name="rv_geodata_url_userinfo">The address cannot contain a user name or password.</string>
+    <string name="rv_geodata_url_fragment">The address cannot contain #.</string>
+    <string name="rv_geodata_url_long">The address is too long.</string>
+    <string name="rv_geodata_url_duplicate">The address is already in the list.</string>
+    <string name="rv_geodata_url_empty">Add at least one address.</string>
+    <string name="rv_geodata_origin">Source: %1$s</string>
+    <string name="rv_geodata_origin_default">Built-in</string>
+    <string name="rv_geodata_origin_config">Configuration</string>
+    <string name="rv_geodata_origin_custom">Custom</string>
+    <string name="rv_geodata_route">Download route</string>
+    <string name="rv_geodata_route_routing">By routing rules</string>
+    <string name="rv_geodata_route_group">Through a group</string>
+    <string name="rv_geodata_route_direct">Direct</string>
+    <string name="rv_geodata_reset">Reset to default</string>
+    <string name="rv_geodata_reset_note">Also resets automatic updates, the download route and checksum checks.</string>
+    <string name="rv_geodata_saved_title">Saved</string>
+    <string name="rv_geodata_saved_reason">The next update uses the new addresses.</string>
+    <string name="rv_geodata_update_now">Update now</string>
+    <string name="rv_geodata_save_failed">Could not save the download addresses</string>
+    <string name="rv_geodata_reset_failed">Could not reset to default</string>
+    <plurals name="rv_geodata_url_full">
+        <item quantity="one">A list holds at most %1$d address.</item>
+        <item quantity="other">A list holds at most %1$d addresses.</item>
+    </plurals>
+</resources>

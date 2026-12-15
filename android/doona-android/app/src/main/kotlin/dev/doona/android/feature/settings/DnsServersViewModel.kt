@@ -179,5 +179,5 @@ internal fun changeBanner(title: String, code: ErrorCode, onRetry: () -> Unit) =
     RvNotice(RvNoticeKind.Error, title, stringResource(code.messageRes()), stringResource(R.string.rv_retry), onRetry, titleKeepWords = false)
 
 @Composable
-internal fun readBanner(code: ErrorCode, onRetry: () -> Unit) =
-    RvNotice(RvNoticeKind.Error, stringResource(code.readMessageRes()), null, stringResource(R.string.rv_retry), onRetry)
+internal fun readBanner(code: ErrorCode, onRetry: () -> Unit, enabled: Boolean = true) =
+    RvNotice(RvNoticeKind.Error, stringResource(code.readMessageRes()), null, stringResource(R.string.rv_retry), onRetry, actionEnabled = enabled)

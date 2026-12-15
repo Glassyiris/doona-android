@@ -222,6 +222,10 @@ data object BackgroundKey : AppKey
 @Serializable
 data object GeoIntervalKey : AppKey
 
+/** GeoIP/GeoSite, from 設定's 更新 group: the loaded files, where they download from, and the last update. */
+@Serializable
+data object GeoDataKey : AppKey
+
 @Serializable
 data object LicensesKey : AppKey
 

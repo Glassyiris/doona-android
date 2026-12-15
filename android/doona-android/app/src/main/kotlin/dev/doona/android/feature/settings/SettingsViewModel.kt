@@ -18,7 +18,6 @@ import dev.doona.android.feature.policies.readDns
 import dev.doona.android.feature.rereads
 import dev.doona.android.honk.NativeConfig
 import dev.doona.android.honk.NativeSettings
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +33,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -174,14 +172,7 @@ internal class SettingsViewModel(
         if (geoJob?.isActive == true) return
         geoJob = viewModelScope.launch {
             local.update { it.copy(geoAsked = RvGeoUpdate.Updating) }
-            val updated = try {
-                withTimeoutOrNull(followFor) { withContext(io) { honk.updateGeo(poll) } }
-            } catch (e: CancellationException) {
-                local.update { it.copy(geoAsked = null) }
-                throw e
-            } catch (_: Exception) {
-                null
-            }
+            val updated = honk.followGeoUpdate(io, poll, followFor) { local.update { it.copy(geoAsked = null) } }
             local.update { it.copy(geo = updated ?: it.geo, geoAsked = RvGeoUpdate.Failed.takeIf { updated == null }) }
         }
     }
@@ -215,6 +206,9 @@ internal class SettingsViewModel(
             local.update { it.copy(dnsServer = dns, configRev = revision) }
         }
         viewModelScope.launch {
+            // Whether honk takes an update request: the row has no action where it does not. A query that fails leaves what was known.
+            val canUpdate = runCatching { withContext(io) { honk.geoCanUpdate() } }.getOrNull()
+            canUpdate?.let { known -> local.update { it.copy(geoCanUpdate = known) } }
             val geo = runCatching { withContext(io) { honk.geoData() } }.getOrNull()
             // An update under way keeps its own state until it ends.
             if (geoJob?.isActive == true) return@launch
@@ -229,7 +223,7 @@ internal class SettingsViewModel(
     /** honk answers with the VPN off too, but an update downloads only while the tunnel runs. */
     private fun geoData(local: Local, status: Status): RvGeoData {
         val read = rvGeoData(local.geo, store.shippedGeoDate)
-        val data = read.copy(connected = read.connected && status is Status.Running)
+        val data = read.copy(connected = read.connected && status is Status.Running, canUpdate = local.geoCanUpdate)
         return local.geoAsked?.let { data.copy(update = it) } ?: data
     }
 
@@ -253,7 +247,7 @@ internal class SettingsViewModel(
     /**
      * What the ViewModel itself holds: the language as last read, the tile sheet, the fallback DNS server ([dnsServer],
      * null until read), honk's geo data as last read (null while honk does not answer), its schedule ([geoInterval],
-     * null until honk first answers), the update's own outcome while it runs or after it failed ([geoAsked]), honk's
+     * null until honk first answers), the update's own outcome while it runs or after it failed ([geoAsked]), whether honk takes an update request ([geoCanUpdate], true until honk says it does not), honk's
      * switch for scheduled subscription fetches (null while honk has none), and where 檢查更新 stands ([update]).
      */
     private data class Local(
@@ -264,6 +258,7 @@ internal class SettingsViewModel(
         val geo: RvGeoData? = null,
         val geoInterval: RvGeoInterval? = null,
         val geoAsked: RvGeoUpdate? = null,
+        val geoCanUpdate: Boolean = true,
         val subscriptionAutoUpdate: Boolean? = null,
         val update: RvUpdate = RvUpdate.Idle,
     )
