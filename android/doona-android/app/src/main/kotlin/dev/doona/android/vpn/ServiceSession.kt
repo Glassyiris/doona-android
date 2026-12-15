@@ -34,7 +34,7 @@ internal class ServiceSession(private val controller: TunnelController) {
 
     /** Takes the start the engine requested as [requested]; ignored when a stop or a newer command replaced it. */
     fun start(host: TunHost, requested: Long, startBlock: VpnStartBlock? = null): Boolean {
-        if (!controller.start(host, requested, startBlock)) return false
+        if (!controller.start(host, requested, startBlock)) return false.also { VpnLog.warn("service start ignored requested=$requested") }
         generation = requested
         return true
     }

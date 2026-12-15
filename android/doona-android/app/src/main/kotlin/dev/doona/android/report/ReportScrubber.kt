@@ -46,6 +46,8 @@ internal fun safeAppEventText(text: String): String = text.takeIf {
         actionText.matches(it) ||
         subscriptionEventText.matches(it) ||
         READ_EVENT.matches(it) ||
+        REFUSED_EVENT.matches(it) ||
+        IGNORED_START_EVENT.matches(it) ||
         FAILURE_EVENT.matches(it)
 } ?: REDACTED
 
@@ -58,6 +60,11 @@ private val METADATA = Regex("""[\p{L}\p{N} ._()+-]{1,64}""")
 private const val READ_COMMANDS = "open|state"
 internal val REPORT_COMMANDS = (ACTION_COMMANDS + "|" + READ_COMMANDS).split('|').toSet()
 private val READ_EVENT = Regex("(?:$READ_COMMANDS|$ACTION_COMMANDS): (?:${ACTION_CODES.joinToString("|")}) after \\d{1,19} ms")
+private val REFUSED_EVENT = Regex(
+    "(?:connect|disconnect) refused(?: cause=(?:${VpnStopCause.entries.joinToString("|") { it.name }}))? " +
+        "status=(?:Stopped|Starting|Running|Stopping|Failed) generation=\\d{1,19}",
+)
+private val IGNORED_START_EVENT = Regex("service start ignored requested=\\d{1,19}")
 private const val EXCEPTION_CLASS = "[A-Z][A-Za-z0-9]*"
 private val FAILURE_EVENT = Regex(
     "(?:init failed: |(?:$ACTION_COMMANDS|$READ_COMMANDS|snapshot|setPerApp|startForeground) threw |" +

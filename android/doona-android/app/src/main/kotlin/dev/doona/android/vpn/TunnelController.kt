@@ -108,14 +108,14 @@ internal class TunnelController(
      */
     fun requestStart(): Long? = synchronized(lock) {
         if (_status.value is Status.Failed && _session.value.recovering) {
-            rebuild { true }
+            if (rebuild { true } == null) VpnLog.refused("connect", _status.value, generation)
             return null
         }
         if ((_status.value as? Status.Running)?.rebuildFailure != null || _status.value.trafficHeld) {
-            rebuild()
+            if (rebuild() == null) VpnLog.refused("connect", _status.value, generation)
             return null
         }
-        if (!_status.value.ended) return null
+        if (!_status.value.ended) return null.also { VpnLog.refused("connect", _status.value, generation) }
         generation++
         host = null
         request = generation
@@ -193,10 +193,10 @@ internal class TunnelController(
     /** Also invalidates an unfinished restore after a failed start. A revoke already in progress owns teardown. */
     fun stop(cause: VpnStopCause = VpnStopCause.InApp, expectedRequest: Long? = null) {
         close(accept = {
-            if (expectedRequest != null && expectedRequest != request) return@close false
+            if (expectedRequest != null && expectedRequest != request) return@close VpnLog.refused("disconnect", it, generation, cause)
             val stopping = canStop(it)
             request = 0
-            if (!stopping) return@close false
+            if (!stopping) return@close VpnLog.refused("disconnect", it, generation, cause)
             host?.cancelRestart()
             true
         }, terminal = Status.Stopped, cause = cause)

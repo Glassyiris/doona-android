@@ -1,6 +1,7 @@
 package dev.doona.android.vpn
 
 import android.util.Log
+import dev.doona.android.engine.Status
 import dev.doona.android.report.AppEventLevel
 import dev.doona.android.report.AppEvents
 import dev.doona.android.report.VpnStopCause
@@ -36,4 +37,19 @@ internal object VpnLog {
             AppEventLevel.Warn -> Log.w(TAG, event.text)
         }
     }
+
+    /** A user's [request] the controller dropped: [status] and [generation] are what it saw. Always false, for an `accept` lambda. */
+    fun refused(request: String, status: Status, generation: Long, cause: VpnStopCause? = null): Boolean {
+        warn("$request refused${cause?.let { " cause=${it.name}" }.orEmpty()} status=${status.logName()} generation=$generation")
+        return false
+    }
+}
+
+/** The status by a fixed name: release builds shrink class names, and the report keeps only these. */
+private fun Status.logName(): String = when (this) {
+    Status.Stopped -> "Stopped"
+    Status.Starting -> "Starting"
+    is Status.Running -> "Running"
+    Status.Stopping -> "Stopping"
+    is Status.Failed -> "Failed"
 }
