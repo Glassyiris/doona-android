@@ -2,10 +2,12 @@ package dev.doona.android.data.network
 
 import android.app.Application
 import android.net.ConnectivityManager
+import android.net.IpPrefix
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.RouteInfo
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -35,6 +37,8 @@ import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowConnectivityManager
 import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowNetworkCapabilities
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 import java.net.Inet6Address
 import java.net.InetAddress
 
@@ -53,7 +57,7 @@ class NetworkStateSourceTest {
     @Config(shadows = [BestMatchingConnectivity::class])
     fun bootstrapDnsRequestOnlyMatchesNonVpnInternetNetworks() = runTest {
         val seen = mutableListOf<Pair<List<String>, Boolean>>()
-        val follow = launch { connectivity.followBootstrapDns(MutableStateFlow(0L)) { _, _, servers, _, validated -> seen += servers to validated } }
+        val follow = launch { connectivity.followBootstrapDns(MutableStateFlow(0L)) { _, _, servers, _, validated, _ -> seen += servers to validated } }
         testScheduler.runCurrent()
 
         val request = Shadow.extract<BestMatchingConnectivity>(connectivity).request
@@ -295,6 +299,43 @@ class NetworkStateSourceTest {
         assertEquals(NetworkState(), state.value)
     }
 
+    @Test
+    @Config(shadows = [BestMatchingConnectivity::class])
+    fun anIpv6DefaultRouteIsOnlyAnIpv6RouteToEverywhere() = runTest {
+        val seen = mutableListOf<Pair<Boolean, Boolean>>() // Whether it has a NAT64 prefix, whether it has the route.
+        val follow = launch { connectivity.followBootstrapDns(MutableStateFlow(0L)) { _, _, _, nat64, _, route -> seen += (nat64 != null) to route } }
+        testScheduler.runCurrent()
+        val callback = (manager.networkCallbacks - existing).single()
+        callback.onAvailable(wifi)
+        callback.onLinkPropertiesChanged(wifi, link())
+        callback.onLinkPropertiesChanged(wifi, link(route("2001:db8::", 64, null)))
+        callback.onLinkPropertiesChanged(wifi, link(route("0.0.0.0", 0, "192.0.2.1")))
+        callback.onLinkPropertiesChanged(wifi, link(DEFAULT6))
+        callback.onLinkPropertiesChanged(wifi, link().apply { nat64Prefix = IpPrefix(InetAddress.getByName("fd00:64::"), 96) })
+        callback.onLost(wifi)
+        // No route, an on-link IPv6 prefix, an IPv4 default route, the IPv6 default route, a NAT64 prefix alone, and none at all.
+        assertEquals(listOf(false to false, false to false, false to false, false to true, true to false, false to true), seen)
+        follow.cancelAndJoin()
+    }
+
+    @Test
+    fun theLiveReadHasTheSameIpv6RouteFlag() {
+        val network = checkNotNull(connectivity.activeNetwork)
+        manager.setNetworkCapabilities(network, capabilities(NetworkCapabilities.TRANSPORT_WIFI))
+        manager.setLinkProperties(network, link())
+        assertFalse(connectivity.activeBootstrapDns().ipv6Route)
+        manager.setLinkProperties(network, link(DEFAULT6))
+        assertTrue(connectivity.activeBootstrapDns().ipv6Route)
+        manager.setLinkProperties(network, link().apply { nat64Prefix = IpPrefix(InetAddress.getByName("fd00:64::"), 96) })
+        assertFalse(connectivity.activeBootstrapDns().ipv6Route)
+        assertFalse(connectivity.activeBootstrapDns().lacksIpv6())
+    }
+
+    private fun link(vararg routes: RouteInfo) = LinkProperties().apply {
+        setDnsServers(listOf(InetAddress.getByName("192.0.2.53")))
+        routes.forEach { addRoute(it) }
+    }
+
     private fun TestScope.observeNetwork(): StateFlow<NetworkState> {
         val state = networkState(app, backgroundScope).state
         backgroundScope.launch { state.collect {} }
@@ -309,4 +350,16 @@ class NetworkStateSourceTest {
         extra.forEach { shadowOf(caps).addCapability(it) }
         return caps
     }
+
+    private companion object {
+        val DEFAULT6 = route("::", 0, "fe80::1")
+    }
 }
+
+/** A route as Android reports one: to [prefix]/[length] through [gateway] (null on-link); its constructor is hidden from the SDK. */
+internal fun route(prefix: String, length: Int, gateway: String?): RouteInfo = ReflectionHelpers.callConstructor(
+    RouteInfo::class.java,
+    ClassParameter.from(IpPrefix::class.java, IpPrefix(InetAddress.getByName(prefix), length)),
+    ClassParameter.from(InetAddress::class.java, gateway?.let(InetAddress::getByName)),
+    ClassParameter.from(String::class.java, null),
+)

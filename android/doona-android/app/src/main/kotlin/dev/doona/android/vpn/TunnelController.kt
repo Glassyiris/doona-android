@@ -56,7 +56,7 @@ internal class TunnelController(
     private var recoveryDelayMs = FIRST_RECOVERY_DELAY_MS // Guarded by lock.
     private var runningSinceMs: Long? = null // Guarded by lock; null until the session first reaches Running.
     private var revoking = false // Guarded by lock; a pending revoke owns teardown.
-    private val commands = Channel<Command>(Channel.UNLIMITED)
+    private val commands = Channel<TunnelCommand>(Channel.UNLIMITED)
 
     private var watcherJob: Job? = null // Owned by the command lane; stop joins it before restarting.
     private var lastEpoch = 0L // Guarded by lock.
@@ -69,11 +69,13 @@ internal class TunnelController(
     private var captureFailed = false // Guarded by lock: honk reported that capture dead.
     private var tunRoutes6 = emptyList<Ipv6Prefix>() // Guarded by lock; empty when IPv6 is blocked.
     private var network: BootstrapDns? = null // Guarded by lock: latest underlying network observed by callback or start.
+    private var lastLive: BootstrapDns? = null // Guarded by lock: the live read the last start took.
     private var awaitingLink = false // Guarded by lock: the first report after a live read may just echo it.
     private val _networkEpoch = MutableStateFlow(0L)
     val networkEpoch = _networkEpoch.asStateFlow()
     private val opening = MutableStateFlow(false) // Set by run() while a start waits in opener.open(), which nothing bounds.
     private var dns: BootstrapDns? = null // Touched only by run(), like coreRunning: what the running tunnel has.
+    private var userIpv6Off = false // Touched only by run(): the setting the last start read.
 
     private var handled = 0L // Guarded by lock; written only by run(): the generation of the last command it finished.
 
@@ -88,14 +90,14 @@ internal class TunnelController(
     private suspend fun runCommands() {
         for (command in commands) {
             when (command) {
-                is Command.RefreshDns -> if (command.epoch == networkEpoch.value) applyNetworkReport(command.dns)
+                is TunnelCommand.RefreshDns -> if (command.epoch == networkEpoch.value) applyNetworkReport(command.dns)
 
-                is Command.Open -> {
+                is TunnelCommand.Open -> {
                     if (isCurrent(command.generation)) open(command)
                     synchronized(lock) { handled = command.generation }
                 }
 
-                is Command.Close -> runClose(command)
+                is TunnelCommand.Close -> runClose(command)
             }
         }
     }
@@ -165,14 +167,14 @@ internal class TunnelController(
         recoveryDelayMs = FIRST_RECOVERY_DELAY_MS
         this.host = host
         show(g, Status.Starting)
-        commands.trySend(Command.Open(g, host, startBlock))
+        commands.trySend(TunnelCommand.Open(g, host, startBlock))
     }
 
     /** Updates capture coverage immediately; the lane installs missing NAT64 routes and updates honk's resolvers. */
-    fun refreshBootstrapDns(epoch: Long, network: Long?, servers: List<String>, nat64: String? = null, validated: Boolean = false) {
+    fun refreshBootstrapDns(epoch: Long, network: Long?, servers: List<String>, nat64: String? = null, validated: Boolean = false, ipv6Route: Boolean = true) {
         synchronized(lock) {
             if (epoch != _networkEpoch.value) return
-            val next = BootstrapDns(network, servers, nat64, validated)
+            val next = BootstrapDns(network, servers, nat64, validated, ipv6Route)
             if (awaitingLink) {
                 awaitingLink = false
                 if (next == this.network) return
@@ -184,7 +186,7 @@ internal class TunnelController(
                 val session = _session.value
                 if (held.routesCovered != covered) show(generation, held.copy(routesCovered = covered), recovering = session.recovering, startError = session.startError)
             }
-            commands.trySend(Command.RefreshDns(epoch, next))
+            commands.trySend(TunnelCommand.RefreshDns(epoch, next))
         }
     }
 
@@ -246,7 +248,7 @@ internal class TunnelController(
     private fun rebuild(accept: (Status) -> Boolean) = submit(Status.Starting, accept = { host != null && accept(it) }) { g ->
         recovery?.cancel()
         recovery = null
-        Command.Open(g, checkNotNull(host))
+        TunnelCommand.Open(g, checkNotNull(host))
     }
 
     /** Only the observed generation may fail; two generations may have the same running timestamp. */
@@ -264,7 +266,7 @@ internal class TunnelController(
                 recoveryDelayMs = FIRST_RECOVERY_DELAY_MS
             }
             if (awaitTakeover == null && cause != null) VpnLog.stop(cause)
-            Command.Close(g, terminal, awaitTakeover, cause)
+            TunnelCommand.Close(g, terminal, awaitTakeover, cause)
         } ?: return false
         // A blocked native start can keep the lane from reaching stop. Opening honk holds no tun and is unbounded.
         val bound = startBoundMs + stopDeadlineMs + if (awaitTakeover == null) 0 else TAKEOVER_WAIT_MS
@@ -282,7 +284,7 @@ internal class TunnelController(
         return true
     }
 
-    private suspend fun runClose(command: Command.Close) {
+    private suspend fun runClose(command: TunnelCommand.Close) {
         if (!isCurrent(command.generation)) return
         // Keep the capture until takeover is decided. Disconnect is already fenced by Stopping.
         val taken = command.awaitTakeover?.let { withTimeoutOrNull(TAKEOVER_WAIT_MS) { it() } == true }
@@ -321,7 +323,7 @@ internal class TunnelController(
     }
 
     /** The new generation, or null when [accept] refused the current status. */
-    private inline fun submit(next: Status, accept: (Status) -> Boolean, command: (Long) -> Command): Long? = synchronized(lock) {
+    private inline fun submit(next: Status, accept: (Status) -> Boolean, command: (Long) -> TunnelCommand): Long? = synchronized(lock) {
         if (!accept(_status.value)) return null
         generation++
         show(generation, next, recovering = next == Status.Starting && _session.value.recovering)
@@ -382,7 +384,7 @@ internal class TunnelController(
         _status.value = status
     }
 
-    private suspend fun open(command: Command.Open) {
+    private suspend fun open(command: TunnelCommand.Open) {
         val (g, host) = command
         val begun = System.nanoTime()
         val failure = try {
@@ -447,22 +449,26 @@ internal class TunnelController(
         if (opened is CoreState.Failed) return StartFailure(opened.reason, opened.error)
         val routing = AppRouting.resolve(perApp(), host.selfPackage, host::installed) ?: return StartFailure(FailureReason.NoAllowedApps)
         val mtu = host.mtu
-        val noIpv6 = ipv6Off()
+        userIpv6Off = ipv6Off()
         expireDebugCapture()?.join()
         if (!isCurrent(g)) return null
         // The active network can be the VPN itself. Only then fall back to the last underlying network.
         val snapshot = synchronized(lock) {
             val live = host.bootstrapDns()
             if (live.network != null) {
+                // The live read is doona's default network, the callback's the best-matching one. Unchanged since the last
+                // start, the live read is nothing newer, and the callback's network stands: a start and its report agree.
+                val read = live.takeUnless { it == lastLive } ?: network?.takeIf { it.network != null } ?: live
+                lastLive = live
                 // Android timestamps neither link nor loss callbacks. Re-register to get a fresh ordered stream;
                 // even callbacks still queued on the main looper belong to the old registration.
                 _networkEpoch.value++
                 awaitingLink = true
-                network = live
+                network = read
             }
             network ?: live
         }
-        return startWithTun(g, host, routing, noIpv6, mtu, snapshot)
+        return startWithTun(g, host, routing, userIpv6Off || snapshot.lacksIpv6(), mtu, snapshot)
     }
 
     private suspend fun startWithTun(g: Long, host: TunHost, routing: AppRouting, noIpv6: Boolean, mtu: Int, snapshot: BootstrapDns): StartFailure? {
@@ -491,16 +497,15 @@ internal class TunnelController(
         }
         capturedAtMs = System.currentTimeMillis()
         // Reports queued during the start come next and are compared with the network the start read.
-        dns = snapshot
+        dns = snapshot.forDns()
         return null
     }
 
     private fun applyNetworkReport(next: BootstrapDns) {
         // Without a tunnel honk still downloads subscriptions, and Android has no resolv.conf for it to fall back on.
-        if (coreRunning || opener.state.value.let { it != null && it !is CoreState.Failed }) updateDns(next)
-        if (coreRunning || laneTun != null) {
-            synchronized(lock) { if (!coversNat64()) rebuild() }
-        }
+        if (coreRunning || opener.state.value.let { it != null && it !is CoreState.Failed }) updateDns(next.forDns())
+        // A network that gained or lost IPv6 rebuilds as a changed setting does: decided now, from the latest report; one a later one undid asks for nothing.
+        if (coreRunning || laneTun != null) synchronized(lock) { if (!coversNat64() || checkNotNull(laneSetup).ipv6Differs(userIpv6Off, network ?: next)) rebuild() }
     }
 
     private fun updateDns(next: BootstrapDns) {
@@ -579,14 +584,6 @@ internal class TunnelController(
             watcherJob = null
         }
         synchronized(lock) { captureFailed = false }
-    }
-
-    private sealed interface Command {
-        data class Open(val generation: Long, val host: TunHost, val startBlock: VpnStartBlock? = null) : Command
-
-        data class Close(val generation: Long, val terminal: Status, val awaitTakeover: (suspend () -> Boolean)?, val cause: VpnStopCause?) : Command
-
-        data class RefreshDns(val epoch: Long, val dns: BootstrapDns) : Command
     }
 
     companion object {

@@ -20,8 +20,9 @@ internal interface HonkCore {
      * Starts the data path on the tun. [tunFd] is borrowed: the caller owns it and honk duplicates it for its own use.
      * [dns] is the default network's resolvers, comma-separated, as [dev.doona.android.data.network.honkDnsServers]
      * formats them. Every socket honk opens to the outside goes through [protector] first, and honk asks [owners]
-     * for the app behind each new connection while the tunnel runs. With [ipv6Off] honk answers the tunnel's AAAA questions
-     * with no address; its own IPv6 connections to nodes go on. Null once running.
+     * for the app behind each new connection while the tunnel runs. With [ipv6Off] doona puts no IPv6 on the tun and
+     * honk answers the tunnel's AAAA questions with no address. doona sets it when the user turned IPv6 off, and when
+     * the network under the tunnel has no IPv6 default route and no NAT64 prefix. Null once running.
      */
     fun startTunnel(tunFd: Int, mtu: Int, dns: String, ipv6Off: Boolean, protector: SocketProtector, owners: ConnectionOwners): String?
 

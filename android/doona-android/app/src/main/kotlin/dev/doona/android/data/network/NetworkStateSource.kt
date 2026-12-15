@@ -38,28 +38,50 @@ internal fun ownAddresses(context: Context): List<InetAddress> {
 
 /**
  * A default [network]'s handle, its resolvers as honk reads them and its NAT64 prefix as `address/length`; null [network]
- * when there is none, null [nat64] when it has no such prefix.
+ * when there is none, null [nat64] when it has no such prefix. [ipv6Route] is whether the link has an IPv6 default route:
+ * a network with global IPv6 addresses but none cannot carry IPv6 out, and it is true where the link is unknown.
  */
-internal data class BootstrapDns(val network: Long?, val servers: List<String>, val nat64: String? = null, val validated: Boolean = false)
+internal data class BootstrapDns(
+    val network: Long?,
+    val servers: List<String>,
+    val nat64: String? = null,
+    val validated: Boolean = false,
+    val ipv6Route: Boolean = true,
+) {
+    /** A network that is up with no IPv6 default route and no NAT64 prefix cannot carry IPv6 out. */
+    fun lacksIpv6() = network != null && !ipv6Route && nat64 == null
+
+    /** honk's resolvers do not depend on the IPv6 route: a report that changes only that is no new network for them. */
+    fun forDns() = copy(ipv6Route = true)
+}
 
 internal fun ConnectivityManager.activeBootstrapDns(): BootstrapDns {
     val active = activeNetwork ?: return BootstrapDns(null, emptyList())
     val capabilities = getNetworkCapabilities(active)?.takeIf { it.isBootstrapNetwork() } ?: return BootstrapDns(null, emptyList())
     val link = getLinkProperties(active)
-    return BootstrapDns(active.networkHandle, link?.bootstrapServers().orEmpty(), link?.nat64(), capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+    return BootstrapDns(
+        active.networkHandle,
+        link?.bootstrapServers().orEmpty(),
+        link?.nat64(),
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+        link?.hasIpv6DefaultRoute() ?: true,
+    )
 }
 
 /**
- * Calls [refresh] with the default network's handle, its resolvers and its NAT64 prefix whenever its link changes; a
- * network lost with no other to take its place explicitly clears them.
+ * Calls [refresh] with the default network's handle, its resolvers, its NAT64 prefix and whether it has an IPv6 default
+ * route whenever its link changes; a network lost with no other to take its place explicitly clears them.
  */
-internal suspend fun ConnectivityManager.followBootstrapDns(epochs: StateFlow<Long>, refresh: (Long, Long?, List<String>, String?, Boolean) -> Unit) {
+internal suspend fun ConnectivityManager.followBootstrapDns(
+    epochs: StateFlow<Long>,
+    refresh: (Long, Long?, List<String>, String?, Boolean, Boolean) -> Unit,
+) {
     var registered: ConnectivityManager.NetworkCallback? = null
     try {
         epochs.collect { epoch ->
             registered?.let(::unregisterNetworkCallback)
             registered = null
-            val next = bootstrapCallback { network, servers, nat64, validated -> refresh(epoch, network, servers, nat64, validated) }
+            val next = bootstrapCallback { network, servers, nat64, validated, ipv6Route -> refresh(epoch, network, servers, nat64, validated, ipv6Route) }
             registerBestMatchingNetworkCallback(underlyingRequest(), next, Handler(Looper.getMainLooper()))
             registered = next
         }
@@ -68,7 +90,7 @@ internal suspend fun ConnectivityManager.followBootstrapDns(epochs: StateFlow<Lo
     }
 }
 
-private fun bootstrapCallback(refresh: (Long?, List<String>, String?, Boolean) -> Unit) =
+private fun bootstrapCallback(refresh: (Long?, List<String>, String?, Boolean, Boolean) -> Unit) =
     object : ConnectivityManager.NetworkCallback() {
         private var current: Network? = null
         private var validated = false
@@ -91,14 +113,14 @@ private fun bootstrapCallback(refresh: (Long?, List<String>, String?, Boolean) -
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
             if (network != current) return
             link = linkProperties
-            refresh(network.networkHandle, linkProperties.bootstrapServers(), linkProperties.nat64(), validated)
+            refresh(network.networkHandle, linkProperties.bootstrapServers(), linkProperties.nat64(), validated, linkProperties.hasIpv6DefaultRoute())
         }
 
         override fun onLost(network: Network) {
             if (network != current) return
             current = null
             link = null
-            refresh(null, emptyList(), null, false)
+            refresh(null, emptyList(), null, false, true)
         }
     }
 
@@ -113,6 +135,8 @@ private fun underlyingRequest(): NetworkRequest = NetworkRequest.Builder()
 
 private fun NetworkCapabilities.isBootstrapNetwork() =
     hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && !hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+
+private fun LinkProperties.hasIpv6DefaultRoute() = routes.any { it.isDefaultRoute && it.destination.address is Inet6Address }
 
 private fun LinkProperties.nat64(): String? = nat64Prefix?.let { "${it.address.hostAddress}/${it.prefixLength}" }
 

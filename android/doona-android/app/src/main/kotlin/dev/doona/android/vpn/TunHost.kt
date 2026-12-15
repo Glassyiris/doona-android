@@ -11,6 +11,9 @@ internal interface Tun : Closeable {
 /** What a tun is built from; [reinstalls] counts the listed apps installed again by then. */
 internal data class TunSetup(val routing: AppRouting, val ipv6Off: Boolean, val mtu: Int, val nat64: Ipv6Prefix?, val reinstalls: Int)
 
+/** Whether [next] and the user's [userOff] ask for another IPv6 choice than this tun was built with; a lost network asks for none. */
+internal fun TunSetup.ipv6Differs(userOff: Boolean, next: BootstrapDns) = next.network != null && ipv6Off != (userOff || next.lacksIpv6())
+
 /** What [TunnelController] needs from Android to build a tunnel; [DoonaVpnService] implements it. */
 internal interface TunHost {
     val selfPackage: String

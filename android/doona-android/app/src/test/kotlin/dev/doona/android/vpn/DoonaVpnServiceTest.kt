@@ -21,6 +21,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.doona.android.R
 import dev.doona.android.app.DoonaTestApplication
+import dev.doona.android.data.network.route
 import dev.doona.android.data.settings.AppSettings
 import dev.doona.android.data.settings.PerAppSettings
 import dev.doona.android.engine.FailureReason
@@ -213,7 +214,8 @@ class DoonaVpnServiceTest {
         val connectivity = app.getSystemService(ConnectivityManager::class.java)
         val manager = shadowOf(connectivity)
         val network = checkNotNull(connectivity.activeNetwork)
-        val old = dns("192.0.2.53")
+        // The first tun must carry IPv6 for a NAT64 prefix it lacks to leave a route uncovered: the link has an IPv6 default route.
+        val old = withIpv6Route(dns("192.0.2.53"))
         manager.setNetworkCapabilities(network, internet(NetworkCapabilities.TRANSPORT_WIFI))
         manager.setLinkProperties(network, old)
         val callbacks = manager.networkCallbacks.toList()
@@ -225,7 +227,7 @@ class DoonaVpnServiceTest {
         engine.controller.rebuild()
         val held = engine.awaitSession { it.status.vpnTrafficPaused }
         val tun = checkNotNull(app.lastTun)
-        manager.setLinkProperties(network, dns("192.0.2.53").apply { nat64Prefix = IpPrefix(ipv6("fd00:64::"), 96) })
+        manager.setLinkProperties(network, withIpv6Route(dns("192.0.2.53")).apply { nat64Prefix = IpPrefix(ipv6("fd00:64::"), 96) })
         ShadowVpnService.setPrepareResult(Intent("consent"))
         engine.retryHeld(held.status as Status.Failed)
         val missed = engine.awaitSession { it.generation > held.generation && it.status.trafficHeld }
@@ -513,6 +515,10 @@ class DoonaVpnServiceTest {
     }
 
     private fun dns(address: String) = LinkProperties().apply { setDnsServers(listOf(InetAddress.getByName(address))) }
+
+    private fun withIpv6Route(link: LinkProperties) = link.apply {
+        addRoute(route("::", 0, "fe80::1"))
+    }
 
     private fun assertStartBlocked(service: DoonaVpnService, app: LifecycleApplication, message: Int) {
         runBlocking { withContext(app.lane) {} }
