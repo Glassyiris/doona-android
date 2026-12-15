@@ -109,6 +109,7 @@ enum class ErrorCode {
  * [users]: for [ErrorCode.InUse], the IDs of the groups and proxy chains honk named as still using the node.
  * [restartSetting]: for a configuration honk refused before writing because a changed setting cannot change while it runs, that setting's path; null otherwise.
  * [operationId]: for a refresh refused because one is running, the running operation, when honk names it.
+ * [nativeMessage]: for a request honk refused as invalid (400), the message of its error, which says what is wrong with the input; null otherwise.
  */
 class EngineException(
     val code: ErrorCode,
@@ -117,6 +118,7 @@ class EngineException(
     val nativeCode: String? = null,
     val subscriptionFetch: SubscriptionFetchDetails? = null,
     val restartSetting: String? = null,
+    val nativeMessage: String? = null,
 ) : Exception(code.name)
 
 /** The policy was stored, but its rebuild failed. Retry belongs to the capture named by [failure]. */

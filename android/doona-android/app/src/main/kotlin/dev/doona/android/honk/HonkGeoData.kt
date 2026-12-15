@@ -19,9 +19,22 @@ internal class GeoData(
     val updating: Boolean,
 )
 
-/** honk's `GeoAsset`: one loaded file of [kind] (`geosite`, `geoip`); [modifiedAt] is null when the filesystem reports no time. */
+/**
+ * honk's `GeoAsset`: one loaded file of [kind] (`geosite`, `geoip`); [modifiedAt] is null when the filesystem reports no
+ * time. [sizeBytes] is a decimal string, as honk writes a 64-bit count. [sourceRedacted] is the first configured URL and
+ * [fetchedUrlRedacted] the one the file was downloaded from (null for a file the engine did not download), both with
+ * query and credentials removed; [verified] says the download matched its checksum.
+ */
 @Serializable
-internal class GeoAsset(val kind: String, val sha256: String, @SerialName("modified_at") val modifiedAt: String? = null)
+internal class GeoAsset(
+    val kind: String,
+    val sha256: String,
+    @SerialName("modified_at") val modifiedAt: String? = null,
+    @SerialName("size_bytes") val sizeBytes: String? = null,
+    @SerialName("source_redacted") val sourceRedacted: String? = null,
+    @SerialName("fetched_url_redacted") val fetchedUrlRedacted: String? = null,
+    val verified: Boolean? = null,
+)
 
 /**
  * The geodata honk loaded. Never touches the network. honk without geodata (`resources.geodata.available` false)

@@ -21,9 +21,27 @@ internal class LogSettings(val level: String? = null, @SerialName("level_version
 @Serializable
 internal class SubscriptionSettings(@SerialName("auto_update") val autoUpdate: Boolean)
 
-/** honk's `GeoDataSettings`, the part the app reads. */
+/**
+ * honk's `GeoDataSettings`, the part the app reads: where the URL lists come from ([source]: `config`, `override`,
+ * `default`), each file's [geosite] and [geoip] URLs in fallback order, the [autoUpdate] schedule and the [download]
+ * route. Read-only: a patch cannot set [source].
+ */
 @Serializable
-internal class GeoDataSettings(@SerialName("auto_update") val autoUpdate: GeoDataAutoUpdate? = null)
+internal class GeoDataSettings(
+    val source: String? = null,
+    val geosite: GeoDataSources? = null,
+    val geoip: GeoDataSources? = null,
+    @SerialName("auto_update") val autoUpdate: GeoDataAutoUpdate? = null,
+    val download: GeoDataDownload? = null,
+)
+
+/** honk's `GeoDataSources`: the download URLs of one file, in the order honk tries them. */
+@Serializable
+internal class GeoDataSources(val urls: List<String>)
+
+/** honk's `GeoDataDownload`: how downloads leave the phone (`routing`, `group`, `direct`), and the group's id for `group`. */
+@Serializable
+internal class GeoDataDownload(val route: String, @SerialName("group_id") val groupId: String? = null)
 
 /** honk's `GeoDataAutoUpdate`: whether honk updates on a schedule, and every how many hours. */
 @Serializable

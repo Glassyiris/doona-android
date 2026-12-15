@@ -2,13 +2,24 @@ package dev.doona.android.honk
 
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.model.RvGeoData
+import dev.doona.android.feature.model.RvGeoDetails
+import dev.doona.android.feature.model.RvGeoFile
 import dev.doona.android.feature.model.RvGeoInterval
+import dev.doona.android.feature.model.RvGeoKind
+import dev.doona.android.feature.model.RvGeoOrigin
+import dev.doona.android.feature.model.RvGeoRoute
+import dev.doona.android.feature.model.RvGeoSources
 import dev.doona.android.feature.model.RvGeoUpdate
 import dev.doona.android.feature.settings.RvLogLevel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -21,6 +32,9 @@ import kotlin.time.Duration
  * the Android host schedules checks while a tunnel runs. Blocking API calls belong on `Dispatchers.IO`.
  */
 internal class NativeSettings(val api: NativeApi, private val onGeoScheduleChanged: () -> Unit = {}, private val zone: () -> ZoneId = ZoneId::systemDefault) {
+    /** One write of the download sources and one read of them at a time, so a page opened again waits for a save its predecessor left in flight. */
+    private val geoWrites = Mutex()
+
     /**
      * The loaded data's date, null when honk reports none; [RvGeoUpdate.Updating] while honk runs an update, asked here
      * or scheduled, and [RvGeoUpdate.Failed], with honk's error code, while honk's last attempt failed.
@@ -43,6 +57,17 @@ internal class NativeSettings(val api: NativeApi, private val onGeoScheduleChang
      * other refusal throws.
      */
     suspend fun updateGeo(poll: Duration): RvGeoData = updateGeo(api.geoData(), poll)
+
+    /**
+     * Follows the update honk runs, reading the data every [poll] until it ends, and never asks for one: what a page does
+     * on opening, where nobody pressed 更新. With none running it answers the data as it stands, [RvGeoUpdate.Idle] or
+     * [RvGeoUpdate.Failed].
+     */
+    suspend fun watchGeo(poll: Duration): RvGeoData {
+        val before = api.geoData()
+        if (before.updating) return followGeoUpdate(before, poll)
+        return before.toRv(if (before.lastError != null) RvGeoUpdate.Failed else RvGeoUpdate.Idle, before.lastError)
+    }
 
     suspend fun updateGeo(before: GeoData, poll: Duration): RvGeoData {
         if (before.updating) return followGeoUpdate(before, poll)
@@ -77,6 +102,79 @@ internal class NativeSettings(val api: NativeApi, private val onGeoScheduleChang
                 now.lastError,
             )
         }
+    }
+
+    /**
+     * The loaded files and the last update attempt, the files' days in the phone's zone; whether an update runs now, and
+     * whether honk takes an update request (`resources.geodata.can_update`).
+     */
+    fun geoDetails(): RvGeoDetails = geoFiles().copy(canUpdate = geoCanUpdate())
+
+    /** [geoDetails] without the capability query, so a failed query leaves the files readable: [RvGeoDetails.canUpdate] is false until [geoCanUpdate] says otherwise. */
+    fun geoFiles(): RvGeoDetails = api.geoData().let { data ->
+        RvGeoDetails(
+            files = data.assets.mapNotNull { asset -> geoKind(asset.kind)?.let { asset.toFile(it) } }.sortedBy { it.kind },
+            checkedAt = data.lastCheckedAt?.let { epochMillis(it) },
+            updatedAt = data.lastUpdatedAt?.let { epochMillis(it) },
+            error = data.lastError?.code,
+            updating = data.updating,
+            canUpdate = false,
+        )
+    }
+
+    /** Whether honk takes an update request at all (`resources.geodata.can_update`). */
+    fun geoCanUpdate(): Boolean = api.capabilities().flag("geodata", "can_update")
+
+    /**
+     * The download addresses honk uses for each file, where they come from and how many it takes; null when honk keeps
+     * no such settings (they are absent from its runtime settings, or its capabilities give no address limit). It waits
+     * for a [setGeoSources] or [resetGeoSources] still in flight, so a read never shows the lists before that write.
+     */
+    suspend fun geoSources(): RvGeoSources? = geoWrites.withLock { readGeoSources() }
+
+    private fun readGeoSources(): RvGeoSources? {
+        val geodata = settings().geodata ?: return null
+        val origin = geoOrigin(geodata.source) ?: return null
+        val max = api.capabilities().takeIf { it.flag("geodata", "configurable_sources") }?.number("geodata", "max_urls") ?: return null
+        val download = geodata.download
+        return RvGeoSources(
+            origin = origin,
+            geoip = geodata.geoip?.urls ?: return null,
+            geosite = geodata.geosite?.urls ?: return null,
+            max = max,
+            route = download?.route?.let { geoRoute(it) },
+            group = download?.groupId,
+        )
+    }
+
+    /**
+     * Sets the download addresses of the files given, each list in fallback order; honk keeps them as an override and
+     * downloads nothing. A list left null stays as it is: honk overrides only the lists the patch names. A 409 (a download
+     * group that is gone) is [ErrorCode.Conflict].
+     */
+    suspend fun setGeoSources(geoip: List<String>? = null, geosite: List<String>? = null) {
+        require(geoip != null || geosite != null) { "No list to set" }
+        geoWrites.withLock {
+            patch(
+                buildJsonObject {
+                    putJsonObject("geodata") {
+                        geoip?.let { urls -> putJsonObject("geoip") { putJsonArray("urls") { urls.forEach { add(it) } } } }
+                        geosite?.let { urls -> putJsonObject("geosite") { putJsonArray("urls") { urls.forEach { add(it) } } } }
+                    }
+                },
+                ErrorCode.Conflict,
+            )
+        }
+    }
+
+    /**
+     * Removes every geodata override and file value, so honk's built-in addresses and defaults apply again: the URL lists,
+     * the automatic update, the download route and the checksum check. The schedule may change with them, so the host
+     * plans its checks again.
+     */
+    suspend fun resetGeoSources() {
+        geoWrites.withLock { patch(buildJsonObject { put("geodata", JsonNull) }, ErrorCode.Conflict) }
+        onGeoScheduleChanged()
     }
 
     fun geoSchedule(): GeoDataAutoUpdate? = settings().geodata?.autoUpdate
@@ -139,8 +237,8 @@ internal class NativeSettings(val api: NativeApi, private val onGeoScheduleChang
         return nativeJson.decodeFromString(RuntimeSettings.serializer(), reply).log?.levelVersion
     }
 
-    private fun patch(body: JsonObject) {
-        api.expect("PATCH", SETTINGS, body.toString())
+    private fun patch(body: JsonObject, conflict: ErrorCode = ErrorCode.Busy) {
+        api.expect("PATCH", SETTINGS, body.toString(), conflict)
     }
 
     /** The newest loaded file's day in the phone's zone, as the row shows a calendar day. */
@@ -149,6 +247,37 @@ internal class NativeSettings(val api: NativeApi, private val onGeoScheduleChang
         update = update,
         reason = error?.code?.takeIf { update == RvGeoUpdate.Failed },
     )
+
+    private fun GeoAsset.toFile(kind: RvGeoKind) = RvGeoFile(
+        kind = kind,
+        date = modifiedAt?.let(OffsetDateTime::parse)?.atZoneSameInstant(zone())?.toLocalDate(),
+        size = sizeBytes?.toLongOrNull(),
+        verified = verified,
+        source = sourceRedacted,
+        fetched = fetchedUrlRedacted,
+    )
+
+    private fun epochMillis(time: String): Long = OffsetDateTime.parse(time).toInstant().toEpochMilli()
+
+    private fun geoKind(kind: String): RvGeoKind? = when (kind) {
+        "geoip" -> RvGeoKind.GeoIp
+        "geosite" -> RvGeoKind.GeoSite
+        else -> null
+    }
+
+    private fun geoOrigin(source: String?): RvGeoOrigin? = when (source) {
+        "default" -> RvGeoOrigin.Default
+        "config" -> RvGeoOrigin.Config
+        "override" -> RvGeoOrigin.Custom
+        else -> null
+    }
+
+    private fun geoRoute(route: String): RvGeoRoute? = when (route) {
+        "routing" -> RvGeoRoute.Routing
+        "group" -> RvGeoRoute.Group
+        "direct" -> RvGeoRoute.Direct
+        else -> null
+    }
 
     private companion object {
         const val SETTINGS = "/api/v1/runtime/settings"

@@ -54,8 +54,11 @@ internal fun NativeResponse.expectOk(method: String, path: String, conflict: Err
     if (response.status == 422 && namesTunSetting(details)) throw EngineException(ErrorCode.TunSetting)
     // A refresh refused for the one already running names it, so the caller can wait for that one.
     val running = if (response.status == 409) (details?.get("operation_id") as? JsonPrimitive)?.contentOrNull else null
-    throw EngineException(nativeErrorCode(response.status, error, details, method, path, conflict), operationId = running, nativeCode = nativeCode)
+    throw EngineException(nativeErrorCode(response.status, error, details, method, path, conflict), operationId = running, nativeCode = nativeCode, nativeMessage = invalidMessage(response.status, error))
 }
+
+/** What honk says is wrong with a request it refused with 400; null for any other reply. */
+private fun invalidMessage(status: Int, error: JsonObject?): String? = if (status == 400) (error?.get("message") as? JsonPrimitive)?.contentOrNull else null
 
 /** The setting path a `restart-required` diagnostic names in its message; null when [details] holds none. */
 private fun restartSetting(details: JsonObject?): String? =
