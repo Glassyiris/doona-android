@@ -130,7 +130,11 @@ internal fun RvRouteTracePage(
                 Column(Modifier.fillMaxWidth()) { Answer(answer, onOpenSource) }
             }
         }
-        if (untraced > 0) RvFootnote(pluralStringResource(R.plurals.rv_trace_untraced, untraced, untraced), whole = true)
+        // A second note after the answers' own: the gap between blocks, not the note's 12 dp under a card.
+        if (untraced > 0) {
+            val gap = Modifier.padding(top = RvSpace.sectionAbove - RvSpace.noteApart)
+            RvFootnote(pluralStringResource(R.plurals.rv_trace_untraced, untraced, untraced), gap, whole = true)
+        }
     }
 }
 
