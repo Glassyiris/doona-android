@@ -47,6 +47,17 @@ class NativeCallsTest {
         assertEquals(ErrorCode.Unconfirmed to emptyList<String>(), failure("POST", "/api/v1/config/sources"))
     }
 
+    @Test
+    fun aSettingThatNeedsARestartIsNamedByItsPath() {
+        val restart = """{"diagnostics":[{"level":"error","source_id":"main","line":null,"column":null,"span":null,"code":"restart-required","message":"Changing assets.geodata requires restarting honk"}]}"""
+        fake.on("PUT", "/api/v1/config/sources/main", 422, error("unsupported_value", restart))
+        val named = runCatching { fake.expect("PUT", "/api/v1/config/sources/main") }.exceptionOrNull() as EngineException
+        assertEquals(ErrorCode.InvalidArgument to "assets.geodata", named.code to named.restartSetting)
+        fake.on("PUT", "/api/v1/config/sources/nodes", 422, error("unsupported_value", restart.replace("Changing assets.geodata requires restarting honk", "restart")))
+        val unnamed = runCatching { fake.expect("PUT", "/api/v1/config/sources/nodes") }.exceptionOrNull() as EngineException
+        assertEquals(null, unnamed.restartSetting)
+    }
+
     private fun failure(method: String, path: String): Pair<ErrorCode, List<String>> {
         val error = runCatching { fake.expect(method, path) }.exceptionOrNull() as EngineException
         return error.code to error.users

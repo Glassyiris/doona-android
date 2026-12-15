@@ -287,7 +287,12 @@ internal fun ConfigDiffRoute(viewModel: ConfigSourceViewModel, onBack: () -> Uni
         LaunchedEffect(Unit) { onBack() }
         return
     }
-    val failure = ui.failure?.let { RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_apply_failed), stringResource(it.messageRes()), stringResource(R.string.rv_config_reload), viewModel::reload) }
+    // honk refused before writing: the setting cannot change while it runs, so the action returns to the draft, which reload would discard.
+    val failure = ui.failure?.let { code ->
+        val title = stringResource(R.string.rv_config_apply_failed)
+        ui.restart?.let { RvNotice(RvNoticeKind.Error, title, stringResource(R.string.rv_config_restart_setting, it), stringResource(R.string.rv_config_edit_source), onBack) }
+            ?: RvNotice(RvNoticeKind.Error, title, stringResource(code.messageRes()), stringResource(R.string.rv_config_reload), viewModel::reload)
+    }
     RvConfigDiffPage(diff, onBack, viewModel::apply, viewModel::reload, onOpen = { path, at ->
         val line = if (!at.base) {
             at.line

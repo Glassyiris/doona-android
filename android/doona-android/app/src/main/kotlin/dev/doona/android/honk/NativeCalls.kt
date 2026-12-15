@@ -50,11 +50,19 @@ internal fun NativeResponse.expectOk(method: String, path: String, conflict: Err
     if (response.status == 409 && reason == "already_exists") throw EngineException(ErrorCode.FileExists)
     // Text that holds honk's listener secret: sending it again cannot help.
     if (response.status == 403 && reason == "listener_secret_in_content") throw EngineException(ErrorCode.SecretInContent)
+    if (response.status == 422) restartSetting(details)?.let { throw EngineException(ErrorCode.InvalidArgument, restartSetting = it, nativeCode = nativeCode) }
     if (response.status == 422 && namesTunSetting(details)) throw EngineException(ErrorCode.TunSetting)
     // A refresh refused for the one already running names it, so the caller can wait for that one.
     val running = if (response.status == 409) (details?.get("operation_id") as? JsonPrimitive)?.contentOrNull else null
     throw EngineException(nativeErrorCode(response.status, error, details, method, path, conflict), operationId = running, nativeCode = nativeCode)
 }
+
+/** The setting path a `restart-required` diagnostic names in its message; null when [details] holds none. */
+private fun restartSetting(details: JsonObject?): String? =
+    (details?.get("diagnostics") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        .firstOrNull { (it["code"] as? JsonPrimitive)?.contentOrNull == "restart-required" }
+        ?.let { (it["message"] as? JsonPrimitive)?.contentOrNull }
+        ?.let { Regex("""Changing (\S+) requires""").find(it)?.groupValues?.get(1) }
 
 /** Whether a refused configuration's diagnostics name a TUN option honk cannot run embedded. */
 private fun namesTunSetting(details: JsonObject?): Boolean =

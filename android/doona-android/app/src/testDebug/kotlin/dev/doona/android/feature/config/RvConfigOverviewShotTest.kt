@@ -89,7 +89,7 @@ class RvConfigOverviewShotTest {
     /** 已略過 read again while honk is busy: the records read before stay under the read's failure and 重試 (first screen). */
     @Test
     fun unsupportedReadFailedLight() =
-        compose.rvShot("config-unsupported-read-failed", dark = false) { RvConfigSkippedPage(RvConfigData.skippedInclude, onBack = {}, banner = readFailed(ErrorCode.Busy) {}) }
+        compose.rvShot("config-unsupported-read-failed", dark = false) { RvConfigSkippedPage(RvConfigData.skippedInclude, onBack = {}, banner = readFailed(ErrorCode.Busy, retry = {})) }
 
     @Test
     fun aFileRowOpensThatFile() {

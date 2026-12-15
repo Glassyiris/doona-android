@@ -89,6 +89,7 @@
     <string name="rv_config_same_as_head">Same as the revision in use</string>
     <string name="rv_config_restore_failed">Could not restore the revision</string>
     <string name="rv_config_restored">Revision %1$d restored</string>
+    <string name="rv_config_restart_setting">Not saved. honk cannot change %1$s while it is running.</string>
     <string name="rv_config_apply_failed">Could not apply</string>
     <string name="rv_config_export_title">Export configuration?</string>
     <string name="rv_config_export_done">Configuration exported</string>

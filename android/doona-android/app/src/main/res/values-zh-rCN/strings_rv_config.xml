@@ -81,6 +81,7 @@
     <string name="rv_config_same_as_head">与使用中的版本相同</string>
     <string name="rv_config_restore_failed">无法恢复版本</string>
     <string name="rv_config_restored">已恢复第 %1$d 版</string>
+    <string name="rv_config_restart_setting">未保存。honk 运行期间无法更改 %1$s。</string>
     <string name="rv_config_apply_failed">无法应用</string>
     <string name="rv_config_export_title">导出配置文件？</string>
     <string name="rv_config_export_done">已导出配置文件</string>

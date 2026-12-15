@@ -85,7 +85,7 @@ class RvConfigHistoryShotTest {
 
     /** 版本紀錄 read again while honk is busy: the list read before stays under the read's failure and 重試 (first screen). */
     @Test
-    fun readFailedLight() = compose.rvShot("config-history-read-failed", dark = false) { History(readFailed(ErrorCode.Busy) {}) }
+    fun readFailedLight() = compose.rvShot("config-history-read-failed", dark = false) { History(readFailed(ErrorCode.Busy, retry = {})) }
 
     @Test
     @Config(qualifiers = WHOLE_NAMED)

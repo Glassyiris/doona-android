@@ -37,6 +37,7 @@ internal data class ConfigSourceUiState(
     val diff: RvConfigDiff? = null,
     val applied: Boolean = false,
     val failure: ErrorCode? = null,
+    val restart: String? = null,
     val paths: List<String> = emptyList(),
     val edited: Boolean = false,
     val working: Boolean = false,
@@ -160,7 +161,7 @@ internal class ConfigSourceViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                state.update { if (shown(it)) it.copy(failure = error.errorCode()) else it }
+                state.update { if (shown(it)) it.copy(failure = error.errorCode(), restart = (error as? EngineException)?.restartSetting) else it }
             }
         }
     }
