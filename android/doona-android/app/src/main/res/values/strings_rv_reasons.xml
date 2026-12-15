@@ -34,6 +34,7 @@
     <string name="rv_reason_in_use_by">Still used by %1$s. Remove it there first.</string>
     <string name="rv_reason_secret_in_content">It contains honk\'s API secret, which honk will not save.</string>
     <string name="rv_reason_refused">honk refused the change.</string>
+    <string name="rv_reason_rate_limited">Too many requests. Try again shortly.</string>
     <string name="rv_reason_list_too_large">The list is too large for honk to send.</string>
     <string name="rv_reason_read_failed">honk could not read it right now.</string>
     <string name="rv_reason_offline">The device has no network.</string>

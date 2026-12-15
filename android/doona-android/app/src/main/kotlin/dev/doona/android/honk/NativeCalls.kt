@@ -89,7 +89,7 @@ private fun nativeErrorCode(status: Int, error: JsonObject?, details: JsonObject
 
         503 -> if (method == "GET") unavailableReadCode(code, details, path) else ErrorCode.Busy
 
-        429 -> ErrorCode.Busy
+        429 -> ErrorCode.RateLimited
 
         413 -> ErrorCode.RequestTooLarge
 

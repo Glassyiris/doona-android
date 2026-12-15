@@ -19,6 +19,7 @@ class NativeCallsTest {
         fake.on("GET", "/api/v1/rules", 503, error("snapshot_unavailable"))
         fake.on("GET", "/api/v1/x-honk/config/revisions", 503, error("temporarily_unavailable", """{"stage":"store"}"""))
         fake.on("PUT", "/api/v1/groups/g1/selection", 503, error("temporarily_unavailable"))
+        fake.on("POST", "/api/v1/routing/trace", 429, error("rate_limited"))
 
         assertEquals(ErrorCode.InUse to listOf("g1", "c1"), failure("DELETE", "/api/v1/nodes/n1"))
         assertEquals(ErrorCode.Busy to emptyList<String>(), failure("DELETE", "/api/v1/nodes/n2"))
@@ -28,6 +29,7 @@ class NativeCallsTest {
         assertEquals(ErrorCode.ReadFailed to emptyList<String>(), failure("GET", "/api/v1/rules"))
         assertEquals(ErrorCode.ReadFailed to emptyList<String>(), failure("GET", "/api/v1/x-honk/config/revisions"))
         assertEquals(ErrorCode.Busy to emptyList<String>(), failure("PUT", "/api/v1/groups/g1/selection"))
+        assertEquals(ErrorCode.RateLimited to emptyList<String>(), failure("POST", "/api/v1/routing/trace"))
     }
 
     @Test

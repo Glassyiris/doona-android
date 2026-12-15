@@ -218,7 +218,14 @@
     <string name="rv_trace_no">否</string>
     <string name="rv_trace_skipped_title">前面的規則可能符合</string>
     <string name="rv_trace_skipped_reason">缺少判定 %1$s 第 %2$d 行所需的輸入。</string>
+    <string name="rv_trace_address">位址 %1$s</string>
+    <string name="rv_trace_no_ip_title">未取得目的 IP</string>
+    <string name="rv_trace_no_ip_reason">無法判斷 geoip、dip 等 IP 規則。</string>
+    <string name="rv_trace_no_ip_dns">無法判斷 geoip、dip 等 IP 規則。DNS：%1$s</string>
     <string name="rv_trace_failed">無法執行追蹤模擬</string>
+    <plurals name="rv_trace_untraced">
+        <item quantity="other">另有 %1$d 個位址未測試。</item>
+    </plurals>
     <plurals name="rv_groups_empty">
         <item quantity="other">%1$d 個群組尚無節點</item>
     </plurals>

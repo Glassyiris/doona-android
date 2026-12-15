@@ -3,6 +3,8 @@ package dev.doona.android.feature.policies
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.HonkTraceInput
+import dev.doona.android.honk.NativeApi
+import dev.doona.android.honk.NativeResponse
 import dev.doona.android.honk.Transport
 import dev.doona.android.vpn.tunCarries
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +66,42 @@ class RouteTraceViewModelTest {
         vm.trace()
         val sent = honk.calls.single { it.path == "/api/v1/routing/trace" }.body
         assertEquals("""{"input":{"network":"tcp","dst_port":443,"domain":"example.org","dst_ip":"198.51.100.20"}}""", sent)
+    }
+
+    @Test
+    fun `two addresses are two results and each goes with its address`() {
+        val answer = DNS_ANSWER.replace("""{"name":"a.example.org","type":"A","ttl":60,"data":"198.51.100.20"}""", """{"name":"a.example.org","type":"A","ttl":60,"data":"198.51.100.20"},{"name":"a.example.org","type":"AAAA","ttl":60,"data":"2001:db8::20"}""")
+        val honk = honk().apply { on("POST", "/api/v1/dns/query?detail=full", 200, answer) }
+        val vm = RouteTraceViewModel(honk, ::tunCarries, Dispatchers.Unconfined)
+        vm.query(RvTraceQuery("example.org", "443"))
+        vm.trace()
+        assertEquals(listOf("198.51.100.20", "2001:db8::20"), vm.uiState.value.results.map { it.address })
+        assertNull(vm.uiState.value.noAddress)
+        val sent = honk.calls.filter { it.path == "/api/v1/routing/trace" }.map { it.body.orEmpty() }
+        assertEquals(2, sent.size)
+        assertTrue(sent[1].contains(""""dst_ip":"2001:db8::20""""))
+    }
+
+    @Test
+    fun `a failed DNS query traces the domain alone and says why`() {
+        val honk = honk().apply { on("POST", "/api/v1/dns/query?detail=full", 503, """{"error":{"code":"internal_error","message":"m","details":null},"request_id":"r1"}""") }
+        val vm = RouteTraceViewModel(honk, ::tunCarries, Dispatchers.Unconfined)
+        vm.query(RvTraceQuery("example.org", "443"))
+        vm.trace()
+        val ui = vm.uiState.value
+        assertEquals(1, ui.results.size)
+        assertNull(ui.results.single().address)
+        assertTrue(ui.noAddress?.cause != null)
+        assertTrue(honk.calls.single { it.path == "/api/v1/routing/trace" }.body.orEmpty().contains(""""domain":"example.org"}"""))
+    }
+
+    @Test
+    fun `an address typed alone asks no DNS`() {
+        val honk = honk()
+        val vm = RouteTraceViewModel(honk, ::tunCarries, Dispatchers.Unconfined)
+        vm.query(RvTraceQuery("198.51.100.20", "443"))
+        vm.trace()
+        assertTrue(honk.calls.none { it.path.startsWith("/api/v1/dns/query") })
     }
 
     @Test
@@ -130,6 +168,80 @@ class RouteTraceViewModelTest {
     }
 
     @Test
+    fun `a DNS failure inside HTTP 200 says why, and NODATA says there was no address`() {
+        val vm = RouteTraceViewModel(honk().apply { on("POST", DNS, 200, dnsStatus("TIMEOUT")) }, ::tunCarries, Dispatchers.Unconfined)
+        vm.query(RvTraceQuery("example.org", "443"))
+        vm.trace()
+        assertEquals(RvNoAddress(ErrorCode.DnsFailed), vm.uiState.value.noAddress)
+        assertNull(vm.uiState.value.results.single().address)
+
+        val empty = RouteTraceViewModel(honk().apply { on("POST", DNS, 200, dnsStatus("NODATA")) }, ::tunCarries, Dispatchers.Unconfined)
+        empty.query(RvTraceQuery("example.org", "443"))
+        empty.trace()
+        assertEquals(RvNoAddress(null), empty.uiState.value.noAddress)
+    }
+
+    @Test
+    fun `an older request that ends late writes nothing and makes no trace`() {
+        val honk = honk().apply { on("POST", DNS, 200, DNS_ANSWER) }
+        lateinit var vm: RouteTraceViewModel
+        var hooked = false
+        val api = object : NativeApi by honk {
+            override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse {
+                if (path == DNS && !hooked) {
+                    hooked = true
+                    vm.query(RvTraceQuery("other.org", "443"))
+                    vm.trace()
+                }
+                return honk.call(method, path, body, headers)
+            }
+        }
+        vm = RouteTraceViewModel(api, ::tunCarries, Dispatchers.Unconfined)
+        vm.query(RvTraceQuery("example.org", "443"))
+        vm.trace()
+        val ui = vm.uiState.value
+        assertEquals("other.org", ui.query.host)
+        assertEquals(listOf("198.51.100.20"), ui.results.map { it.address })
+        assertEquals(false, ui.running)
+        val sent = honk.calls.filter { it.path == TRACE }.map { it.body.orEmpty() }
+        assertEquals(1, sent.size)
+        assertTrue(sent.single().contains(""""domain":"other.org""""))
+    }
+
+    @Test
+    fun `a 429 on a later address keeps the traced ones and counts the rest`() {
+        val honk = honk().apply { on("POST", DNS, 200, dnsAnswer("198.51.100.1", "198.51.100.2", "2001:db8::1", "2001:db8::2")) }
+        var traces = 0
+        val api = object : NativeApi by honk {
+            override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse =
+                if (path == TRACE && ++traces == 3) NativeResponse(429, """{"error":{"code":"rate_limited","message":"m","details":null},"request_id":"r1"}""") else honk.call(method, path, body, headers)
+        }
+        val vm = RouteTraceViewModel(api, ::tunCarries, Dispatchers.Unconfined)
+        vm.query(RvTraceQuery("example.org", "443"))
+        vm.trace()
+        val ui = vm.uiState.value
+        assertEquals(listOf("198.51.100.1", "198.51.100.2"), ui.results.map { it.address })
+        assertEquals(ErrorCode.RateLimited, ui.failure)
+        assertEquals(2, ui.untraced)
+        assertEquals(false, ui.running)
+    }
+
+    @Test
+    fun `at most four addresses are traced, two of each family first, and the rest are counted`() {
+        val answer = dnsAnswer("198.51.100.1", "198.51.100.1", "198.51.100.2", "198.51.100.3", "198.51.100.4", "198.51.100.5", "2001:db8::1")
+        val honk = honk().apply { on("POST", DNS, 200, answer) }
+        val vm = RouteTraceViewModel(honk, ::tunCarries, Dispatchers.Unconfined)
+        vm.query(RvTraceQuery("example.org", "443"))
+        vm.trace()
+        val ui = vm.uiState.value
+        assertEquals(listOf("198.51.100.1", "198.51.100.2", "198.51.100.3", "2001:db8::1"), ui.results.map { it.address })
+        assertEquals(2, ui.untraced)
+        assertEquals(4, honk.calls.count { it.path == TRACE })
+        assertEquals(listOf("1.1.1.1", "1.1.1.2", "::1", "::2"), pick(listOf("1.1.1.1", "1.1.1.2", "1.1.1.3", "::1", "::2", "::3")))
+        assertEquals(listOf("1.1.1.1", "1.1.1.2", "1.1.1.3", "1.1.1.4"), pick(listOf("1.1.1.1", "1.1.1.2", "1.1.1.3", "1.1.1.4", "1.1.1.5")))
+    }
+
+    @Test
     fun `an address goes as dst_ip and anything else as domain`() {
         assertEquals("example.com", traceInput(RvTraceQuery("example.com", "443"), ::tunCarries).domain)
         assertEquals("2001:db8::1", traceInput(RvTraceQuery("[2001:db8::1]", "443"), ::tunCarries).dstIp)
@@ -139,3 +251,13 @@ class RouteTraceViewModelTest {
 }
 
 private const val DNS_ANSWER = """{"results":[{"type":"A","cached":false,"route":{"source":"fallback"},"status":"NOERROR","elapsed_ms":3,"question":{"name":"example.org","type":"A"},"answers":[{"name":"example.org","type":"CNAME","ttl":60,"data":"a.example.org"},{"name":"a.example.org","type":"A","ttl":60,"data":"198.51.100.20"}]}]}"""
+
+private const val DNS = "/api/v1/dns/query?detail=full"
+private const val TRACE = "/api/v1/routing/trace"
+
+private fun dnsStatus(status: String) = """{"results":[""" + listOf("A", "AAAA").joinToString(",") {
+    """{"type":"$it","cached":false,"route":{"source":"fallback"},"status":"$status","elapsed_ms":3,"question":{"name":"example.org","type":"$it"},"answers":[]}"""
+} + "]}"
+
+private fun dnsAnswer(vararg data: String) = """{"results":[{"type":"A","cached":false,"route":{"source":"fallback"},"status":"NOERROR","elapsed_ms":3,"question":{"name":"example.org","type":"A"},"answers":[""" +
+    data.joinToString(",") { """{"name":"example.org","type":"${if (':' in it) "AAAA" else "A"}","ttl":60,"data":"$it"}""" } + "]}]}"

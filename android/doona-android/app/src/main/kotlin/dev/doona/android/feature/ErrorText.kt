@@ -14,7 +14,7 @@ fun ErrorCode.messageRes(): Int = when (this) {
     ErrorCode.NotFound -> R.string.error_not_found
     ErrorCode.Unsupported, ErrorCode.DuplicateProviderName, ErrorCode.DuplicateProviderUrl, ErrorCode.FileExists, ErrorCode.RequestTooLarge, ErrorCode.ProbeIncomplete -> reasonRes()
     ErrorCode.Unconfirmed, ErrorCode.PublicationDegraded, ErrorCode.PublicationRejected -> reasonRes()
-    ErrorCode.InUse, ErrorCode.SecretInContent, ErrorCode.ListTooLarge, ErrorCode.ReadFailed, ErrorCode.Offline, ErrorCode.Refused -> reasonRes()
+    ErrorCode.InUse, ErrorCode.SecretInContent, ErrorCode.ListTooLarge, ErrorCode.ReadFailed, ErrorCode.Offline, ErrorCode.Refused, ErrorCode.RateLimited -> reasonRes()
     ErrorCode.FetchFailed -> R.string.error_fetch_failed
     ErrorCode.TooLarge -> R.string.error_too_large
     ErrorCode.ParseFailed -> R.string.error_parse_failed
@@ -71,6 +71,7 @@ fun ErrorCode.reasonRes(): Int = when (this) {
     ErrorCode.Offline -> R.string.rv_reason_offline
     ErrorCode.TunSetting -> R.string.rv_reason_tun_setting
     ErrorCode.Refused -> R.string.rv_reason_refused
+    ErrorCode.RateLimited -> R.string.rv_reason_rate_limited
 }
 
 /** Whether a write that failed with this code may have met a change, its own or another's: read before writing again. */
@@ -81,7 +82,7 @@ val ErrorCode.rereads: Boolean get() = this == ErrorCode.Conflict || this == Err
  * could not read now, or a 5xx or failed call ([ErrorCode.Internal]). A page keeps what it read before and says why; what
  * honk no longer has ([ErrorCode.NotFound], expired included) and every other code replace it (owner, 2026-12-01).
  */
-val ErrorCode.passing: Boolean get() = this == ErrorCode.Busy || this == ErrorCode.ReadFailed || this == ErrorCode.Internal
+val ErrorCode.passing: Boolean get() = this == ErrorCode.Busy || this == ErrorCode.RateLimited || this == ErrorCode.ReadFailed || this == ErrorCode.Internal
 
 /** A failure banner's line: why [code] failed, then [after], what stayed the same; an unconfirmed change may have landed, so its reason stands alone. */
 @Composable

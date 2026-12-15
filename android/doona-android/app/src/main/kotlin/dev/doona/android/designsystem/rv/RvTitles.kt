@@ -111,14 +111,15 @@ private const val HEADER_CHEVRON = "chevron"
 /**
  * An outside section title (measured §7, §13.4), for a run of list cards on a settings or detail page: 20 sp bold, 24 dp
  * under what is above it and 12 dp above its card; with [onClick], a chevron in the title's colour, and the title opens it.
- * The [first] one under a [RvPageHeader] adds nothing above itself: the header's gap is already there.
+ * The [first] one under a [RvPageHeader] adds nothing above itself: the header's gap is already there. An [identifier]
+ * title (an address) wraps to every line it needs, breaking where the platform does, instead of cutting at one line.
  */
 @Composable
-internal fun RvSectionTitle(title: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, first: Boolean = false) {
+internal fun RvSectionTitle(title: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, first: Boolean = false, identifier: Boolean = false) {
     val press = onClick?.let { Modifier.rvPress(RoundedCornerShape(Rv.highlightRadius), Role.Button, it) } ?: Modifier
     val above = if (first) Modifier else Modifier.padding(top = RvSpace.sectionAbove)
     Row(modifier.then(above).padding(bottom = RvSpace.sectionBelow).testTag(RvPart.SECTION).then(press), verticalAlignment = Alignment.CenterVertically) {
-        RvText(title, Rv.type.section, Modifier.semantics { heading() })
+        RvText(title, Rv.type.section, Modifier.semantics { heading() }, maxLines = if (identifier) Int.MAX_VALUE else 1, keepWords = !identifier)
         if (onClick != null) RvChevron(color = Rv.colors.text)
     }
 }

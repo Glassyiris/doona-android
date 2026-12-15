@@ -130,7 +130,7 @@ private fun RouteTracePage(push: (String) -> Unit, pop: () -> Unit) {
         query = next
         result = null
     }
-    RvRouteTracePage(query, onQuery, pop, result, onTrace = { result = rvTrace(query) }, onOpenSource = { file, line -> push("${RvConfigPreviewRoutes.FILE}:$file#$line") })
+    RvRouteTracePage(query, onQuery, pop, listOfNotNull(result), onTrace = { result = rvTrace(query) }, onOpenSource = { file, line -> push("${RvConfigPreviewRoutes.FILE}:$file#$line") })
 }
 
 private fun rvTrace(query: RvTraceQuery): RvTraceResult = with(RvNativeSample) {

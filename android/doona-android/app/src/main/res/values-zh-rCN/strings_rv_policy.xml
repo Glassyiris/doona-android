@@ -218,7 +218,14 @@
     <string name="rv_trace_no">否</string>
     <string name="rv_trace_skipped_title">前面的规则可能匹配</string>
     <string name="rv_trace_skipped_reason">%1$s 第 %2$d 行缺少判断所需的输入。</string>
+    <string name="rv_trace_address">地址 %1$s</string>
+    <string name="rv_trace_no_ip_title">未获取目的 IP</string>
+    <string name="rv_trace_no_ip_reason">无法判断 geoip、dip 等 IP 规则。</string>
+    <string name="rv_trace_no_ip_dns">无法判断 geoip、dip 等 IP 规则。DNS：%1$s</string>
     <string name="rv_trace_failed">无法执行追踪模拟</string>
+    <plurals name="rv_trace_untraced">
+        <item quantity="other">另有 %1$d 个地址未测试。</item>
+    </plurals>
     <plurals name="rv_groups_empty">
         <item quantity="other">%1$d 个策略组尚无节点</item>
     </plurals>

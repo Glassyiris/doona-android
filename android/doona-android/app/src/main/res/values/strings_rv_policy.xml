@@ -240,7 +240,15 @@
     <string name="rv_trace_no">No</string>
     <string name="rv_trace_skipped_title">An earlier rule may match</string>
     <string name="rv_trace_skipped_reason">Line %2$d of %1$s needs more input.</string>
+    <string name="rv_trace_address">Address %1$s</string>
+    <string name="rv_trace_no_ip_title">No destination IP was obtained</string>
+    <string name="rv_trace_no_ip_reason">IP rules such as geoip and dip cannot be judged.</string>
+    <string name="rv_trace_no_ip_dns">IP rules such as geoip and dip cannot be judged. DNS: %1$s</string>
     <string name="rv_trace_failed">Could not run the trace simulation</string>
+    <plurals name="rv_trace_untraced">
+        <item quantity="one">%1$d more address was not traced.</item>
+        <item quantity="other">%1$d more addresses were not traced.</item>
+    </plurals>
     <plurals name="rv_groups_empty">
         <item quantity="one">%1$d group has no nodes</item>
         <item quantity="other">%1$d groups have no nodes</item>

@@ -96,7 +96,7 @@ class RvRouteTraceShotTest {
         val opened = mutableListOf<Pair<String, Int>>()
         compose.setContent {
             RvTheme(rvSystemScheme(false), false) {
-                RvRouteTracePage(query, { query = it }, {}, RvNativeSample.traceSkipped, onOpenSource = { file, line -> opened += file to line })
+                RvRouteTracePage(query, { query = it }, {}, listOf(RvNativeSample.traceSkipped), onOpenSource = { file, line -> opened += file to line })
             }
         }
         compose.onNodeWithText("測試").assertIsNotEnabled()
@@ -113,7 +113,7 @@ class RvRouteTraceShotTest {
     @Composable
     private fun Page(start: RvTraceQuery, result: RvTraceResult?) {
         var query by remember { mutableStateOf(start) }
-        RvRouteTracePage(query, { query = it }, onBack = {}, result = result)
+        RvRouteTracePage(query, { query = it }, onBack = {}, results = listOfNotNull(result))
     }
 
     private companion object {

@@ -21,21 +21,37 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 
-/** What 路由測試 shows: the destination as typed, honk's answer for it, and why the last trace failed ([failure]). */
+/**
+ * What 路由測試 shows: the destination as typed, honk's answer for each address it traced ([results], one for an
+ * address typed or a domain with none), why the last trace failed ([failure], which a later address can cause while
+ * [results] keep the earlier ones), how many addresses went untraced ([untraced], for the cap or for a failure), and for a domain
+ * that gave no address [noAddress] with the DNS error, null when DNS answered with nothing.
+ */
 @Immutable
 internal data class RouteTraceUiState(
     val query: RvTraceQuery = RvTraceQuery("", DEFAULT_PORT),
-    val result: RvTraceResult? = null,
+    val results: List<RvTraceResult> = emptyList(),
+    val noAddress: RvNoAddress? = null,
     val failure: ErrorCode? = null,
+    val untraced: Int = 0,
     val running: Boolean = false,
-)
+) {
+    val result: RvTraceResult? get() = results.firstOrNull()
+}
+
+/** A domain traced without a destination IP; [cause] is why DNS gave none, null when it answered with no address. */
+@Immutable
+internal data class RvNoAddress(val cause: ErrorCode?)
 
 /**
  * 路由測試 on honk's native API: 測試 asks `POST /routing/trace` how the running generation routes the destination, a domain with the address honk's DNS gives it, then
@@ -51,30 +67,66 @@ internal class RouteTraceViewModel(
     private val state = MutableStateFlow(RouteTraceUiState())
     private var running: Job? = null
 
+    /** The number of the latest request; an older one, cancelled or not, writes nothing. */
+    @Volatile private var latest = 0
+
     val uiState: StateFlow<RouteTraceUiState> = state.asStateFlow()
 
     /** A changed destination drops the answer, which belonged to the one before. */
-    fun query(query: RvTraceQuery) = state.update { if (it.query == query) it else RouteTraceUiState(query) }
+    fun query(query: RvTraceQuery) {
+        if (state.value.query == query) return
+        latest++
+        running?.cancel()
+        state.value = RouteTraceUiState(query)
+    }
 
     fun trace() {
         val query = state.value.query
+        val mine = ++latest
         running?.cancel()
         state.update { it.copy(running = true) }
         running = viewModelScope.launch {
-            try {
-                val result = withContext(io) { read(query) }
-                state.update { if (it.query == query) it.copy(result = result, failure = null, running = false) else it }
+            val outcome = try {
+                withContext(io) {
+                    val job = coroutineContext.job
+                    read(query) {
+                        job.ensureActive()
+                        if (mine != latest) throw CancellationException("superseded")
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                state.update { if (it.query == query) it.copy(result = null, failure = error.errorCode(), running = false) else it }
+                Traced(emptyList(), null, 0, error.errorCode())
             }
+            if (mine == latest) state.update { it.copy(results = outcome.results, noAddress = outcome.noAddress, failure = outcome.failure, untraced = outcome.untraced, running = false) }
         }
     }
 
-    private fun read(query: RvTraceQuery): RvTraceResult {
+    /** [checkActive] throws once this request is no longer the live one; it runs before every call to honk. */
+    private fun read(query: RvTraceQuery, checkActive: () -> Unit): Traced {
+        val typed = traceInput(query, carries)
+        val domain = typed.domain ?: return Traced(listOf(read(typed, null)), null, 0, null)
+        val (addresses, cause) = addresses(domain)
+        checkActive()
+        if (addresses.isEmpty()) return Traced(listOf(read(typed, null)), RvNoAddress(cause), 0, null)
+        val picked = pick(addresses)
+        val results = mutableListOf<RvTraceResult>()
+        for (address in picked) {
+            checkActive()
+            try {
+                results += read(HonkTraceInput(typed.network, typed.dstPort, domain, address), address)
+            } catch (error: EngineException) {
+                if (results.isEmpty()) throw error
+                return Traced(results, null, addresses.size - results.size, error.code)
+            }
+        }
+        return Traced(results, null, addresses.size - picked.size, null)
+    }
+
+    /** One trace of [input]; [address] labels its answer, null when the destination is not a domain with an address. */
+    private fun read(input: HonkTraceInput, address: String?): RvTraceResult {
         val routing = NativeRouting(api)
-        val input = located(traceInput(query, carries))
         val trace = routing.trace(input)
         val evaluation = trace.evaluations.first()
         val captured = input.dstIp?.let(carries)
@@ -90,6 +142,7 @@ internal class RouteTraceViewModel(
                 evaluation.outbound,
                 node(evaluation.outbound, input),
                 captured = captured,
+                address = address,
                 skipped = at?.let { it.file to it.line },
                 missingInputs = evaluation.missingInputs,
             )
@@ -112,18 +165,21 @@ internal class RouteTraceViewModel(
             node(target, input),
             winner.isFallback,
             captured,
+            address = address,
         )
     }
 
-    /** [input] with the address honk's DNS gives its domain, which rules on addresses need; as it is without one. */
-    private fun located(input: HonkTraceInput): HonkTraceInput {
-        val domain = input.domain ?: return input
-        val address = try {
-            api.dnsQuery(domain, bypass = false).flatMap { it.answers }.firstOrNull { it.type in ADDRESSES }?.data
-        } catch (_: EngineException) {
-            null
-        }
-        return HonkTraceInput(input.network, input.dstPort, domain, address)
+    /**
+     * The distinct addresses honk's DNS gives [domain], in answer order, and why it gave none: the error of a failed call
+     * or [ErrorCode.DnsFailed] for an address query honk answered with a failure status (TIMEOUT, REFUSED, SERVFAIL, and
+     * so on inside HTTP 200), null when it answered with nothing (NODATA, NXDOMAIN).
+     */
+    private fun addresses(domain: String): Pair<List<String>, ErrorCode?> = try {
+        val results = api.dnsQuery(domain, bypass = false).filter { it.type in ADDRESSES }
+        val found = results.flatMap { it.answers }.filter { it.type in ADDRESSES }.map { it.data }.distinct()
+        found to if (found.isEmpty() && results.any { it.status !in DNS_ANSWERED }) ErrorCode.DnsFailed else null
+    } catch (error: EngineException) {
+        emptyList<String>() to error.errorCode()
     }
 
     /** The node the group [target] uses for [input], null when it is no group. */
@@ -141,6 +197,18 @@ internal class RouteTraceViewModel(
     }
 }
 
+/** What one request found: [untraced] addresses were left out or came after a failure, which [failure] names. */
+private class Traced(val results: List<RvTraceResult>, val noAddress: RvNoAddress?, val untraced: Int, val failure: ErrorCode?)
+
+/** At most [MAX_ADDRESSES] of [addresses], up to two of each family first, the rest filling from either, in answer order. */
+internal fun pick(addresses: List<String>): List<String> {
+    val v4 = addresses.filter { ':' !in it }
+    val v6 = addresses.filter { ':' in it }
+    val first = v4.take(PER_FAMILY) + v6.take(PER_FAMILY)
+    val chosen = first + (v4.drop(PER_FAMILY) + v6.drop(PER_FAMILY)).take(MAX_ADDRESSES - first.size)
+    return addresses.filter { it in chosen }
+}
+
 /** An address typed as the host goes as `dst_ip` (IPv6 with or without brackets), anything else as `domain`. */
 internal fun traceInput(query: RvTraceQuery, carries: (String) -> Boolean?): HonkTraceInput {
     val host = query.host.trim().removePrefix("[").removeSuffix("]")
@@ -153,6 +221,9 @@ internal fun traceInput(query: RvTraceQuery, carries: (String) -> Boolean?): Hon
 private fun HonkRuleEvaluation.undecided(input: HonkTraceInput): Boolean =
     result == INDETERMINATE && !(input.domain == null && missingInputs == listOf("domain"))
 
+private const val MAX_ADDRESSES = 4
+private const val PER_FAMILY = 2
+private val DNS_ANSWERED = setOf("NOERROR", "NXDOMAIN", "NODATA")
 private val ADDRESSES = setOf("A", "AAAA")
 private const val MATCHED = "matched"
 private const val INDETERMINATE = "indeterminate"

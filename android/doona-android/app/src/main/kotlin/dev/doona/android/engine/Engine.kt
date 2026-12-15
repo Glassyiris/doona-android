@@ -102,6 +102,7 @@ enum class ErrorCode {
     Offline,
     TunSetting,
     Refused,
+    RateLimited,
 }
 
 /**

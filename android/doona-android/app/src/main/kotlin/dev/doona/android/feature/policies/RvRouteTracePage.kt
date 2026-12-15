@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import dev.doona.android.R
@@ -72,6 +73,7 @@ internal data class RvTraceResult(
     val captured: Boolean? = true,
     val skipped: Pair<String, Int>? = null,
     val missingInputs: List<String> = emptyList(),
+    val address: String? = null,
 )
 
 /**
@@ -80,18 +82,21 @@ internal data class RvTraceResult(
  * (a tap opens the file there), under 符合的規則, or under 其餘流量 when no rule matched, so a fallback never reads as
  * a rule; then where the traffic goes (拒絕 for `block`) and whether it passes through the VPN, under a line saying that
  * honk simulated the configured rules: the live mode (直連, or 全域's pin) is not part of the answer. A skipped statement
- * before the winner heads the answer as a warning that opens its line. [banner] tells why a trace failed.
+ * before the winner heads the answer as a warning that opens its line. [banner] tells why a trace failed; [untraced]
+ * addresses left out of the answer are counted under it.
  */
 @Composable
 internal fun RvRouteTracePage(
     query: RvTraceQuery,
     onQuery: (RvTraceQuery) -> Unit,
     onBack: () -> Unit,
-    result: RvTraceResult? = null,
+    results: List<RvTraceResult> = emptyList(),
     onTrace: () -> Unit = {},
     onOpenSource: (String, Int) -> Unit = { _, _ -> },
     banner: RvNotice? = null,
+    noAddress: RvNotice? = null,
     busy: Boolean = false,
+    untraced: Int = 0,
 ) {
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_trace_title)
@@ -118,11 +123,14 @@ internal fun RvRouteTracePage(
             }
         }
         // The first answer opens under the fields as one block; another answer fades through it in place.
-        RvItems(listOfNotNull(result), key = { ANSWER }) { shown ->
+        if (noAddress != null) Spacer(Modifier.height(RvSpace.sectionAbove))
+        RvBannerSlot(noAddress, RvSpace.none)
+        RvItems(results, key = { it.address ?: ANSWER }) { shown ->
             RvFadeThrough(shown, "trace answer", alignment = Alignment.TopCenter) { answer ->
                 Column(Modifier.fillMaxWidth()) { Answer(answer, onOpenSource) }
             }
         }
+        if (untraced > 0) RvFootnote(pluralStringResource(R.plurals.rv_trace_untraced, untraced, untraced), whole = true)
     }
 }
 
@@ -133,6 +141,7 @@ private fun Answer(result: RvTraceResult, onOpenSource: (String, Int) -> Unit) {
         result.fallback -> R.string.rv_policy_rest
         else -> R.string.rv_trace_matched
     }
+    result.address?.let { RvSectionTitle(stringResource(R.string.rv_trace_address, it), Modifier.padding(horizontal = RvSpace.gutter), identifier = true) }
     val banner = result.skipped?.let { (file, line) ->
         RvNotice(
             RvNoticeKind.Warning,

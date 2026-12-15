@@ -34,6 +34,7 @@
     <string name="rv_reason_in_use_by">%1$s 仍在使用这个节点，请先从中移除。</string>
     <string name="rv_reason_secret_in_content">内容含有 honk 的 API 密钥，honk 不会保存。</string>
     <string name="rv_reason_refused">honk 拒绝这项更改。</string>
+    <string name="rv_reason_rate_limited">请求过多，请稍后再试。</string>
     <string name="rv_reason_list_too_large">列表太大，honk 无法发送。</string>
     <string name="rv_reason_read_failed">honk 暂时无法读取。</string>
     <string name="rv_reason_offline">设备无网络连接。</string>
