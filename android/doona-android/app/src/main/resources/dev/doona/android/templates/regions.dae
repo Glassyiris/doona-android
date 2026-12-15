@@ -85,6 +85,8 @@ group {
 }
 
 routing {
+    # GitHub goes through the proxy; geosite:microsoft also lists github.com.
+    domain(geosite:github) -> proxy
     # Microsoft and Apple services connect directly.
     domain(geosite:microsoft, geosite:apple) -> direct
     # Telegram.
