@@ -182,7 +182,7 @@ class NativeProbesTest {
         // 500 in lists of 64, the group with its own URL in two, and the one refused for a while.
         assertEquals(8 + 2 + 1, honk.posts)
         assertEquals(570, results.size)
-        assertEquals("waited as long as honk said", 41_000L, testScheduler.currentTime)
+        assertTrue("waited as long as honk said", testScheduler.currentTime in 41_000L until 41_500L)
         assertTrue(ids.all { ColdSamples.node(it) != null })
         for (group in alike) assertEquals(45.0, ColdSamples.group(group.id, "n500")?.latencyMs)
         assertNull("another URL's result", ColdSamples.group("own", "n500"))
@@ -240,7 +240,48 @@ class NativeProbesTest {
     @Test
     fun aRefusedProbeWaitsFiveSecondsAtLeast() = runTest {
         NativeProbes(Honk(busyOnce = true, retryAfter = 1)).groups(listOf(group("g", (1..150).map { "n$it" })))
-        assertEquals(5_000L, testScheduler.currentTime)
+        assertTrue(testScheduler.currentTime in 5_000L until 5_500L)
+    }
+
+    @Test
+    fun aRateLimitedProbeFailsAfterSixRetries() = runTest {
+        var posts = 0
+        val limited = object : NativeApi by api {
+            override fun call(method: String, path: String, body: String?, headers: Map<String, String>) =
+                NativeResponse(429, "{}", retryAfterSeconds = 5).also { posts++ }
+        }
+        val error = runCatching { NativeProbes(limited).node("n-1") }.exceptionOrNull()
+        assertEquals(ErrorCode.RateLimited, (error as? EngineException)?.code)
+        assertEquals(7, posts)
+    }
+
+    @Test
+    fun aGroupWithCustomCheckUrlIgnoresGlobalNodeColdSampleAndUnavailableHealth() {
+        val custom = group("own", listOf("node-hk-01"), checkUrl = "https://check.example")
+        fun seen(state: HealthState, ms: Double?, minute: Int) =
+            ProbeResultItem("node-hk-01", "node-hk-01", "http", Transport.Tcp, state, ms, "2026-08-15T10:0$minute:00Z", error = null)
+        ColdSamples.recordGroup("own", listOf(seen(HealthState.Healthy, 95.0, 1)))
+        ColdSamples.recordNodes(listOf(seen(HealthState.Unavailable, null, 2)))
+        assertEquals(95, custom.tcpLatencyMs())
+
+        ColdSamples.clear()
+        val withUnavailable = Group(
+            custom.id,
+            custom.name,
+            custom.icon,
+            custom.policy,
+            custom.members,
+            GroupRuntime(
+                custom.runtime.selection,
+                listOf(
+                    GroupHealthObservation("node-hk-01", "node-hk-01", Transport.Tcp, HealthState.Unavailable, 15.0, "http_headers", "cold"),
+                    GroupHealthObservation("node-hk-01", "node-hk-01", Transport.Tcp, HealthState.Healthy, 80.0, "http_headers", "cold"),
+                ),
+            ),
+            custom.capabilities,
+            config = custom.config,
+        )
+        assertEquals(80, withUnavailable.tcpLatencyMs())
     }
 
     @Test

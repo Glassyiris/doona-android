@@ -127,6 +127,23 @@ class ConfigSourceViewModelTest {
     }
 
     @Test
+    fun reviewSurfacesRemovedDatapathBackendMessage() {
+        val message = "replace datapath.backend with datapath { tun {} }"
+        val located = """{"valid":false,"diagnostics":[{"level":"error","source_id":"candidate-1","line":1,"column":1,"span":{"start_line":1,"start_column":1,"end_line":1,"end_column":8},"code":"removed-datapath-setting","message":"$message"}]}"""
+        honk.on("POST", "/api/v1/config/validate", 200, located)
+        val vm = editor().apply { review() }
+        val diagnostic = checkNotNull(vm.uiState.value.draft?.diagnostic)
+        assertNull(diagnostic.name)
+        assertEquals(message, diagnostic.message)
+
+        val unlocated = """{"valid":false,"diagnostics":[{"level":"error","source_id":"candidate-0","line":1,"column":1,"span":null,"code":"removed-datapath-setting","message":"$message"}]}"""
+        honk.on("POST", "/api/v1/config/validate", 200, unlocated)
+        vm.review()
+        assertEquals(ErrorCode.InvalidArgument, vm.uiState.value.failure)
+        assertEquals(message, vm.uiState.value.failureMessage)
+    }
+
+    @Test
     fun applyReplacesTheFileWithTheHashItWasReadAt() = runTest {
         val vm = editor(UnconfinedTestDispatcher(testScheduler)).apply { review() }
         vm.apply()

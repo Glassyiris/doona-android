@@ -19,8 +19,8 @@ import dev.doona.android.feature.RvRejectHaptic
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.messageRes
 import dev.doona.android.feature.model.RvDnsServer
-import dev.doona.android.feature.policies.builtInUpstream
 import dev.doona.android.feature.policies.dnsRulesNaming
+import dev.doona.android.feature.policies.hasImplicitDefaultUpstream
 import dev.doona.android.feature.policies.readUpstreams
 import dev.doona.android.feature.policies.upstreamAdded
 import dev.doona.android.feature.policies.upstreamNameValid
@@ -128,7 +128,7 @@ internal class DnsServersViewModel(private val api: NativeApi, private val io: C
             val (servers, builtIn) = withContext(io) {
                 val config = NativeConfig(api).config()
                 val servers = readUpstreams(api, config).map { RvDnsServer(it.name, it.address) }
-                servers to builtInUpstream(config)?.takeIf { servers.isEmpty() }?.let { RvDnsServer(it.first, it.second) }
+                servers to RvDnsServer("default", "").takeIf { servers.isEmpty() && hasImplicitDefaultUpstream(config) }
             }
             state.update { it.copy(servers = servers.ifEmpty { listOfNotNull(builtIn) }, builtIn = builtIn != null, readFailure = null) }
         } catch (cancelled: CancellationException) {

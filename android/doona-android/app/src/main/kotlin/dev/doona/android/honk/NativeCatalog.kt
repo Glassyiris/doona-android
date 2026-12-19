@@ -157,7 +157,9 @@ internal class NativeCatalog(private val api: NativeApi) {
         val nodes = async { nodes() }
         val providers = async { providers() }
         val groups = summaries().chunked(4).flatMap { batch -> batch.map { async { group(it.id) } }.awaitAll() }
-        Snapshot(groups, nodes.await(), providers.await())
+        val loadedNodes = nodes.await()
+        ColdSamples.prune(loadedNodes.mapTo(mutableSetOf()) { it.id }, groups.mapTo(mutableSetOf()) { it.id })
+        Snapshot(groups, loadedNodes, providers.await())
     }
 
     /** One group in full; one honk does not have fails with [ErrorCode.NotFound]. */
@@ -191,11 +193,16 @@ internal class NativeCatalog(private val api: NativeApi) {
      */
     private suspend fun <T> resource(body: String, serializer: KSerializer<T>, fetchId: String? = null): T {
         val json = nativeJson.parseToJsonElement(body).jsonObject
-        if ("operation_id" !in json) return nativeJson.decodeFromJsonElement(serializer, json)
-        val href = nativeJson.decodeFromJsonElement(OperationAccepted.serializer(), json).href
-        val operation = unconfirmed { api.finished(href) }
-        if (operation.status == OperationStatus.Failed) throw failure(operation, fetchId)
-        return nativeJson.decodeFromJsonElement(serializer, checkNotNull(operation.result))
+        val result = if ("operation_id" !in json) {
+            nativeJson.decodeFromJsonElement(serializer, json)
+        } else {
+            val href = nativeJson.decodeFromJsonElement(OperationAccepted.serializer(), json).href
+            val operation = unconfirmed { api.finished(href) }
+            if (operation.status == OperationStatus.Failed) throw failure(operation, fetchId)
+            nativeJson.decodeFromJsonElement(serializer, checkNotNull(operation.result))
+        }
+        api.reloaded()
+        return result
     }
 
     /** A refresh operation may leave its fetch details only on the provider. */

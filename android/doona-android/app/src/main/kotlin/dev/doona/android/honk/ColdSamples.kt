@@ -28,6 +28,12 @@ internal object ColdSamples {
     /** The last cold result of [leafId] for group [groupId]. */
     fun group(groupId: String, leafId: String): HealthObservation? = groups[groupId to leafId]
 
+    /** Drops cold results for nodes or groups no longer present in honk's catalog. */
+    fun prune(nodeIds: Set<String>, groupIds: Set<String>) {
+        nodes.keys.retainAll(nodeIds)
+        groups.keys.removeIf { (groupId, leafId) -> groupId !in groupIds || leafId !in nodeIds }
+    }
+
     /** Forgets every result, for tests that share this process. */
     fun clear() {
         nodes.clear()
@@ -35,7 +41,7 @@ internal object ColdSamples {
     }
 
     /** Per node, the end-to-end TCP result that is healthy and fastest, else any that is not unknown; doona's probes ask for cold ones only. */
-    private fun best(results: List<ProbeResultItem>): Map<String, HealthObservation> = results
+    internal fun best(results: List<ProbeResultItem>): Map<String, HealthObservation> = results
         .filter { it.kind == "http" && it.transport == Transport.Tcp && it.state != HealthState.Unknown }
         .mapNotNull { item -> item.leafNodeId?.let { it to item } }
         .groupBy({ it.first }, { it.second })

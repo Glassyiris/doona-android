@@ -55,15 +55,19 @@ internal class CloseSwitched(
     override suspend fun switch(route: RouteSwitch, change: () -> Unit) {
         val open = attempt { if (enabled.first()) connections.list().rows else emptyList() }.getOrNull()
         change()
-        if (route is RouteSwitch.Member) {
-            if (route.network != SelectionNetwork.Udp) latest[route.groupId to false] = route
-            if (route.network != SelectionNetwork.Tcp) latest[route.groupId to true] = route
+        when (route) {
+            RouteSwitch.Mode -> latest.clear()
+
+            is RouteSwitch.Member -> {
+                if (route.network != SelectionNetwork.Udp) latest[route.groupId to false] = route
+                if (route.network != SelectionNetwork.Tcp) latest[route.groupId to true] = route
+            }
         }
         if (open.isNullOrEmpty()) return
         scope.launch(io) {
             open.forEach { connection ->
                 if (route is RouteSwitch.Member &&
-                    (!leftBehind(route, connection) || !leftBehind(latest.getValue(route.groupId to connection.udp), connection))
+                    (!leftBehind(route, connection) || latest[route.groupId to connection.udp]?.let { !leftBehind(it, connection) } == true)
                 ) {
                     return@forEach
                 }

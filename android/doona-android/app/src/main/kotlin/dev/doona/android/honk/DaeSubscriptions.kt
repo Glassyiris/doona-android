@@ -11,8 +11,10 @@ import kotlin.math.ceil
 internal fun daeSubscription(text: String, line: Int): DaeSubscription? {
     val lines = text.split("\n")
     val index = line - 1
+    if (index !in lines.indices) return null
     val entry = daeEntry(daeCode(lines[index])) ?: return null
-    return DaeSubscription(lines, index, entry, if (entry.opens) daeClosing(lines, index) else null)
+    val close = if (entry.opens) daeClosing(lines, index) ?: return null else null
+    return DaeSubscription(lines, index, entry, close)
 }
 
 /** One subscription entry on [lines][index], with its block's closing line [close] when it has one. */
@@ -140,29 +142,45 @@ internal fun daeEntry(code: String): DaeEntry? {
 }
 
 /**
- * An `interval` value in seconds as honk reads it (`500ms` rounds up, `30s`, `15m`, `6h`, or a bare number of seconds);
- * 0, no periodic refresh, for one honk does not read.
+ * An `interval` value in seconds as honk reads it (`500ms` rounds up, `30s`, `15m`, `6h`, `1d`, compound forms like
+ * `1h30m`, or a bare number of seconds); 0, no periodic refresh, for one honk does not read.
  */
 internal fun daeDurationSeconds(value: String): Int {
     val text = value.trim()
-    val (digits, scale) = when {
-        text.endsWith("ms") -> return text.dropLast(2).toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }?.let { ceil(it / MS_PER_SECOND).toInt() } ?: 0
-        text.endsWith("s") -> text.dropLast(1) to 1L
-        text.endsWith("m") -> text.dropLast(1) to 60L
-        text.endsWith("h") -> text.dropLast(1) to 3600L
-        else -> text to 1L
+    if (text.isEmpty()) return 0
+    text.toLongOrNull()?.let { count -> return if (count < 0L) 0 else count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
+    var pos = 0
+    var totalSeconds = 0.0
+    for (match in DURATION_PART.findAll(text)) {
+        if (match.range.first != pos) return 0
+        pos = match.range.last + 1
+        val amount = match.groupValues[1].toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: return 0
+        totalSeconds += durationUnitSeconds(amount, match.groupValues[2]) ?: return 0
+        if (!totalSeconds.isFinite()) return Int.MAX_VALUE
     }
-    val count = digits.toLongOrNull()?.takeIf { it >= 0 } ?: return 0
-    return if (count > Int.MAX_VALUE / scale) Int.MAX_VALUE else (count * scale).toInt()
+    if (pos != text.length) return 0
+    val rounded = ceil(totalSeconds)
+    return if (rounded >= Int.MAX_VALUE.toDouble()) Int.MAX_VALUE else rounded.toInt()
+}
+
+private fun durationUnitSeconds(amount: Double, unit: String): Double? = when (unit) {
+    "ms" -> amount / MS_PER_SECOND
+    "s" -> amount
+    "m" -> amount * 60.0
+    "h" -> amount * 3_600.0
+    "d" -> amount * 86_400.0
+    else -> null
 }
 
 private const val MS_PER_SECOND = 1000.0
 
+private val DURATION_PART = Regex("""(\d+(?:\.\d+)?)(ms|s|m|h|d)""")
+
 /** honk's refresh interval for a subscription whose entry sets none, in seconds. */
 internal const val DAE_DEFAULT_INTERVAL = 86_400
 
-/** The line closing the block [lines][open] opens. */
-private fun daeClosing(lines: List<String>, open: Int): Int {
+/** The line closing the block [lines][open] opens, or null when the block is unclosed. */
+private fun daeClosing(lines: List<String>, open: Int): Int? {
     var depth = 0
     for (i in open + 1 until lines.size) {
         val code = daeCode(lines[i])
@@ -173,7 +191,7 @@ private fun daeClosing(lines: List<String>, open: Int): Int {
             depth++
         }
     }
-    return lines.lastIndex
+    return null
 }
 
 /** [this] in single quotes, or double when it holds one; honk's dae has no escape, so one holding both is refused. */

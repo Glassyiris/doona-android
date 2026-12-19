@@ -42,9 +42,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -78,6 +80,7 @@ class ServiceEngine internal constructor(
     private val foreground: StateFlow<Boolean>,
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     private val hasConsent: () -> Boolean,
+    private val debugCaptureActive: () -> Boolean = { false },
 ) : Engine {
     internal val openedApi = OpenedNativeApi(opener, api)
     private val _ready = MutableStateFlow(false)
@@ -276,6 +279,10 @@ class ServiceEngine internal constructor(
         return failure?.let { Result.failure(RebuildFailedException(it)) } ?: Result.success(Unit)
     }
 
+    /** Whether a new flow needs Android's owner-UID lookup: foreground UI, Debug capture, or per-app routing. */
+    internal fun needsOwnerLookup(): Boolean =
+        foreground.value || debugCaptureActive() || settings.value.perApp.policy != AppPolicy.All
+
     private suspend fun sampleTraffic() {
         controller.session.collectLatest { session ->
             if (session.status !is Status.Running) {
@@ -283,20 +290,21 @@ class ServiceEngine internal constructor(
                 return@collectLatest
             }
             var lastUsageAtMs = clock()
-            foreground.collectLatest { visible ->
-                // honk keeps usage only as of its last usage sample, and a process kill loses the rest. While the app is
-                // seen each sample adds to it, so 統計 follows a download; hidden, every USAGE_INTERVAL_MS bounds the loss.
-                val usageEvery = if (visible) SAMPLE_INTERVAL_MS else USAGE_INTERVAL_MS
-                while (true) {
-                    val remaining = usageEvery - (clock() - lastUsageAtMs)
-                    delay(if (visible) minOf(SAMPLE_INTERVAL_MS, remaining) else remaining)
-                    if (session != controller.session.value) break
-                    val now = clock()
-                    val due = now - lastUsageAtMs >= usageEvery
-                    if (due) lastUsageAtMs = now
-                    sample(session, due, !visible || _traffic.subscriptionCount.value > 0)
+            combine(foreground, _traffic.subscriptionCount.map { it > 0 }) { visible, observed -> visible to observed }
+                .distinctUntilChanged()
+                .collectLatest { (visible, observed) ->
+                    // honk keeps usage only as of its last usage sample; foreground samples usage every 5 s, background every 60 s.
+                    val usageEvery = if (visible) FOREGROUND_USAGE_MS else BACKGROUND_USAGE_MS
+                    while (true) {
+                        val remaining = (usageEvery - (clock() - lastUsageAtMs)).coerceAtLeast(0L)
+                        delay(if (visible || observed) minOf(SAMPLE_INTERVAL_MS, remaining) else remaining)
+                        if (session != controller.session.value) break
+                        val now = clock()
+                        val due = now - lastUsageAtMs >= usageEvery
+                        if (due) lastUsageAtMs = now
+                        sample(session, due, observed)
+                    }
                 }
-            }
         }
     }
 
@@ -320,12 +328,13 @@ class ServiceEngine internal constructor(
     }
 
     companion object {
-        private const val USAGE_INTERVAL_MS = 30_000L
+        private const val BACKGROUND_USAGE_MS = 60_000L
+        private const val FOREGROUND_USAGE_MS = 5_000L
         private const val SAMPLE_INTERVAL_MS = 1_000L
         private const val PER_APP_RETRY_MS = 5_000L
 
         /** The process-wide engine. The app opens honk through it at start; the core library loads later, on IO. */
-        fun create(context: Context, api: () -> NativeApi, foreground: StateFlow<Boolean>, endDebugCapture: () -> Unit, expireDebugCapture: () -> Job?): ServiceEngine {
+        fun create(context: Context, api: () -> NativeApi, foreground: StateFlow<Boolean>, endDebugCapture: () -> Unit, expireDebugCapture: () -> Job?, debugCaptureActive: () -> Boolean = { false }, onRecovered: () -> Unit = {}): ServiceEngine {
             val app = context.applicationContext
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val core = DeferredCore { NativeCore }
@@ -341,6 +350,7 @@ class ServiceEngine internal constructor(
                 // The raw API: the opened one waits for this open.
                 restoreMode = { settings.routeMode()?.let { api().restoreMode(it) } },
                 resolvers = { app.getSystemService(ConnectivityManager::class.java).activeBootstrapDns().servers.joinToString(",").ifEmpty { null } },
+                onRecovered = onRecovered,
             )
             val perApp = PerAppSettings.create(app)
             val controller = TunnelController(
@@ -368,6 +378,7 @@ class ServiceEngine internal constructor(
                 scope,
                 foreground = foreground,
                 hasConsent = { VpnService.prepare(app) == null },
+                debugCaptureActive = debugCaptureActive,
             )
             engine.launch(Dispatchers.IO.limitedParallelism(1), app.getSystemService(ConnectivityManager::class.java))
             return engine

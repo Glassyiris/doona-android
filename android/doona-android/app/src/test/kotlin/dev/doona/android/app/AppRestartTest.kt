@@ -9,8 +9,11 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.doona.android.engine.Status
+import dev.doona.android.engine.fake.FakeEngine
 import dev.doona.android.vpn.launchIntent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -70,6 +73,22 @@ class AppRestartTest {
         assertEquals(Intent.ACTION_MAIN, intent.action)
         assertTrue(Intent.CATEGORY_LAUNCHER in intent.categories)
         assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+    }
+
+    @Test
+    fun `prepareRestart disconnects an active engine and clears the session mark`() = runTest {
+        val engine = FakeEngine()
+        engine.connect()
+        assertTrue(engine.status.value is Status.Running)
+        var cleared = 0
+        val wasConnected = prepareRestart(engine, { cleared++ })
+        assertTrue(wasConnected)
+        assertEquals(Status.Stopped, engine.status.value)
+        assertEquals(1, cleared)
+
+        val wasDisconnected = prepareRestart(engine, { cleared++ })
+        assertFalse(wasDisconnected)
+        assertEquals(2, cleared)
     }
 
     private companion object {

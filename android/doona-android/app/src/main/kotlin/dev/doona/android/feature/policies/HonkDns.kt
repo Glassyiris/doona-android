@@ -11,6 +11,7 @@ import dev.doona.android.honk.NativeConfig
 import dev.doona.android.honk.NativeRouting
 import dev.doona.android.honk.daeBlock
 import dev.doona.android.honk.daeCode
+import dev.doona.android.honk.daeQuoted
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.net.URI
@@ -43,8 +44,10 @@ internal fun honkUpstreams(config: HonkConfig, read: HonkDnsUpstreams): List<Hon
     val at = upstream.source ?: return@mapNotNull null
     val source = config.spanned(at.sourceId, at.sha256)
     val (start, end) = at.span.chars(source.content)
-    DECLARATION.matchEntire(daeCode(source.content.substring(start, end)))?.let {
-        HonkUpstream(upstream.name, it.groupValues[2], it.groupValues[3].ifEmpty { null }, source, start, end)
+    DECLARATION.matchEntire(daeCode(source.content.substring(start, end)))?.let { match ->
+        val address = match.groups[2]?.value ?: match.groupValues[3]
+        val via = match.groups[5]?.value ?: match.groups[6]?.value
+        HonkUpstream(upstream.name, address, via, source, start, end)
     }
 }.sortedWith(compareBy<HonkUpstream> { config.sources.indexOf(it.source) }.thenBy { it.start })
 
@@ -106,24 +109,34 @@ internal fun upstreamRemoved(upstream: HonkUpstream): String = HonkStatementAt(u
 
 /**
  * The file and its new text with a server [name] at [address], going direct, added last to the last `dns.upstream`
- * block of [config]'s files (the block made when none has one). The first block keeps honk's built-in server too.
+ * block of [config]'s files (the block made when none has one). When creating the first `dns.upstream` block, explicit
+ * `default` references in `dns.routing` are rewritten to [name].
  */
 internal fun upstreamAdded(config: HonkConfig, name: String, address: String): Pair<HonkSource, String> {
-    val kept = builtInUpstream(config)?.takeIf { it.first != name }?.let { upstreamLine(it.first, it.second, null) }
-    return insertStatements(config, null, listOfNotNull(kept, upstreamLine(name, address, null)), "dns", "upstream")
+    val firstBlock = hasImplicitDefaultUpstream(config)
+    val (source, inserted) = insertStatements(config, null, listOf(upstreamLine(name, address, null)), "dns", "upstream")
+    if (!firstBlock || name == DEFAULT_UPSTREAM) return source to inserted
+    val lines = inserted.lines().toMutableList()
+    dnsRoutingLines(inserted).forEach { (index, line) -> lines[index] = renamedReference(line, DEFAULT_UPSTREAM, name) }
+    return source to lines.joinToString("\n")
 }
 
 /** Whether a rule can send to a server of this [name]: honk lower-cases a rule's target, and takes its actions' names for actions. */
 internal fun upstreamNameValid(name: String): Boolean = UPSTREAM_NAME.matches(name) && name !in DNS_ACTIONS
 
-/** honk's built-in server (name, address), which it asks while no file has a `dns.upstream` block, else null. */
-internal fun builtInUpstream(config: HonkConfig): Pair<String, String>? =
-    ("default" to "udp://223.5.5.5:53").takeIf { upstreamFiles(config).none { daeBlock(it.content, "dns", "upstream") != null } }
+/** Whether no file declares a `dns.upstream` block yet, so honk uses its implicit `default` upstream. */
+internal fun hasImplicitDefaultUpstream(config: HonkConfig): Boolean =
+    upstreamFiles(config).none { daeBlock(it.content, "dns", "upstream") != null }
 
 private fun upstreamFiles(config: HonkConfig) = config.sources.filter { it.kind == "main" || it.kind == "include" }
 
-private fun upstreamLine(name: String, address: String, via: String?) = "$name: '$address'" + (via?.let { " -> $it" } ?: "")
+private fun upstreamLine(name: String, address: String, via: String?): String {
+    val route = via?.let { " -> " + if (it.any(Char::isWhitespace)) it.daeQuoted() else it }.orEmpty()
+    return "$name: ${address.daeQuoted()}$route"
+}
+
+private const val DEFAULT_UPSTREAM = "default"
 
 private val UPSTREAM_NAME = Regex("[a-z0-9_-]+")
 
-private val DECLARATION = Regex("""^[^:\s]+\s*:\s*(['"])(.*)\1\s*(?:->\s*(\S+))?$""")
+private val DECLARATION = Regex("""^[^:\s]+\s*:\s*(?:(['"])(.*?)\1|(\S+))(?:\s*->\s*(?:(['"])(.*?)\4|(\S+)))?$""")

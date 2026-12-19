@@ -54,6 +54,8 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.honk-core]
 opt-level = "s"
+[profile.release.package.honk-outbound]
+opt-level = 3
 
 # Keep stream ciphers, authentication and hashing fast on the packet path.
 [profile.release.package.aes]

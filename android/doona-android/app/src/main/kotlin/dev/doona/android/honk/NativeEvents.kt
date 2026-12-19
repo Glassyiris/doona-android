@@ -5,7 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 
 /** Where a stream resumes: the id of the last event handled, kept across collections of [events]. */
@@ -40,13 +43,21 @@ internal fun NativeApi.events(path: String, cursor: StreamCursor, context: Corou
             send(event)
             handled.receive()
         }
+        var backoffMs = retryMs
         while (true) {
-            val refusal = read(path, cursor, ::deliver)
+            var received = false
+            val refusal = read(path, cursor) { event ->
+                received = true
+                deliver(event)
+            }
             if (refusal != null && cursorExpired(refusal)) {
+                backoffMs = retryMs
                 deliver(null)
             } else {
                 refusal?.expectOk("GET", path)
-                delay(retryMs)
+                if (received) backoffMs = retryMs
+                delay(backoffMs)
+                if (backoffMs > 0L) backoffMs = (backoffMs * 2).coerceAtMost(MAX_STREAM_RETRY_MS)
             }
         }
     }.buffer(Channel.RENDEZVOUS).flowOn(context).collect {
@@ -62,25 +73,32 @@ internal fun NativeApi.events(path: String, cursor: StreamCursor, context: Corou
  * was dispatched still runs its close.
  */
 private suspend fun NativeApi.read(path: String, cursor: StreamCursor, onEvent: suspend (NativeEvent) -> Unit): NativeResponse? {
+    currentCoroutineContext().ensureActive()
     val stream = stream(path, cursor.id)
-    return coroutineScope {
-        val closer = launch(start = CoroutineStart.UNDISPATCHED) {
+    val closed = AtomicBoolean(false)
+    val closeOnce = { if (closed.compareAndSet(false, true)) stream.close() }
+    return try {
+        coroutineScope {
+            val closer = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    closeOnce()
+                }
+            }
             try {
-                awaitCancellation()
+                var item = stream.next()
+                while (item is NativeEvent) {
+                    onEvent(item)
+                    item = stream.next()
+                }
+                item as NativeResponse?
             } finally {
-                stream.close()
+                closer.cancel()
             }
         }
-        try {
-            var item = stream.next()
-            while (item is NativeEvent) {
-                onEvent(item)
-                item = stream.next()
-            }
-            item as NativeResponse?
-        } finally {
-            closer.cancel()
-        }
+    } finally {
+        closeOnce()
     }
 }
 
@@ -90,5 +108,6 @@ private fun cursorExpired(refusal: NativeResponse): Boolean {
     return code.getOrNull() == "event_cursor_expired"
 }
 
-/** The pause before a stream honk ended opens again. */
+/** The initial pause before a stream honk ended opens again, backed off up to [MAX_STREAM_RETRY_MS]. */
 private const val STREAM_RETRY_MS = 1_000L
+private const val MAX_STREAM_RETRY_MS = 30_000L

@@ -31,6 +31,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -317,7 +318,7 @@ class TemplateViewModelTest {
             assertEquals(1, written.lineSequence().count { it.trimStart().startsWith("alidns:") })
             val adRules = written.lineSequence().count { it.trim() == "qname(geosite:category-ads-all) -> reject" }
             assertEquals(if (options?.blockAds == true) 1 else 0, adRules)
-            if (dns.isEmpty()) assertTrue(written.contains("default: 'udp://223.5.5.5:53'")) else assertTrue(written.contains(dns))
+            if (dns.isEmpty()) assertFalse(written.contains("default: 'udp://223.5.5.5:53'")) else assertTrue(written.contains(dns))
             assertEquals(1, applied)
         }
     }

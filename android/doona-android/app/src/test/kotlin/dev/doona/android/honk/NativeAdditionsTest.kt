@@ -3,13 +3,6 @@ package dev.doona.android.honk
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import dev.doona.android.feature.settings.RvLogLevel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -52,29 +45,5 @@ class NativeAdditionsTest {
 
         assertEquals(ErrorCode.Conflict, moved.code)
         assertEquals(listOf(null, "\"$version\""), honk.calls.map { it.headers["If-Match"] })
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    @Test
-    fun flowAndDnsHistoryStayActiveBetweenPageVisitsWhileTheTunnelRuns() = runTest {
-        val flows = "/api/v1/flows?limit=1"
-        val dns = "/api/v1/dns/log?limit=1"
-        honk.on("GET", flows, 503, HonkExamples.UNAVAILABLE)
-        honk.on("GET", dns, 200, """{"total":0,"records":[]}""")
-        val running = MutableStateFlow(false)
-        val keeping = launch { NativeRuntime(honk).keepDiagnosticsRecordedWhile(running, StandardTestDispatcher(testScheduler)) }
-        runCurrent()
-        assertEquals(emptyList<String>(), honk.calls.map { it.path })
-
-        running.value = true
-        runCurrent()
-        assertEquals(listOf(flows, dns), honk.calls.map { it.path })
-        advanceTimeBy(59_000)
-        assertEquals(listOf(flows, dns, flows, dns), honk.calls.map { it.path })
-
-        running.value = false
-        advanceTimeBy(60_000)
-        assertEquals(listOf(flows, dns, flows, dns), honk.calls.map { it.path })
-        keeping.cancel()
     }
 }

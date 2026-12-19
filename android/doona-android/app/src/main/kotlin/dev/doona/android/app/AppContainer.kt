@@ -27,7 +27,6 @@ import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.feature.subscriptions.SubscriptionImports
 import dev.doona.android.honk.HonkRuntimeMode
 import dev.doona.android.honk.NativeApi
-import dev.doona.android.honk.NativeRuntime
 import dev.doona.android.honk.NativeSettings
 import dev.doona.android.honk.saved
 import dev.doona.android.report.AppInfo
@@ -43,7 +42,6 @@ import dev.doona.android.report.connectionOwnerUid
 import dev.doona.android.report.reportDir
 import dev.doona.android.vpn.GeoUpdateScheduler
 import dev.doona.android.vpn.QuickTile
-import dev.doona.android.vpn.active
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,10 +50,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -92,17 +87,11 @@ class AppContainer(
     /** Whether the quick settings tile is added; the tile reports it, and the settings page offers the tile until it is. */
     val quickTile: QuickTile by lazy { QuickTile.create(application) }
 
-    /** Opens honk in Standby, restores debug capture, and follows diagnostics for the running VPN. */
+    /** Opens honk in Standby, restores debug capture, and attaches passive diagnostics listeners. */
     internal fun startEngine() {
         engine
         logLevels.restore()
-        uiScope.launch {
-            // Keep the event stream open even when the diagnostics page is closed.
-            engine.status.map { it.active }.distinctUntilChanged().dropWhile { !it }.collect { active ->
-                if (active) diagStreams.events.shown() else diagStreams.events.hidden()
-            }
-        }
-        uiScope.launch { NativeRuntime(nativeApi).keepDiagnosticsRecordedWhile(engine.status.map { it is Status.Running }, io) }
+        diagStreams
     }
 
     /** Posts 訂閱提醒 for the life of the process ([SubscriptionReminders]). */

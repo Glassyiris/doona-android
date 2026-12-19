@@ -176,6 +176,19 @@ class ConnectionsViewModelTest {
         assertEquals(calls, honk.calls.size)
     }
 
+    @Test
+    fun mapperRefreshesWhenRulesGenerationChanges() {
+        val reading = model.watch(NOW)
+        val initialRulesCalls = honk.calls.count { it.path == "/api/v1/rules" }
+        val initialNodesCalls = honk.calls.count { it.path == "/api/v1/nodes" }
+        val updatedRules = HonkFixtures.body("rules/rv-sample").replace("generation-42", "generation-43")
+        honk.on("GET", "/api/v1/rules", 200, updatedRules)
+        main.scheduler.advanceTimeBy(5 * MS_PER_SECOND + 1)
+        reading.cancel()
+        assertTrue(honk.calls.count { it.path == "/api/v1/rules" } > initialRulesCalls)
+        assertTrue(honk.calls.count { it.path == "/api/v1/nodes" } > initialNodesCalls)
+    }
+
     private companion object {
         const val LIST_PATH = "/api/v1/connections?limit=1000&detail=full"
         const val NOW = 1_795_343_040_000L

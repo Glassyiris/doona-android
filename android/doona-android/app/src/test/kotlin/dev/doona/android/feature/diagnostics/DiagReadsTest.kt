@@ -23,10 +23,14 @@ import dev.doona.android.report.VpnDeath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class DiagReadsTest {
     /** DNS 統計 follows honk's cursor from the newest page and stops at its bound, keeping honk's count of what it retains. */
@@ -245,6 +249,59 @@ class DiagReadsTest {
         val drop = RvLabel.Res(R.string.vpn_failed_title)
         assertEquals(listOf(flow, flow, RvLabel.Res(R.string.rv_diag_event_stream_ready), drop), items.map { it.kind })
         assertEquals(RvLabel.Res(R.string.vpn_drop_force_stopped) to 1L, items.last().let { it.summary to it.atEpochMs })
+    }
+
+    @Test(timeout = 5_000)
+    fun backgroundTunnelOnPreGrantAndroid17OpensPassiveSocketErrorStreamOnly() = runTest {
+        val opened = CopyOnWriteArrayList<String>()
+        val unary = CopyOnWriteArrayList<String>()
+        val streamOpened = CountDownLatch(1)
+        val streamClosed = CountDownLatch(1)
+        val api = object : NativeApi {
+            override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse {
+                unary += path
+                return NativeResponse(200, "{}")
+            }
+
+            override fun stream(path: String, lastEventId: String?): NativeStream {
+                opened += path
+                streamOpened.countDown()
+                val closed = CountDownLatch(1)
+                return object : NativeStream {
+                    override fun next(): NativeStreamItem? {
+                        closed.await()
+                        return null
+                    }
+
+                    override fun close() {
+                        closed.countDown()
+                        streamClosed.countDown()
+                    }
+                }
+            }
+        }
+        val tunnel = MutableStateFlow<Status>(Status.Running(0))
+        val ungranted = LocalNetworkAccess { false }
+        DiagStreams(api, backgroundScope, MutableStateFlow(RvLogLevel.Info), tunnel, ungranted, flowOf(null))
+        testScheduler.runCurrent()
+        assertTrue(streamOpened.await(2, TimeUnit.SECONDS))
+        assertEquals(listOf(PASSIVE_EVENTS_PATH), opened)
+        assertTrue(unary.none { it.startsWith("/api/v1/flows") })
+
+        ungranted.answered(true)
+        testScheduler.runCurrent()
+        assertTrue(streamClosed.await(2, TimeUnit.SECONDS))
+
+        val grantedOpened = CopyOnWriteArrayList<String>()
+        val grantedApi = object : NativeApi by api {
+            override fun stream(path: String, lastEventId: String?): NativeStream {
+                grantedOpened += path
+                return api.stream(path, lastEventId)
+            }
+        }
+        DiagStreams(grantedApi, backgroundScope, MutableStateFlow(RvLogLevel.Info), tunnel, LocalNetworkAccess { true }, flowOf(null))
+        advanceUntilIdle()
+        assertTrue(grantedOpened.isEmpty())
     }
 
     private fun streamEvent(id: String, name: String) = NativeEvent(id, name, """{"instance_id":"i","observed_at":"$AT_TEXT","resource_id":"f1","revision":1}""")

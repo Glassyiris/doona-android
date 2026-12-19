@@ -5,6 +5,7 @@ import dev.doona.android.data.apps.PackageInstalledApps
 import dev.doona.android.data.settings.AppSettings
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.InstalledApps
+import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.report.AppEvents
 import dev.doona.android.report.AppInfo
@@ -47,6 +48,8 @@ open class DoonaApplication : Application() {
         foreground = container.foregroundActive,
         endDebugCapture = { container.logLevels.endCapture() },
         expireDebugCapture = { container.logLevels.expireIfDue() },
+        debugCaptureActive = { container.logLevels.level.value == RvLogLevel.Debug },
+        onRecovered = { container.logLevels.restore() },
     ).also { container.scheduleGeoUpdates(it.status) }
 
     protected open fun createInstalledApps(): InstalledApps = PackageInstalledApps(this)

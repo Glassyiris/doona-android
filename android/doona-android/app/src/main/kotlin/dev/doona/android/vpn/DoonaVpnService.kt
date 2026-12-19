@@ -54,7 +54,10 @@ internal class DoonaVpnService :
     private var foreground = false
 
     // The opening start owns subsequent IDs until disconnect or until its terminal notice has been posted.
+    @Volatile
     private var openingId = 0
+
+    @Volatile
     private var pendingId = 0
 
     @Volatile
@@ -272,6 +275,7 @@ internal class DoonaVpnService :
 
     // Android answers only the app that owns the running VPN, so a lookup outside one finds no owner.
     override val owners = ConnectionOwners { protocol, local, remote ->
+        if (!engine.needsOwnerLookup()) return@ConnectionOwners Process.INVALID_UID
         try {
             connectionOwnerUid(protocol, local, remote, connectivity::getConnectionOwnerUid)
         } catch (_: SecurityException) {
@@ -281,11 +285,14 @@ internal class DoonaVpnService :
 
     override fun establish(routing: AppRouting, ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix?): Tun? {
         if (!foreground) return null
-        return tunBuilder(routing, ipv6Off, mtu, nat64).establish()?.let(::ParcelTun)
+        var allowed = 0
+        val builder = tunBuilder(routing, ipv6Off, mtu, nat64) { allowed++ }
+        if (routing is AppRouting.Allow && allowed == 0) return null
+        return builder.establish()?.let(::ParcelTun)
     }
 
     /** The tun's configuration, apart from [establish] so that a test can read what the builder receives. */
-    internal fun tunBuilder(routing: AppRouting, ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix? = null): Builder {
+    internal fun tunBuilder(routing: AppRouting, ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix? = null, onAllowed: () -> Unit = {}): Builder {
         val builder = Builder()
             .setSession(getString(R.string.app_name))
             .setMtu(mtu)
@@ -300,9 +307,16 @@ internal class DoonaVpnService :
             builder.addAddress(ipv6(TunRoutes.ADDRESS6), TunRoutes.PREFIX6)
             (TunRoutes.IPV6 + listOfNotNull(nat64)).forEach { builder.addRoute(it.inetAddress, it.length) }
         }
+        fun addApp(apply: () -> Unit): Boolean = try {
+            apply()
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            VpnLog.warn("tun: package vanished")
+            false
+        }
         when (routing) {
-            is AppRouting.Exclude -> routing.packages.forEach { builder.addDisallowedApplication(it) }
-            is AppRouting.Allow -> routing.packages.forEach { builder.addAllowedApplication(it) }
+            is AppRouting.Exclude -> routing.packages.forEach { addApp { builder.addDisallowedApplication(it) } }
+            is AppRouting.Allow -> routing.packages.forEach { if (addApp { builder.addAllowedApplication(it) }) onAllowed() }
         }
         return builder
     }

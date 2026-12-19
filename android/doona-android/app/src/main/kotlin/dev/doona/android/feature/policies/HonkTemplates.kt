@@ -122,8 +122,8 @@ internal fun adsEdit(config: HonkConfig, dns: HonkDnsRules, on: Boolean): Pair<H
 /** Empty request blocks and an implicit fallback do not provide rules to keep. */
 internal fun hasDnsRequests(dns: HonkDnsRules): Boolean = dns.request.any { !it.isFallback || it.source != null }
 
-/** The template's request rules and missing upstreams; keep the built-in server when declaring the first upstreams. */
-internal fun templateDns(config: HonkConfig, template: String, upstreams: HonkDnsUpstreams, ads: Boolean): String {
+/** The template's request rules and missing upstreams. */
+internal fun templateDns(template: String, upstreams: HonkDnsUpstreams, ads: Boolean): String {
     val declared = upstreams.upstreams.filter { it.source != null }.mapTo(mutableSetOf()) { it.name }
     val lines = template.lines()
     val servers = lines.slice(checkNotNull(daeBlock(template, "dns", "upstream")))
@@ -133,7 +133,6 @@ internal fun templateDns(config: HonkConfig, template: String, upstreams: HonkDn
         append("\n\ndns {\n")
         if (servers.isNotEmpty()) {
             append("    upstream {\n")
-            if (declared.isEmpty()) builtInUpstream(config)?.let { (name, address) -> appendLine("        $name: '$address'") }
             servers.forEach { appendLine(it) }
             append("    }\n")
         }

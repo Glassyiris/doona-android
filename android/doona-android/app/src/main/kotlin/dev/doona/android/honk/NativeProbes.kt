@@ -12,6 +12,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import kotlin.random.Random
 
 internal fun Group.nodeIds(): List<String> = members.filter { it.kind == MemberKind.Node }.map { it.id }
 
@@ -139,11 +140,13 @@ internal class NativeProbes(private val api: NativeApi) {
         return api.read("POST", "/api/v1/x-honk/exit-ip", HonkExitIp.serializer(), body)
     }
 
-    /** Runs one probe; while honk has no room for it (429, thirty a minute), waits as long as honk says, 5 seconds at least: a refused request counts too. */
+    /** Runs one probe; while honk has no room for it (429, thirty a minute), waits as long as honk says, 5 seconds at least, up to [MAX_RATE_LIMIT_RETRIES] retries. */
     private suspend fun probe(body: String): List<ProbeResultItem> {
         var response = api.call("POST", PROBES, body)
+        var retries = 0
         while (response.status == 429) {
-            delay(response.retryAfterSeconds.coerceAtLeast(5) * 1_000L)
+            if (retries++ >= MAX_RATE_LIMIT_RETRIES) throw EngineException(ErrorCode.RateLimited)
+            delay(response.retryAfterSeconds.coerceAtLeast(5) * 1_000L + Random.nextLong(0L, RATE_LIMIT_JITTER_MS))
             response = api.call("POST", PROBES, body)
         }
         val accepted = nativeJson.decodeFromString(OperationAccepted.serializer(), response.expectOk("POST", PROBES))
@@ -190,5 +193,8 @@ internal class NativeProbes(private val api: NativeApi) {
 
         /** honk's error for a check its job's 30 seconds ended, or never reached. */
         const val DEADLINE = "deadline"
+
+        const val MAX_RATE_LIMIT_RETRIES = 6
+        const val RATE_LIMIT_JITTER_MS = 500L
     }
 }

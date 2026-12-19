@@ -46,6 +46,7 @@ internal class CoreOpener(
     private val performanceMode: suspend () -> Boolean = { false },
     private val restoreMode: suspend () -> Unit = {},
     private val resolvers: () -> String? = { null },
+    private val onRecovered: () -> Unit = {},
 ) {
     private val mutex = Mutex()
     private val _state = MutableStateFlow<CoreState?>(null)
@@ -67,17 +68,25 @@ internal class CoreOpener(
     suspend fun open(): CoreState = cached() ?: mutex.withLock { cached() ?: withContext(io) { openCore() }.also { _state.value = it } }
 
     /** Reads honk's state again, as after a restore took it out of recovery; an engine that never opened stays failed. */
-    suspend fun refresh() = mutex.withLock {
-        if (_state.value !is CoreState.Recovery) return@withLock
-        val now = try {
-            withContext(io) {
-                guarded("state", HonkState.RECOVERY) { core.state() }.also { if (it != HonkState.RECOVERY) guarded("mode", Unit) { restoreMode() } }
+    suspend fun refresh() {
+        val recovered = mutex.withLock {
+            if (_state.value !is CoreState.Recovery) return@withLock false
+            val now = try {
+                withContext(io) {
+                    guarded("state", HonkState.RECOVERY) { core.state() }.also { if (it != HonkState.RECOVERY) guarded("mode", Unit) { restoreMode() } }
+                }
+            } catch (_: LinkageError) {
+                disable()
+                return@withLock false
             }
-        } catch (_: LinkageError) {
-            disable()
-            return@withLock
+            if (now != HonkState.RECOVERY) {
+                _state.value = CoreState.Ready
+                true
+            } else {
+                false
+            }
         }
-        if (now != HonkState.RECOVERY) _state.value = CoreState.Ready
+        if (recovered) onRecovered()
     }
 
     /** Gives honk the saved mode again after it loaded a configuration. */

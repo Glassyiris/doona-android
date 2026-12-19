@@ -54,6 +54,19 @@ class SwitchedConnectionsTest {
     }
 
     @Test
+    fun aModeSwitchClearsLatestWithoutThrowingInAConcurrentMemberCleanup() = runTest {
+        val honk = FakeHonk().apply {
+            on("GET", "/api/v1/connections?limit=1000&detail=full", 200, """{"tcp":[${row("a", "tokyo")}],"udp":[],"truncated":false,"total_tcp":1,"total_udp":0}""")
+            on("DELETE", "/api/v1/connections/a", 204, "")
+        }
+        val close = CloseSwitched(honk, flowOf(true), this, StandardTestDispatcher(testScheduler))
+        close.switch(RouteSwitch.Member("main", "osaka", SelectionNetwork.Both)) {}
+        close.switch(RouteSwitch.Mode) {}
+        advanceUntilIdle()
+        assertEquals(setOf("/api/v1/connections/a"), honk.calls.filter { it.method == "DELETE" }.map { it.path }.toSet())
+    }
+
+    @Test
     fun aSwitchClosesOnlyConnectionsFromBeforeTheChange() = runTest {
         val path = "/api/v1/connections?limit=1000&detail=full"
         for (route in listOf(RouteSwitch.Mode, RouteSwitch.Member("main", null, SelectionNetwork.Both))) {

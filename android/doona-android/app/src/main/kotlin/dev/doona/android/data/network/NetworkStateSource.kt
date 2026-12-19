@@ -8,13 +8,17 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import dev.doona.android.engine.NetworkState
 import dev.doona.android.engine.NetworkTransport
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.stateIn
 import java.net.Inet6Address
@@ -78,17 +82,33 @@ internal suspend fun ConnectivityManager.followBootstrapDns(
 ) {
     var registered: ConnectivityManager.NetworkCallback? = null
     try {
-        epochs.collect { epoch ->
-            registered?.let(::unregisterNetworkCallback)
+        epochs.collectLatest { epoch ->
+            registered?.let { runCatching { unregisterNetworkCallback(it) } }
             registered = null
-            val next = bootstrapCallback { network, servers, nat64, validated, ipv6Route -> refresh(epoch, network, servers, nat64, validated, ipv6Route) }
-            registerBestMatchingNetworkCallback(underlyingRequest(), next, Handler(Looper.getMainLooper()))
-            registered = next
+            var backoffMs = FOLLOW_RETRY_MS
+            while (true) {
+                val next = bootstrapCallback { network, servers, nat64, validated, ipv6Route -> refresh(epoch, network, servers, nat64, validated, ipv6Route) }
+                try {
+                    registerBestMatchingNetworkCallback(underlyingRequest(), next, Handler(Looper.getMainLooper()))
+                    registered = next
+                    return@collectLatest
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: RuntimeException) {
+                    Log.w(NETWORK_LOG_TAG, "bootstrap dns callback failed: ${e.javaClass.simpleName}")
+                    delay(backoffMs)
+                    backoffMs = (backoffMs * 2).coerceAtMost(FOLLOW_RETRY_MAX_MS)
+                }
+            }
         }
     } finally {
-        registered?.let(::unregisterNetworkCallback)
+        registered?.let { runCatching { unregisterNetworkCallback(it) } }
     }
 }
+
+private const val NETWORK_LOG_TAG = "doona.network"
+private const val FOLLOW_RETRY_MS = 1_000L
+private const val FOLLOW_RETRY_MAX_MS = 30_000L
 
 private fun bootstrapCallback(refresh: (Long?, List<String>, String?, Boolean, Boolean) -> Unit) =
     object : ConnectivityManager.NetworkCallback() {

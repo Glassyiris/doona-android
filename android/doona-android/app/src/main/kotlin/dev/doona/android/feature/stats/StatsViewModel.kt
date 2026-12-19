@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -76,7 +77,7 @@ internal class StatsViewModel(
     private val range = MutableStateFlow(RvStatsRange.Today)
     private val subscription = MutableStateFlow<String?>(null)
 
-    /** [usage], read again every [USAGE_MS] while collected; honk adds to it each second while the app is seen. */
+    /** [usage], read again every [USAGE_MS] while collected; matches ServiceEngine's foreground usage cadence. */
     private val liveUsage: Flow<HonkUsage?> = channelFlow {
         launch {
             while (true) {
@@ -85,7 +86,7 @@ internal class StatsViewModel(
             }
         }
         usage.collect { send(it) }
-    }
+    }.distinctUntilChanged()
 
     private val read = combine(profile, outbounds, liveUsage, waiting) { profile, outbounds, usage, waiting -> StatsRead(profile, outbounds, usage, waiting) }
 
@@ -174,8 +175,8 @@ internal class StatsViewModel(
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L
 
-        /** As often as 連線 reads honk. */
-        const val USAGE_MS = 1_000L
+        /** Matches ServiceEngine's foreground usage cadence. */
+        const val USAGE_MS = 5_000L
 
         fun factory(api: NativeApi, localNetwork: LocalNetworkAccess): ViewModelProvider.Factory = viewModelFactory {
             initializer { StatsViewModel(api, localNetwork = localNetwork) }

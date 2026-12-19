@@ -57,8 +57,16 @@ internal fun NativeResponse.expectOk(method: String, path: String, conflict: Err
     throw EngineException(nativeErrorCode(response.status, error, details, method, path, conflict), operationId = running, nativeCode = nativeCode, nativeMessage = invalidMessage(response.status, error))
 }
 
-/** What honk says is wrong with a request it refused with 400; null for any other reply. */
-private fun invalidMessage(status: Int, error: JsonObject?): String? = if (status == 400) (error?.get("message") as? JsonPrimitive)?.contentOrNull else null
+/** What honk says is wrong with a request it refused with 400 or 422; null for any other reply. */
+private fun invalidMessage(status: Int, error: JsonObject?): String? {
+    if (status != 400 && status != 422) return null
+    val details = error?.get("details") as? JsonObject
+    val diagnostic = (details?.get("diagnostics") as? JsonArray).orEmpty()
+        .mapNotNull { it as? JsonObject }
+        .firstOrNull { (it["level"] as? JsonPrimitive)?.contentOrNull == "error" }
+        ?.let { (it["message"] as? JsonPrimitive)?.contentOrNull }
+    return diagnostic ?: (error?.get("message") as? JsonPrimitive)?.contentOrNull
+}
 
 /** The setting path a `restart-required` diagnostic names in its message; null when [details] holds none. */
 private fun restartSetting(details: JsonObject?): String? =

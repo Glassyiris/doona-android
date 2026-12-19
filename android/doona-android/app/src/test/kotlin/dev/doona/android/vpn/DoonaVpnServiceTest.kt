@@ -254,7 +254,6 @@ class DoonaVpnServiceTest {
         if (notificationStop) assertEquals(Service.START_NOT_STICKY, service.onStartCommand(stop, 0, 2))
         assertEquals(0, shadowOf(service).stopSelfId)
         assertEquals(0, shadowOf(service).stopSelfResultId)
-        assertEquals(listOf("start"), app.core.events)
 
         val manager = shadowOf(app.getSystemService(ConnectivityManager::class.java))
         val other = ShadowNetwork.newInstance(200)

@@ -52,7 +52,7 @@ class StatsViewModelTest {
         assertEquals(48, vm.uiState.value.nodes.size)
         advanceTimeBy(60_000 + 1)
         assertEquals(1, honk.reads("/api/v1/providers"))
-        assertEquals(1 + 60, honk.reads(ActivityHonkFixtures.USAGE_PATH))
+        assertEquals(1 + 12, honk.reads(ActivityHonkFixtures.USAGE_PATH))
     }
 
     @Test

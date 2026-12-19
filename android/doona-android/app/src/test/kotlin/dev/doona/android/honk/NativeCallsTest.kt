@@ -58,6 +58,16 @@ class NativeCallsTest {
         assertEquals(null, unnamed.restartSetting)
     }
 
+    @Test
+    fun http422DiagnosticMessagePopulatesEngineExceptionNativeMessage() {
+        val message = "replace datapath.backend with datapath { tun {} }"
+        val diagnostics = """{"diagnostics":[{"level":"error","source_id":"main","line":2,"column":3,"span":null,"code":"removed-datapath-setting","message":"$message"}]}"""
+        fake.on("PUT", "/api/v1/config/sources/main", 422, error("config_invalid", diagnostics))
+        val rejected = runCatching { fake.expect("PUT", "/api/v1/config/sources/main") }.exceptionOrNull() as EngineException
+        assertEquals(ErrorCode.InvalidArgument, rejected.code)
+        assertEquals(message, rejected.nativeMessage)
+    }
+
     private fun failure(method: String, path: String): Pair<ErrorCode, List<String>> {
         val error = runCatching { fake.expect(method, path) }.exceptionOrNull() as EngineException
         return error.code to error.users

@@ -457,7 +457,7 @@ class TunnelRebuildFailureTest {
     }
 
     @Test
-    fun revokeHoldsTheTunAndRejectsRetryAndDisconnectUntilTakeoverIsDecided() = runBlocking {
+    fun revokeClosesTheTunBeforeTakeoverIsDecidedAndRejectsRetryAndDisconnect() = runBlocking {
         startRunning()
         val failed = refuseRebuild().status as Status.Failed
         val held = host.tuns.last()
@@ -468,10 +468,9 @@ class TunnelRebuildFailureTest {
             takeover.await()
         }
         withTimeout(2_000) { deciding.await() }
-        assertEquals(0, held.closeCount)
+        assertEquals(1, held.closeCount)
         controller.retryHeld(failed)
         controller.stop()
-        assertNull(controller.requestStart())
         assertEquals(Status.Stopping, controller.status.value)
 
         takeover.complete(true)

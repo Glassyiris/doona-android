@@ -182,7 +182,7 @@ internal class TemplateImpactViewModel(
             adsEdit(config, dns, options.blockAds)
         } else {
             val source = routing.source
-            source to (source.content + templateDns(config, template, native.dnsUpstreams(), options.blockAds))
+            source to (source.content + templateDns(template, native.dnsUpstreams(), options.blockAds))
         }
         return routing.withTemplate(template, existing, options.blockQuic, dnsEdit)
     }
