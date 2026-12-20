@@ -30,6 +30,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowNetwork
+import org.robolectric.shadows.ShadowParcelFileDescriptor
 import org.robolectric.shadows.ShadowVpnService
 import java.io.FileDescriptor
 import java.util.concurrent.CopyOnWriteArrayList
@@ -41,6 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger
     shadows = [
         DoonaVpnServiceGatesTest.RecordingVpnService::class,
         DoonaVpnServiceGatesTest.RecordingNetwork::class,
+        DoonaVpnServiceGatesTest.FromFdParcelFileDescriptor::class,
         TestVpnBuilder::class,
     ],
 )
@@ -186,6 +188,15 @@ class DoonaVpnServiceGatesTest {
             fun reset() {
                 throwOnBind = null
             }
+        }
+    }
+
+    @Implements(ParcelFileDescriptor::class)
+    class FromFdParcelFileDescriptor : ShadowParcelFileDescriptor() {
+        companion object {
+            @JvmStatic
+            @Implementation
+            fun fromFd(fd: Int): ParcelFileDescriptor = createPipe().let { (r, w) -> r.also { w.close() } }
         }
     }
 }

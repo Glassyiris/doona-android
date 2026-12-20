@@ -240,7 +240,7 @@ internal class FakeHost(
 /** A [FakeHost] with only [installed] packages and empty bootstrap DNS, for engine-level tests. */
 internal fun fakeHost(vararg installed: String) = FakeHost(
     installed = installed.withIndex().associate { (i, name) -> name to (FakeHost.FIREFOX_UID + i) },
-    network = BootstrapDns(null, emptyList()),
+    initialNetwork = BootstrapDns(null, emptyList()),
 )
 
 /** Shared real-thread [TunnelController] harness for VPN controller and recovery test suites. */

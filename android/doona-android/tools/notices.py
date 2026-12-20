@@ -54,7 +54,7 @@ def body(text, identifier):
     if lines and lines[0].strip() in TITLES.get(identifier, ()):
         lines = lines[1:]
     # Only substitute the holder slot, never matching lines inside the grant.
-    if identifier in {'MIT', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'Zlib'}:
+    if identifier in {'0BSD', 'MIT', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'Zlib'}:
         while lines and (not lines[0].strip() or COPYRIGHT.match(lines[0]) or
                          lines[0].strip() == 'All rights reserved.'):
             lines.pop(0)

@@ -3,6 +3,7 @@ package dev.doona.android.honk
 import dev.doona.android.engine.EngineException
 import dev.doona.android.engine.ErrorCode
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -132,7 +133,7 @@ class NativeEventsTest {
             }
         }
         val preCancelled = Job().apply { cancel() }
-        launch(preCancelled) { api.events(PATH, StreamCursor(), EmptyCoroutineContext).collect {} }.join()
+        CoroutineScope(coroutineContext + preCancelled).launch { api.events(PATH, StreamCursor(), EmptyCoroutineContext).collect {} }.join()
         assertEquals(0, opened.get())
 
         val during = launch { api.events(PATH, StreamCursor(), EmptyCoroutineContext).collect {} }

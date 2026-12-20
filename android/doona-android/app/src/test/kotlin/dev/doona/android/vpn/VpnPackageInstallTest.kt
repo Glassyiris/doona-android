@@ -28,10 +28,13 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowApplicationPackageManager
 import org.robolectric.shadows.ShadowVpnService
 
 @RunWith(AndroidJUnit4::class)
-@Config(application = TestVpnApplication::class, shadows = [TestVpnPolicy::class, TestVpnBuilder::class])
+@Config(application = TestVpnApplication::class, shadows = [TestVpnPolicy::class, TestVpnBuilder::class, VpnPackageInstallTest.UninstallAwarePackageManager::class])
 class VpnPackageInstallTest {
     private val app = ApplicationProvider.getApplicationContext<TestVpnApplication>()
     private val engine get() = app.container.engine as ServiceEngine
@@ -150,5 +153,11 @@ class VpnPackageInstallTest {
 
     private companion object {
         const val LISTED = "com.example.listed"
+    }
+
+    @Implements(className = "android.app.ApplicationPackageManager")
+    class UninstallAwarePackageManager : ShadowApplicationPackageManager() {
+        @Implementation
+        override fun getPackageUid(packageName: String, flags: Int): Int = getApplicationInfo(packageName, flags).uid
     }
 }

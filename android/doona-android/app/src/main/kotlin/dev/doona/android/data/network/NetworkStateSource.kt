@@ -85,7 +85,7 @@ internal suspend fun ConnectivityManager.followBootstrapDns(
     var registered: ConnectivityManager.NetworkCallback? = null
     try {
         epochs.collectLatest { epoch ->
-            registered?.let { runCatching { unregisterNetworkCallback(it) } }
+            registered?.let { val _ = runCatching { unregisterNetworkCallback(it) } }
             registered = null
             var backoffMs = FOLLOW_RETRY_MS
             while (true) {
@@ -104,7 +104,7 @@ internal suspend fun ConnectivityManager.followBootstrapDns(
             }
         }
     } finally {
-        registered?.let { runCatching { unregisterNetworkCallback(it) } }
+        registered?.let { val _ = runCatching { unregisterNetworkCallback(it) } }
     }
 }
 
@@ -259,7 +259,7 @@ private fun defaultNetwork(connectivity: ConnectivityManager, underlyingRef: Ato
     } catch (e: RuntimeException) {
         Log.w(NETWORK_LOG_TAG, "underlying network callback failed: ${e.javaClass.simpleName}")
     }
-    awaitClose { if (registered) runCatching { connectivity.unregisterNetworkCallback(callback) } }
+    awaitClose { val _ = runCatching { if (registered) connectivity.unregisterNetworkCallback(callback) } }
 }.conflate()
 
 private fun captivePortals(connectivity: ConnectivityManager) = callbackFlow {

@@ -341,7 +341,8 @@ internal class TunnelController(
      * and says why. False when there is none to keep: no tunnel ran, honk failed meanwhile, or the core is unusable.
      */
     private fun keepCapture(g: Long, reason: FailureReason): Boolean = synchronized(lock) {
-        val since = sessionStartedAtMs ?: capturedAtMs ?: return false
+        val captured = capturedAtMs ?: return false
+        val since = sessionStartedAtMs ?: captured
         if (runningSinceMs == null || captureFailed || reason == FailureReason.IncompatibleCore) return false
         // A superseded rebuild leaves the capture to the command that replaced it.
         if (g == generation) {
@@ -484,7 +485,7 @@ internal class TunnelController(
     }
 
     private fun setRebuildFailure(reason: FailureReason?) = synchronized(lock) {
-        val running = _status.value as? Status.Running ?: return
+        val running = _status.value as? Status.Running ?: return@synchronized
         if (reason != null || running.rebuildFailure != null) show(generation, running.copy(rebuildFailure = reason?.let { Status.Failed(it, captureRequest = request) }))
     }
 

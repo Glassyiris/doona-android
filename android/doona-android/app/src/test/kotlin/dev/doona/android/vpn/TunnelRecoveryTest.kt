@@ -114,6 +114,19 @@ class TunnelRecoveryTest {
     }
 
     @Test
+    fun failedRestartOnReplacementTunHoldsTrafficInsteadOfReportingRunning() = runBlocking {
+        startRunning()
+        val request = controller.currentRequest
+        host.mtu = 1400
+        core.startError = REFUSAL
+        val rebuilt = checkNotNull(controller.rebuild())
+        val result = harness.awaitSession { it.generation == rebuilt && it.status != Status.Starting }
+        assertEquals(listOf("replaceAppRoutingPolicy", "start", "stop", "replaceAppRoutingPolicy", "start"), core.events)
+        assertEquals(Status.Failed(FailureReason.StartFailed, trafficHeld = true, captureRequest = request), result.status)
+        assertEquals(listOf(1, 0), host.tuns.map { it.closeCount })
+    }
+
+    @Test
     fun startSystemInvokesForegroundOutsideLock() = runBlocking {
         val lockFree = CountDownLatch(1)
         val gen = controller.startSystem(host) {

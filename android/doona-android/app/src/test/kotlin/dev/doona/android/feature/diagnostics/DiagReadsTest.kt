@@ -23,7 +23,6 @@ import dev.doona.android.report.VpnDeath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -316,7 +315,7 @@ class DiagReadsTest {
             }
         }
         DiagStreams(grantedApi, backgroundScope, MutableStateFlow(RvLogLevel.Info), tunnel, LocalNetworkAccess { true }, flowOf(null))
-        advanceUntilIdle()
+        testScheduler.advanceUntilIdle()
         assertTrue(grantedOpened.isEmpty())
     }
 

@@ -159,7 +159,7 @@ class TunnelRebuildFailureTest {
     }
 
     @Test
-    fun aRetryWithAChangedAppListReusesTheTunAndReplacesAppPolicy() = runBlocking {
+    fun aRetryWithAChangedAppListReusesTheTunAndReplacesAppPolicy(): Unit = runBlocking {
         startRunning()
         core.failure.complete("""{"epoch":1}""")
         val held = await { it.status.trafficHeld }
