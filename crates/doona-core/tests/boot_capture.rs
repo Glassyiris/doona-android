@@ -2,22 +2,14 @@
 
 mod common;
 
-use common::TempDir;
-use doonacore::engine::{self, Options};
-use honk_outbound::util::SocketProtector;
-use std::io::{self, Read, Write};
+use common::{Allow, TempDir, checksum_finish, checksum_words, open_seed};
+use doonacore::engine;
+use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::os::fd::{AsFd, RawFd};
+use std::os::fd::AsFd;
 use std::os::unix::net::UnixDatagram;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-
-struct Allow;
-impl SocketProtector for Allow {
-    fn protect(&self, _: RawFd) -> io::Result<()> {
-        Ok(())
-    }
-}
 
 const REQUEST: &[u8] = b"GET / HTTP/1.0\r\nHost: 192.0.2.1\r\n\r\n";
 
@@ -38,20 +30,8 @@ fn send(peer: &UnixDatagram, src: u16, dst: u16, seq: u32, ack: u32, flags: u8, 
         p[40..44].copy_from_slice(&[2, 4, 0xff, 0xd7]);
     }
     p[44..].copy_from_slice(data);
-    let words = |bytes: &[u8]| -> u32 {
-        bytes
-            .chunks(2)
-            .map(|b| u16::from_be_bytes([b[0], b.get(1).copied().unwrap_or(0)]) as u32)
-            .sum()
-    };
-    let checksum = |mut sum: u32| {
-        while sum > 0xffff {
-            sum = (sum & 0xffff) + (sum >> 16);
-        }
-        (!(sum as u16)).to_be_bytes()
-    };
-    let ip = checksum(words(&p[..20]));
-    let tcp = checksum(words(&p[12..]) + 6 + (size - 20) as u32);
+    let ip = checksum_finish(checksum_words(&p[..20]));
+    let tcp = checksum_finish(checksum_words(&p[12..]) + 6 + (size - 20) as u32);
     p[10..12].copy_from_slice(&ip);
     p[36..38].copy_from_slice(&tcp);
     peer.send(p).unwrap();
@@ -120,7 +100,6 @@ fn serve_application(mut stream: TcpStream) -> Option<TcpStream> {
 #[test]
 fn concurrent_connections_receive_their_first_byte() {
     let dir = TempDir::new("boot-capture");
-    let config = dir.path().join("initial.dae");
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let proxy = listener.local_addr().unwrap();
     let data = dir.path().display();
@@ -143,17 +122,7 @@ group {{ auto {{
 routing {{ fallback: auto }}
 "#
     );
-    std::fs::write(&config, seed).unwrap();
-    assert_eq!(
-        engine::open(Options {
-            data_dir: dir.path().into(),
-            crash_dir: dir.path().join("crash"),
-            config,
-            worker_threads: 2,
-            hooks: Default::default(),
-        }),
-        None
-    );
+    open_seed(dir.path(), &seed, None);
     let (tun, peer) = UnixDatagram::pair().unwrap();
     tun.set_nonblocking(true).unwrap();
     peer.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
@@ -164,7 +133,9 @@ routing {{ fallback: auto }}
             "",
             false,
             Arc::new(Allow),
-            Arc::new(|_, _, _| None)
+            Arc::new(|_, _, _| None),
+            None,
+            "172.19.0.2",
         ),
         None
     );

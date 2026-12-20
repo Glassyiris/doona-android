@@ -16,9 +16,6 @@ interface NativeApi {
 
     /** The origins of the plain-HTTP subscriptions in a dae config [text], as honk parses it. */
     fun daeHttpOrigins(text: String): List<String> = throw UnsupportedOperationException("no config parser")
-
-    /** Called once honk loaded a changed configuration, which it runs in rule mode: gives it the user's mode back. */
-    suspend fun reloaded() {}
 }
 
 /**

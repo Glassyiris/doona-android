@@ -18,7 +18,6 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -294,7 +293,13 @@ class AppRvStatsShotTest {
 
     /** The sample on a fresh install: no provider, no node probed yet, and no usage, as honk without its state database answers. */
     private fun quiet(): FakeHonk = ActivityHonkFixtures.sample().untested().apply {
-        on("GET", ActivityHonkFixtures.USAGE_PATH, 404, """{"error":{"code":"capability_not_supported","message":"Traffic usage storage is unavailable"},"request_id":"r1"}""")
+        val unavailable = """{"error":{"code":"capability_not_supported","message":"Traffic usage storage is unavailable"},"request_id":"r1"}"""
+        listOf(
+            ActivityHonkFixtures.USAGE_PATH,
+            ActivityHonkFixtures.USAGE_TODAY_PATH,
+            ActivityHonkFixtures.USAGE_WEEK_PATH,
+            ActivityHonkFixtures.USAGE_MONTH_PATH,
+        ).forEach { path -> on("GET", path, 404, unavailable) }
     }
 
     private companion object {

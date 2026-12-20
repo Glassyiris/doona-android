@@ -74,11 +74,11 @@ internal data class RvConfigState(
 }
 
 /**
- * A diagnostic from honk's check in one file: its UTF-8 byte span in that file and the group name its message quotes
- * (the text of that span), null for any other error.
+ * A diagnostic from honk's check in one file: its UTF-8 byte span in that file, the group name its message quotes
+ * (the text of that span, null for any other error), and honk's diagnostic [message] when available.
  */
 @Immutable
-internal data class RvConfigDiagnostic(val start: Int, val end: Int, val name: String?)
+internal data class RvConfigDiagnostic(val start: Int, val end: Int, val name: String?, val message: String? = null)
 
 /** A draft of one file in the source editor: the file, its text, the revision the draft is based on, any diagnostic. */
 @Immutable

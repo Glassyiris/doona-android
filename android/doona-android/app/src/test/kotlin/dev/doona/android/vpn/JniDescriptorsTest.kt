@@ -20,38 +20,62 @@ class JniDescriptorsTest {
     }
 
     @Test
-    fun protectTakesAnIntAndReturnsABoolean() {
-        // "(I)Z"
-        val protect = SocketProtector::class.java.getMethod("protect", Int::class.javaPrimitiveType)
+    fun protectForTakesTwoIntsAndReturnsABoolean() {
+        // "(II)Z"
+        val int = Int::class.javaPrimitiveType
+        val protect = SocketProtector::class.java.getMethod("protectFor", int, int)
         assertEquals(Boolean::class.javaPrimitiveType, protect.returnType)
     }
 
     @Test
-    fun ownerTakesAnIntAndTwoStringsAndReturnsAnInt() {
-        // "(ILjava/lang/String;Ljava/lang/String;)I"
-        val string = String::class.java
-        val owner = ConnectionOwners::class.java.getMethod("owner", Int::class.javaPrimitiveType, string, string)
-        assertEquals(Int::class.javaPrimitiveType, owner.returnType)
+    fun ownerTakesProtocolAndBinaryEndpointsAndReturnsAnInt() {
+        // "(I[BI[BI)I"
+        val int = Int::class.javaPrimitiveType
+        val bytes = ByteArray::class.java
+        val owner = ConnectionOwners::class.java.getMethod("owner", int, bytes, int, bytes, int)
+        assertEquals(int, owner.returnType)
+    }
+
+    @Test
+    fun hostResolverTakesAStringAndReturnsByteArrays() {
+        // "(Ljava/lang/String;)[[B"
+        val resolve = HostResolver::class.java.getMethod("resolve", String::class.java)
+        assertEquals(Array<ByteArray>::class.java, resolve.returnType)
     }
 
     @Test
     fun theTunnelExportsTakeAndReturnWhatHonksSymbolsDeclare() {
         val string = String::class.java
         val int = Int::class.javaPrimitiveType
+        val boolean = Boolean::class.javaPrimitiveType
+        val long = Long::class.javaPrimitiveType
         val core = NativeCore::class.java
-        // "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Ljava/lang/String;"
-        assertEquals(string, core.getDeclaredMethod("open", string, string, string, int).returnType)
+        // "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILdev/doona/android/vpn/HostResolver;)Ljava/lang/String;"
+        assertEquals(string, core.getDeclaredMethod("open", string, string, string, int, HostResolver::class.java).returnType)
         // "()Ljava/lang/String;"
         assertEquals(string, core.getDeclaredMethod("state").returnType)
-        // "(IILjava/lang/String;ZLdev/doona/android/vpn/SocketProtector;Ldev/doona/android/vpn/ConnectionOwners;)Ljava/lang/String;"
-        val boolean = Boolean::class.javaPrimitiveType
-        val owners = ConnectionOwners::class.java
-        assertEquals(string, core.getDeclaredMethod("startTunnel", int, int, string, boolean, SocketProtector::class.java, owners).returnType)
+        // "(IILjava/lang/String;ZLdev/doona/android/vpn/SocketProtector;Ldev/doona/android/vpn/ConnectionOwners;Ldev/doona/android/vpn/HostResolver;Ljava/lang/String;)Ljava/lang/String;"
+        assertEquals(
+            string,
+            core.getDeclaredMethod(
+                "startTunnel",
+                int,
+                int,
+                string,
+                boolean,
+                SocketProtector::class.java,
+                ConnectionOwners::class.java,
+                HostResolver::class.java,
+                string,
+            ).returnType,
+        )
+        // "(I[IZ)J"
+        assertEquals(long, core.getDeclaredMethod("replaceAppRoutingPolicy", int, IntArray::class.java, boolean).returnType)
         // "()Ljava/lang/String;"
         assertEquals(string, core.getDeclaredMethod("stopTunnel").returnType)
         assertEquals(string, core.getDeclaredMethod("tunnelExit").returnType)
-        assertEquals(Void.TYPE, core.getDeclaredMethod("sampleTraffic", Boolean::class.javaPrimitiveType).returnType)
-        assertEquals(string, core.getDeclaredMethod("awaitTunnelFailure", Long::class.javaPrimitiveType).returnType)
+        assertEquals(Void.TYPE, core.getDeclaredMethod("sampleTraffic", boolean).returnType)
+        assertEquals(string, core.getDeclaredMethod("awaitTunnelFailure", long).returnType)
         // "(Ljava/lang/String;)V"
         assertEquals(Void.TYPE, core.getDeclaredMethod("networkChanged", string).returnType)
     }
@@ -66,6 +90,25 @@ class JniDescriptorsTest {
     @Test
     fun theExportsAreNativeMembersOfNativeCore() {
         val names = NativeCore::class.java.declaredMethods.filter { java.lang.reflect.Modifier.isNative(it.modifiers) }.map { it.name }.toSet()
-        assertEquals(setOf("open", "state", "startTunnel", "stopTunnel", "tunnelExit", "networkChanged", "api", "awaitTunnelFailure", "sampleTraffic", "streamOpen", "streamNext", "streamClose", "validGeoAsset", "daeHttpOriginsJson"), names)
+        assertEquals(
+            setOf(
+                "open",
+                "state",
+                "startTunnel",
+                "replaceAppRoutingPolicy",
+                "stopTunnel",
+                "tunnelExit",
+                "networkChanged",
+                "api",
+                "awaitTunnelFailure",
+                "sampleTraffic",
+                "streamOpen",
+                "streamNext",
+                "streamClose",
+                "validGeoAsset",
+                "daeHttpOriginsJson",
+            ),
+            names,
+        )
     }
 }

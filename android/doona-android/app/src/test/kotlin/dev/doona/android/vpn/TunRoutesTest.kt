@@ -9,6 +9,11 @@ class TunRoutesTest {
     private fun routed(address: String): Boolean = TunRoutes.IPV4.any { Ipv4Prefix.parseAddress(address) in it }
 
     @Test
+    fun tunMtuStaysAt65535() {
+        assertEquals(65535, TunRoutes.MTU)
+    }
+
+    @Test
     fun publicAddressesAreRouted() {
         listOf("1.1.1.1", "8.8.8.8", "100.64.0.1", "223.255.255.255", "172.32.0.1", "192.169.0.1").forEach {
             assertTrue("$it routed", routed(it))

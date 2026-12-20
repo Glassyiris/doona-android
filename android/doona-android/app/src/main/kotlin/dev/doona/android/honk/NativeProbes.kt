@@ -12,18 +12,17 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import kotlin.random.Random
 
 internal fun Group.nodeIds(): List<String> = members.filter { it.kind == MemberKind.Node }.map { it.id }
 
 /** honk's probes through its native API. Blocking: run on `Dispatchers.IO`. */
 internal class NativeProbes(private val api: NativeApi) {
     /**
-     * Tests the nodes of each of [groups], then each user node of [nodes] in none of them on its own, by HTTP over TCP,
-     * from cold, and waits until every admitted probe ends. Groups with one check URL measure a node alike, so one of
-     * them tests it for all. A member group is not tested: its own nodes are, when it is one of [groups]. Targets go four
-     * at a time (honk runs at most four probe jobs). [ids] are the nodes a group tests. A target or a list that fails does not stop the others, but a busy
-     * honk stops everything after its batch, or after the list it refused; the first failure is thrown at the end.
-     * Returns every result.
+     * Tests the nodes of each of [groups], then batches ungrouped user nodes of [nodes] (`target.type = "nodes"`,
+     * up to [MAX_BATCH_NODES] per call), by HTTP over TCP, from cold, and waits until every admitted probe ends.
+     * Groups with one check URL measure a node alike, so one of them tests it for all. Targets go four at a time
+     * (honk runs at most four probe jobs).
      */
     suspend fun groups(groups: Collection<Group>, nodes: List<Node> = emptyList(), ids: (Group) -> List<String> = { it.nodeIds() }): List<ProbeResultItem> {
         val results = mutableListOf<ProbeResultItem>()
@@ -36,8 +35,8 @@ internal class NativeProbes(private val api: NativeApi) {
             }
         }
         val grouped = groups.flatMapTo(mutableSetOf(), ids)
-        val single = nodes.filter { it.providerId != null && it.id !in grouped }.distinctBy { it.id }
-        val nodeTests = single.map { target -> suspend { attempt { keep(node(target.id)) } } }
+        val ungroupedIds = nodes.filter { it.providerId != null && it.id !in grouped }.map { it.id }.distinct()
+        val nodeTests = ungroupedIds.chunked(MAX_BATCH_NODES).map { batch -> suspend { probeNodes(batch, keep) } }
         var failure: EngineException? = null
         for (batch in groupTests.chunked(4) + nodeTests.chunked(4)) {
             val errors = coroutineScope { batch.map { async { it() } }.awaitAll() }
@@ -49,12 +48,24 @@ internal class NativeProbes(private val api: NativeApi) {
         return results
     }
 
-    /** Probes nodes [ids] of [group], a list at a time, for every group of [alike]; returns the first failure, or a refusal at once when honk is busy. */
     private suspend fun probeGroup(group: Group, ids: List<String>, alike: List<Group>, keep: (List<ProbeResultItem>) -> Unit): EngineException? =
-        eachList(ids.chunked(MAX_MEMBERS)) { list ->
-            val failed = probeList(group, list, alike, keep)
+        probeSplit(ids, MAX_MEMBERS) { batch ->
+            probeBatch(batch, { groupBody(group.id, it) }, { measured ->
+                alike.forEach { ColdSamples.recordGroup(it.id, measured) }
+                ColdSamples.recordNodes(measured)
+            }, keep)
+        }
+
+    private suspend fun probeNodes(ids: List<String>, keep: (List<ProbeResultItem>) -> Unit): EngineException? =
+        probeSplit(ids, MAX_BATCH_NODES) { batch ->
+            probeBatch(batch, ::nodesBody, ColdSamples::recordNodes, keep)
+        }
+
+    private suspend fun probeSplit(ids: List<String>, limit: Int, run: suspend (List<String>) -> EngineException?): EngineException? =
+        eachList(ids.chunked(limit)) { list ->
+            val failed = run(list)
             if (failed == null || failed.code in UNSPLIT || list.size == 1) return@eachList failed
-            eachList(list.chunked(if (list.size <= TESTED_ALONE) 1 else (list.size + 1) / 2)) { probeList(group, it, alike, keep) }
+            eachList(list.chunked(if (list.size <= TESTED_ALONE) 1 else (list.size + 1) / 2), run)
         }
 
     private suspend fun eachList(lists: List<List<String>>, test: suspend (List<String>) -> EngineException?): EngineException? {
@@ -68,17 +79,22 @@ internal class NativeProbes(private val api: NativeApi) {
     }
 
     /**
-     * Probes nodes [ids] of [group] as one list. A list whose slow nodes used up its time leaves others unmeasured: those
-     * go again, [TRIES] times in all, and one still unmeasured then is a node that did not answer.
+     * Probes [ids] as one list, retrying deadline-skipped rows up to [TRIES] times.
      */
-    private suspend fun probeList(group: Group, ids: List<String>, alike: List<Group>, keep: (List<ProbeResultItem>) -> Unit): EngineException? = attempt {
+    private suspend fun probeBatch(
+        ids: List<String>,
+        makeBody: (List<String>) -> String,
+        record: (List<ProbeResultItem>) -> Unit,
+        keep: (List<ProbeResultItem>) -> Unit,
+    ): EngineException? = attempt {
         var members = ids
         for (left in TRIES - 1 downTo 0) {
-            val items = probe(body(group.id, members)).unanswered(if (left > 0) AT_ONCE else Int.MAX_VALUE)
-            val unmeasured = items.groupBy { it.memberId }.filterValues { rows -> rows.all { it.state == HealthState.Unknown } && rows.any { it.error == DEADLINE } }.keys
+            val items = probe(makeBody(members)).unanswered(if (left > 0) AT_ONCE else Int.MAX_VALUE)
+            val unmeasured = items.groupBy { it.memberId }
+                .filterValues { rows -> rows.all { it.state == HealthState.Unknown } && rows.any { it.error == DEADLINE } }
+                .keys
             val measured = items.filter { it.memberId !in unmeasured }
-            alike.forEach { ColdSamples.recordGroup(it.id, measured) }
-            ColdSamples.recordNodes(measured)
+            record(measured)
             keep(measured)
             members = unmeasured.toList()
             if (members.isEmpty()) break
@@ -103,16 +119,10 @@ internal class NativeProbes(private val api: NativeApi) {
 
     /** Tests node [nodeId] the same way and waits until its probe ends, for its results; a probe honk could not run fails with its error. */
     suspend fun node(nodeId: String): List<ProbeResultItem> {
-        val body = buildJsonObject {
-            putJsonObject("target") {
-                put("type", "node")
-                put("node_id", nodeId)
-            }
-            put("kind", "http")
-            putJsonArray("transport") { add("tcp") }
-            put("ip_version", "any")
-            put("warmth", "cold")
-        }.toString()
+        val body = probeBody {
+            put("type", "node")
+            put("node_id", nodeId)
+        }
         return probe(body).unanswered(AT_ONCE).also(ColdSamples::recordNodes)
     }
 
@@ -139,11 +149,13 @@ internal class NativeProbes(private val api: NativeApi) {
         return api.read("POST", "/api/v1/x-honk/exit-ip", HonkExitIp.serializer(), body)
     }
 
-    /** Runs one probe; while honk has no room for it (429, thirty a minute), waits as long as honk says, 5 seconds at least: a refused request counts too. */
-    private suspend fun probe(body: String): List<ProbeResultItem> {
+    /** Runs one probe; on 429 (180/min embedded host limit), waits at least 1 s + jitter, up to [MAX_RATE_LIMIT_RETRIES] retries. */
+    private suspend fun probe(body: String): List<ProbeResultItem> = ColdSamples.withActiveProbe {
         var response = api.call("POST", PROBES, body)
+        var retries = 0
         while (response.status == 429) {
-            delay(response.retryAfterSeconds.coerceAtLeast(5) * 1_000L)
+            if (retries++ >= MAX_RATE_LIMIT_RETRIES) throw EngineException(ErrorCode.RateLimited)
+            delay(response.retryAfterSeconds.coerceAtLeast(MIN_RATE_LIMIT_WAIT_SECS) * 1_000L + Random.nextLong(0L, RATE_LIMIT_JITTER_MS))
             response = api.call("POST", PROBES, body)
         }
         val accepted = nativeJson.decodeFromString(OperationAccepted.serializer(), response.expectOk("POST", PROBES))
@@ -156,29 +168,44 @@ internal class NativeProbes(private val api: NativeApi) {
                 },
             )
         }
-        return operation.result?.let { nativeJson.decodeFromJsonElement(ProbeResult.serializer(), it).results }.orEmpty()
+        operation.result?.let { nativeJson.decodeFromJsonElement(ProbeResult.serializer(), it).results }.orEmpty()
     }
 
-    private fun body(groupId: String, members: List<String>) = buildJsonObject {
-        putJsonObject("target") {
-            put("type", "group")
-            put("group_id", groupId)
-        }
+    private fun probeBody(extra: JsonObjectBuilder.() -> Unit = {}, target: JsonObjectBuilder.() -> Unit): String = buildJsonObject {
+        putJsonObject("target", target)
         put("kind", "http")
         putJsonArray("transport") { add("tcp") }
         put("ip_version", "any")
-        putJsonArray("members") { members.forEach { add(it) } }
+        extra()
         put("warmth", "cold")
+        put("attempt_timeout_ms", ATTEMPT_TIMEOUT_MS)
     }.toString()
+
+    private fun groupBody(groupId: String, members: List<String>) = probeBody(
+        extra = { putJsonArray("members") { members.forEach { add(it) } } },
+    ) {
+        put("type", "group")
+        put("group_id", groupId)
+    }
+
+    private fun nodesBody(nodeIds: List<String>) = probeBody {
+        put("type", "nodes")
+        putJsonArray("node_ids") { nodeIds.forEach { add(it) } }
+    }
 
     private companion object {
         const val PROBES = "/api/v1/probes"
 
-        /** honk's limit on one list. */
+        /** honk's limit on one group member list. */
         const val MAX_MEMBERS = 64
 
-        /** The checks honk runs together. */
-        const val AT_ONCE = 10
+        /** honk's batch nodes cap: 128 dual-stack nodes = 256 MAX_RESULTS. */
+        const val MAX_BATCH_NODES = 128
+
+        /** The checks honk runs together (`URLTEST_MAX_CONCURRENT = 32`). */
+        const val AT_ONCE = 32
+
+        const val ATTEMPT_TIMEOUT_MS = 5_000
 
         const val TRIES = 3
 
@@ -188,7 +215,11 @@ internal class NativeProbes(private val api: NativeApi) {
         /** The failures of a list that smaller lists would not avoid. */
         val UNSPLIT = setOf(ErrorCode.Busy, ErrorCode.ProbeIncomplete)
 
-        /** honk's error for a check its job's 30 seconds ended, or never reached. */
+        /** honk's error for a check whose job deadline ended, or never reached. */
         const val DEADLINE = "deadline"
+
+        const val MIN_RATE_LIMIT_WAIT_SECS = 1L
+        const val MAX_RATE_LIMIT_RETRIES = 6
+        const val RATE_LIMIT_JITTER_MS = 500L
     }
 }

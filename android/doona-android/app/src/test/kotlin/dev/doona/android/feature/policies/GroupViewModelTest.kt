@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -99,7 +100,7 @@ class GroupViewModelTest {
             val sent = Json.parseToJsonElement(body!!).jsonObject
             val to = sent.getValue("target").jsonObject
             probed += "${JsonObject(to - "type")} ${sent["members"]}"
-            val target = (to["group_id"] ?: to.getValue("node_id")).jsonPrimitive.content
+            val target = (to["group_id"] ?: to["node_id"])?.jsonPrimitive?.content ?: to.getValue("node_ids").jsonArray.joinToString(",") { it.jsonPrimitive.content }
             return change("test $target") {}.let { if (it.status == 200) NativeResponse(202, ACCEPTED) else it }
         }
 
@@ -320,7 +321,7 @@ class GroupViewModelTest {
         val sub2 = Honk.G("g-sub2", "Sub2", "selector", listOf("n3"), "n3", "n3", false)
         val honk = Honk(groups = listOf(Honk.G(SELECTOR, "Streaming", "selector", listOf("n1", "g-sub", "g-deep"), "n1", "n1", false), sub, deep, sub2))
         collected(honk).onTest()
-        assertEquals(listOf("""{"group_id":"$SELECTOR"} ["n1"]""", """{"group_id":"g-sub"} ["n2"]""", """{"node_id":"n3"} null"""), honk.probed.sorted())
+        assertEquals(listOf("""{"group_id":"$SELECTOR"} ["n1"]""", """{"group_id":"g-sub"} ["n2"]""", """{"node_ids":["n3"]} null"""), honk.probed.sorted())
     }
 
     @Test

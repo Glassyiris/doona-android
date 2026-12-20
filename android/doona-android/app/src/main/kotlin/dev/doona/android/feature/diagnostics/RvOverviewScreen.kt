@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.first
 import java.util.Locale
 
 /**
- * 總覽 (doona web's 系統狀態, `GET /runtime`, `/version`, `/runtime/memory`, `/capabilities`): one card per web card, each
+ * 總覽 (doona web's 系統狀態, `GET /runtime`, `/version`, `/runtime/memory`, `/datapath`, `/capabilities`): one card per web card, each
  * with its in-card header. 狀態 is the web's status row (the engine's state, the configuration's revision, uptime, CPU
  * and the last reload); 引擎 the version, API, build, instance and times, its observability profile as the header's tag;
  * 流量計數 the open connections and bytes since the counters began; 記憶體 the process and its cgroup; 資料路徑 honk's
@@ -151,11 +151,14 @@ private fun countFacts(o: RvOverview): List<FactSheet> {
 /** 總覽's 資料路徑 and 後端能力 cards. */
 @Composable
 private fun systemFacts(o: RvOverview): List<FactSheet> {
-    val datapath = listOf(
-        Fact(stringResource(R.string.rv_diag_kind), o.datapathKind?.text()),
-        Fact(stringResource(R.string.rv_diag_state), o.datapathState?.text()),
-        Fact(stringResource(R.string.rv_diag_visibility), o.visibility?.text()),
-    )
+    val datapath = buildList {
+        add(Fact(stringResource(R.string.rv_diag_kind), o.datapathKind?.text()))
+        add(Fact(stringResource(R.string.rv_diag_state), o.datapathState?.text()))
+        add(Fact(stringResource(R.string.rv_diag_visibility), o.visibility?.text()))
+        o.preAcceptCapacityDrops?.let { add(Fact(stringResource(R.string.rv_diag_tcp_capacity_drops), rvCount(it))) }
+        o.postAcceptBudgetAborts?.let { add(Fact(stringResource(R.string.rv_diag_tcp_budget_aborts), rvCount(it))) }
+        o.tunWritePressureDrops?.let { add(Fact(stringResource(R.string.rv_diag_tun_pressure_drops), rvCount(it))) }
+    }
     val features = o.features.map { (label, available) ->
         Fact(label.text(), available?.let { stringResource(if (it) R.string.rv_diag_available else R.string.rv_diag_unavailable) })
     }
@@ -169,7 +172,7 @@ private fun joined(vararg parts: String?): String? = parts.filterNotNull().joinT
 internal class RvApiVersion(val name: String, val major: Int, val status: String)
 
 /**
- * 總覽's facts from `GET /runtime`, `/version`, `/runtime/memory` and `/capabilities`; each is null when honk has none,
+ * 總覽's facts from `GET /runtime`, `/version`, `/runtime/memory`, `/datapath` and `/capabilities`; each is null when honk has none,
  * and the page shows 「—」. [cgroupLimitRead] says honk read the cgroup's limit, so a null [cgroupLimit] is 未設上限.
  * [features] are 後端能力's rows: a label and whether honk offers it (null when it says nothing).
  */
@@ -208,6 +211,9 @@ internal class RvOverview(
     val datapathKind: RvLabel? = null,
     val datapathState: RvLabel? = null,
     val visibility: RvLabel? = null,
+    val preAcceptCapacityDrops: Long? = null,
+    val postAcceptBudgetAborts: Long? = null,
+    val tunWritePressureDrops: Long? = null,
     val features: List<Pair<RvLabel, Boolean?>> = emptyList(),
 )
 

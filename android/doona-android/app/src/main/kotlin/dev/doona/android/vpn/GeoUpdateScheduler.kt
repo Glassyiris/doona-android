@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import java.time.Duration
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -88,7 +89,9 @@ internal class GeoUpdateScheduler(
         return latest.takeIf { it.updating || (it.lastModified() == modified && it.successfulCheck() == checked) }
     }
 
-    private fun GeoData.successfulCheck(): Instant? = if (lastError == null) lastCheckedAt?.let(Instant::parse) else null
+    private fun GeoData.successfulCheck(): Instant? = if (lastError == null) lastCheckedAt?.let(::parseTimestamp) else null
 
-    private fun GeoData.lastModified(): Instant? = assets.maxOfOrNull { it.modifiedAt?.let(Instant::parse) ?: Instant.MIN }?.takeUnless { it == Instant.MIN }
+    private fun GeoData.lastModified(): Instant? = assets.maxOfOrNull { it.modifiedAt?.let(::parseTimestamp) ?: Instant.MIN }?.takeUnless { it == Instant.MIN }
+
+    private fun parseTimestamp(text: String): Instant = OffsetDateTime.parse(text).toInstant()
 }

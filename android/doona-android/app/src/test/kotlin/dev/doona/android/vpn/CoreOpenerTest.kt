@@ -155,15 +155,28 @@ class CoreOpenerTest {
     }
 
     @Test
-    fun `honk in recovery gets its mode once restored`() {
+    fun `honk in recovery gets its mode and recovery callback once restored`() {
         core.state = HonkState.RECOVERY
         var restored = 0
-        val opener = CoreOpener(core, { folder.root }, Dispatchers.IO, testHonkFiles(), restoreMode = { restored++ })
+        var recovered = 0
+        val opener = CoreOpener(core, { folder.root }, Dispatchers.IO, testHonkFiles(), restoreMode = { restored++ }, onRecovered = { recovered++ })
         runBlocking { opener.open() }
         assertEquals(0, restored)
+        assertEquals(0, recovered)
+        runBlocking { opener.refresh() }
+        assertEquals(0, recovered)
         core.state = HonkState.STANDBY
         runBlocking { opener.refresh() }
         assertEquals(1, restored)
+        assertEquals(1, recovered)
+    }
+
+    @Test
+    fun `honk gets the underlying host resolver at open`() {
+        val resolver = HostResolver { null }
+        val opener = CoreOpener(core, { folder.root }, Dispatchers.IO, testHonkFiles(), resolver = resolver)
+        assertEquals(CoreState.Ready, runBlocking { opener.open() })
+        assertSame(resolver, core.openResolver)
     }
 
     @Test

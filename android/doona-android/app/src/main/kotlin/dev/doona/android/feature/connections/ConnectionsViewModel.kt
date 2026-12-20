@@ -15,6 +15,7 @@ import dev.doona.android.engine.InstalledApps
 import dev.doona.android.feature.errorCode
 import dev.doona.android.feature.model.CoreNodePlaces
 import dev.doona.android.feature.model.NodePlaces
+import dev.doona.android.honk.HonkConnection
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeCatalog
 import dev.doona.android.honk.NativeConnections
@@ -82,12 +83,14 @@ class ConnectionsViewModel internal constructor(
         val owners = HashMap<Long, InstalledApp?>()
         val owner = { uid: Long -> if (uid in owners) owners[uid] else apps.owner(uid).also { owners[uid] = it } }
         // A rule list honk cannot read now only leaves each rule's place unknown; the connections still show.
-        val map by lazy(LazyThreadSafetyMode.NONE) { connectionMapper(catalog.groups(), catalog.nodes(), places, runCatching { routing.rules().rules }.getOrDefault(emptyList()), owner) }
+        var mapper: Pair<String?, (HonkConnection) -> RvConnection>? = null
+        var ticks = 0
         while (true) {
             withContext(io) {
                 runCatching {
                     val page = connections.list()
-                    RvConnectionsUi(page.rows.map(map), clock(), loaded = true, session = session, truncatedTotal = if (page.truncated) page.totalTcp + page.totalUdp else null)
+                    mapper = refreshMapper(mapper, ticks++, owner)
+                    RvConnectionsUi(page.rows.map(checkNotNull(mapper).second), clock(), loaded = true, session = session, truncatedTotal = if (page.truncated) page.totalTcp + page.totalUdp else null)
                 }
             }.onSuccess { next ->
                 if (state.value.session != session) return@launch
@@ -97,6 +100,17 @@ class ConnectionsViewModel internal constructor(
             }.onFailure { if (state.value.session == session) state.value = state.value.copy(error = it.errorCode()) }
             withTimeoutOrNull(MS_PER_SECOND) { refresh.receive() }
         }
+    }
+
+    private fun refreshMapper(
+        current: Pair<String?, (HonkConnection) -> RvConnection>?,
+        tick: Int,
+        owner: (Long) -> InstalledApp?,
+    ): Pair<String?, (HonkConnection) -> RvConnection> {
+        if (current != null && tick % MAPPER_CHECK_TICKS != 0) return current
+        val rules = runCatching { routing.rules() }.getOrNull()
+        if (current != null && (rules == null || rules.generationId == current.first)) return current
+        return rules?.generationId to connectionMapper(catalog.groups(), catalog.nodes(), places, rules?.rules.orEmpty(), owner)
     }
 
     internal fun canClose(id: String): Boolean = closeNotices[id].let { it == null || it is CloseResult.Failed }
@@ -150,6 +164,7 @@ class ConnectionsViewModel internal constructor(
         /** How long a close is waited for: honk answers one it can make at once. */
         internal const val CLOSE_WAIT_MS = 3_000L
         private const val CLOSES_AT_ONCE = 16
+        private const val MAPPER_CHECK_TICKS = 5
 
         internal fun factory(api: NativeApi, apps: InstalledApps, places: NodePlaces = CoreNodePlaces): ViewModelProvider.Factory = viewModelFactory {
             initializer { ConnectionsViewModel(api, apps, places, System::currentTimeMillis) }

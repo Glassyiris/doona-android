@@ -17,15 +17,18 @@ class NoticeGateTest(unittest.TestCase):
         self.holder = 'Copyright (c) 2026 Léa'
         self.mit = notices.SPDX['MIT'].replace(b'Copyright (c) <year> <copyright holders>', self.holder.encode())
 
-    def generate(self, text):
+    def zero_bsd(self):
+        return notices.SPDX['0BSD'].replace(b'Copyright (C) <year> by <author> <email>', self.holder.encode())
+
+    def generate(self, text, expression, label):
         notices.components.clear()
         notices.documents.clear()
         notices.outputs.clear()
-        notices.add('cargo', 'example', '1', 'MIT OR Apache-2.0', '', [('LICENSE-MIT', text)])
+        notices.add('cargo', 'example', '1', expression, '', [(label, text)])
         notices.render('AGPL-3.0-only')
 
     def test_missing_component(self):
-        self.generate(self.mit)
+        self.generate(self.mit, 'MIT OR Apache-2.0', 'LICENSE-MIT')
         notices.check_or_write(None, True)
         path = self.out / 'index.json'
         saved = json.loads(path.read_bytes())
@@ -34,20 +37,30 @@ class NoticeGateTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, r'Stale notices: licenses/index\.json'):
             notices.check_or_write(None, False)
 
+    def test_0bsd_holder_matches_spdx_body(self):
+        self.assertEqual(notices.body(self.zero_bsd().decode(), '0BSD'), notices.STANDARD['0BSD'])
+
+    def test_0bsd_new_clause_requires_own_entry(self):
+        self.check_new_clause(self.zero_bsd(), '0BSD', 'LICENSE-0BSD', ['0BSD'])
+
     def test_new_clause_requires_own_entry(self):
-        self.generate(self.mit)
+        self.check_new_clause(self.mit, 'MIT OR Apache-2.0', 'LICENSE-MIT', ['Apache-2.0', 'MIT'])
+
+    def check_new_clause(self, text, expression, label, bodies):
+        self.generate(text, expression, label)
         notices.check_or_write(None, True)
         component, = notices.components
-        self.assertEqual(component['bodies'], ['Apache-2.0', 'MIT'])
+        self.assertEqual(component['bodies'], bodies)
         self.assertEqual(component['attribution'], [self.holder])
         self.assertEqual(component['extras'], [])
 
-        amended = self.mit + b'Additional condition: retain the project name.\r\n'
-        self.generate(amended)
+        amended = text + b'Additional condition: retain the project name.\r\n'
+        self.generate(amended, expression, label)
         with self.assertRaisesRegex(SystemExit, 'Stale notices:'):
             notices.check_or_write(None, False)
         index = json.loads(notices.outputs[self.out / 'index.json'])
         entry, = index['components'][0]['extras']
+        self.assertEqual(entry['file'], label)
         start, length = index['ranges'][entry['text']]
         self.assertEqual(notices.outputs[self.out / 'notices.txt'][start:start + length], amended)
 

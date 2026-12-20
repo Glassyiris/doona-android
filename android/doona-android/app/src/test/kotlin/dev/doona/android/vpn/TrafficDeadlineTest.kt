@@ -26,7 +26,7 @@ class TrafficDeadlineTest {
     @get:Rule val folder = TemporaryFolder()
     private val core = FakeCore()
     private val visible = MutableStateFlow(false)
-    private val host = ServiceEngineTest.StartHost(setOf("app"))
+    private val host = fakeHost("app")
     private val api = FakeHonk().apply { on("GET", "/api/v1/runtime", 200, HonkFixtures.body("runtime/runtime-sample")) }
 
     private fun TestScope.engine(): ServiceEngine {
@@ -40,7 +40,8 @@ class TrafficDeadlineTest {
     @Test
     fun standbyForegroundAndBackgroundUseOneSampler() = runTest {
         val engine = engine()
-        repeat(2) { backgroundScope.launch { engine.traffic.collect {} } }
+        val observer1 = backgroundScope.launch { engine.traffic.collect {} }
+        val observer2 = backgroundScope.launch { engine.traffic.collect {} }
         testScheduler.advanceTimeBy(120_000)
         testScheduler.runCurrent()
         assertTrue(core.samples.isEmpty())
@@ -48,29 +49,45 @@ class TrafficDeadlineTest {
         assertTrue(engine.controller.start(host, engine.controller.session.value.generation))
         testScheduler.runCurrent()
         assertTrue(engine.status.value is Status.Running)
-        testScheduler.advanceTimeBy(29_999)
+        // Background with an active rate collector (e.g. visible notification): 1 Hz rates, 60 s usage.
+        testScheduler.advanceTimeBy(60_000)
         testScheduler.runCurrent()
-        assertTrue("background must not wake every second", core.samples.isEmpty())
-        testScheduler.advanceTimeBy(1)
-        testScheduler.runCurrent()
-        assertEquals(listOf(true), core.samples)
+        assertEquals(60, core.samples.size)
+        assertEquals(1, core.samples.count { it })
+        assertEquals(60, api.calls.count { it.path == "/api/v1/runtime" })
+        // Foreground with an active rate collector: 1 Hz rates, 5 s usage.
         visible.value = true
         testScheduler.runCurrent()
         testScheduler.advanceTimeBy(60_000)
         testScheduler.runCurrent()
-        assertEquals("seen, each sample adds to the usage", List(61) { true }, core.samples)
-        assertEquals(61, api.calls.count { it.path == "/api/v1/runtime" })
+        assertEquals(120, core.samples.size)
+        assertEquals(1 + 12, core.samples.count { it })
+        assertEquals(120, api.calls.count { it.path == "/api/v1/runtime" })
         visible.value = false
+        observer1.cancel()
+        observer2.cancel()
         testScheduler.runCurrent()
         testScheduler.advanceTimeBy(5_000)
         testScheduler.runCurrent()
-        assertEquals(61, core.samples.size)
+        assertEquals(120, core.samples.size)
         engine.disconnect()
         testScheduler.runCurrent()
         testScheduler.advanceTimeBy(120_000)
         testScheduler.runCurrent()
-        assertEquals(61, core.samples.size)
+        assertEquals(120, core.samples.size)
         assertEquals(null, engine.traffic.value)
+    }
+
+    @Test
+    fun screenOffBackgroundReadsZeroRuntimeJsonAndSamplesUsageAt60s() = runTest {
+        val engine = engine()
+        engine.connect()
+        assertTrue(engine.controller.start(host, engine.controller.session.value.generation))
+        testScheduler.runCurrent()
+        testScheduler.advanceTimeBy(120_000)
+        testScheduler.runCurrent()
+        assertEquals(listOf(true, true), core.samples)
+        assertTrue(api.calls.none { it.path == "/api/v1/runtime" })
     }
 
     @Test
@@ -90,16 +107,17 @@ class TrafficDeadlineTest {
             testScheduler.runCurrent()
         }
         assertEquals("each showing samples the usage at once", List(4) { true }, core.samples)
-        testScheduler.advanceTimeBy(29_999)
+        testScheduler.advanceTimeBy(59_999)
         testScheduler.runCurrent()
         assertEquals(4, core.samples.size)
         testScheduler.advanceTimeBy(1)
         testScheduler.runCurrent()
         assertEquals(5, core.samples.count { it })
+        assertTrue(api.calls.none { it.path == "/api/v1/runtime" })
         engine.disconnect()
         testScheduler.runCurrent()
         start()
-        testScheduler.advanceTimeBy(29_999)
+        testScheduler.advanceTimeBy(59_999)
         testScheduler.runCurrent()
         assertEquals(5, core.samples.count { it })
         testScheduler.advanceTimeBy(1)

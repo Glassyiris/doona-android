@@ -105,14 +105,17 @@
         "ipv6"
       ],
       "limits": {
-        "max_members_per_job": 128,
-        "max_results_per_job": 512,
+        "max_members_per_job": 64,
+        "max_results_per_job": 256,
         "max_active_jobs": 4,
         "max_queued_jobs": 16,
-        "max_concurrent_per_target": 2,
-        "job_timeout_ms": 30000,
-        "per_principal_requests_per_minute": 60,
-        "global_requests_per_minute": 240
+        "max_concurrent_per_target": 1,
+        "job_timeout_ms": 90000,
+        "default_attempt_timeout_ms": 5000,
+        "min_attempt_timeout_ms": 500,
+        "max_attempt_timeout_ms": 15000,
+        "per_principal_requests_per_minute": 30,
+        "global_requests_per_minute": 30
       }
     },
     "connections": {

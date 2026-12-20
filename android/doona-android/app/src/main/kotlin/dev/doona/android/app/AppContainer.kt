@@ -25,9 +25,9 @@ import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.model.NodeListSettings
 import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.feature.subscriptions.SubscriptionImports
+import dev.doona.android.honk.ColdSamples
 import dev.doona.android.honk.HonkRuntimeMode
 import dev.doona.android.honk.NativeApi
-import dev.doona.android.honk.NativeRuntime
 import dev.doona.android.honk.NativeSettings
 import dev.doona.android.honk.saved
 import dev.doona.android.report.AppInfo
@@ -43,7 +43,6 @@ import dev.doona.android.report.connectionOwnerUid
 import dev.doona.android.report.reportDir
 import dev.doona.android.vpn.GeoUpdateScheduler
 import dev.doona.android.vpn.QuickTile
-import dev.doona.android.vpn.active
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,10 +51,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -92,17 +88,11 @@ class AppContainer(
     /** Whether the quick settings tile is added; the tile reports it, and the settings page offers the tile until it is. */
     val quickTile: QuickTile by lazy { QuickTile.create(application) }
 
-    /** Opens honk in Standby, restores debug capture, and follows diagnostics for the running VPN. */
+    /** Opens honk in Standby, restores debug capture, and attaches passive diagnostics listeners. */
     internal fun startEngine() {
         engine
         logLevels.restore()
-        uiScope.launch {
-            // Keep the event stream open even when the diagnostics page is closed.
-            engine.status.map { it.active }.distinctUntilChanged().dropWhile { !it }.collect { active ->
-                if (active) diagStreams.events.shown() else diagStreams.events.hidden()
-            }
-        }
-        uiScope.launch { NativeRuntime(nativeApi).keepDiagnosticsRecordedWhile(engine.status.map { it is Status.Running }, io) }
+        diagStreams
     }
 
     /** Posts 訂閱提醒 for the life of the process ([SubscriptionReminders]). */
@@ -152,8 +142,15 @@ class AppContainer(
         override suspend fun setLevel(level: RvLogLevel?) = AppSettings.get(application).setLevel(level)
     }
 
-    /** 日誌檢視's and 事件's streams: leaving the page keeps what it read; 事件 reads on while the tunnel runs, 日誌檢視 when back within honk's minute. */
-    internal val diagStreams: DiagStreams by lazy { DiagStreams(nativeApi, uiScope, logLevels.level, engine.status, localNetwork) }
+    /** 日誌檢視's and 事件's streams: leaving the page keeps what it read; 事件 keeps a passive socket-error stream only while the tunnel runs without local-network permission, 日誌檢視 when back within honk's minute. */
+    private val diagStreamsLazy = lazy { DiagStreams(nativeApi, uiScope, logLevels.level, engine.status, localNetwork) }
+    internal val diagStreams: DiagStreams by diagStreamsLazy
+
+    /** Releases idle probe caches and hidden diagnostic ring buffers without disturbing debug capture. */
+    internal fun trimMemory() {
+        ColdSamples.clearIfIdle()
+        if (diagStreamsLazy.isInitialized()) diagStreams.trimHidden()
+    }
 
     /** What the user refused on the way to connecting, which [MainActivity] sets, and a VPN the system stopped; 活動 shows them. */
     val connectRefusals = ConnectRefusals(VpnDeaths.bySystem)

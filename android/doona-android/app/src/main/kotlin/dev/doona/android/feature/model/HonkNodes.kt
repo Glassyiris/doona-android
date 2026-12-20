@@ -1,5 +1,6 @@
 package dev.doona.android.feature.model
 
+import dev.doona.android.honk.ColdSamples
 import dev.doona.android.honk.HealthObservation
 import dev.doona.android.honk.HealthState
 import dev.doona.android.honk.Node
@@ -81,7 +82,7 @@ private const val DETAIL_TESTS = 10
  * Where honk measured a node more than once (each IP version, or as a member of two groups), its healthy, fastest one.
  */
 internal fun List<ProbeResultItem>.byNode(): Map<String, HealthObservation> =
-    filter { it.memberId == it.leafNodeId && it.kind == "http" && it.transport == Transport.Tcp }.groupBy { it.memberId }.mapValues { (_, items) -> items.minWith(compareBy({ it.state != HealthState.Healthy }, { it.latencyMs })).observation() }
+    ColdSamples.best(filter { it.memberId == it.leafNodeId })
 
 /** Whether [this] was written into the configuration (組態內): honk's inline provider. A built-in has no provider. */
 internal fun Node.isInline(): Boolean = providerId == "inline"

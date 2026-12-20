@@ -9,14 +9,11 @@ import dev.doona.android.engine.PerApp
 import dev.doona.android.engine.RebuildFailedException
 import dev.doona.android.engine.Status
 import dev.doona.android.honk.FakeHonk
-import dev.doona.android.vpn.ServiceEngineTest.StartHost
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -27,7 +24,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +31,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** A per-app save over a running tunnel whose rebuild then fails: what the save answers, as 依 App reads it. */
+/** Hot per-app updates and rebuild failures on a running tunnel, as 依 App reads them. */
 @RunWith(AndroidJUnit4::class)
 class ServiceEngineRebuildTest {
     @get:Rule
@@ -58,9 +54,10 @@ class ServiceEngineRebuildTest {
     fun tearDown() = scope.cancel()
 
     @Test
-    fun aSaveWhoseRebuildGetsNoTunIsStoredAndReportsWhyWithTheTunnelStillUp() = runBlocking {
+    fun aSaveWhoseHotPolicyHasNoInstalledAppsIsStoredAndReportsWhyWithTheTunnelStillUp() = runBlocking {
+        start(engine, Dispatchers.IO.limitedParallelism(1))
         val saved = PerApp(AppPolicy.OnlyListed, setOf("gone"))
-        val failure = savedOverARunningTunnel(saved)
+        val failure = engine.setPerApp(saved).exceptionOrNull() as RebuildFailedException
         assertEquals(FailureReason.NoAllowedApps, failure.failure.reason)
         assertEquals("the policy was stored all the same", saved, engine.settings.value.perApp)
         assertTrue(engine.status.value is Status.Running)
@@ -69,83 +66,40 @@ class ServiceEngineRebuildTest {
     @Test
     fun aRebuildHonkRefusesHoldsTrafficAndConnectRetriesWithoutStartingAService() = runBlocking {
         val refusal = """{"kind":"config_invalid","diagnostics":[]}"""
-        val failure = savedOverARunningTunnel(PerApp(AppPolicy.ExceptListed, setOf("a"))) { core.startError = refusal }
-        assertEquals(Status.Failed(FailureReason.StartFailed, trafficHeld = true, captureRequest = requested.single()), failure.failure)
-        assertEquals(failure.failure, engine.status.value)
+        start(engine, Dispatchers.IO.limitedParallelism(1))
+        core.startError = refusal
+        engine.controller.rebuild()
+        val held = Status.Failed(FailureReason.StartFailed, trafficHeld = true, captureRequest = requested.single())
+        withTimeout(5_000) { engine.status.first { it == held } }
         assertEquals(refusal, engine.controller.session.value.startError)
 
         core.startError = null
         engine.connect()
         withTimeout(5_000) { engine.status.first { it is Status.Running } }
         assertEquals(1, requested.size)
-        assertEquals(listOf("start", "stop", "start", "start"), core.events)
+        assertEquals(
+            listOf("replaceAppRoutingPolicy", "start", "stop", "replaceAppRoutingPolicy", "start", "replaceAppRoutingPolicy", "start"),
+            core.events,
+        )
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun aSaveWaitsForAndReportsTheFailureOfAReplacementRebuild() = runTest {
+    fun stoppingBeforeHotSyncRunsDoesNotFailTheSave() = runTest {
         val io = StandardTestDispatcher(testScheduler)
-        var gate: CompletableDeferred<Unit>? = null
-        val engine = engine(backgroundScope, io) {
-            gate?.await()
-            false
-        }
+        val engine = engine(backgroundScope, io)
         start(engine, io)
-
-        val blocked = CompletableDeferred<Unit>()
-        gate = blocked
-        val first = async { engine.setPerApp(PerApp(AppPolicy.ExceptListed, setOf("excluded"))) }
-        runCurrent()
-        val rebuild = engine.controller.session.value
-        assertEquals(Status.Starting, rebuild.status)
-        val second = async { engine.setPerApp(PerApp(AppPolicy.OnlyListed, setOf("gone"))) }
-        runCurrent()
-        assertEquals(rebuild.generation + 1, engine.controller.session.value.generation)
-        assertFalse("the replacement has not applied its policy", first.isCompleted)
-
-        blocked.complete(Unit)
-        for (save in listOf(first, second)) {
-            assertEquals(FailureReason.NoAllowedApps, (save.await().exceptionOrNull() as RebuildFailedException).failure.reason)
-        }
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    @Test
-    fun stoppingDuringARebuildDoesNotFailTheSave() = runTest {
-        val io = StandardTestDispatcher(testScheduler)
-        var gate: CompletableDeferred<Unit>? = null
-        val engine = engine(backgroundScope, io) {
-            gate?.await()
-            false
-        }
-        start(engine, io)
-
-        val blocked = CompletableDeferred<Unit>()
-        gate = blocked
-        val save = async { engine.setPerApp(PerApp(AppPolicy.ExceptListed, setOf("excluded"))) }
-        runCurrent()
-        assertEquals(Status.Starting, engine.status.value)
         engine.disconnect()
-        assertTrue(save.await().isSuccess)
-        blocked.complete(Unit)
-        assertEquals(Status.Stopped, engine.status.first { it == Status.Stopped })
-    }
-
-    /** What the save of [perApp] answers on a running tunnel whose rebuild with it fails. */
-    private suspend fun savedOverARunningTunnel(perApp: PerApp, beforeSave: () -> Unit = {}): RebuildFailedException {
-        start(engine, Dispatchers.IO.limitedParallelism(1))
-        beforeSave()
-        val failure = engine.setPerApp(perApp).exceptionOrNull() as RebuildFailedException
-        // The save answers from the session, which the controller publishes just before the status.
-        withTimeout(5_000) { engine.status.first { it != Status.Starting } }
-        return failure
+        runCurrent()
+        assertEquals(Status.Stopped, engine.status.value)
+        assertTrue(engine.setPerApp(PerApp(AppPolicy.ExceptListed, setOf("excluded"))).isSuccess)
     }
 
     private suspend fun start(engine: ServiceEngine, lane: CoroutineDispatcher) {
         engine.launch(lane)
         withTimeout(5_000) { engine.perAppLoaded.first { it } }
         engine.connect()
-        assertTrue(engine.controller.start(StartHost(installed = emptySet()), requested.single()))
+        assertTrue(engine.controller.start(fakeHost(), requested.single()))
         withTimeout(5_000) { engine.status.first { it is Status.Running } }
     }
 }

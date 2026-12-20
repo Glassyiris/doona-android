@@ -8,23 +8,29 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import dev.doona.android.engine.NetworkState
 import dev.doona.android.engine.NetworkTransport
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.stateIn
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.NetworkInterface
+import java.util.concurrent.atomic.AtomicReference
 
 class NetworkStateSource internal constructor(
     val state: StateFlow<NetworkState>,
     /** Android detected a sign-in page on a network, which need not be the default. */
     val captivePortal: StateFlow<Boolean>,
+    internal val underlying: UnderlyingNetworkHolder = UnderlyingNetworkHolder { null },
 )
 
 private val offline = NetworkState()
@@ -78,17 +84,33 @@ internal suspend fun ConnectivityManager.followBootstrapDns(
 ) {
     var registered: ConnectivityManager.NetworkCallback? = null
     try {
-        epochs.collect { epoch ->
-            registered?.let(::unregisterNetworkCallback)
+        epochs.collectLatest { epoch ->
+            registered?.let { val _ = runCatching { unregisterNetworkCallback(it) } }
             registered = null
-            val next = bootstrapCallback { network, servers, nat64, validated, ipv6Route -> refresh(epoch, network, servers, nat64, validated, ipv6Route) }
-            registerBestMatchingNetworkCallback(underlyingRequest(), next, Handler(Looper.getMainLooper()))
-            registered = next
+            var backoffMs = FOLLOW_RETRY_MS
+            while (true) {
+                val next = bootstrapCallback { network, servers, nat64, validated, ipv6Route -> refresh(epoch, network, servers, nat64, validated, ipv6Route) }
+                try {
+                    registerBestMatchingNetworkCallback(underlyingRequest(), next, Handler(Looper.getMainLooper()))
+                    registered = next
+                    return@collectLatest
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: RuntimeException) {
+                    Log.w(NETWORK_LOG_TAG, "bootstrap dns callback failed: ${e.javaClass.simpleName}")
+                    delay(backoffMs)
+                    backoffMs = (backoffMs * 2).coerceAtMost(FOLLOW_RETRY_MAX_MS)
+                }
+            }
         }
     } finally {
-        registered?.let(::unregisterNetworkCallback)
+        registered?.let { val _ = runCatching { unregisterNetworkCallback(it) } }
     }
 }
+
+private const val NETWORK_LOG_TAG = "doona.network"
+private const val FOLLOW_RETRY_MS = 1_000L
+private const val FOLLOW_RETRY_MAX_MS = 30_000L
 
 private fun bootstrapCallback(refresh: (Long?, List<String>, String?, Boolean, Boolean) -> Unit) =
     object : ConnectivityManager.NetworkCallback() {
@@ -157,22 +179,42 @@ internal fun honkDnsServers(servers: List<InetAddress>, interfaceIndex: () -> In
     }
 }
 
+/**
+ * Process-lived authority for the active non-VPN physical [Network]. Backed by [networkState]'s single
+ * process-lived callback so `TunnelController` epoch bumps never create a `null` window for `HostResolver` or
+ * `AppDirect` socket binding.
+ */
+internal class UnderlyingNetworkHolder(private val currentNetwork: () -> Network?) {
+    fun current(): Network? = currentNetwork()
+
+    fun resolveHost(host: String): Array<ByteArray>? {
+        val net = currentNetwork() ?: return null
+        return try {
+            net.getAllByName(host).map { it.address }.toTypedArray().takeIf { it.isNotEmpty() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
 private const val DNS_PORT = 53
 
 /**
- * [NetworkStateSource.state] follows the network [underlyingRequest] matches, so a VPN, doona's own included, never
- * counts as online. It runs for the life of [scope] and starts from the current default network unless that is a VPN,
- * so its value is right without a collector. The captive-portal flag registers its callback only while observed.
+ * [NetworkStateSource.state] and [NetworkStateSource.underlying] follow the network [underlyingRequest] matches, so a
+ * VPN, doona's own included, never counts as online. It runs for the life of [scope] and starts from the current
+ * default network unless that is a VPN, so its value is right without a collector. The captive-portal flag registers
+ * its callback only while observed.
  */
 internal fun networkState(context: Context, scope: CoroutineScope): NetworkStateSource {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    val seed = connectivity.underlyingDefault()
+    val underlyingRef = AtomicReference<Network?>(seed?.first)
     return NetworkStateSource(
-        defaultNetwork(connectivity).stateIn(scope, SharingStarted.Eagerly, connectivity.defaultState()),
+        defaultNetwork(connectivity, underlyingRef).stateIn(scope, SharingStarted.Eagerly, seed?.second?.toState() ?: offline),
         captivePortals(connectivity).stateIn(scope, whileObserved, false),
+        UnderlyingNetworkHolder(underlyingRef::get),
     )
 }
-
-private fun ConnectivityManager.defaultState(): NetworkState = underlyingDefault()?.second?.toState() ?: offline
 
 /** The default network and its capabilities, unless it is gone or a VPN; the callback then reports the network under it. */
 private fun ConnectivityManager.underlyingDefault(): Pair<Network, NetworkCapabilities>? {
@@ -181,10 +223,11 @@ private fun ConnectivityManager.underlyingDefault(): Pair<Network, NetworkCapabi
     return (network to capabilities).takeUnless { capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }
 }
 
-private fun defaultNetwork(connectivity: ConnectivityManager) = callbackFlow {
+private fun defaultNetwork(connectivity: ConnectivityManager, underlyingRef: AtomicReference<Network?>) = callbackFlow {
     // The default network can change between the seed in [networkState] and this registration. Read it again here and
     // start from it, so a loss reported before any other callback still matches, and a network already gone reads offline.
     val seed = connectivity.underlyingDefault()
+    underlyingRef.set(seed?.first)
     trySend(seed?.second?.toState() ?: offline)
     val callback = object : ConnectivityManager.NetworkCallback() {
         // Callbacks arrive on one handler thread. Android can report the loss of the old best network after the new
@@ -193,21 +236,30 @@ private fun defaultNetwork(connectivity: ConnectivityManager) = callbackFlow {
 
         override fun onAvailable(network: Network) {
             current = network
+            underlyingRef.set(network)
         }
 
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
             current = network
+            underlyingRef.set(network)
             trySend(networkCapabilities.toState())
         }
 
         override fun onLost(network: Network) {
             if (network != current) return
             current = null
+            underlyingRef.set(null)
             trySend(offline)
         }
     }
-    connectivity.registerBestMatchingNetworkCallback(underlyingRequest(), callback, Handler(Looper.getMainLooper()))
-    awaitClose { connectivity.unregisterNetworkCallback(callback) }
+    var registered = false
+    try {
+        connectivity.registerBestMatchingNetworkCallback(underlyingRequest(), callback, Handler(Looper.getMainLooper()))
+        registered = true
+    } catch (e: RuntimeException) {
+        Log.w(NETWORK_LOG_TAG, "underlying network callback failed: ${e.javaClass.simpleName}")
+    }
+    awaitClose { val _ = runCatching { if (registered) connectivity.unregisterNetworkCallback(callback) } }
 }.conflate()
 
 private fun captivePortals(connectivity: ConnectivityManager) = callbackFlow {

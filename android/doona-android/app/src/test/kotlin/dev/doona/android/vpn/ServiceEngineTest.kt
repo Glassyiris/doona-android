@@ -5,8 +5,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.doona.android.BuildConfig
-import dev.doona.android.data.network.BootstrapDns
 import dev.doona.android.data.settings.PerAppSettings
 import dev.doona.android.engine.AppPolicy
 import dev.doona.android.engine.FailureReason
@@ -108,6 +106,7 @@ class ServiceEngineTest {
     private var afterWrite: (() -> Unit)? = null
 
     @Volatile private var consent = true
+    private val foreground = MutableStateFlow(true)
 
     private val engine by lazy {
         val opener = CoreOpener(core, { folder.root }, Dispatchers.IO, testHonkFiles())
@@ -144,7 +143,7 @@ class ServiceEngineTest {
             Dispatchers.IO,
             scope,
             perAppRetryMs = 50,
-            foreground = MutableStateFlow(true),
+            foreground = foreground,
             hasConsent = { consent },
         )
     }
@@ -158,7 +157,7 @@ class ServiceEngineTest {
     private suspend fun connected(): Long {
         engine.connect()
         val generation = requested.last()
-        assertTrue(engine.controller.start(StartHost(installed = setOf("a")), generation))
+        assertTrue(engine.controller.start(fakeHost("a"), generation))
         withTimeout(5_000) {
             engine.controller.session.first { it.generation == generation && (it.status.ended || it.status is Status.Running) }
         }
@@ -192,7 +191,7 @@ class ServiceEngineTest {
         engine.launch(Dispatchers.IO.limitedParallelism(1))
         withTimeout(5_000) { engine.status.first { it is Status.Failed } }
         assertEquals(REFUSAL, engine.controller.session.value.startError)
-        engine.controller.startSystem(NoHost)
+        engine.controller.startSystem(unusedHost())
         withTimeout(5_000) { engine.controller.session.first { it.generation > 0 && it.status is Status.Failed } }
         assertEquals(REFUSAL, engine.controller.session.value.startError)
         assertFalse(engine.controller.session.value.recovering)
@@ -207,7 +206,7 @@ class ServiceEngineTest {
         assertEquals(1, requested.size)
         engine.disconnect()
         // The service's start intent arrives after the disconnect.
-        assertFalse(engine.controller.start(NoHost, requested.single()))
+        assertFalse(engine.controller.start(unusedHost(), requested.single()))
         withTimeout(5_000) { engine.status.first { it == Status.Stopped } }
         Unit
     }
@@ -392,7 +391,7 @@ class ServiceEngineTest {
         core.failure.complete("""{"epoch":1,"reason":"tunnel I/O failed"}""")
         val held = withTimeout(5_000) { engine.status.first { it is Status.Failed } }
         assertEquals(Status.Failed(FailureReason.CoreStopped, trafficHeld = true, captureRequest = request), held)
-        assertEquals(listOf("start", "stop"), core.events)
+        assertEquals(listOf("replaceAppRoutingPolicy", "start", "stop"), core.events)
     }
 
     @Test
@@ -419,11 +418,12 @@ class ServiceEngineTest {
     }
 
     @Test
-    fun aSaveTheCallerLeavesAfterTheWriteIsStillShownAndRebuilt() = runBlocking {
+    fun aSaveTheCallerLeavesAfterTheWriteIsStillShownAndHotSynced() = runBlocking {
+        engine.launch(Dispatchers.IO.limitedParallelism(1))
+        val host = fakeHost("a")
         engine.connect()
-        val requestedStart = requested.single()
-        // The controller does not run: a session that took a host is all a rebuild needs to be requested.
-        assertTrue(engine.controller.start(NoHost, requestedStart))
+        assertTrue(engine.controller.start(host, requested.single()))
+        withTimeout(5_000) { engine.status.first { it is Status.Running } }
         val saved = PerApp(AppPolicy.OnlyListed, setOf("a"))
         val caller = launch(Dispatchers.IO, start = CoroutineStart.LAZY) { engine.setPerApp(saved) }
         afterWrite = { caller.cancel() }
@@ -432,28 +432,40 @@ class ServiceEngineTest {
 
         assertEquals(saved, PerAppSettings(perAppStore).perApp.first())
         withTimeout(5_000) { engine.settings.first { it.perApp == saved } }
-        val rebuild = withTimeout(5_000) { engine.controller.session.first { it.generation > requestedStart } }
-        assertEquals("the rebuild was requested", requestedStart + 1, rebuild.generation)
+        withTimeout(5_000) { while (core.appPolicies.size < 2) delay(10) }
+        assertEquals(1, host.tuns.size)
     }
 
     @Test
-    fun aSaveWaitsForTheRebuildItAsksFor() = runBlocking {
+    fun setPerAppHotReplacesWithoutRebuildingTunAndAppliesBeforeStart() = runBlocking {
         engine.launch(Dispatchers.IO.limitedParallelism(1))
+        val host = fakeHost("a")
         engine.connect()
-        assertTrue(engine.controller.start(StartHost(installed = setOf("a")), requested.single()))
+        assertTrue(engine.controller.start(host, requested.single()))
         withTimeout(5_000) { engine.status.first { it is Status.Running } }
-        val before = engine.controller.session.value.generation
+        assertEquals(listOf("replaceAppRoutingPolicy", "start"), core.events)
+        assertEquals(1, host.tuns.size)
 
-        assertTrue(engine.setPerApp(PerApp(AppPolicy.OnlyListed, setOf("a"))).isSuccess)
-        // The tunnel was Running before the save too, so only a newer session that is Running shows the save waited for it.
-        val after = engine.controller.session.value
-        assertTrue("the save rebuilt the session: generation ${after.generation} after $before", after.generation > before)
-        assertTrue("the rebuilt tunnel is up when the save returns, not still ${after.status}", after.status is Status.Running)
+        assertTrue(engine.setPerApp(PerApp(AppPolicy.ExceptListed, setOf("a"))).isSuccess)
+        assertEquals("hot per-app must not rebuild TUN", 1, host.tuns.size)
+        assertEquals(listOf("replaceAppRoutingPolicy", "start", "replaceAppRoutingPolicy"), core.events)
+        assertEquals(FakeCore.AppPolicyCall(ResolvedAppPolicy.MODE_BYPASS_LISTED, listOf(10100), false), core.appPolicies.last())
+        assertTrue(engine.status.value is Status.Running)
     }
 
     @Test
     fun aSaveWithNoTunnelToRebuildSucceedsAtOnce() = runBlocking {
         assertTrue(engine.setPerApp(PerApp(AppPolicy.ExceptListed, setOf("a"))).isSuccess)
+    }
+
+    @Test
+    fun alwaysOnBackgroundBootLooksUpOwnersUntilPerAppPolicyLoads() = runBlocking {
+        foreground.value = false
+        assertFalse(engine.perAppLoaded.value)
+        assertTrue(engine.needsOwnerLookup())
+        engine.launch(Dispatchers.IO.limitedParallelism(1))
+        withTimeout(5_000) { engine.perAppLoaded.first { it } }
+        assertFalse(engine.needsOwnerLookup())
     }
 
     @Test
@@ -492,42 +504,7 @@ class ServiceEngineTest {
         Unit
     }
 
-    /** A host that builds a tun for any routing; [installed] are the packages the device has. */
-    internal class StartHost(private val installed: Set<String>) : TunHost {
-        override fun cancelRestart() = Unit
-
-        override val selfPackage = BuildConfig.APPLICATION_ID
-
-        override fun installed(packages: Set<String>) = packages intersect installed
-
-        override fun bootstrapDns() = BootstrapDns(null, emptyList())
-
-        override val protector = SocketProtector { true }
-
-        override val owners = ConnectionOwners { _, _, _ -> -1 }
-
-        override fun establish(routing: AppRouting, ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix?): Tun = object : Tun {
-            override val fd = 3
-
-            override fun close() = Unit
-        }
-    }
-
-    private object NoHost : TunHost {
-        override fun cancelRestart() = error("unused")
-
-        override val selfPackage = BuildConfig.APPLICATION_ID
-
-        override fun installed(packages: Set<String>) = error("unused")
-
-        override fun bootstrapDns() = error("unused")
-
-        override val protector get() = error("unused")
-
-        override val owners get() = error("unused")
-
-        override fun establish(routing: AppRouting, ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix?) = error("unused")
-    }
+    private fun unusedHost() = fakeHost().apply { beforeEstablish = { error("unused") } }
 
     private companion object {
         const val REVISIONS = "/api/v1/x-honk/config/revisions"

@@ -1,6 +1,7 @@
 package dev.doona.android.honk
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The latest cold end-to-end result of doona's own tests, kept in this process. A page that tests shows the results it
@@ -11,6 +12,21 @@ import java.util.concurrent.ConcurrentHashMap
 internal object ColdSamples {
     private val nodes = ConcurrentHashMap<String, HealthObservation>()
     private val groups = ConcurrentHashMap<Pair<String, String>, HealthObservation>()
+    private val activeProbes = AtomicInteger(0)
+
+    internal inline fun <T> withActiveProbe(block: () -> T): T {
+        activeProbes.incrementAndGet()
+        return try {
+            block()
+        } finally {
+            activeProbes.decrementAndGet()
+        }
+    }
+
+    /** Clears cold samples on memory pressure only while no probe is running. */
+    fun clearIfIdle() {
+        if (activeProbes.get() == 0) clear()
+    }
 
     /** Keeps the results of a node's own probe or a group's direct node members: those whose member is the node they ended on. */
     fun recordNodes(results: List<ProbeResultItem>) {
@@ -28,6 +44,12 @@ internal object ColdSamples {
     /** The last cold result of [leafId] for group [groupId]. */
     fun group(groupId: String, leafId: String): HealthObservation? = groups[groupId to leafId]
 
+    /** Drops cold results for nodes or groups no longer present in honk's catalog. */
+    fun prune(nodeIds: Set<String>, groupIds: Set<String>) {
+        nodes.keys.retainAll(nodeIds)
+        groups.keys.removeIf { (groupId, leafId) -> groupId !in groupIds || leafId !in nodeIds }
+    }
+
     /** Forgets every result, for tests that share this process. */
     fun clear() {
         nodes.clear()
@@ -35,7 +57,7 @@ internal object ColdSamples {
     }
 
     /** Per node, the end-to-end TCP result that is healthy and fastest, else any that is not unknown; doona's probes ask for cold ones only. */
-    private fun best(results: List<ProbeResultItem>): Map<String, HealthObservation> = results
+    internal fun best(results: List<ProbeResultItem>): Map<String, HealthObservation> = results
         .filter { it.kind == "http" && it.transport == Transport.Tcp && it.state != HealthState.Unknown }
         .mapNotNull { item -> item.leafNodeId?.let { it to item } }
         .groupBy({ it.first }, { it.second })

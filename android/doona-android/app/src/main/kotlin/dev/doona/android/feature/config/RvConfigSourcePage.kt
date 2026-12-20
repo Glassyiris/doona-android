@@ -59,7 +59,15 @@ internal fun RvConfigSourcePage(
     val insets = LocalFrameInsets.current ?: WindowInsets.systemBars
     val title = stringResource(R.string.rv_config_source)
     val diagnostic = draft?.diagnostic?.takeIf { value.text == draft.text }
-    val mark = diagnostic?.let { RvSourceMark(it.start, it.end, it.name?.let { name -> stringResource(R.string.rv_config_unknown_group, name) } ?: stringResource(R.string.rv_config_invalid_here)) }
+    val mark = diagnostic?.let {
+        RvSourceMark(
+            it.start,
+            it.end,
+            it.name?.let { name -> stringResource(R.string.rv_config_unknown_group, name) }
+                ?: it.message?.takeIf { msg -> msg.isNotBlank() }
+                ?: stringResource(R.string.rv_config_invalid_here),
+        )
+    }
     val hint = mark?.takeIf { edited }?.let {
         val span = rvSourceSelection(value.text, it)
         // With the cursor on the span the field says it already.

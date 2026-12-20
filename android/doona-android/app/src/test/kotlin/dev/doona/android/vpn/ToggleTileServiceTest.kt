@@ -74,9 +74,9 @@ class ToggleTileServiceTest {
     }
 
     @Test
-    @Config(application = DoonaVpnServiceTest.LifecycleApplication::class, shadows = [NeverPrepareVpn::class])
+    @Config(application = TestVpnApplication::class, shadows = [NeverPrepareVpn::class])
     fun tappingDuringRevocationDoesNotPrepareVpnAndTheTileIsUnavailable() {
-        val app = service.application as DoonaVpnServiceTest.LifecycleApplication
+        val app = service.application as TestVpnApplication
         val controller = (app.container.engine as ServiceEngine).controller
         val host = FakeHost()
         val finishTakeover = CompletableDeferred<Unit>()

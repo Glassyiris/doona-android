@@ -53,16 +53,16 @@ internal class HonkRouting private constructor(
     fun withTemplate(template: String, existing: Set<String>, quic: Boolean = blockQuic, dns: Pair<HonkSource, String>? = null): List<Pair<HonkSource, String>> = buildList {
         val body = template.substring(routingBodies(template).single())
         val rules = if (quic) "\n$INDENT$QUIC$body" else body
-        val content = if (dns?.first == source) dns.second else source.content
-        val written = addGroups(replaceRouting(content, rules), template, existing)
+        val written = addGroups(replaceRouting(dns.textFor(source), rules), template, existing)
         if (source.content != written) add(source to written)
-        for (other in holders.sortedBy { it.path }) {
-            if (other == source) continue
-            val cleared = replaceRouting(if (dns?.first == other) dns.second else other.content, null)
+        for (other in holders.filterNot { it == source }.sortedBy { it.path }) {
+            val cleared = replaceRouting(dns.textFor(other), null)
             if (other.content != cleared) add(other to cleared)
         }
         if (dns != null && dns.first !in holders && dns.first != source) add(dns)
     }
+
+    private fun Pair<HonkSource, String>?.textFor(target: HonkSource): String = if (this?.first == target) second else target.content
 
     companion object {
         fun of(config: HonkConfig): HonkRouting {
@@ -122,8 +122,8 @@ internal fun adsEdit(config: HonkConfig, dns: HonkDnsRules, on: Boolean): Pair<H
 /** Empty request blocks and an implicit fallback do not provide rules to keep. */
 internal fun hasDnsRequests(dns: HonkDnsRules): Boolean = dns.request.any { !it.isFallback || it.source != null }
 
-/** The template's request rules and missing upstreams; keep the built-in server when declaring the first upstreams. */
-internal fun templateDns(config: HonkConfig, template: String, upstreams: HonkDnsUpstreams, ads: Boolean): String {
+/** The template's request rules and missing upstreams. */
+internal fun templateDns(template: String, upstreams: HonkDnsUpstreams, ads: Boolean): String {
     val declared = upstreams.upstreams.filter { it.source != null }.mapTo(mutableSetOf()) { it.name }
     val lines = template.lines()
     val servers = lines.slice(checkNotNull(daeBlock(template, "dns", "upstream")))
@@ -133,7 +133,6 @@ internal fun templateDns(config: HonkConfig, template: String, upstreams: HonkDn
         append("\n\ndns {\n")
         if (servers.isNotEmpty()) {
             append("    upstream {\n")
-            if (declared.isEmpty()) builtInUpstream(config)?.let { (name, address) -> appendLine("        $name: '$address'") }
             servers.forEach { appendLine(it) }
             append("    }\n")
         }

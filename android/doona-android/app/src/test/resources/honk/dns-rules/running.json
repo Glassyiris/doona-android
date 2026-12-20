@@ -1,5 +1,8 @@
 {
   "generation_id": "generation-42",
+  "routing": [],
+  "node_host": [],
+  "resolvers": [],
   "request": [
     {
       "rule_id": "dns_request:0",

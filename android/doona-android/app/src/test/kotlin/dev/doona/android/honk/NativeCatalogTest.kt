@@ -157,6 +157,17 @@ class NativeCatalogTest {
         assertCode(ErrorCode.Unsupported) { catalog.removeProvider("gone") }
     }
 
+    @Test
+    fun snapshotPrunesStaleColdSamples() = runTest {
+        ColdSamples.clear()
+        val stale = ProbeResultItem("stale-node", "stale-node", "http", Transport.Tcp, HealthState.Healthy, 15.0, "2026-08-15T10:00:00Z", error = null)
+        ColdSamples.recordNodes(listOf(stale))
+        ColdSamples.recordGroup("stale-group", listOf(stale))
+        catalog.snapshot()
+        assertNull(ColdSamples.node("stale-node"))
+        assertNull(ColdSamples.group("stale-group", "stale-node"))
+    }
+
     private inline fun assertCode(code: ErrorCode, block: () -> Unit) {
         val error = runCatching(block).exceptionOrNull()
         assertEquals(code, (error as? EngineException)?.code)

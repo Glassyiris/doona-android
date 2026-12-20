@@ -119,6 +119,20 @@ class HonkNodesTest {
         assertEquals(mapOf("n-1" to 35.0), results.byNode().mapValues { it.value.latencyMs })
     }
 
+    @Test
+    fun byNodePrefersMeasuredHealthyOverNullLatencyAndUnknown() {
+        val results = listOf(
+            ProbeResultItem("n-1", "n-1", "http", Transport.Tcp, HealthState.Healthy, null, "2026-08-15T10:00:00Z", error = null),
+            ProbeResultItem("n-1", "n-1", "http", Transport.Tcp, HealthState.Healthy, 42.0, "2026-08-15T10:00:00Z", error = null),
+            ProbeResultItem("n-1", "n-1", "http", Transport.Tcp, HealthState.Unknown, null, "2026-08-15T10:00:00Z", error = null),
+            ProbeResultItem("n-2", "n-2", "http", Transport.Tcp, HealthState.Unknown, null, "2026-08-15T10:00:00Z", error = null),
+        )
+        val picked = results.byNode()
+        assertEquals(setOf("n-1"), picked.keys)
+        assertEquals(42.0, picked.getValue("n-1").latencyMs)
+        assertEquals(HealthState.Healthy, picked.getValue("n-1").state)
+    }
+
     private fun node(providerId: String?, health: String = "") = nativeJson.decodeFromString(
         Node.serializer(),
         """{"id":"n1","name":"hk-03","protocol":"trojan","subscription_tag":null,"provider_id":${providerId?.let { "\"$it\"" }},"group_ids":[],"health":[$health]}""",

@@ -8,9 +8,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.annotation.Config
 
 /** The debug build's adb hooks; `src/testRelease` shows that a release build has none. */
 @RunWith(AndroidJUnit4::class)
+@Config(shadows = [TestVpnBuilder::class])
 class DebugHooksTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
@@ -32,7 +34,7 @@ class DebugHooksTest {
         setMtu(1400)
         val service = Robolectric.buildService(DoonaVpnService::class.java).get()
         assertEquals(1400, service.mtu)
-        val builder = service.tunBuilder(AppRouting.Allow(emptySet()), false, service.mtu)
+        val builder = service.tunBuilder(false, service.mtu)
         // The builder keeps the MTU in its private VpnConfig; the public API only hands it to the system.
         val config = builder.javaClass.getDeclaredField("mConfig").apply { isAccessible = true }.get(builder)
         assertEquals(1400, config.javaClass.getField("mtu").getInt(config))

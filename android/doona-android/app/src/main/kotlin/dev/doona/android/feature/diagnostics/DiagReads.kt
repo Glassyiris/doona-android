@@ -17,6 +17,7 @@ import dev.doona.android.honk.expect
 import dev.doona.android.honk.expectOk
 import dev.doona.android.honk.nativeJson
 import dev.doona.android.honk.read
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -34,15 +35,21 @@ import java.net.URLEncoder
 
 /** `GET /flows`: honk's flows, newest first, with the coverage honk reports. */
 internal fun NativeApi.flows(): RvFlows {
-    var dto = read("GET", FLOWS, FlowsDto.serializer())
-    val flows = dto.flows.toMutableList()
-    while (true) {
-        val next = dto.nextCursor ?: break
-        dto = read("GET", "$FLOWS&cursor=" + encode(next), FlowsDto.serializer())
-        flows += dto.flows
-    }
+    val (last, flows) = paginate(FLOWS, FlowsDto.serializer(), FlowsDto::flows, FlowsDto::nextCursor)
     val names = nodeNames()
-    return RvFlows(flows.map { it.toFlow(names = names) }, flowMap(flows, names), dto.coverage.map { (scope, value) -> RvCoverage(RvLabel.Text(scope), coverageLabel(value)) })
+    return RvFlows(flows.map { it.toFlow(names = names) }, flowMap(flows, names), last.coverage.map { (scope, value) -> RvCoverage(RvLabel.Text(scope), coverageLabel(value)) })
+}
+
+private fun <P, T> NativeApi.paginate(basePath: String, serializer: DeserializationStrategy<P>, items: (P) -> List<T>, nextCursor: (P) -> String?): Pair<P, List<T>> {
+    var page = read("GET", basePath, serializer)
+    val all = buildList {
+        addAll(items(page))
+        while (true) {
+            page = read("GET", "$basePath&cursor=" + encode(nextCursor(page) ?: break), serializer)
+            addAll(items(page))
+        }
+    }
+    return page to all
 }
 
 private const val FLOWS = "/api/v1/flows?limit=1000&detail=full"
@@ -141,18 +148,12 @@ internal fun NativeApi.refreshDnsLog(held: List<RvDnsLogPage>?): List<RvDnsLogPa
 
 /** `GET /dns/cache`: every entry, expired ones marked against [now], and the cache's usage. */
 internal fun NativeApi.dnsCache(now: Long = System.currentTimeMillis()): RvDnsCache {
-    var dto = read("GET", CACHE, DnsCacheDto.serializer())
-    val entries = dto.entries.toMutableList()
-    while (true) {
-        val next = dto.nextCursor ?: break
-        dto = read("GET", "$CACHE&cursor=" + encode(next), DnsCacheDto.serializer())
-        entries += dto.entries
-    }
+    val (last, entries) = paginate(CACHE, DnsCacheDto.serializer(), DnsCacheDto::entries, DnsCacheDto::nextCursor)
     val read = entries.map {
         val expires = epochMs(it.expiresAt)
         RvDnsCacheEntry(it.domain, it.type, it.status, expires, it.staleUntil?.let(::epochMs), expired = expires <= now)
     }
-    return RvDnsCache(read, dto.usage())
+    return RvDnsCache(read, last.usage())
 }
 
 private const val CACHE = "/api/v1/dns/cache?limit=1000&include_expired=true"
@@ -180,7 +181,7 @@ internal fun NativeApi.flushDnsCache() {
 }
 
 /**
- * 總覽: `GET /runtime`, `/version`, `/runtime/memory`, `/capabilities` and `/x-honk/config/revisions`, whose active
+ * 總覽: `GET /runtime`, `/version`, `/runtime/memory`, `/datapath`, `/capabilities` and `/x-honk/config/revisions`, whose active
  * revision is the configuration's number (the runtime names it by a key); a failed memory or revisions read leaves its
  * rows 「—」.
  */
@@ -188,6 +189,7 @@ internal fun NativeApi.overview(): RvOverview {
     val rt = read("GET", "/api/v1/runtime", RuntimeDto.serializer())
     val version = read("GET", "/api/v1/version", VersionDto.serializer())
     val memory = runCatching { read("GET", "/api/v1/runtime/memory", MemoryDto.serializer()) }.getOrNull()
+    val datapath = runCatching { read("GET", "/api/v1/datapath", DatapathDetailDto.serializer()) }.getOrNull()?.honk
     val active = runCatching { read("GET", "/api/v1/x-honk/config/revisions", HonkRevisions.serializer()).active }.getOrNull()
     val caps = capabilities()
     val metrics = (caps.resources["runtime_memory"] as? JsonObject)?.get("metrics") as? JsonArray
@@ -227,6 +229,9 @@ internal fun NativeApi.overview(): RvOverview {
         datapathKind = token(rt.datapath.kind, "userspace" to R.string.rv_diag_userspace),
         datapathState = RvLabel.Text(rt.datapath.state),
         visibility = coverageLabel(rt.datapath.visibility),
+        preAcceptCapacityDrops = datapath?.tcpAdmission?.preAcceptCapacityDrops.toCount(),
+        postAcceptBudgetAborts = datapath?.tcpAdmission?.postAcceptBudgetAborts.toCount(),
+        tunWritePressureDrops = datapath?.tunWritePressureDrops.toCount(),
         features = caps.resources.flatMap { (name, value) ->
             // honk's own resources come as one object of them under `x-honk`.
             if (name == "x-honk") (value as? JsonObject).orEmpty().map { (sub, v) -> "$name/$sub" to v } else listOf(name to value)
@@ -488,3 +493,20 @@ private class RecordingDto(val flows: RecorderDto? = null, @SerialName("dns_log"
 
 @Serializable
 private class RecorderDto(val mode: String, val active: Boolean? = null)
+
+@Serializable
+private class DatapathDetailDto(@SerialName("x-honk") val honk: DatapathExtensionDto? = null)
+
+@Serializable
+private class DatapathExtensionDto(
+    @SerialName("tcp_admission") val tcpAdmission: TcpAdmissionDto? = null,
+    @SerialName("tun_write_pressure_drops") val tunWritePressureDrops: String? = null,
+)
+
+@Serializable
+private class TcpAdmissionDto(
+    @SerialName("pre_accept_capacity_drops") val preAcceptCapacityDrops: String? = null,
+    @SerialName("post_accept_budget_aborts") val postAcceptBudgetAborts: String? = null,
+)
+
+private fun String?.toCount(): Long? = this?.toULongOrNull()?.coerceAtMost(Long.MAX_VALUE.toULong())?.toLong()

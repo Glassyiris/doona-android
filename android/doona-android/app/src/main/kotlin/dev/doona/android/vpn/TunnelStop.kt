@@ -45,7 +45,11 @@ internal fun HonkCore.logTunnelExit() = try {
     // The core is unusable, which the session's failure says.
 }
 
-private val ERRNO = Regex("(?<=os=)\\d{1,4}$")
-
-/** [exit] with its error as Android names it: `os=ENOBUFS` for `os=105`. */
-private fun errnoNamed(exit: String): String = ERRNO.replace(exit) { OsConstants.errnoName(it.value.toInt()) ?: it.value }
+/** [exit] with its error as Android names it: `write_error os=ENOBUFS` for `write_error os=105`. */
+private fun errnoNamed(exit: String): String {
+    val idx = exit.indexOf(" os=")
+    if (idx < 0) return exit
+    val code = exit.substring(idx + 4).toIntOrNull() ?: return exit
+    val name = OsConstants.errnoName(code) ?: return exit
+    return "${exit.substring(0, idx + 4)}$name"
+}

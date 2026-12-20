@@ -53,8 +53,9 @@ class DaeSubscriptionsTest {
     fun theIntervalIsReadAsHonkReadsItAndSetAsHonkWritesIt() {
         assertEquals(10000, entry("detailed").updateInterval)
         assertNull(entry("primary").updateInterval)
-        // `500ms` rounds up; a form honk does not read is no periodic refresh.
-        assertEquals(listOf(1, 30, 900, 21600, 7200, 0, 0), listOf("500ms", "30s", "15m", "6h", "7200", "1d", "-5s").map(::daeDurationSeconds))
+        // `500ms` rounds up; compound and day units are parsed; invalid forms are no periodic refresh.
+        assertEquals(listOf(1, 30, 900, 21600, 7200, 86400, 0), listOf("500ms", "30s", "15m", "6h", "7200", "1d", "-5s").map(::daeDurationSeconds))
+        assertEquals(listOf(5400, 129600, 61, 3, 0, 0), listOf("1h30m", "1d12h", "1m500ms", "3000ms", "1h30", "1x").map(::daeDurationSeconds))
         assertEquals(text.replace("        interval: 10000s", "        interval: 21600s"), entry("detailed").withInterval(21600))
         val line = "    primary: 'https://example.com/sub'"
         assertEquals(text.replace("$line # the main one", "$line { # the main one\n        interval: 0s\n    }"), entry("primary").withInterval(0))
@@ -151,5 +152,13 @@ class DaeSubscriptionsTest {
         val line = "subscription {\r\n    b: 'https://b.example/sub'\r\n}\r\n"
         assertEquals("subscription {\r\n    b: 'https://b.example/sub' {\r\n        route: direct\r\n    }\r\n}\r\n", daeSubscription(line, "b")!!.withRoute("direct"))
         assertEquals(line, daeSubscription(daeSubscription(line, "b")!!.withRoute("direct"), "b")!!.withRoute(null))
+    }
+
+    @Test
+    fun outOfBoundsLinesAndUnclosedBlocksReturnNull() {
+        assertNull(daeSubscription(text, 0))
+        assertNull(daeSubscription(text, 999))
+        val unclosed = "subscription {\n    broken: 'https://example.com/sub' {\n        ua: 'honk/1.0'\n"
+        assertNull(daeSubscription(unclosed, 2))
     }
 }

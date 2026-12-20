@@ -6,6 +6,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.doona.android.designsystem.rv.RvPlace
 import dev.doona.android.engine.ErrorCode
+import dev.doona.android.honk.HonkNodeLinkPreview
+import dev.doona.android.honk.HonkSkippedLink
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeResponse
 import dev.doona.android.honk.Node
@@ -507,6 +509,21 @@ class AddNodeViewModelTest {
         runCurrent()
         assertEquals(RvAddNodeSheet(), vm.sheet.copy(groups = emptyList()))
         assertNull(vm.uiState.value.added)
+    }
+
+    @Test
+    fun linkPreviewCarriesSkippedFieldName() {
+        val preview = HonkNodeLinkPreview(
+            importable = emptyList(),
+            skipped = listOf(HonkSkippedLink(line = 2, code = "invalid-config-value", field = "nodes.tls")),
+            importableCount = 0,
+            skippedCount = 1,
+            warningsTruncated = false,
+        )
+        val mapped = rvLinkPreview(preview)
+        assertEquals(2, mapped.line)
+        assertEquals("invalid-config-value", mapped.code)
+        assertEquals("nodes.tls", mapped.field)
     }
 
     @Test

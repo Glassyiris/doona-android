@@ -31,8 +31,8 @@ import dev.doona.android.feature.model.RvMatchKind
 import dev.doona.android.feature.passing
 import dev.doona.android.feature.policies.RvNativeRuleAt
 import dev.doona.android.feature.policies.RvRuleDraft
-import dev.doona.android.feature.policies.builtInUpstream
 import dev.doona.android.feature.policies.formMatch
+import dev.doona.android.feature.policies.hasImplicitDefaultUpstream
 import dev.doona.android.feature.policies.insertStatements
 import dev.doona.android.feature.policies.isPaused
 import dev.doona.android.feature.policies.matchText
@@ -170,7 +170,7 @@ internal class DnsRuleEditViewModel(
                 val config = NativeConfig(api).config()
                 if (config.generationId != honk.generationId) throw EngineException(ErrorCode.Busy)
                 val declared = readUpstreams(api, config).map { RvDnsServer(it.name, it.address) }
-                honk.withPaused(config) to declared.ifEmpty { listOfNotNull(builtInUpstream(config)?.let { RvDnsServer(it.first, it.second) }) }
+                honk.withPaused(config) to declared.ifEmpty { if (hasImplicitDefaultUpstream(config)) listOf(RvDnsServer("default", "")) else emptyList() }
             }
             val rules = statements(dns).filterNot { it.isFallback }
             // honk's ids belong to one reading of its config, so a rule moved is found again by its place.

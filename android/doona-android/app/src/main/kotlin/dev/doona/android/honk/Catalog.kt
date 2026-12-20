@@ -432,7 +432,7 @@ internal class HonkNodeLinkPreview(
 internal class HonkImportableLink(val line: Int, val name: String, val protocol: String, val warnings: List<String>)
 
 @Serializable
-internal class HonkSkippedLink(val line: Int, val code: String)
+internal class HonkSkippedLink(val line: Int, val code: String, val field: String? = null)
 
 @Serializable
 internal class DeleteCount(val deleted: Int)

@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -53,6 +55,8 @@ internal class DiagStream<T>(
     private val scope: CoroutineScope,
     private val path: () -> String,
     private val limit: Int,
+    private val passivePath: (() -> String)? = null,
+    private val passiveEnabled: () -> Boolean = { false },
     private val item: suspend (NativeEvent?) -> T?,
 ) {
     private var cursor = StreamCursor()
@@ -62,17 +66,25 @@ internal class DiagStream<T>(
     private var job: Job? = null
     private var viewers = 0 // Main thread only, as the pages that show and hide it.
 
-    /** A viewer more: a page in sight, or the tunnel for 事件. A stream honk refused tries again for a new viewer. */
+    /** A viewer more: a page in sight. A stream honk refused tries again for a new viewer. */
     fun shown() {
-        if (viewers++ == 0) {
-            follow()
-        } else if (state.value.failure != null) {
-            retry()
-        }
+        if (viewers++ == 0 || state.value.failure != null) retry()
     }
 
     fun hidden() {
-        if (viewers > 0 && --viewers == 0) stop()
+        if (viewers > 0 && --viewers == 0) retry()
+    }
+
+    /** Reconciles the passive background stream with [passiveEnabled] while no UI viewer is attached. */
+    fun refreshPassive() {
+        if (viewers > 0) return
+        val want = passivePath != null && passiveEnabled()
+        if (want != (job != null)) retry()
+    }
+
+    /** Drops buffered items when Android trims memory and no viewer is attached (main thread). */
+    fun trimIfHidden() {
+        if (viewers == 0) state.update { if (it.items.isEmpty()) it else it.copy(items = emptyList()) }
     }
 
     /** [item] below every item, as what happened before this process read the stream; the newest [limit] stay. */
@@ -80,10 +92,10 @@ internal class DiagStream<T>(
         state.update { it.copy(items = it.items.take(limit - 1) + item) }
     }
 
-    /** 重試 after honk refused the stream. */
+    /** 重試 after honk refused the stream, or switches between active, passive and stopped modes. */
     fun retry() {
         stop()
-        follow()
+        if (viewers > 0 || (passivePath != null && passiveEnabled())) follow(active = viewers > 0)
     }
 
     private fun stop() {
@@ -91,23 +103,27 @@ internal class DiagStream<T>(
         job = null
     }
 
-    private fun follow() {
-        val at = path()
-        if (at != cursorPath) {
-            cursor = StreamCursor() // honk binds a cursor to its stream's filter.
-            cursorPath = at
+    private fun follow(active: Boolean) {
+        val at = if (active) path() else checkNotNull(passivePath)()
+        val resume = if (active) {
+            if (at != cursorPath) {
+                cursor = StreamCursor() // honk binds a cursor to its stream's filter.
+                cursorPath = at
+            }
+            state.update { it.copy(failure = null) }
+            cursor
+        } else {
+            StreamCursor()
         }
-        val resume = cursor
-        state.update { it.copy(failure = null) }
         job = scope.launch {
             api.events(at, resume)
-                .catch { e -> state.update { it.copy(failure = e.errorCode()) } }
+                .catch { e -> if (active) state.update { it.copy(failure = e.errorCode()) } }
                 .collect { event ->
                     // A resumed stream opens with 串流就緒 at the cursor it resumed after.
                     val resumed = event != null && event.event == STREAM_READY && event.id == resume.id
                     val new = if (resumed) null else item(event)
                     ensureActive()
-                    if (new != null) state.update { it.copy(items = (listOf(new) + it.items).take(limit)) }
+                    if (active && new != null) state.update { it.copy(items = (listOf(new) + it.items).take(limit)) }
                     resume.handled(event)
                 }
         }
@@ -126,7 +142,14 @@ internal class DiagStreams(
     private val lookup = NativeEventLookup(api)
     private var lanNotice: Job? = null
     val logs = DiagStream(api, scope, { logsPath(logLevel.value.asRvLevel()) }, LOG_LIMIT) { rvLogRecord(it) }
-    val events = DiagStream(api, scope, { EVENTS_PATH }, EVENT_LIMIT) { event ->
+    val events = DiagStream(
+        api,
+        scope,
+        { ACTIVE_EVENTS_PATH },
+        EVENT_LIMIT,
+        passivePath = { PASSIVE_EVENTS_PATH },
+        passiveEnabled = { tunnel.value is Status.Running && !localNetwork.isAllowedFlow.value },
+    ) { event ->
         if (event?.event != "x-honk.socket_error") return@DiagStream withContext(Dispatchers.IO) { rvEvent(event, lookup) }
         if (tunnel.value is Status.Running && lanNotice?.isActive != true &&
             runCatching { nativeJson.decodeFromString<HonkSocketError>(event.data) }.getOrNull()?.refused() == true
@@ -139,6 +162,16 @@ internal class DiagStreams(
     init {
         scope.launch { deaths.filterNotNull().collect { events.addOldest(rvDrop(it)) } }
         scope.launch { tunnel.collect { if (it !is Status.Running) lanNotice?.cancel() } }
+        scope.launch {
+            combine(tunnel, localNetwork.isAllowedFlow) { status, allowed -> status is Status.Running && !allowed }
+                .distinctUntilChanged()
+                .collect { events.refreshPassive() }
+        }
+    }
+
+    fun trimHidden() {
+        logs.trimIfHidden()
+        events.trimIfHidden()
     }
 }
 
@@ -151,8 +184,11 @@ internal fun RvLogLevel.asRvLevel(): RvLevel = RvLevel.valueOf(name)
 /** 日誌檢視's stream: records at [level] and above. */
 internal fun logsPath(level: RvLevel) = "/api/v1/logs?level=" + level.name.lowercase()
 
-/** 事件's stream: every kind; [rvEvent] leaves out 運作狀態更新, as its chip says. */
-internal const val EVENTS_PATH = "/api/v1/events"
+/** 事件's stream while 事件 is shown: every kind the page renders plus local-network socket errors. */
+internal const val ACTIVE_EVENTS_PATH = "/api/v1/events?kinds=flow.updated,flow.gap,operation.updated,generation.changed,x-honk.socket_error"
+
+/** 事件's passive background stream while Android 17 local-network access is ungranted (Demand::NONE). */
+internal const val PASSIVE_EVENTS_PATH = "/api/v1/events?kinds=x-honk.socket_error"
 
 private const val STREAM_READY = "stream.ready"
 

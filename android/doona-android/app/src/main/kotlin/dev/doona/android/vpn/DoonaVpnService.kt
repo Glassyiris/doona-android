@@ -11,6 +11,7 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
@@ -54,7 +55,10 @@ internal class DoonaVpnService :
     private var foreground = false
 
     // The opening start owns subsequent IDs until disconnect or until its terminal notice has been posted.
+    @Volatile
     private var openingId = 0
+
+    @Volatile
     private var pendingId = 0
 
     @Volatile
@@ -78,7 +82,7 @@ internal class DoonaVpnService :
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
             val name = intent.data?.schemeSpecificPart ?: return
-            scope.launch { engine.rebuildForInstalledPackage(name) }
+            scope.launch { engine.syncAppRoutingForPackageChange(name) }
         }
     }
 
@@ -88,7 +92,12 @@ internal class DoonaVpnService :
         notifications.createChannel()
         session = ServiceSession(engine.controller)
         connectivity = getSystemService(ConnectivityManager::class.java)
-        registerReceiver(packages, IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") })
+        val packageFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+        registerReceiver(packages, packageFilter)
         scope.launch { session.follow(held = ::held, end = ::end) }
         scope.launch { notifications.keepCurrent(engine.controller.session, ratesWhileSeen()) }
     }
@@ -102,39 +111,50 @@ internal class DoonaVpnService :
         pendingId = startId
         var restart = START_STICKY
         when (intent?.action) {
-            ACTION_START -> {
-                val block = goForeground(engine.controller.currentRequest)
-                if (session.start(this, intent.getLongExtra(EXTRA_GENERATION, 0), block)) opened(startId)
-            }
-
-            // The restart START_STICKY asks for: this process's predecessor died in a session the user started and never
-            // stopped. Without consent nothing connects, and the death notice Application.onCreate posts tells of the drop.
-            null -> if (!session.open && VpnService.prepare(this) == null && session.startSystem(this, ::goForeground)) opened(startId)
-
-            SERVICE_INTERFACE -> {
-                if (session.startSystem(this) { request -> if (session.open) null else goForeground(request) }) {
-                    opened(startId)
-                    // Android redelivers the system start after process death; an explicit stop cancels it.
-                    restart = START_REDELIVER_INTENT
-                } else if (session.open) {
-                    sessionPolicy = vpnPolicy()
-                }
-            }
-
+            ACTION_START -> handleUserStart(intent, startId)
+            null -> handleStickyRestart(startId)
+            SERVICE_INTERFACE -> restart = handleSystemStart(startId)
             ACTION_STOP -> stopRequestedSession(intent)
-
-            // The notification permission came after the foreground start, so the notification was dropped: post it again.
-            ACTION_REFRESH -> if (foreground && !notifications.posted()) goForeground(engine.controller.currentRequest)
-
-            ACTION_RESTORE -> restoreRequest(intent)?.let { (offer, request) ->
-                if (request == engine.controller.currentRequest && engine.status.value != Status.Stopping) {
-                    engine.restore(offer, request)
-                }
-            }
+            ACTION_REFRESH -> handleRefresh()
+            ACTION_RESTORE -> handleRestore(intent)
         }
         if (openingId == 0) stopPendingStart()
         // A revoke invalidates the request now but keeps the service until end() reports its outcome.
         return if (openingId != 0 && engine.controller.currentRequest != 0L) restart else START_NOT_STICKY
+    }
+
+    private fun handleUserStart(intent: Intent, startId: Int) {
+        val block = goForeground(engine.controller.currentRequest)
+        if (session.start(this, intent.getLongExtra(EXTRA_GENERATION, 0), block)) opened(startId)
+    }
+
+    // The restart START_STICKY asks for: this process's predecessor died in a session the user started and never
+    // stopped. Without consent nothing connects, and the death notice Application.onCreate posts tells of the drop.
+    private fun handleStickyRestart(startId: Int) {
+        if (!session.open && VpnService.prepare(this) == null && session.startSystem(this, ::goForeground)) opened(startId)
+    }
+
+    // The notification permission came after the foreground start, so the notification was dropped: post it again.
+    private fun handleRefresh() {
+        if (foreground && !notifications.posted()) goForeground(engine.controller.currentRequest)
+    }
+
+    private fun handleRestore(intent: Intent) {
+        val (offer, request) = restoreRequest(intent) ?: return
+        if (request == engine.controller.currentRequest && engine.status.value != Status.Stopping) engine.restore(offer, request)
+    }
+
+    private fun handleSystemStart(startId: Int): Int {
+        if (session.startSystem(this) { request -> if (session.open) null else goForeground(request) }) {
+            opened(startId)
+            // Android redelivers the system start after process death; an explicit stop cancels it.
+            return START_REDELIVER_INTENT
+        }
+        if (session.open) {
+            sessionPolicy = vpnPolicy()
+            engine.controller.syncAppRouting()
+        }
+        return START_STICKY
     }
 
     private fun stopRequestedSession(intent: Intent) {
@@ -160,6 +180,7 @@ internal class DoonaVpnService :
 
     /** Must run before onStartCommand returns, even for a repeated start: it came from startForegroundService. */
     private fun goForeground(request: Long): VpnStartBlock? {
+        sessionPolicy = vpnPolicy()
         notifications.resume()
         val notification = notifications.ongoing(engine.status.value.takeIf { it.active } ?: Status.Starting, request)
         foreground = try {
@@ -256,36 +277,58 @@ internal class DoonaVpnService :
 
     override val mtu: Int get() = tunMtu()
 
-    override fun installed(packages: Set<String>): Set<String> = packages.filterTo(mutableSetOf()) { name ->
-        try {
-            @Suppress("DEPRECATION") // The flags overload needs API 33.
-            packageManager.getPackageInfo(name, 0)
-            true
-        } catch (e: PackageManager.NameNotFoundException) {
-            false
-        }
+    override val isLockdown: Boolean get() = sessionPolicy?.lockdown == true
+
+    override fun packageUid(name: String): Int? = try {
+        @Suppress("DEPRECATION") // The flags overload needs API 33.
+        packageManager.getPackageUid(name, 0)
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
     }
 
     override fun bootstrapDns(): BootstrapDns = connectivity.activeBootstrapDns()
 
-    override val protector = SocketProtector(::protect)
+    override val hostResolver = HostResolver { host -> engine.underlyingNetwork.resolveHost(host) }
+
+    override val protector = SocketProtector { fd, purpose ->
+        if (purpose == SocketProtector.PURPOSE_APP_DIRECT) {
+            if (sessionPolicy?.lockdown == true) return@SocketProtector false
+            val net = engine.underlyingNetwork.current() ?: return@SocketProtector false
+            bindAndProtect(fd, net)
+        } else {
+            protect(fd)
+        }
+    }
+
+    /** AOSP FwmarkServer ordering: bindSocket (SELECT_NETWORK) first, protect(fd) (PROTECT_FROM_VPN) second. */
+    internal fun bindAndProtect(fd: Int, net: Network): Boolean {
+        val bound = try {
+            // fromFd() dups fd; bindSocket applies to shared struct sock; close() releases only the dup.
+            ParcelFileDescriptor.fromFd(fd).use { pfd -> net.bindSocket(pfd.fileDescriptor) }
+            true
+        } catch (_: Exception) {
+            false
+        }
+        return bound && protect(fd)
+    }
 
     // Android answers only the app that owns the running VPN, so a lookup outside one finds no owner.
-    override val owners = ConnectionOwners { protocol, local, remote ->
+    override val owners = ConnectionOwners { protocol, localIp, localPort, remoteIp, remotePort ->
+        if (!engine.needsOwnerLookup()) return@ConnectionOwners Process.INVALID_UID
         try {
-            connectionOwnerUid(protocol, local, remote, connectivity::getConnectionOwnerUid)
+            connectionOwnerUid(protocol, localIp, localPort, remoteIp, remotePort, connectivity::getConnectionOwnerUid)
         } catch (_: SecurityException) {
             Process.INVALID_UID
         }
     }
 
-    override fun establish(routing: AppRouting, ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix?): Tun? {
+    override fun establish(ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix?): Tun? {
         if (!foreground) return null
-        return tunBuilder(routing, ipv6Off, mtu, nat64).establish()?.let(::ParcelTun)
+        return tunBuilder(ipv6Off, mtu, nat64).establish()?.let(::ParcelTun)
     }
 
     /** The tun's configuration, apart from [establish] so that a test can read what the builder receives. */
-    internal fun tunBuilder(routing: AppRouting, ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix? = null): Builder {
+    internal fun tunBuilder(ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix? = null): Builder {
         val builder = Builder()
             .setSession(getString(R.string.app_name))
             .setMtu(mtu)
@@ -300,9 +343,11 @@ internal class DoonaVpnService :
             builder.addAddress(ipv6(TunRoutes.ADDRESS6), TunRoutes.PREFIX6)
             (TunRoutes.IPV6 + listOfNotNull(nat64)).forEach { builder.addRoute(it.inetAddress, it.length) }
         }
-        when (routing) {
-            is AppRouting.Exclude -> routing.packages.forEach { builder.addDisallowedApplication(it) }
-            is AppRouting.Allow -> routing.packages.forEach { builder.addAllowedApplication(it) }
+        // Keep doona's own sockets permanently excluded; all user per-app rules hot-swap inside honk.
+        try {
+            builder.addDisallowedApplication(packageName)
+        } catch (_: PackageManager.NameNotFoundException) {
+            VpnLog.warn("tun: self package vanished")
         }
         return builder
     }

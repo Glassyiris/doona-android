@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result, ensure};
 use honk_config::parser::parse_dae_config_file;
-use honk_core::{dns::routing::DnsRouter, routing::Router};
+use honk_core::{dns::DnsResources, routing::Router};
 use tracing::{Event, Level, Subscriber, field::Field};
 use tracing_subscriber::{Layer, layer, prelude::*};
 
@@ -68,7 +68,7 @@ fn main() -> Result<()> {
         )
         .init();
     Router::from_config(&cfg.routing)?;
-    DnsRouter::new_from_dns_config(&cfg.dns)?;
+    DnsResources::for_config(&cfg.dns)?;
     ensure!(
         !GEO_FAILED.load(Ordering::Relaxed),
         "geo bundle failed coverage for {}",

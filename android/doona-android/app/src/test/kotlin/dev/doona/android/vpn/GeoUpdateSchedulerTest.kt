@@ -192,6 +192,19 @@ class GeoUpdateSchedulerTest {
         host.stop()
     }
 
+    @Test
+    fun rfc3339TimestampsWithTimezoneOffsetsAreParsed() = runTest {
+        val host = Host(this)
+        // 2026-12-01T08:00:00+08:00 equals host.base (2026-12-01T00:00:00Z).
+        host.api.now("GET", GEO, 200, SettingsHonk.geoData(checked = "2026-12-01T08:00:00+08:00", modified = "2026-11-30T08:00:00+08:00"))
+        host.run()
+        host.advance(DAY - 1)
+        assertEquals(0, host.posts)
+        host.advance(1)
+        assertEquals(1, host.posts)
+        host.close()
+    }
+
     private companion object {
         const val SETTINGS = "/api/v1/runtime/settings"
         const val GEO = "/api/v1/geodata"

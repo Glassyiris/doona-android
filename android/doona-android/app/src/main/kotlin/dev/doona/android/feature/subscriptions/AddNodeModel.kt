@@ -142,14 +142,21 @@ internal fun previewText(text: String): String = text.lines().take(addNodeLines(
 
 /**
  * What honk's preview reads in the field: the first importable node's [name], how many it can import and how many lines
- * it skips, and the first skipped line with its diagnostic [code].
+ * it skips, and the first skipped line with its diagnostic [code] and optional schema [field].
  */
 @Immutable
-internal data class RvLinkPreview(val name: String?, val importable: Int, val skipped: Int, val line: Int? = null, val code: String? = null)
+internal data class RvLinkPreview(
+    val name: String?,
+    val importable: Int,
+    val skipped: Int,
+    val line: Int? = null,
+    val code: String? = null,
+    val field: String? = null,
+)
 
 internal fun rvLinkPreview(preview: HonkNodeLinkPreview): RvLinkPreview {
     val first = preview.skipped.firstOrNull()
-    return RvLinkPreview(preview.importable.firstOrNull()?.name, preview.importableCount, preview.skippedCount, first?.line, first?.code)
+    return RvLinkPreview(preview.importable.firstOrNull()?.name, preview.importableCount, preview.skippedCount, first?.line, first?.code, first?.field)
 }
 
 /** The names of honk's [groups] that hold any of [ids], in honk's order and as honk has them. */

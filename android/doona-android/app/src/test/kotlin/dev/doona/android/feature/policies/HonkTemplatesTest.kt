@@ -115,10 +115,10 @@ class HonkTemplatesTest {
     }
 
     @Test
-    fun firstDeclarationKeepsImplicitDnsAndUsesTheLastWritableBlock() {
+    fun firstDeclarationWritesOnlyUserUpstreamAndUsesTheLastWritableBlock() {
         val empty = config("")
         fun declared(text: String) = daeEntries(text.lines().slice(daeBlock(text, "dns", "upstream")!!)).map { it.substringBefore(':') }
-        assertEquals(listOf("default", "new"), declared(upstreamAdded(empty, "new", "udp://1").second))
+        assertEquals(listOf("new"), declared(upstreamAdded(empty, "new", "udp://1").second))
         assertEquals(listOf("default"), declared(upstreamAdded(empty, "default", "udp://2").second))
         assertEquals("dns {\n    upstream {\n        new: 'udp://1'\n    }\n}", upstreamAdded(config("dns {\n    upstream {\n    }\n}"), "new", "udp://1").second)
         for (name in listOf("request", "response")) {
@@ -142,6 +142,16 @@ class HonkTemplatesTest {
         assertEquals("routing {\n    dip(1.1.1.1) -> direct # web\n    fallback: direct\n}\n", rule.replaced("dip(1.1.1.1) -> direct").second)
         assertEquals("routing {\n    fallback: direct\n}\n", rule.removed().second)
         assertEquals("routing {\n    # both\n    $PAUSED${rule.code} # web\n    fallback: direct\n}\n", rule.commented(PAUSED).second)
+    }
+
+    @Test
+    fun addingFirstDnsUpstreamNoAliDnsQuotesApostropheAndRewritesDefault() {
+        val cfg = config("dns {\n    routing {\n        request {\n            fallback: default\n        }\n    }\n}\n")
+        val written = upstreamAdded(cfg, "cf", "https://example.com/a'b").second
+        assertFalse(written.contains("223.5.5.5"))
+        assertTrue(written.contains("cf: \"https://example.com/a'b\""))
+        assertTrue(written.contains("fallback: cf"))
+        assertFalse(written.contains("fallback: default"))
     }
 
     private fun config(text: String) = HonkConfig(listOf(source("main", text)), "g")

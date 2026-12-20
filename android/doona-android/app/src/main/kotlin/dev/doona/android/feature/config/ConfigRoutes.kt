@@ -57,8 +57,8 @@ internal class ConfigRoutes(
 
 /** A read that failed, with 重試; over what the page read before when it failed for a passing reason. */
 @Composable
-internal fun readFailed(failure: ErrorCode?, retry: () -> Unit): RvNotice? = failure?.let {
-    RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_read_failed), stringResource(it.readMessageRes()), stringResource(R.string.rv_retry), retry)
+internal fun readFailed(failure: ErrorCode?, retry: () -> Unit, message: String? = null): RvNotice? = failure?.let {
+    RvNotice(RvNoticeKind.Error, stringResource(R.string.rv_config_read_failed), message ?: stringResource(it.readMessageRes()), stringResource(R.string.rv_retry), retry)
 }
 
 @Composable
@@ -200,7 +200,7 @@ internal fun ConfigSourceRoute(viewModel: ConfigSourceViewModel, onBack: () -> U
     var query by remember(path) { mutableStateOf("") }
     var searchRequest by remember(path) { mutableIntStateOf(0) }
     // One page from the first wait on: before the read it is the title over the read's failure.
-    val failure = readFailed(ui.failure, if (draft == null) viewModel::reload else viewModel::review)
+    val failure = readFailed(ui.failure, if (draft == null) viewModel::reload else viewModel::review, ui.failureMessage)
     val leave = discardBack(ui.edited && ui.diff == null, onBack)
     RvConfigSourcePage(draft, ui.value, viewModel::onValueChange, leave, { picking = true }, { searching = true }, viewModel::review, failure, searchRequest, atLine = viewModel.line > 1, reviewing = ui.working, edited = ui.edited)
     if (draft == null) return
@@ -291,7 +291,7 @@ internal fun ConfigDiffRoute(viewModel: ConfigSourceViewModel, onBack: () -> Uni
     val failure = ui.failure?.let { code ->
         val title = stringResource(R.string.rv_config_apply_failed)
         ui.restart?.let { RvNotice(RvNoticeKind.Error, title, stringResource(R.string.rv_config_restart_setting, it), stringResource(R.string.rv_config_edit_source), onBack) }
-            ?: RvNotice(RvNoticeKind.Error, title, stringResource(code.messageRes()), stringResource(R.string.rv_config_reload), viewModel::reload)
+            ?: RvNotice(RvNoticeKind.Error, title, ui.failureMessage ?: stringResource(code.messageRes()), stringResource(R.string.rv_config_reload), viewModel::reload)
     }
     RvConfigDiffPage(diff, onBack, viewModel::apply, viewModel::reload, onOpen = { path, at ->
         val line = if (!at.base) {

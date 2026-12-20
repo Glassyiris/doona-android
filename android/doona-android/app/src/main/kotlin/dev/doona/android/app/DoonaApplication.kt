@@ -1,10 +1,12 @@
 package dev.doona.android.app
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import dev.doona.android.data.apps.PackageInstalledApps
 import dev.doona.android.data.settings.AppSettings
 import dev.doona.android.engine.Engine
 import dev.doona.android.engine.InstalledApps
+import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.report.AppEvents
 import dev.doona.android.report.AppInfo
@@ -37,6 +39,18 @@ open class DoonaApplication : Application() {
         startSubscriptionReminders()
     }
 
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && ::container.isInitialized) container.trimMemory()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (::container.isInitialized) container.trimMemory()
+    }
+
     /** Off in JVM tests, whose honk has fixed end dates that the real clock reaches. */
     protected open fun startSubscriptionReminders() = container.startSubscriptionReminders()
 
@@ -47,6 +61,8 @@ open class DoonaApplication : Application() {
         foreground = container.foregroundActive,
         endDebugCapture = { container.logLevels.endCapture() },
         expireDebugCapture = { container.logLevels.expireIfDue() },
+        debugCaptureActive = { container.logLevels.level.value == RvLogLevel.Debug },
+        onRecovered = { container.logLevels.restore() },
     ).also { container.scheduleGeoUpdates(it.status) }
 
     protected open fun createInstalledApps(): InstalledApps = PackageInstalledApps(this)

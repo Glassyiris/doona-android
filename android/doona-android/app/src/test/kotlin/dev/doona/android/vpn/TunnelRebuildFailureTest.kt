@@ -2,7 +2,6 @@ package dev.doona.android.vpn
 
 import android.app.Application
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.doona.android.BuildConfig
 import dev.doona.android.data.network.BootstrapDns
 import dev.doona.android.engine.AppPolicy
 import dev.doona.android.engine.FailureReason
@@ -14,13 +13,8 @@ import dev.doona.android.report.AppEvents
 import dev.doona.android.report.TUNNEL_EXIT
 import dev.doona.android.report.safeAppEventText
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -29,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -44,28 +39,19 @@ class TunnelRebuildFailureTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val core = FakeCore()
-    private val host = FakeHost()
     private var perApp = PerApp()
     private var ipv6Off = false
-    private val controller = TunnelController(
-        core,
-        CoreOpener(core, { folder.root }, Dispatchers.IO, testHonkFiles()),
-        { perApp },
-        scope,
-        killProcess = { error("unexpected watchdog") },
-        endDebugCapture = {},
-        expireDebugCapture = { null },
-        ipv6Off = { ipv6Off },
-    )
-    private val lane = scope.launch(Dispatchers.IO.limitedParallelism(1)) { controller.run() }
+    private val harness = TunnelHarness({ folder.root }, perApp = { perApp }, ipv6Off = { ipv6Off })
+    private val core get() = harness.core
+    private val host get() = harness.host
+    private val controller get() = harness.controller
+    private val lane get() = harness.lane
+
+    @Before
+    fun launch() = harness.launch()
 
     @After
-    fun tearDown() = runBlocking {
-        scope.cancel()
-        withTimeout(5_000) { lane.join() }
-    }
+    fun tearDown() = harness.tearDown()
 
     @Test
     fun repeatedRefusalAndAnUnestablishedRetryKeepCaptureUntilTheNextHandover() = runBlocking {
@@ -84,30 +70,21 @@ class TunnelRebuildFailureTest {
             assertTrue(service.open)
             val held = host.tuns.single()
             assertFalse(held.closed)
-            assertEquals(listOf("start", "stop", "start"), core.events)
+            assertEquals(listOf("replaceAppRoutingPolicy", "start", "stop", "replaceAppRoutingPolicy", "start"), core.events)
 
             assertFalse(service.startSystem(host))
             assertEquals(first, controller.session.value)
-            perApp = PerApp(AppPolicy.ExceptListed, setOf(FakeHost.FIREFOX)) // The retries below need a new tun.
+            ipv6Off = true // The retries below need a new tun.
             host.establishAllowed = false
-            controller.retryHeld(first.status as Status.Failed)
-            val missed = await { it.generation > first.generation && it.status.trafficHeld }
-            assertEquals(Status.Failed(FailureReason.VpnNotEstablished, trafficHeld = true, captureRequest = first.request), missed.status)
-            assertEquals(REFUSAL, missed.startError)
-            assertEquals(0, held.closeCount)
-            assertEquals(listOf(40, 40), core.starts.map { it.tunFd })
+            val missed = retryUnestablished(first, first.request, held, FailureReason.VpnNotEstablished)
 
             host.establishError = IllegalStateException("establish")
-            controller.retryHeld(missed.status as Status.Failed)
-            val thrown = await { it.generation > missed.generation && it.status.trafficHeld }
-            assertEquals(Status.Failed(FailureReason.StartFailed, trafficHeld = true, captureRequest = first.request), thrown.status)
-            assertEquals(REFUSAL, thrown.startError)
-            assertEquals(0, held.closeCount)
-            assertEquals(listOf(40, 40), core.starts.map { it.tunFd })
+            val thrown = retryUnestablished(missed, first.request, held, FailureReason.StartFailed)
             host.establishError = null
 
             host.establishAllowed = true
             host.beforeEstablish = { assertFalse(held.closed) }
+            ipv6Off = false
             host.network = BootstrapDns(6, listOf("192.0.2.1:53"), "fd00:64::/96")
             controller.retryHeld(thrown.status as Status.Failed)
             val repeated = await { it.generation > thrown.generation && it.status.trafficHeld }
@@ -125,7 +102,7 @@ class TunnelRebuildFailureTest {
             assertTrue(repeated.request != 0L)
             assertNull(controller.restartAfterRestore(repeated.request))
             await { it.status is Status.Running }
-            assertEquals(AppRouting.Allow(setOf(FakeHost.FIREFOX)), host.routings.last())
+            assertEquals(FakeCore.AppPolicyCall(ResolvedAppPolicy.MODE_PROXY_ONLY_LISTED, listOf(FakeHost.FIREFOX_UID), true), core.appPolicies.last())
             assertTrue(host.ipv6Choices.last())
             assertEquals(listOf(40, 40, 41, 42), core.starts.map { it.tunFd })
             assertEquals(listOf(1, 1, 0), host.tuns.map { it.closeCount })
@@ -165,24 +142,36 @@ class TunnelRebuildFailureTest {
         assertTrue(held.status.vpnTrafficPaused)
         assertTrue("a session the app started retries too", held.recovering)
         assertFalse(initial.closed)
-        assertEquals(listOf("start", "stop"), core.events)
-        assertEquals(listOf(AppRouting.Allow(setOf(FakeHost.FIREFOX))), host.routings)
+        assertEquals(listOf("replaceAppRoutingPolicy", "start", "stop"), core.events)
+        assertEquals(listOf(FakeCore.AppPolicyCall(ResolvedAppPolicy.MODE_PROXY_ONLY_LISTED, listOf(FakeHost.FIREFOX_UID), true)), core.appPolicies)
         assertEquals(listOf(true), host.ipv6Choices)
 
         controller.retryHeld(held.status as Status.Failed)
         await { it.generation > held.generation && it.status is Status.Running }
         assertEquals(listOf(40, 40), core.starts.map { it.tunFd })
         assertEquals(listOf(true, true), core.starts.map { it.ipv6Off })
-        assertEquals("one establish in all", 1, host.routings.size)
+        assertEquals("one establish in all", 1, host.tuns.size)
         assertFalse(initial.closed)
         controller.stop()
         await { it.status == Status.Stopped }
         assertEquals(1, initial.closeCount)
-        assertEquals(listOf("start", "stop", "start", "stop"), core.events)
+        assertEquals(listOf("replaceAppRoutingPolicy", "start", "stop", "replaceAppRoutingPolicy", "start", "stop"), core.events)
     }
 
     @Test
-    fun aRetryWithAChangedAppListBuildsANewTun() = retryBuildsANewTun { perApp = PerApp(AppPolicy.ExceptListed, setOf(FakeHost.FIREFOX)) }
+    fun aRetryWithAChangedAppListReusesTheTunAndReplacesAppPolicy(): Unit = runBlocking {
+        startRunning()
+        core.failure.complete("""{"epoch":1}""")
+        val held = await { it.status.trafficHeld }
+        perApp = PerApp(AppPolicy.ExceptListed, setOf(FakeHost.FIREFOX))
+        controller.retryHeld(held.status as Status.Failed)
+        await { it.generation > held.generation && it.status is Status.Running }
+        assertEquals(listOf(40, 40), core.starts.map { it.tunFd })
+        assertEquals(1, host.tuns.size)
+        assertEquals(FakeCore.AppPolicyCall(ResolvedAppPolicy.MODE_BYPASS_LISTED, listOf(FakeHost.FIREFOX_UID), false), core.appPolicies.last())
+        controller.stop()
+        await { it.status == Status.Stopped }
+    }
 
     @Test
     fun aRetryWithAChangedIpv6ChoiceBuildsANewTun() = retryBuildsANewTun { ipv6Off = true }
@@ -191,35 +180,35 @@ class TunnelRebuildFailureTest {
     fun aRetryWithAChangedNat64PrefixBuildsANewTun() = retryBuildsANewTun { host.network = BootstrapDns(6, emptyList(), "fd00:64::/96") }
 
     @Test
-    fun aReinstalledAppGetsANewTunOnTheRetryAfterAHold() = retryBuildsANewTun(whileStopping = { assertNull(controller.rebuildForReinstall()) }) {}
-
-    @Test
-    fun aReinstalledAppGetsANewTunWhileRunning() = runBlocking {
+    fun aReinstalledAppHotSwapsPolicyWithoutRebuildingTun() = runBlocking {
+        perApp = PerApp(AppPolicy.OnlyListed, setOf(FakeHost.FIREFOX))
         startRunning()
-        host.beforeEstablish = { assertFalse(host.tuns.single().closed) }
-        val reinstalled = checkNotNull(controller.rebuildForReinstall())
-        await { it.generation == reinstalled && it.status is Status.Running }
-        assertEquals(listOf(1, 0), host.tuns.map { it.closeCount })
-        val again = checkNotNull(controller.rebuild())
-        await { it.generation == again && it.status is Status.Running }
-        assertEquals("one new tun for one reinstall", listOf(40, 41, 41), core.starts.map { it.tunFd })
+        host.uids[FakeHost.FIREFOX] = FakeHost.FIREFOX_UID + 1
+        assertNull(checkNotNull(controller.syncAppRouting(awaitResult = true)).await())
+        assertEquals(1, host.tuns.size)
+        assertEquals(1, core.starts.size)
+        assertEquals(FakeCore.AppPolicyCall(ResolvedAppPolicy.MODE_PROXY_ONLY_LISTED, listOf(FakeHost.FIREFOX_UID + 1), true), core.appPolicies.last())
     }
 
-    private fun retryBuildsANewTun(whileStopping: () -> Unit = {}, change: () -> Unit) = runBlocking {
-        startRunning()
+    private fun pauseWhileStopping(stop: () -> Unit, whilePaused: () -> Unit) {
         val stopping = CountDownLatch(1)
         val release = CountDownLatch(1)
         core.beforeWatcherExit = {
             stopping.countDown()
             assertTrue(release.await(5, TimeUnit.SECONDS))
         }
-        controller.coreStopped(controller.session.value)
+        stop()
         try {
             assertTrue(stopping.await(5, TimeUnit.SECONDS))
-            whileStopping()
+            whilePaused()
         } finally {
             release.countDown()
         }
+    }
+
+    private fun retryBuildsANewTun(whileStopping: () -> Unit = {}, change: () -> Unit) = runBlocking {
+        startRunning()
+        pauseWhileStopping({ controller.coreStopped(controller.session.value) }, whileStopping)
         val held = await { it.status.trafficHeld }
         change()
         host.beforeEstablish = { assertFalse(host.tuns.single().closed) }
@@ -235,23 +224,13 @@ class TunnelRebuildFailureTest {
     @Test
     fun disconnectDuringManualCoreFailureReleasesCaptureAfterNativeStops() = runBlocking {
         startRunning()
-        val stopping = CountDownLatch(1)
-        val release = CountDownLatch(1)
-        core.beforeWatcherExit = {
-            stopping.countDown()
-            assertTrue(release.await(5, TimeUnit.SECONDS))
-        }
-        controller.coreStopped(controller.session.value)
-        try {
-            assertTrue(stopping.await(5, TimeUnit.SECONDS))
+        pauseWhileStopping({ controller.coreStopped(controller.session.value) }) {
             assertFalse(host.tuns.single().closed)
             controller.stop()
-        } finally {
-            release.countDown()
         }
         await { it.status == Status.Stopped }
         assertEquals(1, host.tuns.single().closeCount)
-        assertEquals(listOf("start", "stop"), core.events)
+        assertEquals(listOf("replaceAppRoutingPolicy", "start", "stop"), core.events)
     }
 
     @Test
@@ -280,39 +259,29 @@ class TunnelRebuildFailureTest {
     }
 
     private suspend fun assertRecoversAfterCoreDeath(running: Session) {
-        assertEquals(listOf("start"), core.events)
+        assertEquals(listOf("replaceAppRoutingPolicy", "start"), core.events)
         core.failure.complete("""{"epoch":1}""")
         assertTrue(await { it.status is Status.Failed }.recovering)
         assertTrue(controller.session.value.status.vpnTrafficPaused)
         assertFalse(host.tuns.single().closed)
         val recovered = await { it.generation > running.generation && it.status is Status.Running }
         assertEquals(running.request, recovered.request)
-        assertEquals(listOf("start", "stop", "start"), core.events)
+        assertEquals(listOf("replaceAppRoutingPolicy", "start", "stop", "replaceAppRoutingPolicy", "start"), core.events)
     }
 
     @Test
     fun revokingASystemSessionWhileHonkStopsPreventsRecovery() = runBlocking {
         assertTrue(controller.startSystem(host) != null)
         val running = await { it.status is Status.Running }
-        val nativeStopping = CountDownLatch(1)
-        val finishStop = CountDownLatch(1)
-        core.beforeWatcherExit = {
-            nativeStopping.countDown()
-            assertTrue(finishStop.await(5, TimeUnit.SECONDS))
-        }
-        controller.coreStopped(running)
-        try {
-            assertTrue(nativeStopping.await(5, TimeUnit.SECONDS))
+        pauseWhileStopping({ controller.coreStopped(running) }) {
             assertEquals(Status.Stopping, controller.status.value)
             controller.revoke(host) { true }
-        } finally {
-            finishStop.countDown()
         }
         val revoked = await { it.status == Status.Failed(FailureReason.Revoked) }
         assertFalse(revoked.recovering)
         assertTrue(host.tuns.single().closed)
         assertNull(controller.restartAfterRestore(running.request))
-        assertEquals(listOf("start", "stop"), core.events)
+        assertEquals(listOf("replaceAppRoutingPolicy", "start", "stop"), core.events)
     }
 
     @Test
@@ -342,7 +311,7 @@ class TunnelRebuildFailureTest {
         core.startThrows = IllegalStateException("JNI")
         controller.rebuild()
         assertTrue(await { it.status is Status.Failed }.status.trafficHeld)
-        assertEquals(listOf("start", "stop", "start", "stop"), core.events)
+        assertEquals(listOf("replaceAppRoutingPolicy", "start", "stop", "replaceAppRoutingPolicy", "start", "stop"), core.events)
         val held = host.tuns.last()
         assertFalse(held.closed)
 
@@ -439,25 +408,13 @@ class TunnelRebuildFailureTest {
     @Test
     fun revokeWithoutTakeoverDuringDisconnectEndsAsStopped() = runBlocking {
         startRunning()
-        val stopping = CountDownLatch(1)
-        val release = CountDownLatch(1)
-        core.beforeWatcherExit = {
-            stopping.countDown()
-            assertTrue(release.await(5, TimeUnit.SECONDS))
-        }
-        controller.stop()
-        try {
-            assertTrue(stopping.await(5, TimeUnit.SECONDS))
-            controller.revoke(host) { false }
-        } finally {
-            release.countDown()
-        }
+        pauseWhileStopping({ controller.stop() }) { controller.revoke(host) { false } }
         assertEquals(Status.Stopped, await { it.status.ended }.status)
-        assertEquals(listOf("start", "stop"), core.events)
+        assertEquals(listOf("replaceAppRoutingPolicy", "start", "stop"), core.events)
     }
 
     @Test
-    fun revokeHoldsTheTunAndRejectsRetryAndDisconnectUntilTakeoverIsDecided() = runBlocking {
+    fun revokeClosesTheTunBeforeTakeoverIsDecidedAndRejectsRetryAndDisconnect() = runBlocking {
         startRunning()
         val failed = refuseRebuild().status as Status.Failed
         val held = host.tuns.last()
@@ -468,10 +425,9 @@ class TunnelRebuildFailureTest {
             takeover.await()
         }
         withTimeout(2_000) { deciding.await() }
-        assertEquals(0, held.closeCount)
+        assertEquals(1, held.closeCount)
         controller.retryHeld(failed)
         controller.stop()
-        assertNull(controller.requestStart())
         assertEquals(Status.Stopping, controller.status.value)
 
         takeover.complete(true)
@@ -517,9 +473,18 @@ class TunnelRebuildFailureTest {
         assertEquals(listOf(1, 1), host.tuns.map { it.closeCount })
     }
 
+    private suspend fun retryUnestablished(prev: Session, request: Long, held: FakeTun, reason: FailureReason): Session {
+        controller.retryHeld(prev.status as Status.Failed)
+        val next = await { it.generation > prev.generation && it.status.trafficHeld }
+        assertEquals(Status.Failed(reason, trafficHeld = true, captureRequest = request), next.status)
+        assertEquals(REFUSAL, next.startError)
+        assertEquals(0, held.closeCount)
+        assertEquals(listOf(40, 40), core.starts.map { it.tunFd })
+        return next
+    }
+
     private suspend fun startRunning() {
-        assertTrue(controller.start(host, checkNotNull(controller.requestStart())))
-        await { it.status is Status.Running }
+        harness.startRunning()
     }
 
     private suspend fun refuseRebuild(): Session {
@@ -528,62 +493,9 @@ class TunnelRebuildFailureTest {
         return await { it.generation == generation && it.status is Status.Failed }
     }
 
-    private suspend fun await(predicate: (Session) -> Boolean) = withTimeout(5_000) { controller.session.first(predicate) }
+    private suspend fun await(predicate: (Session) -> Boolean) = harness.awaitSession(predicate)
 
     private companion object {
         const val REFUSAL = """{"kind":"config_invalid","diagnostics":[]}"""
-    }
-}
-
-internal class FakeTun(override val fd: Int) : Tun {
-    @Volatile var closeCount = 0
-        private set
-    val closed get() = closeCount != 0
-
-    override fun close() {
-        closeCount++
-    }
-}
-
-internal class FakeHost : TunHost {
-    override fun cancelRestart() = Unit
-
-    override val selfPackage = SELF
-    override var mtu = TunRoutes.MTU
-    override val protector = SocketProtector { true }
-    override val owners = ConnectionOwners { _, _, _ -> 10123 }
-    val routings = CopyOnWriteArrayList<AppRouting>()
-    val mtus = CopyOnWriteArrayList<Int>()
-    val tuns = CopyOnWriteArrayList<FakeTun>()
-    val ipv6Choices = CopyOnWriteArrayList<Boolean>()
-    var lastNat64: Ipv6Prefix? = null
-        private set
-
-    @Volatile var establishError: Throwable? = null
-
-    @Volatile var establishAllowed = true
-
-    @Volatile var beforeEstablish: () -> Unit = {}
-
-    override fun installed(packages: Set<String>) = packages intersect setOf(FIREFOX)
-
-    @Volatile var network = BootstrapDns(5, listOf("192.168.8.1:53"))
-
-    override fun bootstrapDns() = network
-
-    override fun establish(routing: AppRouting, ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix?): Tun? {
-        beforeEstablish()
-        establishError?.let { throw it }
-        if (!establishAllowed) return null
-        routings += routing
-        mtus += mtu
-        ipv6Choices += ipv6Off
-        lastNat64 = nat64
-        return FakeTun(fd = 40 + tuns.size).also { tuns += it }
-    }
-
-    companion object {
-        const val SELF = BuildConfig.APPLICATION_ID
-        const val FIREFOX = "org.mozilla.firefox"
     }
 }

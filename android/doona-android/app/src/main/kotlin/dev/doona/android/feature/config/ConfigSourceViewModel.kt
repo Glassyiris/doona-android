@@ -37,6 +37,7 @@ internal data class ConfigSourceUiState(
     val diff: RvConfigDiff? = null,
     val applied: Boolean = false,
     val failure: ErrorCode? = null,
+    val failureMessage: String? = null,
     val restart: String? = null,
     val paths: List<String> = emptyList(),
     val edited: Boolean = false,
@@ -105,15 +106,25 @@ internal class ConfigSourceViewModel(
             if (mark != null) {
                 val (start, end) = checkNotNull(mark.span).bytes(text)
                 val name = rvSpanText(text, start, end).takeIf { mark.code == UNKNOWN_TARGET }
-                state.update { if (latest(it)) it.copy(draft = RvSourceDraft(path, text, baseRev, RvConfigDiagnostic(start, end, name)), diff = null, failure = null) else it }
+                val message = mark.message.takeIf { name == null && it.isNotBlank() }
+                state.update {
+                    if (latest(it)) {
+                        it.copy(draft = RvSourceDraft(path, text, baseRev, RvConfigDiagnostic(start, end, name, message)), diff = null, failure = null, failureMessage = null)
+                    } else {
+                        it
+                    }
+                }
                 return@launchWork
             }
-            if (!check.valid) throw EngineException(ErrorCode.InvalidArgument)
+            if (!check.valid) {
+                val message = check.diagnostics.firstOrNull { it.level == "error" }?.message?.takeIf { it.isNotBlank() }
+                throw EngineException(ErrorCode.InvalidArgument, nativeMessage = message)
+            }
             val files = rvLineDiff(path, source.content, text)
             val head = native.config()
             val stale = head.files.firstOrNull { it.path == path }?.sha256 != source.sha256
             val diff = RvConfigDiff(files, baseRev, if (stale) head.revision else baseRev, stale)
-            state.update { if (latest(it)) it.copy(draft = RvSourceDraft(path, text, baseRev), diff = diff, failure = null) else it }
+            state.update { if (latest(it)) it.copy(draft = RvSourceDraft(path, text, baseRev), diff = diff, failure = null, failureMessage = null) else it }
         }
     }
 
@@ -126,19 +137,19 @@ internal class ConfigSourceViewModel(
             try {
                 NativeConfig(api).replace(source, text)
                 base = null
-                state.update { it.copy(applied = true, failure = null) }
+                state.update { it.copy(applied = true, failure = null, failureMessage = null) }
             } catch (error: EngineException) {
                 if (error.code != ErrorCode.Busy) throw error
                 val head = NativeConfig(api).config()
                 if (head.files.firstOrNull { it.path == path }?.sha256 == source.sha256) throw error
-                state.update { it.copy(diff = it.diff?.copy(headRev = head.revision, stale = true), failure = null) }
+                state.update { it.copy(diff = it.diff?.copy(headRev = head.revision, stale = true), failure = null, failureMessage = null) }
             }
         }
     }
 
     /** Back from the diff to the editor, the text kept. */
     fun closeDiff() {
-        state.update { it.copy(diff = null, failure = null) }
+        state.update { it.copy(diff = null, failure = null, failureMessage = null) }
     }
 
     /** [launchRead], the page's button busy meanwhile. */
@@ -161,7 +172,8 @@ internal class ConfigSourceViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                state.update { if (shown(it)) it.copy(failure = error.errorCode(), restart = (error as? EngineException)?.restartSetting) else it }
+                val engineError = error as? EngineException
+                state.update { if (shown(it)) it.copy(failure = error.errorCode(), failureMessage = engineError?.nativeMessage, restart = engineError?.restartSetting) else it }
             }
         }
     }

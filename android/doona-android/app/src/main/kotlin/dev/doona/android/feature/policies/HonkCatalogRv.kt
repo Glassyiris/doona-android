@@ -70,9 +70,16 @@ private fun rvMemberState(state: String): RvMemberState? = when (state) {
  */
 internal fun Group.tcpLatencyMs(): Int? {
     val leaf = leafNodeId() ?: return null
-    val tested = listOfNotNull(ColdSamples.group(id, leaf), ColdSamples.node(leaf)).maxByOrNull { epochMs(it.observedAt) }
+    val tested = listOfNotNull(
+        ColdSamples.group(id, leaf),
+        if (config?.checkUrl == null) ColdSamples.node(leaf) else null,
+    ).maxByOrNull { epochMs(it.observedAt) }
     if (tested != null) return tested.latencyMs?.takeIf { tested.state == HealthState.Healthy }?.roundToInt()
-    return runtime.health.firstNotNullOfOrNull { seen -> seen.latencyMs?.takeIf { seen.transport == Transport.Tcp && seen.leafNodeId == leaf && timed(seen.measurement, seen.warmth) } }?.roundToInt()
+    return runtime.health
+        .filter { it.transport == Transport.Tcp && it.leafNodeId == leaf && it.state == HealthState.Healthy && timed(it.measurement, it.warmth) }
+        .mapNotNull { it.latencyMs }
+        .minOrNull()
+        ?.roundToInt()
 }
 
 /** The node this group's TCP selection ends on, through any nested groups, as honk resolves it; null before it chose one. */

@@ -367,6 +367,11 @@ internal class VpnNotifications(private val base: Context) : EngineNotices {
         /** Exists while a session is open; left behind only by a process that died in one. */
         private fun sessionMark(context: Context) = File(context.noBackupFilesDir, "vpn-session")
 
+        /** Drains queued mark writes on [markIo] and deletes the session mark before an intentional exit. */
+        suspend fun clearSessionMark(context: Context) {
+            withContext(markIo) { runCatching { sessionMark(context).delete() } }
+        }
+
         /** A restore that names no start of the user's, as for honk opened in recovery: it connects nothing. */
         const val NO_REQUEST = 0L
     }

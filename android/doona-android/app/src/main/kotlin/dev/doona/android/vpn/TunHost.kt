@@ -8,8 +8,8 @@ internal interface Tun : Closeable {
     val fd: Int
 }
 
-/** What a tun is built from; [reinstalls] counts the listed apps installed again by then. */
-internal data class TunSetup(val routing: AppRouting, val ipv6Off: Boolean, val mtu: Int, val nat64: Ipv6Prefix?, val reinstalls: Int)
+/** What a tun is built from; per-app policy changes hot-swap inside honk without rebuilding the tun. */
+internal data class TunSetup(val ipv6Off: Boolean, val mtu: Int, val nat64: Ipv6Prefix?)
 
 /** Whether [next] and the user's [userOff] ask for another IPv6 choice than this tun was built with; a lost network asks for none. */
 internal fun TunSetup.ipv6Differs(userOff: Boolean, next: BootstrapDns) = next.network != null && ipv6Off != (userOff || next.lacksIpv6())
@@ -24,25 +24,30 @@ internal interface TunHost {
     /** The tun's MTU, which honk's start repeats; only a debug build may set another than the default. */
     val mtu: Int get() = TunRoutes.MTU
 
-    /** The subset of [packages] installed for this user and visible to doona. */
-    fun installed(packages: Set<String>): Set<String>
+    /** Whether Android Always-On Lockdown (`Block connections without VPN`) is currently active (cached, zero per-socket IPC). */
+    val isLockdown: Boolean get() = false
+
+    /** The kernel UID of [name] for this user, or null when uninstalled or invisible. */
+    fun packageUid(name: String): Int?
 
     /** The default network and its resolvers as honk reads them, read before [establish]. */
     fun bootstrapDns(): BootstrapDns
 
     /**
-     * Keeps honk's own sockets off the tun; the controller hands it to honk with the tun. doona also leaves itself out of
-     * the tun ([AppRouting]), and Android exempts the VPN's own app from lockdown, so honk's sockets and the app's own
-     * downloads reach the network under "Block connections without VPN", in a tunnel or not.
+     * Keeps honk's own sockets off the tun (and binds `AppDirect` sockets to the underlying network first); the
+     * controller hands it to honk with the tun. doona also leaves itself out of the tun permanently.
      */
     val protector: SocketProtector
 
     /** The app behind each of the tunnel's connections; the controller hands it to honk with the tun. */
     val owners: ConnectionOwners
 
+    /** Resolves hostnames directly on the underlying physical network (`Network.getAllByName`), fail-closed. */
+    val hostResolver: HostResolver? get() = null
+
     /**
      * Hands the command lane the new tun after Android switches to it. Null if not established, such as when the service
      * is not in the foreground or lacks VPN consent. [nat64] is the route the network's own NAT64 prefix needs.
      */
-    fun establish(routing: AppRouting, ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix?): Tun?
+    fun establish(ipv6Off: Boolean, mtu: Int, nat64: Ipv6Prefix?): Tun?
 }

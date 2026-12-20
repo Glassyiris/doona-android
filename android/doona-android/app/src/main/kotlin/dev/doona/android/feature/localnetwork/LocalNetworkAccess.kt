@@ -23,6 +23,8 @@ enum class LocalNetworkPrompt { Ask, Denied }
 class LocalNetworkAccess(private val granted: () -> Boolean) {
     private val shown = MutableStateFlow<LocalNetworkPrompt?>(null)
     val prompt: StateFlow<LocalNetworkPrompt?> = shown.asStateFlow()
+    private val _isAllowed = MutableStateFlow(granted())
+    val isAllowedFlow: StateFlow<Boolean> = _isAllowed.asStateFlow()
 
     private val lock = Any()
     private var denied = false
@@ -56,7 +58,10 @@ class LocalNetworkAccess(private val granted: () -> Boolean) {
     suspend fun ask(): Boolean = ask(tunnel = false)
 
     private suspend fun ask(tunnel: Boolean): Boolean {
-        if (granted()) return false
+        if (granted()) {
+            _isAllowed.value = true
+            return false
+        }
         val answer = synchronized(lock) {
             if (denied) {
                 if (tunnel) tunnelRefusal.value = true else refusal = true
@@ -109,7 +114,10 @@ class LocalNetworkAccess(private val granted: () -> Boolean) {
     }
 
     /** The system's answer. A refusal shows why doona cannot reach the local network and how to allow it. */
-    fun answered(allowed: Boolean) = settle(allowed, refused = !allowed, showRefusal = !allowed)
+    fun answered(allowed: Boolean) {
+        _isAllowed.value = allowed || granted()
+        settle(allowed, refused = !allowed, showRefusal = !allowed)
+    }
 
     /** The user turned down doona's reason with its button: a refusal, without a second dialog about it. */
     fun declined() = settle(allowed = false, refused = true, showRefusal = false)
@@ -155,6 +163,7 @@ class LocalNetworkAccess(private val granted: () -> Boolean) {
      */
     fun resumed() {
         val allowed = granted()
+        _isAllowed.value = allowed
         val answer = synchronized(lock) {
             // Before the return below: the tunnel's refusal may be up with no action waiting on it.
             if (allowed) {

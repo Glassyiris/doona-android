@@ -135,12 +135,37 @@ class NetworkStateSourceTest {
     class BestMatchingConnectivity : ShadowConnectivityManager() {
         lateinit var request: NetworkRequest
             private set
+        var failRemaining = 0
 
         @Implementation
         override fun registerBestMatchingNetworkCallback(request: NetworkRequest, callback: ConnectivityManager.NetworkCallback, handler: Handler) {
+            if (failRemaining > 0) {
+                failRemaining--
+                throw SecurityException("transient callback limit")
+            }
             this.request = request
             super.registerBestMatchingNetworkCallback(request, callback, handler)
         }
+    }
+
+    @Test
+    @Config(shadows = [BestMatchingConnectivity::class])
+    fun followBootstrapDnsRetriesAfterTransientRuntimeException() = runTest {
+        Shadow.extract<BestMatchingConnectivity>(connectivity).failRemaining = 2
+        val seen = mutableListOf<List<String>>()
+        val follow = launch { connectivity.followBootstrapDns(MutableStateFlow(0L)) { _, _, servers, _, _, _ -> seen += servers } }
+        testScheduler.runCurrent()
+        assertTrue((manager.networkCallbacks - existing).isEmpty())
+        testScheduler.advanceTimeBy(1_000L)
+        testScheduler.runCurrent()
+        assertTrue((manager.networkCallbacks - existing).isEmpty())
+        testScheduler.advanceTimeBy(2_000L)
+        testScheduler.runCurrent()
+        val callback = (manager.networkCallbacks - existing).single()
+        callback.onAvailable(wifi)
+        callback.onLinkPropertiesChanged(wifi, LinkProperties().apply { setDnsServers(listOf(InetAddress.getByName("192.0.2.53"))) })
+        assertEquals(listOf(listOf("192.0.2.53:53")), seen)
+        follow.cancelAndJoin()
     }
 
     @Test

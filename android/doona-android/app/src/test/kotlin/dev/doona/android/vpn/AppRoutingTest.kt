@@ -8,36 +8,51 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AppRoutingTest {
-    private val installed = setOf("org.mozilla.firefox", "com.example.chat")
+    private val uids = mapOf(
+        "org.mozilla.firefox" to 10101,
+        "com.example.chat" to 10102,
+        SELF to 10099,
+    )
 
-    private fun resolve(policy: AppPolicy, vararg packages: String) =
-        AppRouting.resolve(PerApp(policy, packages.toSet()), SELF) { listed -> listed intersect installed }
+    private fun resolve(policy: AppPolicy, lockdown: Boolean = false, vararg packages: String) =
+        ResolvedAppPolicy.resolve(PerApp(policy, packages.toSet()), SELF, lockdown, uids::get)
 
     @Test
-    fun allExcludesOnlyDoona() {
-        assertEquals(AppRouting.Exclude(setOf(SELF)), resolve(AppPolicy.All, "org.mozilla.firefox"))
-    }
-
-    @Test
-    fun exceptListedExcludesTheInstalledListedAppsAndDoona() {
+    fun allUsesModeNoneAndEmptyUids() {
         assertEquals(
-            AppRouting.Exclude(setOf("org.mozilla.firefox", SELF)),
-            resolve(AppPolicy.ExceptListed, "org.mozilla.firefox", "gone.app"),
+            ResolvedAppPolicy(ResolvedAppPolicy.MODE_NONE, IntArray(0), unknownDirect = false),
+            resolve(AppPolicy.All, false, "org.mozilla.firefox"),
         )
     }
 
     @Test
-    fun onlyListedAllowsTheInstalledListedAppsButNeverDoona() {
+    fun exceptListedBypassesInstalledListedUidsAndExcludesSelf() {
         assertEquals(
-            AppRouting.Allow(setOf("com.example.chat")),
-            resolve(AppPolicy.OnlyListed, "com.example.chat", SELF, "gone.app"),
+            ResolvedAppPolicy(ResolvedAppPolicy.MODE_BYPASS_LISTED, intArrayOf(10101), unknownDirect = false),
+            resolve(AppPolicy.ExceptListed, false, "org.mozilla.firefox", SELF, "gone.app"),
         )
     }
 
     @Test
-    fun onlyListedWithNoInstalledAppIsRefused() {
-        assertNull(resolve(AppPolicy.OnlyListed, "gone.app", SELF))
-        assertNull(resolve(AppPolicy.OnlyListed))
+    fun onlyListedProxiesOnlyInstalledListedUidsAndMarksUnknownDirect() {
+        assertEquals(
+            ResolvedAppPolicy(ResolvedAppPolicy.MODE_PROXY_ONLY_LISTED, intArrayOf(10102), unknownDirect = true),
+            resolve(AppPolicy.OnlyListed, false, "com.example.chat", SELF, "gone.app"),
+        )
+    }
+
+    @Test
+    fun onlyListedWithNoInstalledAppIsRefusedFailClosed() {
+        assertNull(resolve(AppPolicy.OnlyListed, false, "gone.app", SELF))
+        assertNull(resolve(AppPolicy.OnlyListed, false))
+    }
+
+    @Test
+    fun lockdownForcesModeNoneRegardlessOfSavedPerAppPolicy() {
+        val none = ResolvedAppPolicy(ResolvedAppPolicy.MODE_NONE, IntArray(0), unknownDirect = false)
+        assertEquals(none, resolve(AppPolicy.ExceptListed, lockdown = true, "org.mozilla.firefox"))
+        assertEquals(none, resolve(AppPolicy.OnlyListed, lockdown = true, "com.example.chat"))
+        assertEquals(none, resolve(AppPolicy.OnlyListed, lockdown = true, "gone.app"))
     }
 
     private companion object {

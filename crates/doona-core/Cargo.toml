@@ -15,9 +15,9 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # Keep the embedded engine, configuration and socket protector on geo-check's revision.
 # `embedded` alone drops VLESS/VMess Vision, hence `rprx`.
-honk-core = { git = "https://github.com/Glassyiris/honk", rev = "477925f94681a763679f297b6a42ca13cdc2f3e2", default-features = false, features = ["embedded", "rprx"] }
-honk-config = { git = "https://github.com/Glassyiris/honk", rev = "477925f94681a763679f297b6a42ca13cdc2f3e2" }
-honk-outbound = { git = "https://github.com/Glassyiris/honk", rev = "477925f94681a763679f297b6a42ca13cdc2f3e2" }
+honk-core = { git = "https://github.com/Glassyiris/honk", rev = "f0b53535f4ea4ae8402f1b2130cbe5fdece1204d", default-features = false, features = ["embedded", "rprx"] }
+honk-config = { git = "https://github.com/Glassyiris/honk", rev = "f0b53535f4ea4ae8402f1b2130cbe5fdece1204d" }
+honk-outbound = { git = "https://github.com/Glassyiris/honk", rev = "f0b53535f4ea4ae8402f1b2130cbe5fdece1204d" }
 # The in-process API: honk's router is an axum service. Both already in the graph through honk-core.
 axum = { version = "0.8", default-features = false }
 tower = { version = "0.5", default-features = false, features = ["util"] }
@@ -32,7 +32,7 @@ url = "2"
 [dev-dependencies]
 # The host tests check the geo files they fetch, and corrupt honk's state database offline for
 # the recovery fixtures. Both already in the graph through honk-core.
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 sha2 = "0.11"
 
 [profile.release]
@@ -52,8 +52,10 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.quiche]
 opt-level = 3
-[profile.release.package.honk-core]
-opt-level = "s"
+[profile.release.package.honk-matcher]
+opt-level = 2
+[profile.release.package.honk-dns]
+opt-level = 2
 
 # Keep stream ciphers, authentication and hashing fast on the packet path.
 [profile.release.package.aes]

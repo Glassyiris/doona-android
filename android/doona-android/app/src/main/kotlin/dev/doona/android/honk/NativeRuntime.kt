@@ -1,12 +1,6 @@
 package dev.doona.android.honk
 
 import dev.doona.android.engine.Mode
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -35,26 +29,14 @@ internal class NativeRuntime(private val api: NativeApi) {
     /** The bytes each outbound carried since honk's counters started, in honk's order. */
     fun outbounds(): List<OutboundTraffic> = api.read("GET", "/api/v1/runtime/outbounds", OutboundsDto.serializer()).outbounds.map(OutboundDto::toOutbound)
 
-    /** The bytes honk stored per UTC hour, oldest first, over the days it keeps; a 404 when it stores none. */
-    fun usage(): HonkUsage = api.read("GET", "/api/v1/x-honk/runtime/usage?granularity=hour", HonkUsage.serializer())
+    /** The bytes honk stored per UTC hour, oldest first, over the last [days] (all retained days when null); a 404 when it stores none. */
+    fun usage(days: Int? = null): HonkUsage {
+        val query = days?.let { "&days=$it" }.orEmpty()
+        return api.read("GET", "/api/v1/x-honk/runtime/usage?granularity=hour$query", HonkUsage.serializer())
+    }
 
     /** honk's DNS counters since it started counting. */
     fun dnsStats(): HonkDnsStats = api.read("GET", "/api/v1/x-honk/dns/stats", HonkDnsStats.serializer())
-
-    /** Renew honk's independent 60 s leases for flow and client DNS history while the VPN runs. */
-    suspend fun keepDiagnosticsRecordedWhile(running: Flow<Boolean>, io: CoroutineDispatcher) {
-        running.distinctUntilChanged().collectLatest { on ->
-            while (on) {
-                withContext(io) {
-                    // A page of one renews the lease without fetching the full history or overriding recorder settings.
-                    for (path in RECORDERS) {
-                        val _ = runCatching { api.call("GET", path, null) }
-                    }
-                }
-                delay(RECORDING_RENEW_MS)
-            }
-        }
-    }
 
     /** The mode honk runs and the target Global is pinned to; a 404 while honk has no runtime that publishes it. */
     fun mode(): HonkRuntimeMode = api.read("GET", MODE, HonkRuntimeMode.serializer())
@@ -73,8 +55,6 @@ internal class NativeRuntime(private val api: NativeApi) {
         /** The most samples one history read returns; a longer window comes thinned to these. */
         const val MAX_POINTS = 600
 
-        private val RECORDERS = listOf("/api/v1/flows?limit=1", "/api/v1/dns/log?limit=1")
-        private const val RECORDING_RENEW_MS = 30_000L
         private const val MODE = "/api/v1/x-honk/runtime/mode"
     }
 }
