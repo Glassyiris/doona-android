@@ -6,8 +6,8 @@
     native <methods>;
 }
 
-# The core builds NativeResponse and NativeEvent and calls SocketProtector.protect and ConnectionOwners.owner by
-# name and JNI descriptor.
+# The core builds NativeResponse and NativeEvent and calls SocketProtector.protectFor, ConnectionOwners.owner and
+# HostResolver.resolve by name and JNI descriptor.
 -keep class dev.doona.android.honk.NativeResponse {
     <init>(int, java.lang.String, long);
 }
@@ -15,16 +15,22 @@
     <init>(java.lang.String, java.lang.String, java.lang.String);
 }
 -keep interface dev.doona.android.vpn.SocketProtector {
-    boolean protect(int);
+    boolean protectFor(int, int);
 }
 -keepclassmembers class * implements dev.doona.android.vpn.SocketProtector {
-    boolean protect(int);
+    boolean protectFor(int, int);
 }
 -keep interface dev.doona.android.vpn.ConnectionOwners {
-    int owner(int, java.lang.String, java.lang.String);
+    int owner(int, byte[], int, byte[], int);
 }
 -keepclassmembers class * implements dev.doona.android.vpn.ConnectionOwners {
-    int owner(int, java.lang.String, java.lang.String);
+    int owner(int, byte[], int, byte[], int);
+}
+-keep interface dev.doona.android.vpn.HostResolver {
+    byte[][] resolve(java.lang.String);
+}
+-keepclassmembers class * implements dev.doona.android.vpn.HostResolver {
+    byte[][] resolve(java.lang.String);
 }
 
 # NavKeySerializer restores concrete keys with Class.forName. Kotlin serialization's consumer rules keep

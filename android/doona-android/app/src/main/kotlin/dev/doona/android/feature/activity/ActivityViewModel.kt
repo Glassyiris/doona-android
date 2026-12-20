@@ -22,7 +22,6 @@ import dev.doona.android.feature.model.RvDay
 import dev.doona.android.feature.model.RvRouteMode
 import dev.doona.android.feature.model.rvUsageDays
 import dev.doona.android.feature.model.rvUsageToday
-import dev.doona.android.honk.HonkModeTarget
 import dev.doona.android.honk.HonkRule
 import dev.doona.android.honk.HonkRuntimeMode
 import dev.doona.android.honk.NativeApi
@@ -109,7 +108,7 @@ class ActivityViewModel internal constructor(
         var rules: List<HonkRule>? = null
         var today: RvDay? = null
         while (true) {
-            today = runCatching { rvUsageToday(rvUsageDays(runtime.usage(), zone()), Instant.ofEpochMilli(clock()).atZone(zone())) }.getOrNull() ?: today
+            today = runCatching { rvUsageToday(rvUsageDays(runtime.usage(days = TODAY_USAGE_DAYS), zone()), Instant.ofEpochMilli(clock()).atZone(zone())) }.getOrNull() ?: today
             emit(rules to today)
             delay(USAGE_MS)
             rules = runCatching { routing.rules().rules }.getOrNull() ?: rules
@@ -289,6 +288,9 @@ class ActivityViewModel internal constructor(
     private class Flags(val ready: Boolean, val crash: Boolean, val failure: RvActivityFailure?, val signals: ActivitySignals, val testing: Boolean)
 
     companion object {
+        /** Two UTC days cover any local day across UTC-12..+14 and DST transitions. */
+        const val TODAY_USAGE_DAYS = 2
+
         /** How often 活動 reads the rules' bytes and today's usage while it is shown. */
         const val USAGE_MS = 5_000L
         const val PROFILE_MS = 30_000L

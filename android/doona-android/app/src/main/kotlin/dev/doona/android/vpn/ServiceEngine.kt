@@ -6,6 +6,7 @@ import android.net.VpnService
 import android.os.Process
 import android.os.SystemClock
 import dev.doona.android.data.geo.GeoAssets
+import dev.doona.android.data.network.UnderlyingNetworkHolder
 import dev.doona.android.data.network.activeBootstrapDns
 import dev.doona.android.data.network.followBootstrapDns
 import dev.doona.android.data.network.networkState
@@ -58,7 +59,7 @@ import java.io.IOException
 /**
  * The process-wide [Engine] behind the UI, the tile and the notification (ARCH D2). The tunnel status is the
  * [TunnelController]'s; honk opens at app start and the controller observes each capture’s failure epoch. Only a running session
- * samples traffic, each second in the foreground or once per minute in the background.
+ * samples traffic: usage every 5 s in the foreground or 60 s in the background, and live rates every 1 s only while observed.
  */
 class ServiceEngine internal constructor(
     private val core: HonkCore,
@@ -81,6 +82,7 @@ class ServiceEngine internal constructor(
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     private val hasConsent: () -> Boolean,
     private val debugCaptureActive: () -> Boolean = { false },
+    internal val underlyingNetwork: UnderlyingNetworkHolder = UnderlyingNetworkHolder { null },
 ) : Engine {
     internal val openedApi = OpenedNativeApi(opener, api)
     private val _ready = MutableStateFlow(false)
@@ -174,14 +176,14 @@ class ServiceEngine internal constructor(
 
     override fun disconnect() = controller.stop()
 
-    internal suspend fun rebuildForInstalledPackage(name: String) {
+    internal suspend fun syncAppRoutingForPackageChange(name: String) {
         val perApp = try {
             perAppSettings.perApp.first()
         } catch (e: IOException) {
-            VpnLog.warn("package added: per-app policy unreadable (${e.javaClass.simpleName})")
+            VpnLog.warn("package changed: per-app policy unreadable (${e.javaClass.simpleName})")
             return
         }
-        if (perApp.policy != AppPolicy.All && name in perApp.packages) controller.rebuildForReinstall()
+        if (perApp.policy != AppPolicy.All && name in perApp.packages) controller.syncAppRouting(failOnNoAllowed = true)
     }
 
     override suspend fun setPerApp(perApp: PerApp): Result<Unit> =
@@ -224,18 +226,14 @@ class ServiceEngine internal constructor(
                 }
                 if (outcome == RestoreOutcome.Restored || outcome == RestoreOutcome.Moved) notices().dismissUnusable()
                 if (outcome != RestoreOutcome.Restored) return@launch
-                refreshReady()
+                opener.refresh()
                 reconnect(request)
             }
         }
     }
 
     override fun revisionActivated() {
-        scope.launch { refreshReady() }
-    }
-
-    private suspend fun refreshReady() {
-        opener.refresh()
+        scope.launch { opener.refresh() }
     }
 
     /** Reuses a held session, or dispatches a fresh start if the restored session had ended. */
@@ -255,7 +253,7 @@ class ServiceEngine internal constructor(
     }
 
     private suspend fun savePerApp(perApp: PerApp): Result<Unit> {
-        val rebuild = try {
+        val sync = try {
             // One save and its publication at a time, so an older save cannot show its policy after a newer one.
             perAppEdits.withLock {
                 val saved = perAppSettings.update { perApp }
@@ -263,25 +261,18 @@ class ServiceEngine internal constructor(
                 _settings.update { it.copy(perApp = saved) }
                 _perAppLoaded.value = true
             }
-            controller.rebuild()
+            controller.syncAppRouting(awaitResult = true)
         } catch (e: IOException) {
             VpnLog.warn("setPerApp threw ${e.javaClass.simpleName}")
             return Result.failure(EngineException(ErrorCode.Internal))
         }
-        return if (rebuild == null) Result.success(Unit) else awaitRebuilt(rebuild)
+        val failure = sync?.await() ?: return Result.success(Unit)
+        return Result.failure(RebuildFailedException(Status.Failed(failure, captureRequest = controller.currentRequest)))
     }
 
-    /** Waits for the last rebuild of the same request; stopping or starting a new session is not a rebuild failure. */
-    private suspend fun awaitRebuilt(generation: Long): Result<Unit> {
-        val settled = controller.session.first { it.generation >= generation && (it.status != Status.Starting || it.request > generation) }
-        if (settled.request == 0L || settled.request > generation) return Result.success(Unit)
-        val failure = settled.status as? Status.Failed ?: (settled.status as? Status.Running)?.rebuildFailure
-        return failure?.let { Result.failure(RebuildFailedException(it)) } ?: Result.success(Unit)
-    }
-
-    /** Whether a new flow needs Android's owner-UID lookup: foreground UI, Debug capture, or per-app routing. */
+    /** Whether a new flow needs Android's owner-UID lookup: foreground UI, Debug capture, unloaded policy, or per-app routing. */
     internal fun needsOwnerLookup(): Boolean =
-        foreground.value || debugCaptureActive() || settings.value.perApp.policy != AppPolicy.All
+        foreground.value || debugCaptureActive() || !_perAppLoaded.value || settings.value.perApp.policy != AppPolicy.All
 
     private suspend fun sampleTraffic() {
         controller.session.collectLatest { session ->
@@ -297,7 +288,7 @@ class ServiceEngine internal constructor(
                     val usageEvery = if (visible) FOREGROUND_USAGE_MS else BACKGROUND_USAGE_MS
                     while (true) {
                         val remaining = (usageEvery - (clock() - lastUsageAtMs)).coerceAtLeast(0L)
-                        delay(if (visible || observed) minOf(SAMPLE_INTERVAL_MS, remaining) else remaining)
+                        delay(if (observed) minOf(SAMPLE_INTERVAL_MS, remaining) else remaining)
                         if (session != controller.session.value) break
                         val now = clock()
                         val due = now - lastUsageAtMs >= usageEvery
@@ -341,6 +332,10 @@ class ServiceEngine internal constructor(
             // noBackupFilesDir keeps honk's store, which holds subscription URLs with tokens, out of every backup. Asking
             // for it makes it, which is disk work: the opener asks on IO.
             val settings = AppSettings.get(app)
+            val connectivity = app.getSystemService(ConnectivityManager::class.java)
+            val networks = networkState(app, scope)
+            val underlying = networks.underlying
+            val hostResolver = HostResolver { underlying.resolveHost(it) }
             val opener = CoreOpener(
                 core,
                 { app.noBackupFilesDir },
@@ -349,7 +344,8 @@ class ServiceEngine internal constructor(
                 performanceMode = { settings.performanceMode.first() },
                 // The raw API: the opened one waits for this open.
                 restoreMode = { settings.routeMode()?.let { api().restoreMode(it) } },
-                resolvers = { app.getSystemService(ConnectivityManager::class.java).activeBootstrapDns().servers.joinToString(",").ifEmpty { null } },
+                resolvers = { connectivity.activeBootstrapDns().servers.joinToString(",").ifEmpty { null } },
+                resolver = hostResolver,
                 onRecovered = onRecovered,
             )
             val perApp = PerAppSettings.create(app)
@@ -363,14 +359,14 @@ class ServiceEngine internal constructor(
                 expireDebugCapture = expireDebugCapture,
                 ipv6Off = { settings.ipv6Off.first() },
             )
-            // A new IPv6 choice rebuilds a running or held tunnel, as a new per-app policy does.
+            // A new IPv6 choice rebuilds a running or held tunnel.
             scope.launch { settings.ipv6Off.changesAfterRetry(PER_APP_RETRY_MS).collect { controller.rebuild() } }
             val engine = ServiceEngine(
                 core,
                 opener,
                 controller,
                 perApp,
-                networkState(app, scope).state,
+                networks.state,
                 { DoonaVpnService.start(app, it) },
                 api,
                 { VpnNotifications(app) },
@@ -379,8 +375,9 @@ class ServiceEngine internal constructor(
                 foreground = foreground,
                 hasConsent = { VpnService.prepare(app) == null },
                 debugCaptureActive = debugCaptureActive,
+                underlyingNetwork = underlying,
             )
-            engine.launch(Dispatchers.IO.limitedParallelism(1), app.getSystemService(ConnectivityManager::class.java))
+            engine.launch(Dispatchers.IO.limitedParallelism(1), connectivity)
             return engine
         }
     }

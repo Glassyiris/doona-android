@@ -45,18 +45,12 @@ class SavedModeTest {
     }
 
     @Test
-    fun aConfigurationChangeGivesTheModeBack() {
-        var restored = 0
-        val api = object : NativeApi by honk {
-            override suspend fun reloaded() {
-                restored++
-            }
-        }
+    fun aConfigurationChangeReliesOnHonkToPreserveModeNatively() {
         honk.on("GET", "/op", 200, HonkFixtures.body("operations/reload-complete"))
-        runBlocking { api.changed("/op") }
+        runBlocking { honk.changed("/op") }
         honk.on("GET", "/refused", 200, HonkFixtures.body("operations/reload-complete").replace("\"succeeded\"", "\"failed\""))
-        assertThrows(EngineException::class.java) { runBlocking { api.changed("/refused") } }
-        assertEquals(1, restored)
+        assertThrows(EngineException::class.java) { runBlocking { honk.changed("/refused") } }
+        assertEquals(emptyList<String?>(), sent())
     }
 
     @Test

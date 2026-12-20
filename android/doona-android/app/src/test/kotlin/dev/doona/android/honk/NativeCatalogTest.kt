@@ -158,26 +158,12 @@ class NativeCatalogTest {
     }
 
     @Test
-    fun resourceMutationsNotifyReloadedAndSnapshotPrunesStaleColdSamples() = runTest {
-        var reloaded = 0
-        val tracked = object : NativeApi by api {
-            override suspend fun reloaded() {
-                reloaded++
-            }
-        }
-        api.on("POST", "/api/v1/providers", 201, provider("p9"))
-        api.on("POST", "/api/v1/nodes", 202, accepted("node_create"))
-        api.on("GET", OPERATION, 200, operation("node_create", "succeeded", result = NODE))
-        val cat = NativeCatalog(tracked)
-        cat.addProvider("Nine", "https://sub.example/9", null)
-        cat.addNode("Mine", "trojan://secret@host:443")
-        assertEquals(2, reloaded)
-
+    fun snapshotPrunesStaleColdSamples() = runTest {
         ColdSamples.clear()
         val stale = ProbeResultItem("stale-node", "stale-node", "http", Transport.Tcp, HealthState.Healthy, 15.0, "2026-08-15T10:00:00Z", error = null)
         ColdSamples.recordNodes(listOf(stale))
         ColdSamples.recordGroup("stale-group", listOf(stale))
-        cat.snapshot()
+        catalog.snapshot()
         assertNull(ColdSamples.node("stale-node"))
         assertNull(ColdSamples.group("stale-group", "stale-node"))
     }

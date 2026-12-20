@@ -13,8 +13,8 @@ import dev.doona.android.engine.AppPolicy
 import dev.doona.android.engine.FailureReason
 import dev.doona.android.engine.PerApp
 import dev.doona.android.engine.Status
-import dev.doona.android.engine.trafficHeld
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -29,13 +29,11 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowVpnService
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
-@Config(application = DoonaVpnServiceTest.LifecycleApplication::class, shadows = [DoonaVpnServiceTest.VpnPolicy::class, DoonaVpnServiceTest.VpnBuilder::class])
+@Config(application = TestVpnApplication::class, shadows = [TestVpnPolicy::class, TestVpnBuilder::class])
 class VpnPackageInstallTest {
-    private val app = ApplicationProvider.getApplicationContext<DoonaVpnServiceTest.LifecycleApplication>()
+    private val app = ApplicationProvider.getApplicationContext<TestVpnApplication>()
     private val engine get() = app.container.engine as ServiceEngine
 
     @Before
@@ -53,88 +51,73 @@ class VpnPackageInstallTest {
     }
 
     @Test
-    fun installingAListedPackageRebuildsAnAllowListTunnel() = assertRebuildOnInstall(AppPolicy.OnlyListed)
+    fun installingAListedPackageHotSwapsAllowListPolicyWithoutRebuildingTun() = assertHotSyncOnInstall(AppPolicy.OnlyListed, ResolvedAppPolicy.MODE_PROXY_ONLY_LISTED, true)
 
     @Test
-    fun installingAListedPackageRebuildsAnExcludeListTunnel() = assertRebuildOnInstall(AppPolicy.ExceptListed)
+    fun installingAListedPackageHotSwapsExcludeListPolicyWithoutRebuildingTun() = assertHotSyncOnInstall(AppPolicy.ExceptListed, ResolvedAppPolicy.MODE_BYPASS_LISTED, false)
 
     @Test
-    fun installingAPreviouslyListedPackageDoesNotRebuildInAllAppsMode() = withService { service ->
+    fun installingAPreviouslyListedPackageDoesNothingInAllAppsMode() = withService { service ->
         savePolicy(AppPolicy.All, setOf(LISTED))
         service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
         val running = awaitSession { it.status is Status.Running }
-        install(LISTED)
+        val policiesBefore = app.core.appPolicies.size
+        install(LISTED, 10201)
         packageEvent(Intent.ACTION_PACKAGE_ADDED, LISTED)
         assertEquals(running, engine.controller.session.value)
         assertEquals(1, app.establishCalls)
+        assertEquals(policiesBefore, app.core.appPolicies.size)
     }
 
     @Test
-    fun reinstallingAListedPackageBuildsANewTun() = withService { service ->
-        val running = runListed(service)
-        packageEvent(Intent.ACTION_PACKAGE_ADDED, LISTED)
-        awaitSession { it.generation > running.generation && it.status is Status.Running }
-        assertEquals(2, app.establishCalls)
-    }
-
-    @Test
-    fun reinstallingAListedPackageWhileTheFailedCoreStopsBuildsANewTunOnTheRetry() = withService { service ->
-        val running = runListed(service)
-        val stopping = CountDownLatch(1)
-        val release = CountDownLatch(1)
-        app.core.beforeWatcherExit = {
-            stopping.countDown()
-            assertTrue(release.await(5, TimeUnit.SECONDS))
-        }
-        engine.controller.coreStopped(running)
-        try {
-            assertTrue(stopping.await(5, TimeUnit.SECONDS))
-            packageEvent(Intent.ACTION_PACKAGE_ADDED, LISTED)
-            assertEquals(Status.Stopping, engine.status.value)
-        } finally {
-            release.countDown()
-        }
-        awaitSession { it.status.trafficHeld }
-        engine.connect()
-        awaitSession { it.generation > running.generation && it.status is Status.Running }
-        assertEquals(2, app.establishCalls)
-    }
-
-    private fun runListed(service: DoonaVpnService): Session {
-        install(LISTED)
+    fun uninstallingLastAllowedPackageFailsClosedWithNoAllowedApps() = withService { service ->
+        install(LISTED, 10201)
         savePolicy(AppPolicy.OnlyListed, setOf(LISTED))
         service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
-        return awaitSession { it.status is Status.Running }
+        awaitSession { it.status is Status.Running }
+        shadowOf(app.packageManager).removePackage(LISTED)
+        packageEvent(Intent.ACTION_PACKAGE_REMOVED, LISTED)
+        assertEquals(Status.Failed(FailureReason.NoAllowedApps), awaitSession { it.status is Status.Failed }.status)
+        assertEquals(1, app.establishCalls)
     }
 
-    private fun assertRebuildOnInstall(policy: AppPolicy) = withService { service ->
+    private fun assertHotSyncOnInstall(policy: AppPolicy, expectedMode: Int, unknownDirect: Boolean) = withService { service ->
         val existing = "com.example.existing"
         val unlisted = "com.example.unlisted"
-        install(existing)
+        install(existing, 10101)
         savePolicy(policy, setOf(existing, LISTED))
         service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
         val running = awaitSession { it.status is Status.Running }
+        val beforePolicies = app.core.appPolicies.size
 
         packageEvent(Intent.ACTION_PACKAGE_ADDED, existing, replacing = true)
-        assertEquals(running, engine.controller.session.value)
-        install(unlisted)
+        install(unlisted, 10102)
         packageEvent(Intent.ACTION_PACKAGE_ADDED, unlisted)
-        assertEquals(running, engine.controller.session.value)
-        packageEvent(Intent.ACTION_PACKAGE_REMOVED, existing)
-        assertEquals(running, engine.controller.session.value)
+        assertEquals(beforePolicies, app.core.appPolicies.size)
 
-        install(LISTED)
+        install(LISTED, 10201)
         packageEvent(Intent.ACTION_PACKAGE_ADDED, LISTED)
-        val rebuilt = awaitSession { it.generation > running.generation && it.status is Status.Running }
-        assertEquals(running.request, rebuilt.request)
-        assertEquals(2, app.establishCalls)
+        awaitPolicies(beforePolicies + 1)
+        assertEquals("no TUN rebuild on package install", 1, app.establishCalls)
+        assertEquals(running.generation, engine.controller.session.value.generation)
+        assertEquals(FakeCore.AppPolicyCall(expectedMode, listOf(10101, 10201), unknownDirect), app.core.appPolicies.last())
+
+        // Removing one of two listed packages hot-updates UIDs without rebuilding TUN.
+        shadowOf(app.packageManager).removePackage(LISTED)
+        packageEvent(Intent.ACTION_PACKAGE_REMOVED, LISTED)
+        awaitPolicies(beforePolicies + 2)
+        assertEquals(1, app.establishCalls)
+        assertEquals(FakeCore.AppPolicyCall(expectedMode, listOf(10101), unknownDirect), app.core.appPolicies.last())
     }
 
-    private fun install(name: String) {
+    private fun install(name: String, uid: Int) {
         shadowOf(app.packageManager).installPackage(
             PackageInfo().apply {
                 packageName = name
-                applicationInfo = ApplicationInfo().apply { packageName = name }
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = name
+                    this.uid = uid
+                }
             },
         )
     }
@@ -150,6 +133,10 @@ class VpnPackageInstallTest {
 
     private fun awaitSession(ready: (Session) -> Boolean): Session = runBlocking {
         withTimeout(5_000) { engine.controller.session.first(ready) }
+    }
+
+    private fun awaitPolicies(count: Int) = runBlocking {
+        withTimeout(5_000) { while (app.core.appPolicies.size < count) delay(10) }
     }
 
     private inline fun withService(test: (DoonaVpnService) -> Unit) {

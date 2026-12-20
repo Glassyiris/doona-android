@@ -16,31 +16,22 @@ import android.net.NetworkInfo
 import android.net.RouteInfo
 import android.net.VpnService
 import android.os.Looper
-import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.doona.android.R
-import dev.doona.android.app.DoonaTestApplication
 import dev.doona.android.data.network.route
 import dev.doona.android.data.settings.AppSettings
-import dev.doona.android.data.settings.PerAppSettings
 import dev.doona.android.engine.FailureReason
-import dev.doona.android.engine.NetworkState
 import dev.doona.android.engine.Status
 import dev.doona.android.engine.trafficHeld
 import dev.doona.android.engine.vpnTrafficPaused
-import dev.doona.android.honk.FakeHonk
 import dev.doona.android.honk.HonkFixtures
 import dev.doona.android.honk.RestoreOffer
 import dev.doona.android.report.AppEvents
 import dev.doona.android.report.lastVpnStopCause
 import dev.doona.android.testing.runBlockingWithMainLooper
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -57,9 +48,6 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.Implementation
-import org.robolectric.annotation.Implements
-import org.robolectric.annotation.RealObject
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowNetworkCapabilities
@@ -70,14 +58,14 @@ import java.net.InetAddress
 import java.util.concurrent.CountDownLatch
 
 @RunWith(AndroidJUnit4::class)
-@Config(application = DoonaVpnServiceTest.LifecycleApplication::class, shadows = [DoonaVpnServiceTest.VpnPolicy::class, DoonaVpnServiceTest.VpnBuilder::class])
+@Config(application = TestVpnApplication::class, shadows = [TestVpnPolicy::class, TestVpnBuilder::class])
 class DoonaVpnServiceTest {
     @Before
     fun grantVpnConsent() = ShadowVpnService.setPrepareResult(null)
 
     @After
     fun stopEngine() {
-        val app = ApplicationProvider.getApplicationContext<LifecycleApplication>()
+        val app = ApplicationProvider.getApplicationContext<TestVpnApplication>()
         runBlocking { app.scope.coroutineContext.job.cancelAndJoin() }
     }
 
@@ -88,7 +76,7 @@ class DoonaVpnServiceTest {
         // No package: the builder checks each one with a package manager Robolectric leaves out of VpnService.
         // The builder keeps its routes in a private field; the public API only hands them to the system.
         fun routes(ipv6Off: Boolean): List<String> {
-            val builder = service.tunBuilder(AppRouting.Allow(emptySet()), ipv6Off, TunRoutes.MTU)
+            val builder = service.tunBuilder(ipv6Off, TunRoutes.MTU)
             val field = builder.javaClass.getDeclaredField("mRoutes").apply { isAccessible = true }
             return (field.get(builder) as List<*>).map { (it as RouteInfo).destination.toString() }
         }
@@ -118,34 +106,17 @@ class DoonaVpnServiceTest {
     fun disconnectCancelsSystemRedeliveryBeforeNativeStopReturns() = withService { service, app, engine ->
         assertEquals(Service.START_REDELIVER_INTENT, service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 7))
         engine.awaitSession { it.status is Status.Running }
-        val release = CountDownLatch(1)
-        app.core.stopGate = release
-        try {
-            engine.disconnect()
-            assertEquals(Status.Stopping, engine.status.value)
-            assertEquals(7, shadowOf(service).stopSelfResultId)
-        } finally {
-            release.countDown()
-        }
-        engine.awaitSession { it.status == Status.Stopped }
+        whileStopping(app, engine) { assertEquals(7, shadowOf(service).stopSelfResultId) }
     }
 
     @Test
     fun notificationStopDuringDisconnectCancelsItsOwnStartId() = withService { service, app, engine ->
         service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 7)
         val stop = DoonaVpnService.stopIntent(service, engine.awaitSession { it.status is Status.Running }.request)
-        val release = CountDownLatch(1)
-        app.core.stopGate = release
-        try {
-            engine.disconnect()
-            assertEquals(Status.Stopping, engine.status.value)
-            val restart = service.onStartCommand(stop, 0, 8)
-            assertEquals(Service.START_NOT_STICKY, restart)
+        whileStopping(app, engine) {
+            assertEquals(Service.START_NOT_STICKY, service.onStartCommand(stop, 0, 8))
             assertEquals(8, shadowOf(service).stopSelfResultId)
-        } finally {
-            release.countDown()
         }
-        engine.awaitSession { it.status == Status.Stopped }
     }
 
     @Test
@@ -194,19 +165,25 @@ class DoonaVpnServiceTest {
         service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 7)
         val running = engine.awaitSession { it.status is Status.Running }
         val restore = DoonaVpnService.restoreIntent(service, RestoreOffer(3, 2), running.request)
+        whileStopping(app, engine) {
+            assertEquals(Service.START_NOT_STICKY, service.onStartCommand(restore, 0, 8))
+            assertEquals(8, shadowOf(service).stopSelfResultId)
+        }
+        assertEquals(Service.START_NOT_STICKY, service.onStartCommand(restore, 0, 9))
+        assertEquals(1, app.establishCalls)
+    }
+
+    private fun whileStopping(app: TestVpnApplication, engine: ServiceEngine, check: () -> Unit) {
         val release = CountDownLatch(1)
         app.core.stopGate = release
         try {
             engine.disconnect()
             assertEquals(Status.Stopping, engine.status.value)
-            assertEquals(Service.START_NOT_STICKY, service.onStartCommand(restore, 0, 8))
-            assertEquals(8, shadowOf(service).stopSelfResultId)
+            check()
         } finally {
             release.countDown()
         }
         engine.awaitSession { it.status == Status.Stopped }
-        assertEquals(Service.START_NOT_STICKY, service.onStartCommand(restore, 0, 9))
-        assertEquals(1, app.establishCalls)
     }
 
     @Test
@@ -270,7 +247,7 @@ class DoonaVpnServiceTest {
                 while (notifications.activeNotifications.none { it.notification.extras.getString(Notification.EXTRA_BIG_TEXT) == message }) delay(10)
             }
         }
-        assertEquals(listOf("start", "stop"), app.core.events)
+        assertEquals(listOf("replaceAppRoutingPolicy", "start", "stop"), app.core.events)
         assertEquals(if (notificationStop) 2 else 1, shadowOf(service).stopSelfResultId)
     }
 
@@ -286,7 +263,7 @@ class DoonaVpnServiceTest {
 
     @Test
     fun serviceDestructionClosesTheOriginalTunHeldAfterCoreDeath() {
-        val app = ApplicationProvider.getApplicationContext<LifecycleApplication>()
+        val app = ApplicationProvider.getApplicationContext<TestVpnApplication>()
         val engine = app.container.engine as ServiceEngine
         val lifecycle = Robolectric.buildService(DoonaVpnService::class.java).create()
         val held = try {
@@ -307,7 +284,7 @@ class DoonaVpnServiceTest {
 
     @Test
     fun destroyingTheServiceRemovesItsHeldRestoreAction() {
-        val app = ApplicationProvider.getApplicationContext<LifecycleApplication>()
+        val app = ApplicationProvider.getApplicationContext<TestVpnApplication>()
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         app.honk.on("GET", "/api/v1/x-honk/config/revisions", 200, HonkFixtures.body("revisions/list"))
         val engine = app.container.engine as ServiceEngine
@@ -333,7 +310,7 @@ class DoonaVpnServiceTest {
     fun aSystemStartCanStopAfterAlwaysOnOrLockdownChanges() {
         for (locked in listOf(false, true)) withService { service, app, engine ->
             AppEvents.clear()
-            val policy = Shadow.extract<VpnPolicy>(service).apply {
+            val policy = Shadow.extract<TestVpnPolicy>(service).apply {
                 alwaysOn = true
                 lockdown = locked
             }
@@ -450,7 +427,7 @@ class DoonaVpnServiceTest {
 
     @Test
     fun handoffReplacesBootstrapDnsOnceWithoutRebuildingTheTunnel() {
-        val app = ApplicationProvider.getApplicationContext<LifecycleApplication>()
+        val app = ApplicationProvider.getApplicationContext<TestVpnApplication>()
         val connectivity = app.getSystemService(ConnectivityManager::class.java)
         val manager = shadowOf(connectivity)
         val cellular = checkNotNull(connectivity.activeNetwork)
@@ -519,7 +496,7 @@ class DoonaVpnServiceTest {
         addRoute(route("::", 0, "fe80::1"))
     }
 
-    private fun assertStartBlocked(service: DoonaVpnService, app: LifecycleApplication, message: Int) {
+    private fun assertStartBlocked(service: DoonaVpnService, app: TestVpnApplication, message: Int) {
         runBlocking { withContext(app.lane) {} }
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, shadowOf(service).stopSelfResultId)
@@ -528,10 +505,10 @@ class DoonaVpnServiceTest {
         assertEquals(app.getString(message), posted.notification.extras.getString(Notification.EXTRA_BIG_TEXT))
     }
 
-    private fun withService(test: (DoonaVpnService, LifecycleApplication, ServiceEngine) -> Unit) {
+    private fun withService(test: (DoonaVpnService, TestVpnApplication, ServiceEngine) -> Unit) {
         val lifecycle = Robolectric.buildService(DoonaVpnService::class.java).create()
         val service = lifecycle.get()
-        val app = service.application as LifecycleApplication
+        val app = service.application as TestVpnApplication
         try {
             test(service, app, app.container.engine as ServiceEngine)
         } finally {
@@ -541,57 +518,5 @@ class DoonaVpnServiceTest {
 
     private fun ServiceEngine.awaitSession(ready: (Session) -> Boolean): Session = runBlocking {
         withTimeout(5_000) { controller.session.first(ready) }
-    }
-
-    @Implements(VpnService::class)
-    class VpnPolicy : ShadowVpnService() {
-        var alwaysOn = false
-        var lockdown = false
-
-        @Implementation
-        fun isLockdownEnabled() = lockdown
-
-        @Implementation
-        fun isAlwaysOn() = alwaysOn
-    }
-
-    @Implements(VpnService.Builder::class)
-    class VpnBuilder {
-        @RealObject
-        private lateinit var builder: VpnService.Builder
-
-        @Implementation
-        fun addDisallowedApplication(packageName: String): VpnService.Builder = builder
-
-        @Implementation
-        fun addAllowedApplication(packageName: String): VpnService.Builder = builder
-
-        @Implementation
-        fun establish(): ParcelFileDescriptor? {
-            val app = ApplicationProvider.getApplicationContext<LifecycleApplication>()
-            app.establishCalls++
-            if (VpnService.prepare(app) != null) return null
-            val (input, output) = ParcelFileDescriptor.createPipe()
-            output.close()
-            return input.also { app.lastTun = it }
-        }
-    }
-
-    class LifecycleApplication : DoonaTestApplication() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        internal val core = FakeCore()
-        internal val honk = FakeHonk()
-        val lane = Dispatchers.IO.limitedParallelism(1)
-        var establishCalls = 0
-        var lastTun: ParcelFileDescriptor? = null
-
-        override fun createEngine(): ServiceEngine {
-            val io = Dispatchers.IO
-            val opener = CoreOpener(core, { noBackupFilesDir }, io, testHonkFiles())
-            val perApp = PerAppSettings.create(this)
-            val controller = TunnelController(core, opener, { perApp.perApp.first() }, scope, killProcess = {}, endDebugCapture = {}, expireDebugCapture = { null })
-            return ServiceEngine(core, opener, controller, perApp, MutableStateFlow(NetworkState()), { DoonaVpnService.start(this, it) }, { honk }, { NoNotices }, io, scope, foreground = MutableStateFlow(false), hasConsent = { VpnService.prepare(this) == null })
-                .also { it.launch(lane, getSystemService(ConnectivityManager::class.java)) }
-        }
     }
 }

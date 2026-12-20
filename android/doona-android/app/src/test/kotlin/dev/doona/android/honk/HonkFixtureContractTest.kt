@@ -1,5 +1,9 @@
 package dev.doona.android.honk
 
+import dev.doona.android.engine.Mode
+import dev.doona.android.feature.diagnostics.dnsQuery
+import dev.doona.android.feature.diagnostics.flushDnsCache
+import dev.doona.android.feature.diagnostics.overview
 import dev.doona.android.feature.model.RvGeoInterval
 import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.feature.traffic.RV_TRAFFIC_RANGE_SECONDS
@@ -25,10 +29,11 @@ import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.constructor.SafeConstructor
 import java.io.File
+import kotlin.time.Duration
 
 /**
  * Every fixture under `src/test/resources/honk/` is a body honk's native API can send: it validates against the response
- * schema of its operation in honk's OpenAPI document (`native_api_openapi.yaml`, copied from honk 477925f94).
+ * schema of its operation in honk's OpenAPI document (`native_api_openapi.yaml`, copied from honk f0b53535f).
  * [FIXTURES] names the operation of each file; a file it does not name fails, so a new fixture comes with its operation.
  * Every body the app's writers send validates against its operation's request schema.
  */
@@ -103,41 +108,7 @@ class HonkFixtureContractTest {
                 return NativeResponse(503, HonkExamples.UNAVAILABLE)
             }
         }
-        val group = nativeJson.decodeFromString(Group.serializer(), HonkFixtures.body("groups/group-proxy"))
-        val config = nativeJson.decodeFromString(HonkGroupConfig.serializer(), HonkFixtures.body("groups/group-proxy"))
-        val entry = nativeJson.decodeFromString(HonkConfig.serializer(), HonkFixtures.body("config/editable")).main
-        val edited = config.copy(policy = HonkGroupPolicy("urltest", "min_moving_avg"), name = "proxy-2", config = config.config.copy(memberIds = listOf("group-jp"), exit = "hk-01"))
-        val writes: List<suspend () -> Unit> = listOf(
-            { NativeCatalog(api).addProvider("訂閱", "https://example.com/sub", null) },
-            { NativeCatalog(api).addProvider("訂閱", "https://example.com/sub", "clash-verge/v2") },
-            { NativeCatalog(api).addNode("香港 01", "ss://YWVzLTI1Ni1nY206cGFzcw@203.0.113.7:8388#hk") },
-            { NativeCatalog(api).addChain("hk-via-jp", listOf("jp-01", "hk-01")) },
-            { NativeCatalog(api).select("group-proxy", "node-hk-01", SelectionNetwork.Both) },
-            { NativeCatalog(api).refreshProvider("s1") },
-            { NativeCatalog(api).editProvider("s1", buildJsonObject { put("route", "direct") }) },
-            { NativeConfig(api).replace("main", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "global {}\n") },
-            { NativeConfig(api).validate(listOf("config.dae" to "global {}\n", "nodes.dae" to "node {}\n")) },
-            { NativeGroupConfig(api).write("group-proxy", config, edited) },
-            { NativeSettings(api).setGeoInterval(RvGeoInterval.Weekly) },
-            { NativeSettings(api).setGeoInterval(RvGeoInterval.Off) },
-            { val _ = NativeSettings(api).overrideLogLevel(RvLogLevel.Info) },
-            { NativeProbes(api).node("node-hk-01") },
-            { NativeProbes(api).groups(listOf(group)) },
-            { NativeProbes(api).nodeExitIp("node-hk-01") },
-            { NativeProbes(api).groupExitIp("group-proxy") },
-            { NativeRouting(api).trace(HonkTraceInput(Transport.Tcp, 443, domain = "example.com")) },
-            { NativeRouting(api).trace(HonkTraceInput(Transport.Udp, 53, dstIp = "192.0.2.1")) },
-            { NativeRevisions(api).activate(3) },
-            { NativeRevisions(api).rename(3, "回家前") },
-            { NativeRevisions(api).rename(3, null) },
-            { NativeConfig(api).create("rules/new.dae", "") },
-            { NativeConfig(api).create("rules/new.dae", "", includeIn = entry) },
-            { NativeConfig(api).validate(listOf("config.dae" to "global {}\n"), includeDiff = true) },
-            { NativeCatalog(api).previewLinks("ss://YWVzLTI1Ni1nY206cGFzcw@203.0.113.7:8388#hk\n") },
-            { val _ = NativeGroupConfig(api).createGroup(HonkGroupCreate("jp", HonkGroupPolicy("urltest", "urltest"), listOf("node-hk-01"))) },
-            { val _ = NativeGroupConfig(api).createGroup(HonkGroupCreate("pick", HonkGroupPolicy("selector", "selector"), listOf("node-hk-01"), "hk-01", "node-hk-01", "direct")) },
-            { val _ = NativeSettings(api).overrideLogLevel(RvLogLevel.Info, ifMatch = "6f1c2f4e-5b3a-4c1e-9a53-0d6f1f2b7a11") },
-        )
+        val writes = catalogRequestWriters(api) + runtimeRequestWriters(api)
         val problems = writes.flatMapIndexed { index, write ->
             val before = sent.size
             val _ = runCatching { write() }
@@ -157,6 +128,63 @@ class HonkFixtureContractTest {
             }
         }
         assertEquals("", problems.joinToString("\n"))
+    }
+
+    private fun catalogRequestWriters(api: NativeApi): List<suspend () -> Unit> {
+        val config = nativeJson.decodeFromString(HonkGroupConfig.serializer(), HonkFixtures.body("groups/group-proxy"))
+        val entry = nativeJson.decodeFromString(HonkConfig.serializer(), HonkFixtures.body("config/editable")).main
+        val edited = config.copy(policy = HonkGroupPolicy("urltest", "min_moving_avg"), name = "proxy-2", config = config.config.copy(memberIds = listOf("group-jp"), exit = "hk-01"))
+        return listOf(
+            { NativeCatalog(api).addProvider("訂閱", "https://example.com/sub", null) },
+            { NativeCatalog(api).addProvider("訂閱", "https://example.com/sub", "clash-verge/v2") },
+            { NativeCatalog(api).removeProvider("s1") },
+            { NativeCatalog(api).addNode("香港 01", "ss://YWVzLTI1Ni1nY206cGFzcw@203.0.113.7:8388#hk") },
+            { NativeCatalog(api).addChain("hk-via-jp", listOf("jp-01", "hk-01")) },
+            { NativeCatalog(api).removeNode("node-hk-01") },
+            { NativeCatalog(api).select("group-proxy", "node-hk-01", SelectionNetwork.Both) },
+            { NativeCatalog(api).clearSelection("group-proxy", SelectionNetwork.Both) },
+            { NativeCatalog(api).refreshProvider("s1") },
+            { NativeCatalog(api).editProvider("s1", buildJsonObject { put("route", "direct") }) },
+            { NativeCatalog(api).previewLinks("ss://YWVzLTI1Ni1nY206cGFzcw@203.0.113.7:8388#hk\n") },
+            { NativeConfig(api).replace("main", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "global {}\n") },
+            { NativeConfig(api).validate(listOf("config.dae" to "global {}\n", "nodes.dae" to "node {}\n")) },
+            { NativeConfig(api).validate(listOf("config.dae" to "global {}\n"), includeDiff = true) },
+            { NativeConfig(api).create("rules/new.dae", "") },
+            { NativeConfig(api).create("rules/new.dae", "", includeIn = entry) },
+            { NativeGroupConfig(api).write("group-proxy", config, edited) },
+            { val _ = NativeGroupConfig(api).createGroup(HonkGroupCreate("jp", HonkGroupPolicy("urltest", "urltest"), listOf("node-hk-01"))) },
+            { val _ = NativeGroupConfig(api).createGroup(HonkGroupCreate("pick", HonkGroupPolicy("selector", "selector"), listOf("node-hk-01"), "hk-01", "node-hk-01", "direct")) },
+        )
+    }
+
+    private fun runtimeRequestWriters(api: NativeApi): List<suspend () -> Unit> {
+        val group = nativeJson.decodeFromString(Group.serializer(), HonkFixtures.body("groups/group-proxy"))
+        val geo = nativeJson.decodeFromString(GeoData.serializer(), HonkFixtures.body("geodata/loaded"))
+        return listOf(
+            { NativeRuntime(api).setMode(Mode.Global, HonkModePin("group", "group-proxy")) },
+            { NativeRuntime(api).setMode(Mode.Rule) },
+            { NativeSettings(api).setGeoInterval(RvGeoInterval.Weekly) },
+            { NativeSettings(api).setGeoInterval(RvGeoInterval.Off) },
+            { NativeSettings(api).setSubscriptionAutoUpdate(true) },
+            { NativeSettings(api).setGeoSources(geoip = listOf("https://example.com/geoip.dat")) },
+            { NativeSettings(api).resetGeoSources() },
+            { NativeSettings(api).updateGeo(geo, Duration.ZERO) },
+            { val _ = NativeSettings(api).overrideLogLevel(RvLogLevel.Info) },
+            { val _ = NativeSettings(api).overrideLogLevel(RvLogLevel.Info, ifMatch = "6f1c2f4e-5b3a-4c1e-9a53-0d6f1f2b7a11") },
+            { NativeConnections(api).close("conn-1") },
+            { api.dnsQuery("example.com", bypass = false) },
+            { api.flushDnsCache() },
+            { NativeProbes(api).node("node-hk-01") },
+            { NativeProbes(api).groups(emptyList(), listOf(Node("11111111-1111-4111-8111-111111111111", "hk", "vless", subscriptionTag = null, providerId = "inline", groupIds = emptyList(), health = emptyList()))) },
+            { NativeProbes(api).groups(listOf(group)) },
+            { NativeProbes(api).nodeExitIp("node-hk-01") },
+            { NativeProbes(api).groupExitIp("group-proxy") },
+            { NativeRouting(api).trace(HonkTraceInput(Transport.Tcp, 443, domain = "example.com")) },
+            { NativeRouting(api).trace(HonkTraceInput(Transport.Udp, 53, dstIp = "192.0.2.1")) },
+            { NativeRevisions(api).activate(3) },
+            { NativeRevisions(api).rename(3, "回家前") },
+            { NativeRevisions(api).rename(3, null) },
+        )
     }
 
     /** The fields honk b17561d6e added decode from the fixtures, which the first test holds to its schemas. */
@@ -242,6 +270,24 @@ class HonkFixtureContractTest {
         assertEquals(listOf(2, 1), listOf(counts?.skipped, counts?.partiallyApplied))
         val exit = decode(HonkExitIp.serializer(), "exit-ip/partial")
         assertEquals(listOf("203.0.113.7", null), listOf(exit.ipv4?.ip, exit.ipv6?.ip))
+    }
+
+    /** The fields and replies honk f0b53535f added decode from the fixtures. */
+    @Test
+    fun theFieldsHonkF0b53535fAddedDecode() {
+        val skipped = nativeJson.decodeFromString(
+            HonkNodeLinkPreview.serializer(),
+            """{"importable":[],"skipped":[{"line":2,"code":"invalid-config-value","field":"nodes.tls"}],"importable_count":0,"skipped_count":1,"warnings_truncated":false}""",
+        ).skipped.single()
+        assertEquals("nodes.tls", skipped.field)
+        val api = FakeHonk().apply {
+            on("GET", "/api/v1/runtime", 200, HonkFixtures.body("runtime/runtime-example"))
+            on("GET", "/api/v1/version", 200, HonkFixtures.body("version/build"))
+            on("GET", "/api/v1/capabilities", 200, HonkFixtures.body("capabilities/available"))
+            on("GET", "/api/v1/datapath", 200, HonkFixtures.body("datapath/userspace"))
+        }
+        val datapath = api.overview()
+        assertEquals(listOf<Long?>(12L, 0L, 7L), listOf(datapath.preAcceptCapacityDrops, datapath.postAcceptBudgetAborts, datapath.tunWritePressureDrops))
     }
 
     /** The validator rejects what the schema forbids: a missing field, a wrong type, a value outside an enum. */
@@ -462,6 +508,7 @@ class HonkFixtureContractTest {
             "connections/connections-.*" to "GET /api/v1/connections 200",
             "connections/close-all-.*" to "DELETE /api/v1/connections 200",
             "connections/close-gone-.*" to "#/components/schemas/ErrorResponse",
+            "datapath/.*" to "GET /api/v1/datapath 200",
         ).mapKeys { Regex(it.key) }
     }
 }

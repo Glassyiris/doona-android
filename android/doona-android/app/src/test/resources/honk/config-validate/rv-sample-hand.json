@@ -77,6 +77,12 @@
     },
     "assets": {
       "changed": false
+    },
+    "dns": {
+      "changed": false
+    },
+    "experimental": {
+      "changed": false
     }
   }
 }

@@ -48,14 +48,23 @@ class NativeCallsTest {
     }
 
     @Test
-    fun aSettingThatNeedsARestartIsNamedByItsPath() {
-        val restart = """{"diagnostics":[{"level":"error","source_id":"main","line":null,"column":null,"span":null,"code":"restart-required","message":"Changing assets.geodata requires restarting honk"}]}"""
+    fun aSettingThatNeedsARestartIsNamedByItsStructuredField() {
+        val restart = """{"diagnostics":[{"level":"error","source_id":"main","line":null,"column":null,"span":null,"code":"restart-required","field":"assets.geodata","message":"Changing assets.geodata requires restarting honk"}]}"""
         fake.on("PUT", "/api/v1/config/sources/main", 422, error("unsupported_value", restart))
         val named = runCatching { fake.expect("PUT", "/api/v1/config/sources/main") }.exceptionOrNull() as EngineException
         assertEquals(ErrorCode.InvalidArgument to "assets.geodata", named.code to named.restartSetting)
-        fake.on("PUT", "/api/v1/config/sources/nodes", 422, error("unsupported_value", restart.replace("Changing assets.geodata requires restarting honk", "restart")))
+        // Without structured field, no regex scraping is attempted.
+        val withoutField = """{"diagnostics":[{"level":"error","source_id":"main","line":null,"column":null,"span":null,"code":"restart-required","message":"Changing assets.geodata requires restarting honk"}]}"""
+        fake.on("PUT", "/api/v1/config/sources/nodes", 422, error("unsupported_value", withoutField))
         val unnamed = runCatching { fake.expect("PUT", "/api/v1/config/sources/nodes") }.exceptionOrNull() as EngineException
         assertEquals(null, unnamed.restartSetting)
+    }
+
+    @Test
+    fun http413MapsToRequestTooLarge() {
+        fake.on("POST", "/api/v1/probes", 413, error("request_too_large", """{"group_id":"g-big","group_name":"big","max_results":256}"""))
+        val oversized = runCatching { fake.expect("POST", "/api/v1/probes") }.exceptionOrNull() as EngineException
+        assertEquals(ErrorCode.RequestTooLarge, oversized.code)
     }
 
     @Test

@@ -141,6 +141,31 @@ class DiagReadsTest {
         val overview = api.overview()
         assertEquals(listOf(RvLabel.Text("ebpf"), RvLabel.Text("active")), listOf(overview.datapathKind, overview.datapathState))
         assertEquals(3L, overview.configRevision)
+        assertEquals(listOf<Long?>(null, null, null), listOf(overview.preAcceptCapacityDrops, overview.postAcceptBudgetAborts, overview.tunWritePressureDrops))
+    }
+
+    /** 總覽 decodes `GET /api/v1/datapath` `x-honk.tcp_admission` and `tun_write_pressure_drops` as decimal `UInt64` strings. */
+    @Test
+    fun theOverviewDecodesDatapathAdmissionAndTunPressureDrops() {
+        val api = FakeHonk().apply {
+            on("GET", "/api/v1/runtime", 200, HonkFixtures.body("runtime/runtime-example"))
+            on("GET", "/api/v1/version", 200, HonkFixtures.body("version/build"))
+            on("GET", "/api/v1/capabilities", 200, HonkFixtures.body("capabilities/available"))
+            on("GET", "/api/v1/x-honk/config/revisions", 200, HonkFixtures.body("revisions/list"))
+            on("GET", "/api/v1/datapath", 200, HonkFixtures.body("datapath/userspace"))
+        }
+        val overview = api.overview()
+        assertEquals(12L, overview.preAcceptCapacityDrops)
+        assertEquals(0L, overview.postAcceptBudgetAborts)
+        assertEquals(7L, overview.tunWritePressureDrops)
+
+        api.on(
+            "GET",
+            "/api/v1/datapath",
+            200,
+            """{"observed_at":"$AT_TEXT","kind":"userspace","state":"active","visibility":"full","errors":[],"x-honk":{"tun_write_pressure_drops":"18446744073709551615"}}""",
+        )
+        assertEquals(Long.MAX_VALUE, api.overview().tunWritePressureDrops)
     }
 
     /** An older page honk cannot give now can be asked for again; only a cursor honk dropped (410) means starting over. */
@@ -206,28 +231,27 @@ class DiagReadsTest {
 
     @Test(timeout = 5_000)
     fun aStreamResumesAndPromptsOnlyForLocalPermissionDenial() = runTest {
-        val opened = mutableListOf<String?>()
+        val active = CopyOnWriteArrayList<String?>()
+        val passive = CopyOnWriteArrayList<String?>()
+        val passiveOpened = CountDownLatch(1)
         val api = object : NativeApi {
             override fun call(method: String, path: String, body: String?, headers: Map<String, String>): NativeResponse = error("unary")
 
             override fun stream(path: String, lastEventId: String?): NativeStream {
-                opened += lastEventId
-                val n = opened.size
+                if (path == PASSIVE_EVENTS_PATH) {
+                    passive += lastEventId
+                    passiveOpened.countDown()
+                    return blockingStream()
+                }
+                assertEquals(ACTIVE_EVENTS_PATH, path)
+                active += lastEventId
+                val n = active.size
                 val sockets = if (n == 1) {
                     listOf(socketError("s1", "8.8.8.8", "permission_denied"), socketError("s2", "192.168.1.2", "network_unreachable"))
                 } else {
                     listOf(socketError("s3", "fd00::1", "permission_denied"))
                 }
-                val items = ArrayDeque(listOf(streamEvent(lastEventId ?: "r$n", "stream.ready")) + sockets + streamEvent("e$n", "flow.updated"))
-                val closed = CountDownLatch(1)
-                return object : NativeStream {
-                    override fun next(): NativeStreamItem? = items.removeFirstOrNull() ?: run {
-                        closed.await()
-                        null
-                    }
-
-                    override fun close() = closed.countDown()
-                }
+                return blockingStream(listOf(streamEvent(lastEventId ?: "r$n", "stream.ready")) + sockets + streamEvent("e$n", "flow.updated"))
             }
         }
         val death = VpnDeath(1, ExitCause.ForceStopped)
@@ -238,13 +262,16 @@ class DiagReadsTest {
         stream.uiState.first { it.items.size == 3 }
         assertEquals(null, access.prompt.value)
         stream.hidden()
+        testScheduler.runCurrent()
+        assertTrue(passiveOpened.await(2, TimeUnit.SECONDS))
         stream.shown()
         val items = stream.uiState.first { it.items.size == 4 }.items
         assertEquals(LocalNetworkPrompt.Ask, access.prompt.value)
         tunnel.value = Status.Stopped
         access.prompt.first { it == null }
         stream.hidden()
-        assertEquals(listOf(null, "e1"), opened)
+        assertEquals(listOf(null, "e1"), active)
+        assertEquals(listOf<String?>(null), passive)
         val flow = RvLabel.Res(R.string.rv_diag_event_flow_updated)
         val drop = RvLabel.Res(R.string.vpn_failed_title)
         assertEquals(listOf(flow, flow, RvLabel.Res(R.string.rv_diag_event_stream_ready), drop), items.map { it.kind })
@@ -266,18 +293,7 @@ class DiagReadsTest {
             override fun stream(path: String, lastEventId: String?): NativeStream {
                 opened += path
                 streamOpened.countDown()
-                val closed = CountDownLatch(1)
-                return object : NativeStream {
-                    override fun next(): NativeStreamItem? {
-                        closed.await()
-                        return null
-                    }
-
-                    override fun close() {
-                        closed.countDown()
-                        streamClosed.countDown()
-                    }
-                }
+                return blockingStream(onClose = streamClosed::countDown)
             }
         }
         val tunnel = MutableStateFlow<Status>(Status.Running(0))
@@ -302,6 +318,22 @@ class DiagReadsTest {
         DiagStreams(grantedApi, backgroundScope, MutableStateFlow(RvLogLevel.Info), tunnel, LocalNetworkAccess { true }, flowOf(null))
         advanceUntilIdle()
         assertTrue(grantedOpened.isEmpty())
+    }
+
+    private fun blockingStream(items: List<NativeStreamItem> = emptyList(), onClose: () -> Unit = {}): NativeStream {
+        val queue = ArrayDeque(items)
+        val closed = CountDownLatch(1)
+        return object : NativeStream {
+            override fun next(): NativeStreamItem? = queue.removeFirstOrNull() ?: run {
+                closed.await()
+                null
+            }
+
+            override fun close() {
+                closed.countDown()
+                onClose()
+            }
+        }
     }
 
     private fun streamEvent(id: String, name: String) = NativeEvent(id, name, """{"instance_id":"i","observed_at":"$AT_TEXT","resource_id":"f1","revision":1}""")

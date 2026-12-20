@@ -52,7 +52,7 @@ class StatsViewModelTest {
         assertEquals(48, vm.uiState.value.nodes.size)
         advanceTimeBy(60_000 + 1)
         assertEquals(1, honk.reads("/api/v1/providers"))
-        assertEquals(1 + 12, honk.reads(ActivityHonkFixtures.USAGE_PATH))
+        assertEquals(1 + 12, honk.reads(ActivityHonkFixtures.USAGE_TODAY_PATH))
     }
 
     @Test
@@ -121,6 +121,24 @@ class StatsViewModelTest {
         vm.pickSubscription("s2")
         assertEquals(RvStatsRange.Week, vm.uiState.value.range)
         assertEquals("s2", vm.uiState.value.subscriptionId)
+    }
+
+    @Test
+    fun `widening the range immediately fetches the larger usage window without waiting five seconds`() = runTest {
+        val honk = ActivityHonkFixtures.sample()
+        val vm = shown(honk)
+        assertEquals(1, honk.reads(ActivityHonkFixtures.USAGE_TODAY_PATH))
+        assertEquals(0, honk.reads(ActivityHonkFixtures.USAGE_WEEK_PATH))
+        assertEquals(0, honk.reads(ActivityHonkFixtures.USAGE_MONTH_PATH))
+
+        vm.pickRange(RvStatsRange.Week)
+        assertEquals(1, honk.reads(ActivityHonkFixtures.USAGE_WEEK_PATH))
+
+        vm.pickRange(RvStatsRange.Today)
+        assertEquals("narrowing back does not re-fetch immediately", 1, honk.reads(ActivityHonkFixtures.USAGE_TODAY_PATH))
+
+        vm.pickRange(RvStatsRange.Month)
+        assertEquals(1, honk.reads(ActivityHonkFixtures.USAGE_MONTH_PATH))
     }
 
     private companion object {

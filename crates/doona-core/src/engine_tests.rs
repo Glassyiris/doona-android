@@ -2,7 +2,7 @@ use super::*;
 use crate::testutil::TempDir;
 use std::io::{Read, Write};
 use std::net::UdpSocket;
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -10,6 +10,10 @@ use std::time::Duration;
 struct Allow;
 impl SocketProtector for Allow {
     fn protect(&self, _: RawFd) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn protect_for(&self, _: RawFd, _: honk_core::embed::SocketPurpose) -> io::Result<()> {
         Ok(())
     }
 }
@@ -48,7 +52,8 @@ fn failed_usage_flush_keeps_a_stopped_tunnel() {
             crash_dir: dir.path().join("crash"),
             config,
             worker_threads: 2,
-            hooks: Default::default()
+            hooks: Default::default(),
+            network_resolver: None,
         }),
         None
     );
@@ -62,7 +67,16 @@ fn failed_usage_flush_keeps_a_stopped_tunnel() {
         Some(10123)
     });
     assert_eq!(
-        start_tunnel(tun.as_fd(), 1500, "", false, Arc::new(Allow), owners),
+        start_tunnel(
+            tun.as_fd(),
+            1500,
+            "",
+            false,
+            Arc::new(Allow),
+            owners,
+            None,
+            "172.19.0.2"
+        ),
         None
     );
     let runtime = &ENGINE.get().unwrap().runtime;
@@ -82,6 +96,8 @@ fn failed_usage_flush_keeps_a_stopped_tunnel() {
     drop(peer);
     let event: serde_json::Value = serde_json::from_str(&await_tunnel_failure(0).unwrap()).unwrap();
     assert_eq!(event["epoch"], 1);
+    assert_eq!(event["code"], "eof");
+    assert!(event["os_errno"].is_null());
     assert_eq!(stop_tunnel().unwrap(), "standby");
     // The refused flush is the failure the stop tells, before the closed tun.
     assert_eq!(tunnel_exit().as_deref(), Some("other"));
@@ -94,11 +110,46 @@ fn failed_usage_flush_keeps_a_stopped_tunnel() {
 }
 
 #[test]
-fn a_failed_write_is_told_by_its_errno_alone() {
-    let error = io::Error::from_raw_os_error(105);
-    assert_eq!(exit_words(&error), "other os=105");
-    let error = io::Error::other("a message of honk's");
-    assert_eq!(exit_words(&error), "other kind=Other");
+fn structured_exit_formats_code_and_errno_without_message_scraping() {
+    assert_eq!(
+        format_exit(TunnelExitCode::WriteError, Some(105)),
+        "write_error os=105"
+    );
+    assert_eq!(format_exit(TunnelExitCode::Eof, None), "eof");
+    assert_eq!(
+        format_exit(TunnelExitCode::ReadError, Some(9)),
+        "read_error os=9"
+    );
+    assert_eq!(
+        format_exit(TunnelExitCode::EndpointClosed, None),
+        "endpoint_closed"
+    );
+    assert_eq!(
+        format_exit(TunnelExitCode::OwnerDropped, None),
+        "owner_dropped"
+    );
+    assert_eq!(
+        format_exit(TunnelExitCode::WorkerPanic, None),
+        "worker_panic"
+    );
+    assert_eq!(
+        format_exit(TunnelExitCode::WorkerError, None),
+        "worker_error"
+    );
+}
+
+#[test]
+fn embed_options_uses_32_mib_budget() {
+    let dir = TempDir::new("budget-32m");
+    let embed = build_embed_options(Options {
+        data_dir: dir.path().into(),
+        crash_dir: dir.path().join("crash"),
+        config: dir.path().join("initial.dae"),
+        worker_threads: 2,
+        hooks: Default::default(),
+        network_resolver: None,
+    });
+    assert_eq!(embed.tun_memory_budget_bytes, 32 << 20);
 }
 
 #[test]

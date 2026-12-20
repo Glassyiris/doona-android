@@ -6,6 +6,7 @@
 // honk-core itself.
 #![recursion_limit = "256"]
 
+mod bridge;
 mod diag;
 pub mod engine;
 mod fallback_dns;

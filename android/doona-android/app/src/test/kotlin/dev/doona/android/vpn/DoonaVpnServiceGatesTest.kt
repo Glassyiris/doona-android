@@ -1,26 +1,17 @@
 package dev.doona.android.vpn
 
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.ConnectivityManager
+import android.net.Network
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.system.OsConstants
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.doona.android.app.DoonaTestApplication
-import dev.doona.android.data.settings.PerAppSettings
 import dev.doona.android.engine.AppPolicy
-import dev.doona.android.engine.NetworkState
 import dev.doona.android.engine.PerApp
 import dev.doona.android.engine.Status
-import dev.doona.android.honk.FakeHonk
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -28,8 +19,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -39,23 +28,33 @@ import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
-import org.robolectric.annotation.RealObject
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowVpnService
-import java.util.concurrent.atomic.AtomicBoolean
+import java.io.FileDescriptor
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
-@Config(application = DoonaVpnServiceGatesTest.GateApplication::class, shadows = [DoonaVpnServiceTest.VpnPolicy::class, DoonaVpnServiceGatesTest.VanishingVpnBuilder::class])
+@Config(
+    application = TestVpnApplication::class,
+    shadows = [
+        DoonaVpnServiceGatesTest.RecordingVpnService::class,
+        DoonaVpnServiceGatesTest.RecordingNetwork::class,
+        TestVpnBuilder::class,
+    ],
+)
 class DoonaVpnServiceGatesTest {
     @Before
     fun setUp() {
         ShadowVpnService.setPrepareResult(null)
-        VanishingVpnBuilder.vanished = emptySet()
-        VanishingVpnBuilder.establishCalls = 0
+        RecordingVpnService.reset()
+        RecordingNetwork.reset()
     }
 
     @After
     fun tearDown() {
-        val app = ApplicationProvider.getApplicationContext<GateApplication>()
+        val app = ApplicationProvider.getApplicationContext<TestVpnApplication>()
         runBlocking { app.scope.coroutineContext.job.cancelAndJoin() }
     }
 
@@ -63,122 +62,130 @@ class DoonaVpnServiceGatesTest {
     fun backgroundDefaultAllPolicySkipsConnectionOwnerBinderIpc() {
         // Without onCreate(), connectivity is uninitialized: reaching it throws UninitializedPropertyAccessException.
         val service = Robolectric.buildService(DoonaVpnService::class.java).get()
-        val app = service.application as GateApplication
+        val app = service.application as TestVpnApplication
         val engine = app.container.engine as ServiceEngine
+        val localIp = byteArrayOf(172.toByte(), 19, 0, 1)
+        val remoteIp = byteArrayOf(192.toByte(), 0, 2, 1)
 
+        runBlocking { withTimeout(5_000) { engine.perAppLoaded.first { it } } }
         assertFalse(engine.needsOwnerLookup())
-        assertEquals(Process.INVALID_UID, service.owners.owner(OsConstants.IPPROTO_TCP, "172.19.0.1:41001", "192.0.2.1:443"))
+        assertEquals(Process.INVALID_UID, service.owners.owner(OsConstants.IPPROTO_TCP, localIp, 41001, remoteIp, 443))
 
         app.foregroundFlow.value = true
         assertTrue(engine.needsOwnerLookup())
         assertThrows(UninitializedPropertyAccessException::class.java) {
-            service.owners.owner(OsConstants.IPPROTO_TCP, "172.19.0.1:41001", "192.0.2.1:443")
+            service.owners.owner(OsConstants.IPPROTO_TCP, localIp, 41001, remoteIp, 443)
         }
 
         app.foregroundFlow.value = false
         app.debugCapture.set(true)
         assertTrue(engine.needsOwnerLookup())
         assertThrows(UninitializedPropertyAccessException::class.java) {
-            service.owners.owner(OsConstants.IPPROTO_TCP, "172.19.0.1:41001", "192.0.2.1:443")
+            service.owners.owner(OsConstants.IPPROTO_TCP, localIp, 41001, remoteIp, 443)
         }
 
         app.debugCapture.set(false)
         runBlocking { assertTrue(engine.setPerApp(PerApp(AppPolicy.ExceptListed, setOf("org.mozilla.firefox"))).isSuccess) }
         assertTrue(engine.needsOwnerLookup())
         assertThrows(UninitializedPropertyAccessException::class.java) {
-            service.owners.owner(OsConstants.IPPROTO_TCP, "172.19.0.1:41001", "192.0.2.1:443")
+            service.owners.owner(OsConstants.IPPROTO_TCP, localIp, 41001, remoteIp, 443)
         }
     }
 
     @Test
-    fun vanishedAllowedPackagesFailClosed() {
+    fun lockdownRefusesAppDirectAndBindRunsBeforeProtect() {
         val lifecycle = Robolectric.buildService(DoonaVpnService::class.java).create()
         val service = lifecycle.get()
-        val app = service.application as GateApplication
+        val app = service.application as TestVpnApplication
         val engine = app.container.engine as ServiceEngine
+        val shadow = Shadow.extract<RecordingVpnService>(service)
+        val physical = ShadowNetwork.newInstance(77)
+        app.underlyingRef.set(physical)
         try {
+            // 1. Lockdown ON: refuse PURPOSE_APP_DIRECT using cached sessionPolicy (0 isLockdownEnabled Binder IPCs),
+            //    while still protecting PURPOSE_PROXY_OR_CONTROL.
+            shadow.alwaysOn = true
+            shadow.lockdown = true
             service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 1)
             runBlocking { withTimeout(5_000) { engine.controller.session.first { it.status is Status.Running } } }
+            val lockdownReadsBefore = RecordingVpnService.lockdownReads.get()
+            RecordingVpnService.callOrder.clear()
 
-            VanishingVpnBuilder.establishCalls = 0
-            VanishingVpnBuilder.vanished = setOf("gone.app")
-            assertNull(service.establish(AppRouting.Allow(setOf("gone.app")), ipv6Off = false, mtu = TunRoutes.MTU, nat64 = null))
-            assertEquals("empty allowlist after TOCTOU vanish must not establish an unfiltered TUN", 0, VanishingVpnBuilder.establishCalls)
+            val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
+            try {
+                assertFalse(service.protector.protectFor(readEnd.fd, SocketProtector.PURPOSE_APP_DIRECT))
+                assertEquals("zero per-socket isLockdownEnabled Binder IPC", lockdownReadsBefore, RecordingVpnService.lockdownReads.get())
+                assertTrue(RecordingVpnService.callOrder.isEmpty())
+                assertTrue(service.protector.protectFor(readEnd.fd, SocketProtector.PURPOSE_PROXY_OR_CONTROL))
+                assertEquals(listOf("protect"), RecordingVpnService.callOrder)
 
-            val partial = service.establish(AppRouting.Allow(setOf("gone.app", "kept.app")), ipv6Off = false, mtu = TunRoutes.MTU, nat64 = null)
-            assertNotNull(partial)
-            assertEquals(1, VanishingVpnBuilder.establishCalls)
-            partial?.close()
+                // 2. Lockdown OFF (SERVICE_INTERFACE refresh): bindSocket runs FIRST, protect SECOND.
+                shadow.lockdown = false
+                service.onStartCommand(Intent(VpnService.SERVICE_INTERFACE), 0, 2)
+                RecordingVpnService.callOrder.clear()
+                assertTrue(service.protector.protectFor(readEnd.fd, SocketProtector.PURPOSE_APP_DIRECT))
+                assertEquals(listOf("bindSocket", "protect"), RecordingVpnService.callOrder)
 
-            val excluded = service.establish(AppRouting.Exclude(setOf("gone.app")), ipv6Off = false, mtu = TunRoutes.MTU, nat64 = null)
-            assertNotNull(excluded)
-            assertEquals(2, VanishingVpnBuilder.establishCalls)
-            excluded?.close()
+                // 3. SecurityException from bindSocket returns false cleanly without throwing or calling protect.
+                RecordingVpnService.callOrder.clear()
+                RecordingNetwork.throwOnBind = SecurityException("dead network")
+                assertFalse(service.protector.protectFor(readEnd.fd, SocketProtector.PURPOSE_APP_DIRECT))
+                assertEquals(listOf("bindSocket"), RecordingVpnService.callOrder)
+            } finally {
+                readEnd.close()
+                writeEnd.close()
+            }
         } finally {
             lifecycle.destroy()
         }
     }
 
-    @Implements(VpnService.Builder::class)
-    class VanishingVpnBuilder {
-        @RealObject
-        private lateinit var builder: VpnService.Builder
+    @Implements(VpnService::class)
+    class RecordingVpnService : ShadowVpnService() {
+        var alwaysOn = false
+        var lockdown = false
 
         @Implementation
-        fun addDisallowedApplication(packageName: String): VpnService.Builder {
-            if (packageName in vanished) throw PackageManager.NameNotFoundException(packageName)
-            return builder
+        fun isLockdownEnabled(): Boolean {
+            lockdownReads.incrementAndGet()
+            return lockdown
         }
 
         @Implementation
-        fun addAllowedApplication(packageName: String): VpnService.Builder {
-            if (packageName in vanished) throw PackageManager.NameNotFoundException(packageName)
-            return builder
-        }
+        fun isAlwaysOn() = alwaysOn
 
         @Implementation
-        fun establish(): ParcelFileDescriptor? {
-            establishCalls++
-            val (input, output) = ParcelFileDescriptor.createPipe()
-            output.close()
-            return input
+        fun protect(socket: Int): Boolean {
+            callOrder += "protect"
+            return true
         }
 
         companion object {
-            @Volatile var vanished: Set<String> = emptySet()
+            val callOrder = CopyOnWriteArrayList<String>()
+            val lockdownReads = AtomicInteger(0)
 
-            @Volatile var establishCalls = 0
+            fun reset() {
+                callOrder.clear()
+                lockdownReads.set(0)
+            }
         }
     }
 
-    class GateApplication : DoonaTestApplication() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val foregroundFlow = MutableStateFlow(false)
-        val debugCapture = AtomicBoolean(false)
-        internal val core = FakeCore()
-        internal val honk = FakeHonk()
-        val lane = Dispatchers.IO.limitedParallelism(1)
+    @Implements(Network::class)
+    class RecordingNetwork : ShadowNetwork() {
+        @Implementation
+        override fun bindSocket(fd: FileDescriptor) {
+            RecordingVpnService.callOrder += "bindSocket"
+            throwOnBind?.let { throw it }
+            super.bindSocket(fd)
+        }
 
-        override fun createEngine(): ServiceEngine {
-            val io = Dispatchers.IO
-            val opener = CoreOpener(core, { noBackupFilesDir }, io, testHonkFiles())
-            val perApp = PerAppSettings.create(this)
-            val controller = TunnelController(core, opener, { perApp.perApp.first() }, scope, killProcess = {}, endDebugCapture = {}, expireDebugCapture = { null })
-            return ServiceEngine(
-                core,
-                opener,
-                controller,
-                perApp,
-                MutableStateFlow(NetworkState()),
-                { DoonaVpnService.start(this, it) },
-                { honk },
-                { NoNotices },
-                io,
-                scope,
-                foreground = foregroundFlow,
-                hasConsent = { VpnService.prepare(this) == null },
-                debugCaptureActive = { debugCapture.get() },
-            ).also { it.launch(lane, getSystemService(ConnectivityManager::class.java)) }
+        companion object {
+            @Volatile var throwOnBind: Throwable? = null
+
+            fun reset() {
+                throwOnBind = null
+            }
         }
     }
 }

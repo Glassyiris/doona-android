@@ -1,16 +1,30 @@
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
+use std::str::FromStr;
 
-/// Kotlin sends comma-separated socket addresses, a link-local IPv6 one with a numeric scope; only the empty string
-/// clears the list.
-pub(crate) fn servers(list: &str) -> Result<Vec<SocketAddr>> {
+fn parse_csv<T>(list: &str) -> Result<Vec<T>>
+where
+    T: FromStr,
+    T::Err: std::error::Error + Send + Sync + 'static,
+{
     if list.is_empty() {
         return Ok(Vec::new());
     }
     Ok(list
         .split(',')
-        .map(|item| item.trim().parse::<SocketAddr>())
+        .map(|item| item.trim().parse::<T>())
         .collect::<std::result::Result<Vec<_>, _>>()?)
+}
+
+/// Kotlin sends comma-separated socket addresses, a link-local IPv6 one with a numeric scope; only the empty string
+/// clears the list.
+pub(crate) fn servers(list: &str) -> Result<Vec<SocketAddr>> {
+    parse_csv(list)
+}
+
+/// Kotlin sends comma-separated IP addresses for the virtual TUN DNS listener; empty means none.
+pub(crate) fn ips(list: &str) -> Result<Vec<IpAddr>> {
+    parse_csv(list)
 }
 
 #[cfg(test)]
@@ -38,5 +52,16 @@ mod tests {
         ] {
             assert!(servers(invalid).is_err());
         }
+    }
+
+    #[test]
+    fn virtual_dns_ips_parse_or_clear() {
+        assert!(ips("").unwrap().is_empty());
+        assert_eq!(
+            ips("172.19.0.2").unwrap(),
+            vec!["172.19.0.2".parse::<IpAddr>().unwrap()]
+        );
+        assert!(ips("172.19.0.2:53").is_err());
+        assert!(ips("172.19.0.2,").is_err());
     }
 }

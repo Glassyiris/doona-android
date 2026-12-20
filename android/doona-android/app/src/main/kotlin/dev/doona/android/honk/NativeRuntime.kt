@@ -29,8 +29,11 @@ internal class NativeRuntime(private val api: NativeApi) {
     /** The bytes each outbound carried since honk's counters started, in honk's order. */
     fun outbounds(): List<OutboundTraffic> = api.read("GET", "/api/v1/runtime/outbounds", OutboundsDto.serializer()).outbounds.map(OutboundDto::toOutbound)
 
-    /** The bytes honk stored per UTC hour, oldest first, over the days it keeps; a 404 when it stores none. */
-    fun usage(): HonkUsage = api.read("GET", "/api/v1/x-honk/runtime/usage?granularity=hour", HonkUsage.serializer())
+    /** The bytes honk stored per UTC hour, oldest first, over the last [days] (all retained days when null); a 404 when it stores none. */
+    fun usage(days: Int? = null): HonkUsage {
+        val query = days?.let { "&days=$it" }.orEmpty()
+        return api.read("GET", "/api/v1/x-honk/runtime/usage?granularity=hour$query", HonkUsage.serializer())
+    }
 
     /** honk's DNS counters since it started counting. */
     fun dnsStats(): HonkDnsStats = api.read("GET", "/api/v1/x-honk/dns/stats", HonkDnsStats.serializer())

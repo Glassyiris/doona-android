@@ -1,6 +1,7 @@
 package dev.doona.android.honk
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The latest cold end-to-end result of doona's own tests, kept in this process. A page that tests shows the results it
@@ -11,6 +12,21 @@ import java.util.concurrent.ConcurrentHashMap
 internal object ColdSamples {
     private val nodes = ConcurrentHashMap<String, HealthObservation>()
     private val groups = ConcurrentHashMap<Pair<String, String>, HealthObservation>()
+    private val activeProbes = AtomicInteger(0)
+
+    internal inline fun <T> withActiveProbe(block: () -> T): T {
+        activeProbes.incrementAndGet()
+        return try {
+            block()
+        } finally {
+            activeProbes.decrementAndGet()
+        }
+    }
+
+    /** Clears cold samples on memory pressure only while no probe is running. */
+    fun clearIfIdle() {
+        if (activeProbes.get() == 0) clear()
+    }
 
     /** Keeps the results of a node's own probe or a group's direct node members: those whose member is the node they ended on. */
     fun recordNodes(results: List<ProbeResultItem>) {

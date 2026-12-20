@@ -53,16 +53,16 @@ internal class HonkRouting private constructor(
     fun withTemplate(template: String, existing: Set<String>, quic: Boolean = blockQuic, dns: Pair<HonkSource, String>? = null): List<Pair<HonkSource, String>> = buildList {
         val body = template.substring(routingBodies(template).single())
         val rules = if (quic) "\n$INDENT$QUIC$body" else body
-        val content = if (dns?.first == source) dns.second else source.content
-        val written = addGroups(replaceRouting(content, rules), template, existing)
+        val written = addGroups(replaceRouting(dns.textFor(source), rules), template, existing)
         if (source.content != written) add(source to written)
-        for (other in holders.sortedBy { it.path }) {
-            if (other == source) continue
-            val cleared = replaceRouting(if (dns?.first == other) dns.second else other.content, null)
+        for (other in holders.filterNot { it == source }.sortedBy { it.path }) {
+            val cleared = replaceRouting(dns.textFor(other), null)
             if (other.content != cleared) add(other to cleared)
         }
         if (dns != null && dns.first !in holders && dns.first != source) add(dns)
     }
+
+    private fun Pair<HonkSource, String>?.textFor(target: HonkSource): String = if (this?.first == target) second else target.content
 
     companion object {
         fun of(config: HonkConfig): HonkRouting {

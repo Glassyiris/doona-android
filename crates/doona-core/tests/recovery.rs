@@ -4,11 +4,10 @@
 
 mod common;
 
-use common::{REVISIONS, TempDir, call, ok, open, step};
+use common::{Allow, REVISIONS, TempDir, call, ok, open, step};
 use doonacore::engine;
-use honk_outbound::util::SocketProtector;
 use serde_json::{Value, json};
-use std::os::fd::{AsFd, RawFd};
+use std::os::fd::AsFd;
 use std::os::unix::net::UnixDatagram;
 use std::path::Path;
 use std::sync::Arc;
@@ -23,15 +22,6 @@ fn corrupt_active(dir: &Path) {
         )
         .unwrap();
     assert_eq!(changed, 1);
-}
-
-/// A protector that lets every socket through.
-struct Open;
-
-impl SocketProtector for Open {
-    fn protect(&self, _fd: RawFd) -> std::io::Result<()> {
-        Ok(())
-    }
 }
 
 /// The active revision and the numbers listed.
@@ -92,14 +82,15 @@ fn recover() {
     assert_eq!(engine::state(), "standby");
     assert_eq!(revisions().0, 1);
     let (tun, _peer) = UnixDatagram::pair().unwrap();
-    let protector: Arc<dyn SocketProtector> = Arc::new(Open);
     let started = engine::start_tunnel(
         tun.as_fd(),
         1500,
         "1.1.1.1:53",
         false,
-        protector,
+        Arc::new(Allow),
         Arc::new(|_, _, _| None),
+        None,
+        "172.19.0.2",
     );
     assert_eq!(started, None);
     assert_eq!(engine::state(), "running");

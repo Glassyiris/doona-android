@@ -28,10 +28,8 @@ internal suspend fun NativeApi.changed(href: String): Operation<JsonElement> {
     val operation = unconfirmed { finished(href) }
     if (operation.status == OperationStatus.Failed) {
         if (!landed(operation.error?.details)) throw EngineException(ErrorCode.InvalidArgument)
-        reloaded()
         throw EngineException(ErrorCode.Unconfirmed)
     }
-    reloaded()
     return operation
 }
 

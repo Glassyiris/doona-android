@@ -2,22 +2,13 @@
 
 mod common;
 
-use common::TempDir;
-use doonacore::engine::{self, Options};
-use honk_outbound::util::SocketProtector;
-use std::io;
+use common::{Allow, TempDir, ipv4_udp, open_seed};
+use doonacore::engine;
 use std::net::UdpSocket;
-use std::os::fd::{AsFd, RawFd};
+use std::os::fd::AsFd;
 use std::os::unix::net::UnixDatagram;
 use std::sync::Arc;
 use std::time::Duration;
-
-struct Allow;
-impl SocketProtector for Allow {
-    fn protect(&self, _: RawFd) -> io::Result<()> {
-        Ok(())
-    }
-}
 
 /// `example.com`, AAAA, as the application asks and as honk passes it on.
 const QUESTION: &[u8] = b"\x07example\x03com\x00\x00\x1c\x00\x01";
@@ -29,38 +20,8 @@ fn ask(tun: &UnixDatagram) {
         QUESTION,
     ]
     .concat();
-    let udp = 8 + dns.len() as u8;
-    let mut ip = vec![
-        0x45,
-        0,
-        0,
-        20 + udp,
-        0,
-        0,
-        0,
-        0,
-        64,
-        17,
-        0,
-        0,
-        192,
-        0,
-        2,
-        7,
-        172,
-        19,
-        0,
-        2,
-    ];
-    let sum: u32 = ip
-        .chunks(2)
-        .map(|b| u32::from(u16::from_be_bytes([b[0], b[1]])))
-        .sum();
-    let checksum = !(((sum & 0xffff) + (sum >> 16)) as u16);
-    ip[10..12].copy_from_slice(&checksum.to_be_bytes());
-    ip.extend([0x84, 0x13, 0, 53, 0, udp, 0, 0]);
-    ip.extend(dns);
-    tun.send(&ip).unwrap();
+    tun.send(&ipv4_udp(0x8413, [172, 19, 0, 2], 53, &dns))
+        .unwrap();
 }
 
 /// Whether honk asks `server` that question within `wait`; its own questions pass.
@@ -81,7 +42,16 @@ fn capture(ipv6_off: bool) -> UnixDatagram {
     tun.set_nonblocking(true).unwrap();
     peer.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
     let owners = Arc::new(|_, _, _| None);
-    let started = engine::start_tunnel(tun.as_fd(), 1500, "", ipv6_off, Arc::new(Allow), owners);
+    let started = engine::start_tunnel(
+        tun.as_fd(),
+        1500,
+        "",
+        ipv6_off,
+        Arc::new(Allow),
+        owners,
+        None,
+        "172.19.0.2",
+    );
     assert_eq!(started, None);
     ask(&peer);
     peer
@@ -90,7 +60,6 @@ fn capture(ipv6_off: bool) -> UnixDatagram {
 #[test]
 fn turning_ipv6_off_answers_aaaa_with_no_address() {
     let dir = TempDir::new("ipv6-off");
-    let config = dir.path().join("initial.dae");
     let server = UdpSocket::bind("127.0.0.1:0").unwrap();
     let address = server.local_addr().unwrap();
     let data = dir.path().display();
@@ -108,17 +77,7 @@ dns {{
 routing {{ fallback: direct }}
 "#
     );
-    std::fs::write(&config, seed).unwrap();
-    assert_eq!(
-        engine::open(Options {
-            data_dir: dir.path().into(),
-            crash_dir: dir.path().join("crash"),
-            config,
-            worker_threads: 2,
-            hooks: Default::default(),
-        }),
-        None
-    );
+    open_seed(dir.path(), &seed, None);
 
     let mut packet = [0; 1500];
     let peer = capture(true);

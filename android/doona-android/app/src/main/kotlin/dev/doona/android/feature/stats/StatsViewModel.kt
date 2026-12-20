@@ -50,7 +50,7 @@ private class StatsRead(val profile: HonkProfile?, val outbounds: List<OutboundT
  * hour by [load] and maps them with [rvStatsState] by the chips' picks (the range, the subscription) and the local days
  * of [zone] on [work]. While the page is shown only the bytes per hour are read again, every [USAGE_MS], so 今日
  * follows a download; the rest waits for a tool to run. A read that fails keeps the
- * last answer. The tools probe every group's members and refresh every
+ * last answer. The tools probe every group's members and ungrouped user nodes and refresh every
  * provider, then read the profile again; a tool that fails leaves its [failure] until it next succeeds. A week starts on
  * [firstDay], the locale's.
  */
@@ -77,12 +77,30 @@ internal class StatsViewModel(
     private val range = MutableStateFlow(RvStatsRange.Today)
     private val subscription = MutableStateFlow<String?>(null)
 
+    @Volatile
+    private var fetchedDays = 0
+
+    private fun usageDays(picked: RvStatsRange = range.value): Int = when (picked) {
+        RvStatsRange.Today -> TODAY_DAYS
+        RvStatsRange.Week -> WEEK_DAYS
+        RvStatsRange.Month -> MONTH_DAYS
+    }
+
+    private suspend fun readUsage(days: Int) {
+        withContext(io) { runCatching { runtime.usage(days) } }.onSuccess { loaded ->
+            if (days >= usageDays()) {
+                fetchedDays = days
+                usage.value = loaded
+            }
+        }
+    }
+
     /** [usage], read again every [USAGE_MS] while collected; matches ServiceEngine's foreground usage cadence. */
     private val liveUsage: Flow<HonkUsage?> = channelFlow {
         launch {
             while (true) {
                 delay(USAGE_MS)
-                withContext(io) { runCatching { runtime.usage() } }.onSuccess { usage.value = it }
+                readUsage(usageDays())
             }
         }
         usage.collect { send(it) }
@@ -117,7 +135,7 @@ internal class StatsViewModel(
         reading = viewModelScope.launch {
             withContext(io) { runCatching { readHonkProfile(catalog, routing) } }.onSuccess { profile.value = it }
             withContext(io) { runCatching { runtime.outbounds() } }.onSuccess { outbounds.value = it }
-            withContext(io) { runCatching { runtime.usage() } }.onSuccess { usage.value = it }
+            readUsage(usageDays())
             waiting.value = false
             if (profile.value.refreshing()) {
                 watching = viewModelScope.launch {
@@ -128,9 +146,11 @@ internal class StatsViewModel(
         }
     }
 
-    /** The range chip's pick: 今天, 本週 or 本月. */
+    /** The range chip's pick: 今天, 本週 or 本月; immediately re-fetches when widening beyond the cached window. */
     fun pickRange(picked: RvStatsRange) {
         range.value = picked
+        val needed = usageDays(picked)
+        if (needed > fetchedDays) viewModelScope.launch { readUsage(needed) }
     }
 
     /** The subscription chip's pick, by id; null is 全部訂閱. */
@@ -174,6 +194,9 @@ internal class StatsViewModel(
 
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L
+        private const val TODAY_DAYS = 2
+        private const val WEEK_DAYS = 9
+        private const val MONTH_DAYS = 33
 
         /** Matches ServiceEngine's foreground usage cadence. */
         const val USAGE_MS = 5_000L

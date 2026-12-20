@@ -82,6 +82,11 @@ internal class DiagStream<T>(
         if (want != (job != null)) retry()
     }
 
+    /** Drops buffered items when Android trims memory and no viewer is attached (main thread). */
+    fun trimIfHidden() {
+        if (viewers == 0) state.update { if (it.items.isEmpty()) it else it.copy(items = emptyList()) }
+    }
+
     /** [item] below every item, as what happened before this process read the stream; the newest [limit] stay. */
     fun addOldest(item: T) {
         state.update { it.copy(items = it.items.take(limit - 1) + item) }
@@ -162,6 +167,11 @@ internal class DiagStreams(
                 .distinctUntilChanged()
                 .collect { events.refreshPassive() }
         }
+    }
+
+    fun trimHidden() {
+        logs.trimIfHidden()
+        events.trimIfHidden()
     }
 }
 

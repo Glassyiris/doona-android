@@ -24,11 +24,22 @@ internal object NativeCore : HonkCore, NativeApi {
 
     override fun daeHttpOrigins(text: String): List<String> = nativeJson.decodeFromString(daeHttpOriginsJson(text))
 
-    external override fun open(dataDir: String, crashDir: String, configPath: String, workerThreads: Int): String?
+    external override fun open(dataDir: String, crashDir: String, configPath: String, workerThreads: Int, resolver: HostResolver?): String?
 
     external override fun state(): String
 
-    external override fun startTunnel(tunFd: Int, mtu: Int, dns: String, ipv6Off: Boolean, protector: SocketProtector, owners: ConnectionOwners): String?
+    external override fun startTunnel(
+        tunFd: Int,
+        mtu: Int,
+        dns: String,
+        ipv6Off: Boolean,
+        protector: SocketProtector,
+        owners: ConnectionOwners,
+        resolver: HostResolver?,
+        virtualDnsIps: String,
+    ): String?
+
+    external override fun replaceAppRoutingPolicy(mode: Int, uids: IntArray, unknownDirect: Boolean): Long
 
     external override fun stopTunnel(): String
 
@@ -71,12 +82,23 @@ internal object NativeCore : HonkCore, NativeApi {
 internal class DeferredCore(load: () -> HonkCore) : HonkCore {
     private val core by lazy(load)
 
-    override fun open(dataDir: String, crashDir: String, configPath: String, workerThreads: Int) = core.open(dataDir, crashDir, configPath, workerThreads)
+    override fun open(dataDir: String, crashDir: String, configPath: String, workerThreads: Int, resolver: HostResolver?) =
+        core.open(dataDir, crashDir, configPath, workerThreads, resolver)
 
     override fun state() = core.state()
 
-    override fun startTunnel(tunFd: Int, mtu: Int, dns: String, ipv6Off: Boolean, protector: SocketProtector, owners: ConnectionOwners) =
-        core.startTunnel(tunFd, mtu, dns, ipv6Off, protector, owners)
+    override fun startTunnel(
+        tunFd: Int,
+        mtu: Int,
+        dns: String,
+        ipv6Off: Boolean,
+        protector: SocketProtector,
+        owners: ConnectionOwners,
+        resolver: HostResolver?,
+        virtualDnsIps: String,
+    ) = core.startTunnel(tunFd, mtu, dns, ipv6Off, protector, owners, resolver, virtualDnsIps)
+
+    override fun replaceAppRoutingPolicy(mode: Int, uids: IntArray, unknownDirect: Boolean) = core.replaceAppRoutingPolicy(mode, uids, unknownDirect)
 
     override fun stopTunnel() = core.stopTunnel()
 

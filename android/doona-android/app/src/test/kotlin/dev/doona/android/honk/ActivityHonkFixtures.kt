@@ -18,6 +18,9 @@ internal object ActivityHonkFixtures {
     const val PROBES_PATH = "/api/v1/probes"
     const val EXIT_IP_PATH = "/api/v1/x-honk/exit-ip"
     const val USAGE_PATH = "/api/v1/x-honk/runtime/usage?granularity=hour"
+    const val USAGE_TODAY_PATH = "$USAGE_PATH&days=2"
+    const val USAGE_WEEK_PATH = "$USAGE_PATH&days=9"
+    const val USAGE_MONTH_PATH = "$USAGE_PATH&days=33"
 
     /** honk's answer on the public address: [ipv4], else [ipv6], seen at the sample day's 10:20. */
     fun exitIp(ipv4: String? = "203.0.113.7", ipv6: String? = null): String {
@@ -31,6 +34,9 @@ internal object ActivityHonkFixtures {
         on("GET", HERO_HISTORY_PATH, OK, HonkExamples.fixture("runtime/traffic-history-minute-sample.json"))
         on("GET", HonkExamples.OUTBOUNDS_PATH, OK, HonkExamples.fixture("runtime/outbounds-sample.json"))
         on("GET", USAGE_PATH, OK, HonkFixtures.body("usage/hour-sample"))
+        on("GET", USAGE_TODAY_PATH, OK, HonkFixtures.body("usage/hour-sample"))
+        on("GET", USAGE_WEEK_PATH, OK, HonkFixtures.body("usage/hour-sample"))
+        on("GET", USAGE_MONTH_PATH, OK, HonkFixtures.body("usage/hour-sample"))
     }
 
     /**
@@ -48,6 +54,9 @@ internal object ActivityHonkFixtures {
         on("GET", HERO_HISTORY_PATH, OK, HonkExamples.fixture("runtime/traffic-history-minute-sample.json"))
         on("GET", HonkExamples.OUTBOUNDS_PATH, OK, HonkExamples.fixture("runtime/outbounds-sample.json"))
         on("GET", USAGE_PATH, OK, HonkFixtures.body("usage/hour-sample"))
+        on("GET", USAGE_TODAY_PATH, OK, HonkFixtures.body("usage/hour-sample"))
+        on("GET", USAGE_WEEK_PATH, OK, HonkFixtures.body("usage/hour-sample"))
+        on("GET", USAGE_MONTH_PATH, OK, HonkFixtures.body("usage/hour-sample"))
     }
 
     /** honk not running: no traffic now and no samples, as a stopped tunnel leaves it; the profile stays readable. */

@@ -26,7 +26,7 @@ class TrafficDeadlineTest {
     @get:Rule val folder = TemporaryFolder()
     private val core = FakeCore()
     private val visible = MutableStateFlow(false)
-    private val host = ServiceEngineTest.StartHost(setOf("app"))
+    private val host = fakeHost("app")
     private val api = FakeHonk().apply { on("GET", "/api/v1/runtime", 200, HonkFixtures.body("runtime/runtime-sample")) }
 
     private fun TestScope.engine(): ServiceEngine {

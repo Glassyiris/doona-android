@@ -5,14 +5,101 @@
 #![allow(dead_code)]
 
 use doonacore::engine::{self, Options};
-use honk_core::embed::ThreadHooks;
+use honk_core::embed::{NetworkResolver, SocketPurpose, ThreadHooks};
+use honk_outbound::util::SocketProtector;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs;
+use std::io;
+use std::os::fd::RawFd;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
+
+/// Socket protector that permits every fd regardless of purpose.
+pub struct Allow;
+
+impl SocketProtector for Allow {
+    fn protect(&self, _: RawFd) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn protect_for(&self, _: RawFd, _: SocketPurpose) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+pub fn checksum_words(bytes: &[u8]) -> u32 {
+    bytes
+        .chunks(2)
+        .map(|b| u16::from_be_bytes([b[0], b.get(1).copied().unwrap_or(0)]) as u32)
+        .sum()
+}
+
+pub fn checksum_finish(mut sum: u32) -> [u8; 2] {
+    while sum > 0xffff {
+        sum = (sum & 0xffff) + (sum >> 16);
+    }
+    (!(sum as u16)).to_be_bytes()
+}
+
+pub fn ip_checksum(bytes: &[u8]) -> [u8; 2] {
+    checksum_finish(checksum_words(bytes))
+}
+
+/// Builds a minimal IPv4/UDP datagram from `192.0.2.7:src_port` to `dst_ip:dst_port` (zero UDP checksum).
+pub fn ipv4_udp(src_port: u16, dst_ip: [u8; 4], dst_port: u16, payload: &[u8]) -> Vec<u8> {
+    let udp_len = (8 + payload.len()) as u16;
+    let total_len = 20 + udp_len;
+    let mut pkt = vec![
+        0x45,
+        0,
+        (total_len >> 8) as u8,
+        total_len as u8,
+        0,
+        0,
+        0,
+        0,
+        64,
+        17,
+        0,
+        0,
+        192,
+        0,
+        2,
+        7,
+        dst_ip[0],
+        dst_ip[1],
+        dst_ip[2],
+        dst_ip[3],
+    ];
+    let csum = ip_checksum(&pkt);
+    pkt[10..12].copy_from_slice(&csum);
+    pkt.extend_from_slice(&src_port.to_be_bytes());
+    pkt.extend_from_slice(&dst_port.to_be_bytes());
+    pkt.extend_from_slice(&udp_len.to_be_bytes());
+    pkt.extend_from_slice(&[0, 0]);
+    pkt.extend_from_slice(payload);
+    pkt
+}
+
+/// Writes `seed` to `dir/initial.dae` and opens the engine against `dir`, asserting success.
+pub fn open_seed(dir: &Path, seed: &str, network_resolver: Option<NetworkResolver>) {
+    let config = dir.join("initial.dae");
+    fs::write(&config, seed).unwrap();
+    assert_eq!(
+        engine::open(Options {
+            data_dir: dir.into(),
+            crash_dir: dir.join("crash"),
+            config,
+            worker_threads: 2,
+            hooks: ThreadHooks::default(),
+            network_resolver,
+        }),
+        None
+    );
+}
 
 const STEP: &str = "DOONA_TEST_STEP";
 const DIR: &str = "DOONA_TEST_DIR";
@@ -103,6 +190,7 @@ pub fn open_with(dir: &Path, hooks: ThreadHooks) -> Option<String> {
         crash_dir: crash(dir),
         worker_threads: 2,
         hooks,
+        network_resolver: None,
     })
 }
 

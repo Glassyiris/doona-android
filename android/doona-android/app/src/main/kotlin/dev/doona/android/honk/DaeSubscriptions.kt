@@ -150,31 +150,22 @@ internal fun daeDurationSeconds(value: String): Int {
     if (text.isEmpty()) return 0
     text.toLongOrNull()?.let { count -> return if (count < 0L) 0 else count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
     var pos = 0
-    var totalSeconds = 0.0
+    var totalMs = 0.0
     for (match in DURATION_PART.findAll(text)) {
         if (match.range.first != pos) return 0
         pos = match.range.last + 1
         val amount = match.groupValues[1].toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: return 0
-        totalSeconds += durationUnitSeconds(amount, match.groupValues[2]) ?: return 0
-        if (!totalSeconds.isFinite()) return Int.MAX_VALUE
+        val unitMs = DURATION_UNIT_MS[match.groupValues[2]] ?: return 0
+        totalMs += amount * unitMs
+        if (!totalMs.isFinite()) return Int.MAX_VALUE
     }
     if (pos != text.length) return 0
-    val rounded = ceil(totalSeconds)
+    val rounded = ceil(totalMs / 1_000.0)
     return if (rounded >= Int.MAX_VALUE.toDouble()) Int.MAX_VALUE else rounded.toInt()
 }
 
-private fun durationUnitSeconds(amount: Double, unit: String): Double? = when (unit) {
-    "ms" -> amount / MS_PER_SECOND
-    "s" -> amount
-    "m" -> amount * 60.0
-    "h" -> amount * 3_600.0
-    "d" -> amount * 86_400.0
-    else -> null
-}
-
-private const val MS_PER_SECOND = 1000.0
-
 private val DURATION_PART = Regex("""(\d+(?:\.\d+)?)(ms|s|m|h|d)""")
+private val DURATION_UNIT_MS = mapOf("ms" to 1.0, "s" to 1_000.0, "m" to 60_000.0, "h" to 3_600_000.0, "d" to 86_400_000.0)
 
 /** honk's refresh interval for a subscription whose entry sets none, in seconds. */
 internal const val DAE_DEFAULT_INTERVAL = 86_400

@@ -193,16 +193,11 @@ internal class NativeCatalog(private val api: NativeApi) {
      */
     private suspend fun <T> resource(body: String, serializer: KSerializer<T>, fetchId: String? = null): T {
         val json = nativeJson.parseToJsonElement(body).jsonObject
-        val result = if ("operation_id" !in json) {
-            nativeJson.decodeFromJsonElement(serializer, json)
-        } else {
-            val href = nativeJson.decodeFromJsonElement(OperationAccepted.serializer(), json).href
-            val operation = unconfirmed { api.finished(href) }
-            if (operation.status == OperationStatus.Failed) throw failure(operation, fetchId)
-            nativeJson.decodeFromJsonElement(serializer, checkNotNull(operation.result))
-        }
-        api.reloaded()
-        return result
+        if ("operation_id" !in json) return nativeJson.decodeFromJsonElement(serializer, json)
+        val href = nativeJson.decodeFromJsonElement(OperationAccepted.serializer(), json).href
+        val operation = unconfirmed { api.finished(href) }
+        if (operation.status == OperationStatus.Failed) throw failure(operation, fetchId)
+        return nativeJson.decodeFromJsonElement(serializer, checkNotNull(operation.result))
     }
 
     /** A refresh operation may leave its fetch details only on the provider. */

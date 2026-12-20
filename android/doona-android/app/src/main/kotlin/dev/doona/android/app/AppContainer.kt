@@ -25,6 +25,7 @@ import dev.doona.android.feature.localnetwork.LocalNetworkAccess
 import dev.doona.android.feature.model.NodeListSettings
 import dev.doona.android.feature.settings.RvLogLevel
 import dev.doona.android.feature.subscriptions.SubscriptionImports
+import dev.doona.android.honk.ColdSamples
 import dev.doona.android.honk.HonkRuntimeMode
 import dev.doona.android.honk.NativeApi
 import dev.doona.android.honk.NativeSettings
@@ -141,8 +142,15 @@ class AppContainer(
         override suspend fun setLevel(level: RvLogLevel?) = AppSettings.get(application).setLevel(level)
     }
 
-    /** 日誌檢視's and 事件's streams: leaving the page keeps what it read; 事件 reads on while the tunnel runs, 日誌檢視 when back within honk's minute. */
-    internal val diagStreams: DiagStreams by lazy { DiagStreams(nativeApi, uiScope, logLevels.level, engine.status, localNetwork) }
+    /** 日誌檢視's and 事件's streams: leaving the page keeps what it read; 事件 keeps a passive socket-error stream only while the tunnel runs without local-network permission, 日誌檢視 when back within honk's minute. */
+    private val diagStreamsLazy = lazy { DiagStreams(nativeApi, uiScope, logLevels.level, engine.status, localNetwork) }
+    internal val diagStreams: DiagStreams by diagStreamsLazy
+
+    /** Releases idle probe caches and hidden diagnostic ring buffers without disturbing debug capture. */
+    internal fun trimMemory() {
+        ColdSamples.clearIfIdle()
+        if (diagStreamsLazy.isInitialized()) diagStreams.trimHidden()
+    }
 
     /** What the user refused on the way to connecting, which [MainActivity] sets, and a VPN the system stopped; 活動 shows them. */
     val connectRefusals = ConnectRefusals(VpnDeaths.bySystem)

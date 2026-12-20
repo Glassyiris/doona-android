@@ -142,23 +142,30 @@ internal fun RvAddNodeSheet(sheet: RvAddNodeSheet?, actions: RvInlineActions, re
         actionFirst = !chain,
         pinActions = chain,
         hint = if (chain) chainHint(form) else null,
-        extra = {
-            WatchClipboard(actions.clipboardChanged)
-            TopBanner(form, actions)
-            if (chain) {
-                ChainHops(form, hopNodes, actions, nameAsked, nameFocus)
-                SheetBanner(readFailure)
-                SheetBanner(groupsError)
-                if (form.chainReady && form.groups.isNotEmpty()) GroupPicks(form, actions.pick)
-                return@RvConfirmSheet
-            }
-            LinkField(form, actions, onScan)
-            SheetBanner(readFailure)
-            SheetBanner(groupsError)
-            if (check.addable && form != null && form.groups.isNotEmpty()) GroupPicks(form, actions.pick)
-            form?.takeIf { it.text.isNotBlank() }?.let { LinkPreview(it.preview) }
-        },
+        extra = { AddNodeSheetBody(form, check, actions, readFailure, groupsError, hopNodes, nameAsked, nameFocus, onScan) },
     )
+}
+
+@Composable
+private fun AddNodeSheetBody(
+    form: RvAddNodeSheet?,
+    check: RvAddNodeCheck,
+    actions: RvInlineActions,
+    readFailure: RvNotice?,
+    groupsError: RvNotice?,
+    hopNodes: List<RvNode>,
+    nameAsked: Boolean,
+    nameFocus: FocusRequester,
+    onScan: (() -> Unit)?,
+) {
+    val chain = form?.chain == true
+    WatchClipboard(actions.clipboardChanged)
+    TopBanner(form, actions)
+    if (form != null && form.chain) ChainHops(form, hopNodes, actions, nameAsked, nameFocus) else LinkField(form, actions, onScan)
+    SheetBanner(readFailure)
+    SheetBanner(groupsError)
+    if (form != null && form.groups.isNotEmpty() && if (chain) form.chainReady else check.addable) GroupPicks(form, actions.pick)
+    if (!chain) form?.takeIf { it.text.isNotBlank() }?.let { LinkPreview(it.preview) }
 }
 
 /**
@@ -184,7 +191,13 @@ private fun WatchClipboard(onChange: () -> Unit) {
 private fun LinkPreview(preview: RvLinkPreview?) {
     // honk's codes are fixed words; one doona has no text for shows as it is.
     val reason = preview?.code?.let { code -> previewReason(code)?.let { stringResource(it) } ?: code }
-    val error = preview?.line?.let { stringResource(R.string.rv_addnode_preview_line, it, reason.orEmpty()) }
+    val field = preview?.field
+    val detail = when {
+        reason != null && field != null -> "$reason ($field)"
+        reason != null -> reason
+        else -> field.orEmpty()
+    }
+    val error = preview?.line?.let { stringResource(R.string.rv_addnode_preview_line, it, detail) }
     RvCard(Modifier.padding(top = RvSpace.cardGap)) {
         RvStatRow(stringResource(R.string.rv_addnode_preview_name), preview?.name ?: RV_NO_VALUE, valueKeepWords = false)
         RvStatRow(stringResource(R.string.rv_addnode_preview_count), preview?.importable?.toString() ?: RV_NO_VALUE)

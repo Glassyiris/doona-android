@@ -252,7 +252,7 @@ class NodesViewModelTest {
         vm.test()
         advanceUntilIdle()
         val targets = api.calls.filter { it.path == "/api/v1/probes" }.map { Json.parseToJsonElement(it.body!!).jsonObject.getValue("target").toString() }
-        assertEquals(listOf("""{"type":"group","group_id":"g-Proxy"}""", """{"type":"node","node_id":"n-home"}"""), targets)
+        assertEquals(listOf("""{"type":"group","group_id":"g-Proxy"}""", """{"type":"nodes","node_ids":["n-home"]}"""), targets)
     }
 
     @Test

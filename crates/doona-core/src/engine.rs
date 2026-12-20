@@ -1,25 +1,22 @@
 //! The process's one honk engine (`EmbeddedRuntime`), opened once and kept for the life of the
-//! process, and the plain Rust calls `jni.rs` makes on it: open, state, the tunnel, the network
-//! and the in-process API, its requests and its SSE streams. Each call blocks the calling thread
-//! (a Kotlin IO thread) on honk's runtime. Also the pieces that tie honk's threads to the JVM: the
-//! socket protector, which calls `VpnService.protect`, the owner lookup, which calls
-//! `getConnectionOwnerUid`, and the thread hooks that attach honk's threads.
+//! process, and the plain Rust calls `jni.rs` makes on it: open, state, the tunnel, hot per-app
+//! routing, the network, and the in-process API (unary requests and SSE streams). Each call blocks
+//! the calling thread (a Kotlin IO thread) on honk's runtime.
 
 use crate::diag::crash;
 use crate::sse;
 use axum::body::{Body, HttpBody as _};
 use axum::http::{Method, Request, StatusCode, header};
 use honk_core::control::UidResolver;
-use honk_core::embed::{EmbedOptions, EmbedStartError, EmbeddedRuntime, ThreadHooks, TunnelConfig};
+use honk_core::embed::{
+    AppAction, AppRoutingMode, AppRoutingPolicy, EmbedOptions, EmbedStartError, EmbeddedRuntime,
+    NetworkResolver, ThreadHooks, TunnelConfig, TunnelExitCode, TunnelState,
+};
 use honk_core::native_api::{ApiError, ConnectionTrackingGuard, ErrorCode};
 use honk_outbound::util::SocketProtector;
-use jni::objects::{Global, JObject, JValue};
-use jni::signature::{Primitive, ReturnType};
-use jni::{Env, JavaVM, jni_sig, jni_str};
 use std::collections::BTreeMap;
 use std::io;
-use std::net::SocketAddr;
-use std::os::fd::{BorrowedFd, RawFd};
+use std::os::fd::BorrowedFd;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed, Ordering::SeqCst};
@@ -27,8 +24,16 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::task::{Context, Poll, Waker, ready};
 use tower::ServiceExt as _;
 
-/// The most of a response body the API reads.
-const MAX_BODY: usize = 4 << 20;
+/// Maximum unary API response body (matches `MAX_RETAINED_BYTES = 16 MiB`).
+const MAX_API_BODY: usize = 16 << 20;
+/// Maximum buffered bytes for a single SSE event before closing the stream.
+const MAX_SSE_EVENT: usize = 4 << 20;
+/// Bare TUN memory budget (paired with `honk-core` `live_cap = budget / 4 = 8 MiB` at MTU 65535).
+pub(crate) const TUN_MEMORY_BUDGET_BYTES: usize = 32 << 20;
+
+const APP_ROUTING_NONE: i32 = 0;
+const APP_ROUTING_BYPASS_LISTED: i32 = 1;
+const APP_ROUTING_PROXY_ONLY_LISTED: i32 = 2;
 
 /// What `open` needs. `crash_dir` is the app's crash directory, shared with `CrashFiles.kt`.
 pub struct Options {
@@ -37,6 +42,7 @@ pub struct Options {
     pub config: PathBuf,
     pub worker_threads: usize,
     pub hooks: ThreadHooks,
+    pub network_resolver: Option<NetworkResolver>,
 }
 
 /// An API answer: the status and the body as text.
@@ -59,6 +65,16 @@ static ENGINE: OnceLock<Engine> = OnceLock::new();
 /// Serializes `open`: a second caller waits for the first and then finds the engine.
 static OPENING: Mutex<()> = Mutex::new(());
 
+pub(crate) fn build_embed_options(options: Options) -> EmbedOptions {
+    let mut embed = EmbedOptions::new(options.data_dir, options.config);
+    embed.tun_memory_budget_bytes = TUN_MEMORY_BUDGET_BYTES;
+    embed.logging.log_file = None;
+    embed.worker_threads = options.worker_threads;
+    embed.thread_hooks = options.hooks;
+    embed.network_resolver = options.network_resolver;
+    embed
+}
+
 /// Opens the engine, unless it is open: none when it is (in recovery too), else honk's
 /// `EmbedStartError` as JSON. The crash files go to `crash_dir` before honk starts a thread.
 pub fn open(options: Options) -> Option<String> {
@@ -66,15 +82,9 @@ pub fn open(options: Options) -> Option<String> {
     if ENGINE.get().is_some() {
         return None;
     }
-    crash::report_to(options.crash_dir);
+    crash::report_to(options.crash_dir.clone());
     crate::panics::install();
-    let mut embed = EmbedOptions::new(options.data_dir, options.config);
-    // The 65535-byte Android MTU and the UDP registry share this cap with the TCP tasks, and honk charges each TCP flow
-    // some 160 KB until a minute after it closes: 48 MiB ran out, and reset every new connection, at about 130 flows.
-    embed.tun_memory_budget_bytes = 128 << 20;
-    embed.logging.log_file = None;
-    embed.worker_threads = options.worker_threads;
-    embed.thread_hooks = options.hooks;
+    let embed = build_embed_options(options);
     let runtime = match EmbeddedRuntime::open(embed) {
         Ok(runtime) => runtime,
         Err(error) => return Some(error_json(&error)),
@@ -98,8 +108,10 @@ pub fn state() -> &'static str {
 }
 
 /// Starts the tunnel on a duplicate of `tun`, which honk then owns: none when it runs, else the
-/// error as JSON. honk asks `owners` for the app behind each new connection until the tunnel stops, and
-/// with `ipv6_off` answers its AAAA questions with no address.
+/// error as JSON. honk asks `owners` for the app behind each new connection until the tunnel stops,
+/// routes `AppDirect` virtual DNS queries targeting `virtual_dns_ips` to `fallback_dns`, and with
+/// `ipv6_off` answers its AAAA questions with no address.
+#[allow(clippy::too_many_arguments)]
 pub fn start_tunnel(
     tun: BorrowedFd<'_>,
     mtu: i32,
@@ -107,6 +119,8 @@ pub fn start_tunnel(
     ipv6_off: bool,
     protector: Arc<dyn SocketProtector>,
     owners: UidResolver,
+    network_resolver: Option<NetworkResolver>,
+    virtual_dns_ips: &str,
 ) -> Option<String> {
     let Some(e) = ENGINE.get() else {
         return Some(internal("the engine is not open"));
@@ -123,15 +137,20 @@ pub fn start_tunnel(
             }));
         }
     };
+    let Ok(fallback_dns) = crate::fallback_dns::servers(dns) else {
+        return Some(internal("invalid fallback DNS"));
+    };
+    let Ok(virtual_dns_ips) = crate::fallback_dns::ips(virtual_dns_ips) else {
+        return Some(internal("invalid virtual DNS IPs"));
+    };
     let config = TunnelConfig {
         tun_fd: tun,
         mtu,
         protector,
-        fallback_dns: match crate::fallback_dns::servers(dns) {
-            Ok(servers) => servers,
-            Err(_) => return Some(internal("invalid fallback DNS")),
-        },
+        fallback_dns,
+        network_resolver,
         disable_ipv6: ipv6_off,
+        virtual_dns_ips,
     };
     let engine = e.runtime.engine();
     let started = e.runtime.handle().block_on(async {
@@ -146,11 +165,55 @@ pub fn start_tunnel(
     started.err().map(|error| error_json(&error))
 }
 
+fn opened() -> io::Result<&'static Engine> {
+    ENGINE
+        .get()
+        .ok_or_else(|| io::Error::other("engine not open"))
+}
+
+/// Atomically replaces honk's bare-TUN per-app routing policy without rebuilding the TUN device.
+pub fn replace_app_routing_policy(
+    mode: i32,
+    uids: &[u32],
+    unknown_direct: bool,
+) -> io::Result<u64> {
+    let e = opened()?;
+    let unknown_uid = if unknown_direct {
+        AppAction::Direct
+    } else {
+        AppAction::HonkPolicy
+    };
+    let mode = match mode {
+        APP_ROUTING_NONE => None,
+        APP_ROUTING_BYPASS_LISTED => Some(AppRoutingMode::BypassListed),
+        APP_ROUTING_PROXY_ONLY_LISTED => Some(AppRoutingMode::ProxyOnlyListed),
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid app routing mode",
+            ));
+        }
+    };
+    let policy = mode.map(|mode| AppRoutingPolicy {
+        mode,
+        uids: uids.iter().copied().collect(),
+        unknown_uid,
+    });
+    e.runtime
+        .handle()
+        .block_on(e.runtime.engine().replace_app_routing_policy(policy))
+        .map_err(io::Error::other)
+}
+
 /// Logs a failed stop and returns the state; it is `standby` only if honk reclaimed the capture.
 /// The owner lookup goes with the tunnel, failed stop or not.
 pub fn stop_tunnel() -> io::Result<&'static str> {
     if let Some(e) = ENGINE.get() {
         let engine = e.runtime.engine();
+        let prior_exit = match *engine.subscribe_tunnel_state().borrow() {
+            TunnelState::Failed { code, os_errno, .. } => Some((code, os_errno)),
+            _ => None,
+        };
         let stopped = e.runtime.handle().block_on(async {
             let stopped = engine.stop_tunnel().await;
             engine.set_uid_resolver(None).await;
@@ -159,63 +222,57 @@ pub fn stop_tunnel() -> io::Result<&'static str> {
         *lock(&TUNNEL_EXIT) = None;
         if let Err(error) = stopped {
             let worker = error.downcast_ref::<honk_core::embed::WorkerExited>();
-            *lock(&TUNNEL_EXIT) =
-                Some(worker.map_or_else(|| exit_words(&*error), |w| exit_words(&*w.0)));
-            if worker.is_none() {
+            *lock(&TUNNEL_EXIT) = Some(if worker.is_some() {
+                let (code, os_errno) =
+                    prior_exit.unwrap_or((TunnelExitCode::WorkerError, first_errno(&*error)));
+                format_exit(code, os_errno)
+            } else {
                 log::warn!("stopping the tunnel failed: {error}");
-            }
+                format_tagged_exit("other", first_errno(&*error))
+            });
         }
     }
     Ok(state())
 }
 
-/// Why the tunnel [`stop_tunnel`] last stopped had failed already, as [`exit_words`] says it.
+/// Structured summary of why the capture [`stop_tunnel`] last stopped had failed already.
 static TUNNEL_EXIT: Mutex<Option<String>> = Mutex::new(None);
 
 pub fn tunnel_exit() -> Option<String> {
     lock(&TUNNEL_EXIT).clone()
 }
 
-/// honk's messages for the ways its packet worker ends, and the words the report has for them.
-const EXITS: [(&str, &str); 10] = [
-    ("TUN packet reader reached EOF", "eof"),
-    ("TUN packet read", "read"),
-    ("TUN record exceeds", "oversize"),
-    ("TUN packet boundary violation", "short_write"),
-    ("TUN packet scope ended", "scope_ended"),
-    ("TUN Endpoint admission", "admission"),
-    ("invalid TUN transmit metadata", "transmit"),
-    ("packet endpoint closed", "endpoint"),
-    ("tunnel stop owner dropped", "owner"),
-    ("packet thread panicked", "panic"),
-];
+pub(crate) fn exit_code_tag(code: TunnelExitCode) -> &'static str {
+    match code {
+        TunnelExitCode::ReadError => "read_error",
+        TunnelExitCode::WriteError => "write_error",
+        TunnelExitCode::Eof => "eof",
+        TunnelExitCode::EndpointClosed => "endpoint_closed",
+        TunnelExitCode::OwnerDropped => "owner_dropped",
+        TunnelExitCode::WorkerPanic => "worker_panic",
+        TunnelExitCode::WorkerError => "worker_error",
+    }
+}
 
-/// `error` as a place from [`EXITS`] and the system's error: the report carries these words, so no message of honk's is in
-/// them. A write's error has no message of its own: `other` with an `os`.
-fn exit_words(error: &(dyn std::error::Error + 'static)) -> String {
-    let mut at = "other";
-    let mut io = None;
-    let mut cause = Some(error);
-    while let Some(e) = cause {
-        let text = e.to_string();
-        if let Some((_, word)) = EXITS.iter().find(|(message, _)| text.starts_with(message)) {
-            at = word;
-        }
-        io = e.downcast_ref::<io::Error>().or(io);
-        cause = e.source();
+pub(crate) fn format_exit(code: TunnelExitCode, os_errno: Option<i32>) -> String {
+    format_tagged_exit(exit_code_tag(code), os_errno)
+}
+
+fn format_tagged_exit(tag: &str, os_errno: Option<i32>) -> String {
+    match os_errno {
+        Some(os) => format!("{tag} os={os}"),
+        None => tag.to_owned(),
     }
-    match io.map(|e| (e.raw_os_error(), e.kind())) {
-        Some((Some(os), _)) => format!("{at} os={os}"),
-        Some((None, kind)) => format!("{at} kind={kind:?}"),
-        None => at.to_owned(),
-    }
+}
+
+fn first_errno(error: &(dyn std::error::Error + 'static)) -> Option<i32> {
+    std::iter::successors(Some(error), |e| e.source())
+        .find_map(|e| e.downcast_ref::<io::Error>()?.raw_os_error())
 }
 
 /// Sample on the host's clock. Usage writes need only the slower session deadline.
 pub fn sample_traffic(usage: bool) -> io::Result<()> {
-    let e = ENGINE
-        .get()
-        .ok_or_else(|| io::Error::other("engine not open"))?;
+    let e = opened()?;
     let engine = e.runtime.engine();
     e.runtime.handle().block_on(async {
         engine
@@ -231,10 +288,7 @@ pub fn sample_traffic(usage: bool) -> io::Result<()> {
 
 /// Waits on honk's retained failure epoch, never on its lifecycle lock. An idle capture ends the wait.
 pub fn await_tunnel_failure(last: u64) -> io::Result<String> {
-    use honk_core::embed::TunnelState;
-    let e = ENGINE
-        .get()
-        .ok_or_else(|| io::Error::other("engine not open"))?;
+    let e = opened()?;
     let mut rx = e.runtime.engine().subscribe_tunnel_state();
     e.runtime.handle().block_on(async {
         let state = rx
@@ -245,9 +299,18 @@ pub fn await_tunnel_failure(last: u64) -> io::Result<String> {
             .await
             .map_err(io::Error::other)?;
         match &*state {
-            TunnelState::Failed { epoch, reason } => {
-                Ok(serde_json::json!({"epoch":epoch,"reason":reason}).to_string())
-            }
+            TunnelState::Failed {
+                epoch,
+                reason,
+                code,
+                os_errno,
+            } => Ok(serde_json::json!({
+                "epoch": epoch,
+                "reason": reason,
+                "code": exit_code_tag(*code),
+                "os_errno": os_errno,
+            })
+            .to_string()),
             _ => Ok(String::new()),
         }
     })
@@ -267,7 +330,7 @@ pub fn network_changed(dns: &str) -> io::Result<()> {
 
 /// One call of honk's in-process API. Before the engine is published it answers 503 with honk's
 /// error envelope, without waiting for an `open` in progress. A body without a content type is
-/// sent as JSON. The error is a request that cannot be built, or a body past [`MAX_BODY`].
+/// sent as JSON. The error is a request that cannot be built, or a body past [`MAX_API_BODY`].
 pub fn api(
     method: &str,
     path: &str,
@@ -299,7 +362,7 @@ pub fn api(
     })
 }
 
-/// The status and the body as text, up to [`MAX_BODY`].
+/// The status and the body as text, up to [`MAX_API_BODY`].
 async fn reply(response: axum::response::Response) -> Result<Reply, axum::Error> {
     let status = response.status().as_u16();
     let retry_after_secs = response
@@ -307,7 +370,7 @@ async fn reply(response: axum::response::Response) -> Result<Reply, axum::Error>
         .get(header::RETRY_AFTER)
         .and_then(|value| value.to_str().ok()?.parse().ok())
         .unwrap_or_default();
-    let bytes = axum::body::to_bytes(response.into_body(), MAX_BODY).await?;
+    let bytes = axum::body::to_bytes(response.into_body(), MAX_API_BODY).await?;
     let body = String::from_utf8_lossy(&bytes).into_owned();
     Ok(Reply {
         status,
@@ -423,7 +486,7 @@ pub fn stream_close(handle: u64) {
 
 impl Stream {
     /// The next whole event of `body`; none once the stream is closed, the body ends or fails, or
-    /// an event grows past [`MAX_BODY`]. The waker goes in before `closed` is read, so a close
+    /// an event grows past [`MAX_SSE_EVENT`]. The waker goes in before `closed` is read, so a close
     /// either is seen here or wakes this poll.
     fn poll_event(
         &self,
@@ -439,7 +502,8 @@ impl Stream {
             if let Some(event) = parser.next_event() {
                 return Poll::Ready(Some(event));
             }
-            if parser.pending() > MAX_BODY {
+            if parser.pending() > MAX_SSE_EVENT {
+                log::warn!("SSE event exceeded {MAX_SSE_EVENT} bytes; closing stream");
                 return Poll::Ready(None);
             }
             match ready!(Pin::new(&mut *body).poll_frame(cx)) {
@@ -478,117 +542,6 @@ pub(crate) fn internal(summary: &str) -> String {
 
 fn error_json(error: &EmbedStartError) -> String {
     crate::start_error::project(error).to_string()
-}
-
-/// Calls the app's `SocketProtector.protect(int)`, which calls `VpnService.protect`, on whatever
-/// honk thread dials. The method was looked up on the starting Java thread, so no class lookup
-/// happens on a native thread.
-pub(crate) struct JavaProtector {
-    vm: JavaVM,
-    target: Global<JObject<'static>>,
-    protect: jni::objects::JMethodID,
-}
-
-impl JavaProtector {
-    /// Takes the VM, a global reference to `target` and its `protect(I)Z`.
-    pub(crate) fn new(env: &mut Env<'_>, target: &JObject<'_>) -> jni::errors::Result<Self> {
-        let class = env.get_object_class(target)?;
-        let protect = env.get_method_id(&class, jni_str!("protect"), jni_sig!("(I)Z"))?;
-        Ok(JavaProtector {
-            vm: env.get_java_vm()?,
-            target: env.new_global_ref(target)?,
-            protect,
-        })
-    }
-}
-
-impl SocketProtector for JavaProtector {
-    /// A thread the hooks attached calls at once; any other is attached for the call and detached
-    /// after. The call's local references go with its frame. `false`, or an exception, which the
-    /// attach clears, refuses the dial.
-    fn protect(&self, fd: RawFd) -> io::Result<()> {
-        let called = self.vm.attach_current_thread_for_scope(|env| {
-            let fd = JValue::Int(fd).as_jni();
-            let returns = ReturnType::Primitive(Primitive::Boolean);
-            // SAFETY: `protect` was looked up on the class of `target` with descriptor (I)Z, which
-            // takes this one int and returns this boolean.
-            unsafe { env.call_method_unchecked(&self.target, self.protect, returns, &[fd]) }?.z()
-        });
-        match called {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "VpnService.protect refused the socket",
-            )),
-            Err(_) => Err(io::Error::other("SocketProtector.protect failed")),
-        }
-    }
-}
-
-/// Calls the app's `ConnectionOwners.owner(int, String, String)`, which calls
-/// `ConnectivityManager.getConnectionOwnerUid`, on honk's lookup thread, once per new connection.
-/// The method was looked up on the starting Java thread, as for [`JavaProtector`].
-pub(crate) struct JavaOwners {
-    vm: JavaVM,
-    target: Global<JObject<'static>>,
-    owner: jni::objects::JMethodID,
-}
-
-impl JavaOwners {
-    /// Takes the VM, a global reference to `target` and its
-    /// `owner(ILjava/lang/String;Ljava/lang/String;)I`.
-    pub(crate) fn new(env: &mut Env<'_>, target: &JObject<'_>) -> jni::errors::Result<Self> {
-        let class = env.get_object_class(target)?;
-        let owner = env.get_method_id(
-            &class,
-            jni_str!("owner"),
-            jni_sig!("(ILjava/lang/String;Ljava/lang/String;)I"),
-        )?;
-        Ok(JavaOwners {
-            vm: env.get_java_vm()?,
-            target: env.new_global_ref(target)?,
-            owner,
-        })
-    }
-
-    /// honk's resolver: the endpoints go as numeric `address:port`. A negative uid, a failed call
-    /// or an exception, which the attach clears, is none.
-    pub(crate) fn resolver(self) -> UidResolver {
-        Arc::new(move |proto, src, dst| self.owner(proto, src, dst))
-    }
-
-    fn owner(&self, protocol: u8, local: SocketAddr, remote: SocketAddr) -> Option<u32> {
-        let called = self.vm.attach_current_thread_for_scope(|env| {
-            let local = env.new_string(local.to_string())?;
-            let remote = env.new_string(remote.to_string())?;
-            let args = [
-                JValue::Int(i32::from(protocol)).as_jni(),
-                JValue::Object(&local).as_jni(),
-                JValue::Object(&remote).as_jni(),
-            ];
-            let returns = ReturnType::Primitive(Primitive::Int);
-            // SAFETY: `owner` was looked up on the class of `target` with descriptor
-            // (ILjava/lang/String;Ljava/lang/String;)I, which takes this int and these two strings
-            // and returns this int.
-            unsafe { env.call_method_unchecked(&self.target, self.owner, returns, &args) }?.i()
-        });
-        called.ok().and_then(|uid| u32::try_from(uid).ok())
-    }
-}
-
-/// Hooks that attach each honk thread to the JVM once, when it starts. The jni crate's permanent
-/// attach detaches the thread when it exits, so nothing runs when it stops.
-pub(crate) fn attach_hooks(vm: JavaVM) -> ThreadHooks {
-    ThreadHooks {
-        on_start: Some(Arc::new(move || attach(&vm))),
-        on_stop: None,
-    }
-}
-
-fn attach(vm: &JavaVM) {
-    if let Err(e) = vm.attach_current_thread(|_| Ok::<_, jni::errors::Error>(())) {
-        log::warn!("attaching a honk thread failed: {e}");
-    }
 }
 
 #[cfg(test)]

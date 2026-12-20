@@ -328,6 +328,8 @@ class ActivityViewModelTest {
         val honk = ActivityHonkFixtures.sample()
         shown(honk)
         assertEquals(1, honk.reads(RULES))
+        assertEquals(1, honk.reads(ActivityHonkFixtures.USAGE_TODAY_PATH))
+        assertEquals(0, honk.reads(ActivityHonkFixtures.USAGE_PATH))
         advanceTimeBy(ActivityViewModel.USAGE_MS * 3 + 1)
         assertEquals(1, honk.reads("/api/v1/nodes"))
         assertEquals(1, honk.reads(HonkFixtures.MODE_PATH))

@@ -34,9 +34,10 @@ internal sealed interface CoreState {
 /**
  * Opens honk once per process, on [io] (plan D2): its data directory is `honk/` under [noBackupDir], beside the core's
  * `crash/`. [performanceMode] is read as honk opens, and counts as off when the read fails; honk keeps the thread count
- * it gave until the process ends. [restoreMode] runs once honk is ready and before anything can start the tunnel, and after
- * each configuration honk loads; honk stays in rule mode when it fails. [resolvers] are the network's DNS servers, which
- * honk gets as it opens: it downloads subscriptions before any tunnel runs, and Android has no resolv.conf for it.
+ * it gave until the process ends. [restoreMode] runs once honk is ready and before anything can start the tunnel (and
+ * when leaving recovery); honk preserves mode natively across live config reloads. [resolvers] are the network's DNS
+ * servers and [resolver] is Android's underlying-network host resolver (`Network.getAllByName`), both given at open for
+ * standby subscription/geodata downloads.
  */
 internal class CoreOpener(
     private val core: HonkCore,
@@ -46,6 +47,7 @@ internal class CoreOpener(
     private val performanceMode: suspend () -> Boolean = { false },
     private val restoreMode: suspend () -> Unit = {},
     private val resolvers: () -> String? = { null },
+    private val resolver: HostResolver? = null,
     private val onRecovered: () -> Unit = {},
 ) {
     private val mutex = Mutex()
@@ -89,9 +91,6 @@ internal class CoreOpener(
         if (recovered) onRecovered()
     }
 
-    /** Gives honk the saved mode again after it loaded a configuration. */
-    suspend fun reloaded() = guarded("mode", Unit) { withContext(io) { restoreMode() } }
-
     private suspend fun openCore(): CoreState = try {
         val dir = noBackupDir()
         val dataDir = dir.resolve(DATA_DIR)
@@ -99,7 +98,7 @@ internal class CoreOpener(
         val workers = if (performance) PERFORMANCE_WORKERS else WORKERS
         val opened = guarded("open", CoreState.Failed(null)) {
             val config = files.prepare(dataDir)
-            val error = core.open(dataDir.path, dir.resolve(CRASH_DIR).path, config.path, workers)
+            val error = core.open(dataDir.path, dir.resolve(CRASH_DIR).path, config.path, workers, resolver)
             if (error == null) _appliedPerformanceMode.value = performance
             when {
                 error != null -> CoreState.Failed(coreStartError(error))

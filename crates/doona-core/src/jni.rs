@@ -8,21 +8,18 @@
 //! deprecated since Rust 1.99, hence `allow(deprecated)` on each declaration
 //! (<https://github.com/jni-rs/jni-rs/issues/846>). The exports are bound by name, so a parameter
 //! or result typed `JObject` here is the Kotlin type the declaration names (`SocketProtector`,
-//! `ConnectionOwners`, `NativeResponse`, `Map`; `streamNext`'s `StreamItem`).
+//! `ConnectionOwners`, `HostResolver`, `NativeResponse`, `Map`; `streamNext`'s `StreamItem`).
 
-use crate::engine::{self, JavaOwners, JavaProtector, Options, Reply, StreamItem};
-use honk_config::routing::{RoutingCondition, RoutingOutbound, RoutingRule};
-use honk_core::routing::{GeositeKind, GeositeScan, Router, find_geoip_dat, find_geosite_dat};
+use crate::bridge;
+use crate::engine::{self, Options, Reply, StreamItem};
+use honk_core::embed::NetworkResolver;
 use jni::errors::{ErrorPolicy, Result};
-use jni::objects::{IntoAuto as _, JMap, JObject, JString, JValue};
+use jni::objects::{IntoAuto as _, JIntArray, JMap, JObject, JString, JValue};
 use jni::sys::{jboolean, jint, jlong};
 use jni::{Env, NativeMethod, jni_sig, jni_str, native_method};
 use std::os::fd::BorrowedFd;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::{Arc, Once};
-use tracing_subscriber::filter::Targets;
-use tracing_subscriber::prelude::*;
+use std::path::{Path, PathBuf};
+use std::sync::Once;
 
 fn throw_internal(env: &mut Env<'_>) {
     if env.exception_check() {
@@ -87,6 +84,35 @@ fn null_or<'local>(env: &mut Env<'local>, text: Option<String>) -> Result<JStrin
     }
 }
 
+fn optional_string(env: &mut Env<'_>, text: &JString<'_>) -> Result<Option<String>> {
+    if text.is_null() {
+        Ok(None)
+    } else {
+        Ok(Some(text.try_to_string(env)?))
+    }
+}
+
+fn optional_resolver(env: &mut Env<'_>, resolver: &JObject<'_>) -> Result<Option<NetworkResolver>> {
+    if resolver.is_null() {
+        Ok(None)
+    } else {
+        Ok(Some(bridge::network_resolver(env, resolver)?))
+    }
+}
+
+/// Pure file-level geo asset validation without mutating global `data_dir` or constructing a `Router`.
+pub(crate) fn valid_geo_asset_path(path: &Path) -> bool {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    let is_geosite = match name {
+        "geosite.dat" => true,
+        "geoip.dat" => false,
+        _ => return false,
+    };
+    honk_core::routing::validate_geo_file(path, is_geosite).is_ok()
+}
+
 #[allow(deprecated)]
 const _: NativeMethod = native_method! {
     java_type = "dev.doona.android.vpn.NativeCore",
@@ -97,90 +123,13 @@ const _: NativeMethod = native_method! {
 
 fn valid_geo_asset(env: &mut Env, _this: JObject, path: JString) -> Result<jboolean> {
     let path = PathBuf::from(path.try_to_string(env)?);
-    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-        return Ok(false);
-    };
-    let (required, find): (&str, fn() -> Option<PathBuf>) = match name {
-        "geoip.dat" => ("cn telegram", find_geoip_dat),
-        "geosite.dat" => (
-            "anthropic apple bahamut bilibili blizzard category-ads-all category-games cn discord \
-             disney docker ea epicgames facebook gfw github google google-gemini hbo instagram \
-             line microsoft netease netflix nintendo openai playstation primevideo riot spotify \
-             steam telegram tiktok twitch twitter ubisoft whatsapp xbox youtube",
-            find_geosite_dat,
-        ),
-        _ => return Ok(false),
-    };
-    let Some(dir) = path.parent().and_then(|dir| dir.canonicalize().ok()) else {
-        return Ok(false);
-    };
-    if honk_config::paths::set_data_dir(&dir).is_err() || find().as_ref() != Some(&dir.join(name)) {
-        return Ok(false);
-    }
-
-    let mut codes: Vec<_> = required
-        .split_ascii_whitespace()
-        .map(str::to_owned)
-        .collect();
-    if name == "geosite.dat" {
-        // The routing loader compiles regexes only in categories named by rules.
-        let Ok(scan) = GeositeScan::load(&path) else {
-            return Ok(false);
-        };
-        for category in scan.categories() {
-            if category
-                .entries
-                .iter()
-                .any(|entry| entry.kind == GeositeKind::Regex)
-            {
-                let code = category.code.to_lowercase();
-                if !codes.contains(&code) {
-                    codes.push(code);
-                }
-            }
-        }
-    }
-    let rules: Vec<_> = codes
-        .into_iter()
-        .map(|code| {
-            let mut condition = RoutingCondition::default();
-            if name == "geoip.dat" {
-                condition.geo_ip.push(code);
-            } else {
-                condition.geosite.push(code);
-            }
-            RoutingRule {
-                name: String::new(),
-                condition,
-                outbound: RoutingOutbound::Simple("direct".into()),
-                priority: 0,
-                must: false,
-                mark: None,
-            }
-        })
-        .collect();
-    // Honk reports malformed DATs and zero-match categories as routing warnings.
-    let warned = Arc::new(AtomicBool::new(false));
-    let warnings = tracing_subscriber::fmt::layer()
-        .with_writer({
-            let warned = Arc::clone(&warned);
-            move || {
-                warned.store(true, Relaxed);
-                std::io::sink()
-            }
-        })
-        .with_filter(Targets::new().with_target("honk_core::routing::geo", tracing::Level::WARN));
-    let router =
-        tracing::subscriber::with_default(tracing_subscriber::registry().with(warnings), || {
-            Router::new(&rules, "direct")
-        });
-    Ok(router.is_ok() && !warned.load(Relaxed))
+    Ok(valid_geo_asset_path(&path))
 }
 
 #[allow(deprecated)]
 const _: NativeMethod = native_method! {
     java_type = "dev.doona.android.vpn.NativeCore",
-    fn open(data_dir: JString, crash_dir: JString, config_path: JString, worker_threads: jint) -> JString,
+    fn open(data_dir: JString, crash_dir: JString, config_path: JString, worker_threads: jint, resolver: JObject) -> JString,
     export = "Java_dev_doona_android_vpn_NativeCore_open",
     error_policy = ThrowInternal,
 };
@@ -192,13 +141,16 @@ fn open<'local>(
     crash_dir: JString<'local>,
     config_path: JString<'local>,
     worker_threads: jint,
+    resolver: JObject<'local>,
 ) -> Result<JString<'local>> {
+    let network_resolver = optional_resolver(env, &resolver)?;
     let options = Options {
         data_dir: PathBuf::from(data_dir.try_to_string(env)?),
         crash_dir: PathBuf::from(crash_dir.try_to_string(env)?),
         config: PathBuf::from(config_path.try_to_string(env)?),
         worker_threads: usize::try_from(worker_threads).unwrap_or(0),
-        hooks: engine::attach_hooks(env.get_java_vm()?),
+        hooks: bridge::attach_hooks(env.get_java_vm()?),
+        network_resolver,
     };
     // Before honk's threads exist, so the crash hook sees every panic.
     install_panic_hook();
@@ -221,7 +173,7 @@ fn state<'local>(env: &mut Env<'local>, _this: JObject<'local>) -> Result<JStrin
 #[allow(deprecated)]
 const _: NativeMethod = native_method! {
     java_type = "dev.doona.android.vpn.NativeCore",
-    fn start_tunnel(tun_fd: jint, mtu: jint, dns: JString, ipv6_off: jboolean, protector: JObject, owners: JObject) -> JString,
+    fn start_tunnel(tun_fd: jint, mtu: jint, dns: JString, ipv6_off: jboolean, protector: JObject, owners: JObject, resolver: JObject, virtual_dns_ips: JString) -> JString,
     export = "Java_dev_doona_android_vpn_NativeCore_startTunnel",
     error_policy = ThrowInternal,
 };
@@ -236,18 +188,66 @@ fn start_tunnel<'local>(
     ipv6_off: jboolean,
     protector: JObject<'local>,
     owners: JObject<'local>,
+    resolver: JObject<'local>,
+    virtual_dns_ips: JString<'local>,
 ) -> Result<JString<'local>> {
     let dns = dns.try_to_string(env)?;
-    let protector = Arc::new(JavaProtector::new(env, &protector)?);
-    let owners = JavaOwners::new(env, &owners)?.resolver();
+    let protector = bridge::protector(env, &protector)?;
+    let owners = bridge::owners(env, &owners)?;
+    let network_resolver = optional_resolver(env, &resolver)?;
+    let virtual_dns_ips = optional_string(env, &virtual_dns_ips)?.unwrap_or_default();
     let failed = if tun_fd < 0 {
         Some(engine::internal("no tun descriptor"))
     } else {
         // SAFETY: the caller keeps `tun_fd` open for this call; honk gets its own duplicate.
         let tun = unsafe { BorrowedFd::borrow_raw(tun_fd) };
-        engine::start_tunnel(tun, mtu, &dns, ipv6_off, protector, owners)
+        engine::start_tunnel(
+            tun,
+            mtu,
+            &dns,
+            ipv6_off,
+            protector,
+            owners,
+            network_resolver,
+            &virtual_dns_ips,
+        )
     };
     null_or(env, failed)
+}
+
+#[allow(deprecated)]
+const _: NativeMethod = native_method! {
+    java_type = "dev.doona.android.vpn.NativeCore",
+    fn replace_app_routing_policy(mode: jint, uids: jint[], unknown_direct: jboolean) -> jlong,
+    export = "Java_dev_doona_android_vpn_NativeCore_replaceAppRoutingPolicy",
+    error_policy = ThrowInternal,
+};
+
+fn replace_app_routing_policy<'local>(
+    env: &mut Env<'local>,
+    _this: JObject<'local>,
+    mode: jint,
+    uids: JIntArray<'local>,
+    unknown_direct: jboolean,
+) -> Result<jlong> {
+    let parsed = if uids.is_null() {
+        Vec::new()
+    } else {
+        let mut raw = vec![0 as jint; uids.len(env)?];
+        if !raw.is_empty() {
+            uids.get_region(env, 0, &mut raw)?;
+        }
+        raw.into_iter()
+            .filter_map(|uid| u32::try_from(uid).ok())
+            .collect()
+    };
+    match engine::replace_app_routing_policy(mode, &parsed, unknown_direct) {
+        Ok(generation) => Ok(generation as jlong),
+        Err(_) => {
+            throw_internal(env);
+            Ok(0)
+        }
+    }
 }
 
 #[allow(deprecated)]
@@ -385,11 +385,7 @@ fn api<'local>(
 ) -> Result<JObject<'local>> {
     let method = method.try_to_string(env)?;
     let path = path.try_to_string(env)?;
-    let body = if body.is_null() {
-        None
-    } else {
-        Some(body.try_to_string(env)?)
-    };
+    let body = optional_string(env, &body)?;
     let headers = pairs(env, &headers)?;
     let Ok(reply) = engine::api(&method, &path, body, &headers) else {
         throw_internal(env);
@@ -427,11 +423,7 @@ fn stream_open<'local>(
     last_event_id: JString<'local>,
 ) -> Result<jlong> {
     let path = path.try_to_string(env)?;
-    let last = if last_event_id.is_null() {
-        None
-    } else {
-        Some(last_event_id.try_to_string(env)?)
-    };
+    let last = optional_string(env, &last_event_id)?;
     match engine::stream_open(&path, last.as_deref()) {
         // Handles count up from 1, far below `jlong::MAX`.
         Ok(handle) => Ok(handle as jlong),
@@ -507,20 +499,5 @@ fn pairs(env: &mut Env<'_>, map: &JMap<'_>) -> Result<Vec<(String, String)>> {
 }
 
 #[cfg(test)]
-mod import_tests {
-    use super::http_origins;
-
-    #[test]
-    fn an_unquoted_probe_with_a_brace_does_not_hide_a_public_subscription() {
-        let text = "global { tcp_check_url: http://probe.example/{path }\n\
-                    subscription { feed: 'http://feed.example/sub' }";
-        assert_eq!(http_origins(text), ["http://feed.example"]);
-    }
-
-    #[test]
-    fn a_malformed_subscription_url_has_no_http_origin() {
-        let text =
-            "subscription {\n  broken: 'http://[invalid/sub'\n  feed: 'http://feed.example/sub'\n}";
-        assert_eq!(http_origins(text), ["http://feed.example"]);
-    }
-}
+#[path = "jni_tests.rs"]
+mod tests;

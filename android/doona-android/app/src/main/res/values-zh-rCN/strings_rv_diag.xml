@@ -104,6 +104,9 @@
     <string name="rv_diag_userspace">用户空间</string>
     <string name="rv_diag_visibility">可见度</string>
     <string name="rv_diag_partial_2">部分</string>
+    <string name="rv_diag_tcp_capacity_drops">TCP 受理前丢弃</string>
+    <string name="rv_diag_tcp_budget_aborts">TCP 预算中止</string>
+    <string name="rv_diag_tun_pressure_drops">TUN 写入压力丢弃</string>
     <string name="rv_diag_backend_features">后端能力</string>
     <string name="rv_diag_available">可用</string>
     <string name="rv_diag_export_status_json">导出状态 JSON</string>

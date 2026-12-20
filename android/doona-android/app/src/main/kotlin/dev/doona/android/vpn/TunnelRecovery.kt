@@ -2,7 +2,6 @@ package dev.doona.android.vpn
 
 import dev.doona.android.data.network.BootstrapDns
 import dev.doona.android.engine.ErrorCode
-import dev.doona.android.engine.FailureReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -164,14 +163,13 @@ internal class TakeoverProbe(private val scope: CoroutineScope, private val lock
     }
 }
 
-/** Watches honk's failure epoch while fencing spurious EOF notifications during in-place TUN replacement. */
+/** Watches honk's failure epoch and reports real deaths or watcher errors via [onFailure]. */
 internal fun CoroutineScope.watchCapture(
     core: HonkCore,
     opener: CoreOpener,
     since: Long,
-    onEpoch: (Long) -> Unit,
-    onDied: (FailureReason) -> Unit,
-    isReplacing: () -> Boolean,
+    onFailure: (Long?) -> Unit,
+    onIncompatible: () -> Unit,
 ): Job = launch {
     val epoch = try {
         core.awaitFailure(since).takeIf { it.isNotEmpty() }?.let(::failureEpoch) ?: return@launch
@@ -179,23 +177,50 @@ internal fun CoroutineScope.watchCapture(
         throw e
     } catch (_: LinkageError) {
         opener.disable()
-        return@launch onDied(FailureReason.IncompatibleCore)
+        return@launch onIncompatible()
     } catch (_: Exception) {
-        if (!isReplacing()) onDied(FailureReason.CoreStopped)
-        return@launch
+        return@launch onFailure(null)
     }
-    onEpoch(epoch)
+    onFailure(epoch)
 }
 
-/** Runs [establish] while [setReplacing] fences spurious EOF callbacks; clears the fence on failure or null return. */
-internal inline fun establishFenced(lock: Any, setReplacing: (Boolean) -> Unit, establish: () -> Tun?): Tun? {
-    synchronized(lock) { setReplacing(true) }
-    val tun = try {
-        establish()
-    } catch (t: Throwable) {
-        synchronized(lock) { setReplacing(false) }
-        throw t
+/** Fences spurious EOF during TUN replacement and propagates real deaths if replacement fails (guarded by [lock]). */
+internal class ReplaceFence(private val lock: Any) {
+    private var replacing = false
+    private var pendingFailure = false
+
+    /** Caller holds [lock]. */
+    fun clear() {
+        replacing = false
+        pendingFailure = false
     }
-    if (tun == null) synchronized(lock) { setReplacing(false) }
-    return tun
+
+    /** Caller holds [lock]. Records a failure while replacing; returns true when it was fenced. */
+    fun fenceFailure(): Boolean {
+        if (!replacing) return false
+        pendingFailure = true
+        return true
+    }
+
+    /** Runs [establish] while fencing spurious EOF; clears and calls [onFencedFailure] under [lock] if replacement fails. */
+    fun establish(onFencedFailure: () -> Unit, establish: () -> Tun?): Tun? {
+        synchronized(lock) {
+            replacing = true
+            pendingFailure = false
+        }
+        var ok = false
+        return try {
+            establish().also { ok = it != null }
+        } finally {
+            if (!ok) {
+                synchronized(lock) {
+                    replacing = false
+                    if (pendingFailure) {
+                        pendingFailure = false
+                        onFencedFailure()
+                    }
+                }
+            }
+        }
+    }
 }

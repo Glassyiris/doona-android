@@ -7,8 +7,8 @@ publish = false
 
 [dependencies]
 anyhow = "1"
-honk-config = { git = "https://github.com/Glassyiris/honk", rev = "477925f94681a763679f297b6a42ca13cdc2f3e2" }
-honk-core = { git = "https://github.com/Glassyiris/honk", rev = "477925f94681a763679f297b6a42ca13cdc2f3e2", default-features = false }
+honk-config = { git = "https://github.com/Glassyiris/honk", rev = "f0b53535f4ea4ae8402f1b2130cbe5fdece1204d" }
+honk-core = { git = "https://github.com/Glassyiris/honk", rev = "f0b53535f4ea4ae8402f1b2130cbe5fdece1204d", default-features = false }
 tracing = "0.1"
 tracing-subscriber = "0.3"
 

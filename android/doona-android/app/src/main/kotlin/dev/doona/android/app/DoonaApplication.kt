@@ -1,6 +1,7 @@
 package dev.doona.android.app
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import dev.doona.android.data.apps.PackageInstalledApps
 import dev.doona.android.data.settings.AppSettings
 import dev.doona.android.engine.Engine
@@ -36,6 +37,18 @@ open class DoonaApplication : Application() {
         container.startFlowCapture()
         container.startQuickTile()
         startSubscriptionReminders()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && ::container.isInitialized) container.trimMemory()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (::container.isInitialized) container.trimMemory()
     }
 
     /** Off in JVM tests, whose honk has fixed end dates that the real clock reaches. */

@@ -13,8 +13,6 @@ internal class OpenedNativeApi(private val opener: CoreOpener, private val load:
 
     override fun daeHttpOrigins(text: String): List<String> = opened { it.daeHttpOrigins(text) }
 
-    override suspend fun reloaded() = opener.reloaded()
-
     private inline fun <T> opened(use: (NativeApi) -> T): T {
         val state = opener.state.value?.takeIf { it == CoreState.Ready || it == CoreState.Recovery } ?: runBlocking { opener.open() }
         check(state !is CoreState.Failed) { "Core unavailable" }

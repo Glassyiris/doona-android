@@ -172,6 +172,14 @@ class CoreOpenerTest {
     }
 
     @Test
+    fun `honk gets the underlying host resolver at open`() {
+        val resolver = HostResolver { null }
+        val opener = CoreOpener(core, { folder.root }, Dispatchers.IO, testHonkFiles(), resolver = resolver)
+        assertEquals(CoreState.Ready, runBlocking { opener.open() })
+        assertSame(resolver, core.openResolver)
+    }
+
+    @Test
     fun `the data directory is asked for on the IO dispatcher`() {
         var ioThread: Thread? = null
         val io = Executors.newSingleThreadExecutor { Thread(it).also { thread -> ioThread = thread } }

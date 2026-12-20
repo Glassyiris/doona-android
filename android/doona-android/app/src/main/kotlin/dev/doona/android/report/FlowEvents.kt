@@ -15,7 +15,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.UnknownHostException
 
 internal const val TCP_FLOW_EVENT = "flow tcp"
 internal const val UDP_FLOW_EVENT = "flow udp"
@@ -126,10 +128,31 @@ internal fun connectionOwnerUid(
     remote: String,
     lookup: (Int, InetSocketAddress, InetSocketAddress) -> Int,
 ): Int {
-    // honk sends numeric "address:port"; an endpoint that does not parse has no owner to look up.
+    // honk sends numeric "address:port" on JSON flows; an endpoint that does not parse has no owner to look up.
     val localAddress = numericSocketAddress(local) ?: return Process.INVALID_UID
     val remoteAddress = numericSocketAddress(remote) ?: return Process.INVALID_UID
     return lookup(protocol, localAddress, remoteAddress)
+}
+
+internal fun connectionOwnerUid(
+    protocol: Int,
+    localIp: ByteArray,
+    localPort: Int,
+    remoteIp: ByteArray,
+    remotePort: Int,
+    lookup: (Int, InetSocketAddress, InetSocketAddress) -> Int,
+): Int {
+    val localAddress = binarySocketAddress(localIp, localPort) ?: return Process.INVALID_UID
+    val remoteAddress = binarySocketAddress(remoteIp, remotePort) ?: return Process.INVALID_UID
+    return lookup(protocol, localAddress, remoteAddress)
+}
+
+private fun binarySocketAddress(ip: ByteArray, port: Int): InetSocketAddress? = try {
+    if (port !in 0..65535) null else InetSocketAddress(InetAddress.getByAddress(ip), port)
+} catch (_: UnknownHostException) {
+    null
+} catch (_: IllegalArgumentException) {
+    null
 }
 
 private fun numericSocketAddress(address: String): InetSocketAddress? = try {

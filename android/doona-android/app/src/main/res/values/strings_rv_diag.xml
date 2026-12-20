@@ -104,6 +104,9 @@
     <string name="rv_diag_userspace">Userspace</string>
     <string name="rv_diag_visibility">Visibility</string>
     <string name="rv_diag_partial_2">Partial</string>
+    <string name="rv_diag_tcp_capacity_drops">TCP pre-accept drops</string>
+    <string name="rv_diag_tcp_budget_aborts">TCP budget aborts</string>
+    <string name="rv_diag_tun_pressure_drops">TUN write pressure drops</string>
     <string name="rv_diag_backend_features">Backend features</string>
     <string name="rv_diag_available">Available</string>
     <string name="rv_diag_export_status_json">Export status JSON</string>
